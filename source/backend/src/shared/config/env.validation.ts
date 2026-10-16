@@ -3,6 +3,7 @@ import {
   IsIn,
   IsInt,
   IsNotEmpty,
+  MinLength,
   IsString,
   Max,
   Min,
@@ -11,6 +12,8 @@ import {
 
 const NODE_ENVS = ['development', 'test', 'production'] as const;
 const MAX_PORT = 65535;
+const SESSION_SECRET_MIN_LENGTH = 32;
+const DEFAULT_SESSION_IDLE_MINUTES = 60;
 
 // Keep the explicit types: implicit conversion reads design:type, which is Object for an unannotated property,
 // so a numeric variable would stay a string and fail @IsInt.
@@ -35,6 +38,14 @@ export class Env {
   @Min(1)
   @Max(MAX_PORT)
   REDIS_PORT: number = 6379;
+
+  @IsString()
+  @MinLength(SESSION_SECRET_MIN_LENGTH)
+  SESSION_SECRET: string;
+
+  @IsInt()
+  @Min(1)
+  SESSION_IDLE_MINUTES: number = DEFAULT_SESSION_IDLE_MINUTES;
 }
 
 export function validateEnv(raw: Record<string, unknown>): Env {

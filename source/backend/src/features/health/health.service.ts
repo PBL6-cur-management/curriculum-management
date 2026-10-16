@@ -1,8 +1,8 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Redis } from 'ioredis';
-import type { Env } from '../config/env.validation.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import type { Env } from '../../shared/config/env.validation.js';
+import { PrismaService } from '../../shared/prisma/prisma.service.js';
 import { DependencyStatus, HealthDto, HealthStatus } from './health.dto.js';
 
 const REDIS_PROBE_TIMEOUT_MS = 1000;

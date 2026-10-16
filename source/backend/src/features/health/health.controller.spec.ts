@@ -1,4 +1,5 @@
-import { ServiceUnavailableException } from '@nestjs/common';
+import { HttpStatus } from '@nestjs/common';
+import type { Response } from 'express';
 import { Test } from '@nestjs/testing';
 import { HealthController } from './health.controller.js';
 import { DependencyStatus, HealthDto, HealthStatus } from './health.dto.js';
@@ -30,15 +31,19 @@ describe('HealthController', () => {
 
   it('returns the result when every dependency is up', async () => {
     check.mockResolvedValue(ALL_UP);
-    await expect(controller.check()).resolves.toEqual(ALL_UP);
+    const status = vi.fn();
+    await expect(
+      controller.check({ status } as unknown as Response),
+    ).resolves.toEqual(ALL_UP);
+    expect(status).not.toHaveBeenCalled();
   });
 
-  it('throws 503 carrying the result when a dependency is down', async () => {
+  it('sets 503 and still returns the result when a dependency is down', async () => {
     check.mockResolvedValue(REDIS_DOWN);
-    const error = await controller.check().catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(ServiceUnavailableException);
-    expect((error as ServiceUnavailableException).getResponse()).toEqual(
-      REDIS_DOWN,
-    );
+    const status = vi.fn();
+    await expect(
+      controller.check({ status } as unknown as Response),
+    ).resolves.toEqual(REDIS_DOWN);
+    expect(status).toHaveBeenCalledWith(HttpStatus.SERVICE_UNAVAILABLE);
   });
 });
