@@ -1,5 +1,5 @@
-import { getJson } from './client';
-import type { components } from './schema';
+import { getJson } from '../../../shared/api/client';
+import type { components } from '../../../shared/api/schema';
 
 export type Health = components['schemas']['HealthDto'];
 export type DependencyStatus = Health['database'];
