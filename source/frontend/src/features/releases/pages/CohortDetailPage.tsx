@@ -1,3 +1,5 @@
+import { ThunderboltOutlined } from '@ant-design/icons';
+import { useState } from 'react';
 import {
   Button,
   Card,
@@ -13,6 +15,8 @@ import {
 import { generatePath, Link, useParams } from 'react-router';
 import { ROUTES } from '../../../routes';
 import { ApiError, withQuery } from '../../../shared/api/client';
+import { PERMISSIONS } from '../../../shared/auth/permissions';
+import { useCan } from '../../../shared/auth/useCan';
 import { RequestStatusTag } from '../../../shared/change-requests/RequestStatusTag';
 import { versionLabel } from '../../../shared/constants/versionLabels';
 import {
@@ -27,6 +31,7 @@ import type {
   CohortSemesterItem,
   SemesterChangeRequest,
 } from '../api/releases';
+import { BulkAssignCohortProgramsModal } from '../components/BulkAssignCohortProgramsModal';
 import { SemesterStartDate } from '../components/SemesterStartDate';
 import { useCohortDetail } from '../hooks/useReleases';
 
@@ -62,6 +67,8 @@ function resolveSemesterTimeStatus(startDate: string | null): {
 export function CohortDetailPage() {
   const { cohortId = '' } = useParams();
   const query = useCohortDetail(cohortId);
+  const canAssign = useCan(PERMISSIONS.versionAssignCohort);
+  const [bulkAssignOpen, setBulkAssignOpen] = useState(false);
 
   if (query.isPending) {
     return <PageSkeleton />;
@@ -104,6 +111,15 @@ export function CohortDetailPage() {
           subtitle={`Năm tuyển sinh: ${cohort.intakeYear} · Giai đoạn đào tạo chuẩn: ${cohort.intakeYear}–${cohort.intakeYear + 5}`}
           actions={
             <Space wrap size="small">
+              {canAssign && (
+                <Button
+                  type="primary"
+                  icon={<ThunderboltOutlined />}
+                  onClick={() => setBulkAssignOpen(true)}
+                >
+                  Áp dụng nhanh CTĐT cho khóa
+                </Button>
+              )}
               <Link
                 to={withQuery(ROUTES.programs, {
                   intakeYear: cohort.intakeYear,
@@ -346,6 +362,14 @@ export function CohortDetailPage() {
           ]}
         />
       </Card>
+      {bulkAssignOpen && (
+        <BulkAssignCohortProgramsModal
+          open
+          initialCohortId={cohort.id}
+          lockCohort
+          onClose={() => setBulkAssignOpen(false)}
+        />
+      )}
     </Flex>
   );
 }

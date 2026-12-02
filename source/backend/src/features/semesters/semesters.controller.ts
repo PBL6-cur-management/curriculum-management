@@ -7,6 +7,9 @@ import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
 import { RequirePermission } from '../../shared/authz/require-permission.decorator.js';
 import { CohortDto, SemesterDto } from '../../shared/releases/semester.dto.js';
 import {
+  BulkAssignCohortProgramsDto,
+  BulkAssignCohortProgramsResultDto,
+  CohortBulkAssignPreviewItemDto,
   CohortDetailDto,
   CreateCohortDto,
   UpdateCohortDto,
@@ -76,6 +79,27 @@ export class SemestersController {
     @CurrentAccess() access: AccessContext,
   ): Promise<CohortDto> {
     return this.semesters.createCohort(dto, access);
+  }
+
+  @Get('cohorts/:id/active-programs')
+  @RequirePermission(PERMISSIONS.VERSION_ASSIGN_COHORT)
+  @ApiOkResponse({ type: [CohortBulkAssignPreviewItemDto] })
+  listCohortActivePrograms(
+    @Param('id') id: string,
+    @CurrentAccess() access: AccessContext,
+  ): Promise<CohortBulkAssignPreviewItemDto[]> {
+    return this.semesters.listCohortActivePrograms(id, access);
+  }
+
+  @Post('cohorts/:id/bulk-assign')
+  @RequirePermission(PERMISSIONS.VERSION_ASSIGN_COHORT)
+  @ApiOkResponse({ type: BulkAssignCohortProgramsResultDto })
+  bulkAssignCohortPrograms(
+    @Param('id') id: string,
+    @Body() dto: BulkAssignCohortProgramsDto,
+    @CurrentAccess() access: AccessContext,
+  ): Promise<BulkAssignCohortProgramsResultDto> {
+    return this.semesters.bulkAssignCohortPrograms(id, dto, access);
   }
 
   @Patch('cohorts/:id')

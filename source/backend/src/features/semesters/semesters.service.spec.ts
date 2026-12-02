@@ -555,4 +555,84 @@ describe('SemestersService', () => {
       service.updateCohort('x', { intakeYear: 2027 }, R1),
     ).rejects.toMatchObject({ code: 'COHORT_NOT_FOUND' });
   });
+
+  it('lists active programs with assignment status and bulk-assigns unassigned ones to a cohort', async () => {
+    const assignHolder = new AccessContext('u', [
+      {
+        assignmentId: null,
+        roleId: 'r',
+        roleCode: 'R1',
+        roleName: 'R1',
+        scopeSource: ScopeSource.NONE,
+        scopeType: ScopeType.SYSTEM,
+        scopeUnit: null,
+        scope: { all: true },
+        permissions: new Map([
+          [
+            PERMISSIONS.VERSION_ASSIGN_COHORT,
+            { mode: 'DIRECT', scope: 'ALL' },
+          ],
+        ]),
+      },
+    ]);
+    (cohort as Record<string, ReturnType<typeof vi.fn>>).findUnique = vi
+      .fn()
+      .mockResolvedValue({ id: 'k27', cohortCode: 'K2027' });
+    (cohortVersion as Record<string, ReturnType<typeof vi.fn>>).createMany = vi
+      .fn()
+      .mockResolvedValue({ count: 1 });
+    programVersion.findMany.mockResolvedValue([
+      {
+        id: 'v1',
+        programId: 'p1',
+        programName: 'CNTT',
+        versionNumber: '4.0',
+        decisionNumber: 'QD-1',
+        effectiveSemester: { startDate: new Date('2026-08-10T00:00:00.000Z') },
+        program: { programCode: 'CNTT', faculty: { unitName: 'Khoa CNTT' } },
+      },
+      {
+        id: 'v2',
+        programId: 'p2',
+        programName: 'KTPM',
+        versionNumber: '2.0',
+        decisionNumber: null,
+        effectiveSemester: { startDate: new Date('2026-08-10T00:00:00.000Z') },
+        program: { programCode: 'KTPM', faculty: { unitName: 'Khoa CNTT' } },
+      },
+    ]);
+    cohortVersion.findMany.mockResolvedValue([
+      {
+        programVersionId: 'v1',
+        fromSemester: { startDate: new Date('2027-01-18T00:00:00.000Z') },
+        programVersion: { programId: 'p1', versionNumber: '4.0' },
+      },
+    ]);
+
+    const preview = await service.listCohortActivePrograms('k27', assignHolder);
+    expect(preview).toHaveLength(2);
+    expect(preview[0]).toMatchObject({
+      programCode: 'CNTT',
+      alreadyAssigned: true,
+      assignedVersionNumber: '4.0',
+    });
+    expect(preview[1]).toMatchObject({
+      programCode: 'KTPM',
+      alreadyAssigned: false,
+    });
+
+    const result = await service.bulkAssignCohortPrograms(
+      'k27',
+      { fromSemesterId: 's1', versionIds: ['v1', 'v2'] },
+      assignHolder,
+    );
+    expect(result).toEqual({ assigned: 1, skipped: 1 });
+    expect(
+      (cohortVersion as Record<string, ReturnType<typeof vi.fn>>).createMany,
+    ).toHaveBeenCalledWith({
+      data: [
+        { cohortId: 'k27', programVersionId: 'v2', fromSemesterId: 's1' },
+      ],
+    });
+  });
 });

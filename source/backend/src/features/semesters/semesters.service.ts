@@ -1,5 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Prisma, ProgramVersionStatus } from '../../generated/prisma/client.js';
+import {
+  Prisma,
+  ProgramStatus,
+  ProgramVersionStatus,
+} from '../../generated/prisma/client.js';
 import type { AccessContext } from '../../shared/authz/access-context.js';
 import { assertSchoolWideDirect } from '../../shared/authz/edit-path.js';
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
@@ -14,6 +18,7 @@ import { AppException } from '../../shared/exception/app.exception.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
 import { mapUniqueViolation } from '../../shared/prisma/unique-violation.js';
 import { lockSemester } from '../../shared/releases/release-locks.js';
+import { requireSemesterStart } from '../../shared/releases/semester-start.js';
 import {
   CohortDto,
   SemesterDto,
@@ -23,7 +28,10 @@ import {
 import { VersionActivator } from '../../shared/releases/version.activator.js';
 import { fromIsoDay, toIsoDay, todayDate } from '../../shared/time/today.js';
 import {
+  BulkAssignCohortProgramsDto,
+  BulkAssignCohortProgramsResultDto,
   COHORT_LIMITS,
+  CohortBulkAssignPreviewItemDto,
   CohortDetailDto,
   CreateCohortDto,
   UpdateCohortDto,
@@ -575,6 +583,182 @@ export class SemestersService {
       COHORT_LIMITS.CODE_MAX,
       '-',
     );
+  }
+
+  async listCohortActivePrograms(
+    cohortId: string,
+    access: AccessContext,
+  ): Promise<CohortBulkAssignPreviewItemDto[]> {
+    assertSchoolWideDirect(access, PERMISSIONS.VERSION_ASSIGN_COHORT);
+    const cohort = await this.prisma.cohort.findUnique({
+      where: { id: cohortId },
+      select: { id: true },
+    });
+    if (!cohort) {
+      throw new AppException(SEMESTER_ERRORS.COHORT_NOT_FOUND);
+    }
+
+    const [activeVersions, existingAssignments] = await Promise.all([
+      this.prisma.programVersion.findMany({
+        where: {
+          sourceRequestId: null,
+          status: ProgramVersionStatus.ACTIVE,
+          program: { status: ProgramStatus.ACTIVE },
+        },
+        orderBy: [
+          { program: { programCode: 'asc' } },
+          { publishedAt: 'desc' },
+          { createdAt: 'desc' },
+        ],
+        select: {
+          id: true,
+          programId: true,
+          programName: true,
+          versionNumber: true,
+          decisionNumber: true,
+          effectiveSemester: { select: { startDate: true } },
+          program: {
+            select: {
+              programCode: true,
+              faculty: { select: { unitName: true } },
+            },
+          },
+        },
+      }),
+      this.prisma.cohortVersion.findMany({
+        where: { cohortId },
+        orderBy: [{ fromSemester: { startDate: 'desc' } }, { createdAt: 'desc' }],
+        select: {
+          programVersion: {
+            select: { programId: true, versionNumber: true },
+          },
+        },
+      }),
+    ]);
+
+    const assignedByProgram = new Map<string, string | null>();
+    for (const assignment of existingAssignments) {
+      if (!assignedByProgram.has(assignment.programVersion.programId)) {
+        assignedByProgram.set(
+          assignment.programVersion.programId,
+          assignment.programVersion.versionNumber,
+        );
+      }
+    }
+
+    const seenPrograms = new Set<string>();
+    const items: CohortBulkAssignPreviewItemDto[] = [];
+    for (const version of activeVersions) {
+      if (seenPrograms.has(version.programId)) continue;
+      seenPrograms.add(version.programId);
+      const alreadyAssigned = assignedByProgram.has(version.programId);
+      items.push({
+        programId: version.programId,
+        programCode: version.program.programCode,
+        programName: version.programName,
+        facultyName: version.program.faculty.unitName,
+        activeVersionId: version.id,
+        versionNumber: version.versionNumber,
+        decisionNumber: version.decisionNumber,
+        effectiveSemesterStartDate: dayOrNull(
+          version.effectiveSemester?.startDate ?? null,
+        ),
+        alreadyAssigned,
+        assignedVersionNumber: assignedByProgram.get(version.programId) ?? null,
+      });
+    }
+    return items;
+  }
+
+  async bulkAssignCohortPrograms(
+    cohortId: string,
+    dto: BulkAssignCohortProgramsDto,
+    access: AccessContext,
+  ): Promise<BulkAssignCohortProgramsResultDto> {
+    assertSchoolWideDirect(access, PERMISSIONS.VERSION_ASSIGN_COHORT);
+    return this.prisma.$transaction(async (tx) => {
+      const cohort = await tx.cohort.findUnique({
+        where: { id: cohortId },
+        select: { id: true, cohortCode: true },
+      });
+      if (!cohort) {
+        throw new AppException(SEMESTER_ERRORS.COHORT_NOT_FOUND);
+      }
+      const semester = await requireSemesterStart(tx, dto.fromSemesterId);
+      const [versions, existing] = await Promise.all([
+        tx.programVersion.findMany({
+          where: {
+            id: { in: dto.versionIds },
+            sourceRequestId: null,
+            status: {
+              in: [
+                ProgramVersionStatus.ACTIVE,
+                ProgramVersionStatus.HISTORICAL,
+              ],
+            },
+          },
+          select: {
+            id: true,
+            programId: true,
+            effectiveSemester: { select: { startDate: true } },
+          },
+        }),
+        tx.cohortVersion.findMany({
+          where: { cohortId },
+          select: {
+            programVersionId: true,
+            fromSemester: { select: { startDate: true } },
+            programVersion: { select: { programId: true } },
+          },
+        }),
+      ]);
+
+      const existingVersionIds = new Set(
+        existing.map((row) => row.programVersionId),
+      );
+      const existingProgramStartKeys = new Set(
+        existing
+          .filter((row) => row.fromSemester.startDate !== null)
+          .map(
+            (row) =>
+              `${row.programVersion.programId}:${row.fromSemester.startDate!.getTime()}`,
+          ),
+      );
+
+      const toCreate: {
+        cohortId: string;
+        programVersionId: string;
+        fromSemesterId: string;
+      }[] = [];
+      const claimedPrograms = new Set<string>();
+      const targetTime = semester.startDate.getTime();
+
+      for (const version of versions) {
+        if (claimedPrograms.has(version.programId)) continue;
+        if (existingVersionIds.has(version.id)) continue;
+        const startKey = `${version.programId}:${targetTime}`;
+        if (existingProgramStartKeys.has(startKey)) continue;
+        const effStart = version.effectiveSemester?.startDate;
+        if (effStart && targetTime < effStart.getTime()) continue;
+        claimedPrograms.add(version.programId);
+        toCreate.push({
+          cohortId,
+          programVersionId: version.id,
+          fromSemesterId: semester.id,
+        });
+      }
+
+      if (toCreate.length > 0) {
+        await tx.cohortVersion.createMany({ data: toCreate });
+      }
+      this.logger.log(
+        `Bulk assigned ${toCreate.length} active versions to cohort ${cohort.cohortCode} from semester ${semester.semesterCode} by ${access.userId}`,
+      );
+      return {
+        assigned: toCreate.length,
+        skipped: dto.versionIds.length - toCreate.length,
+      };
+    });
   }
 
   async updateCohort(

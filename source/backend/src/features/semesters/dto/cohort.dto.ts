@@ -1,7 +1,12 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
+  IsArray,
   IsInt,
+  IsNotEmpty,
   IsOptional,
   IsString,
   Length,
@@ -102,4 +107,40 @@ export class CohortDetailDto {
 
   @ApiProperty({ type: [CohortChangeRequestDto] })
   changeRequests!: CohortChangeRequestDto[];
+}
+
+export class CohortBulkAssignPreviewItemDto {
+  @ApiProperty() programId!: string;
+  @ApiProperty() programCode!: string;
+  @ApiProperty() programName!: string;
+  @ApiProperty() facultyName!: string;
+  @ApiProperty() activeVersionId!: string;
+  @ApiProperty({ type: String, nullable: true }) versionNumber!: string | null;
+  @ApiProperty({ type: String, nullable: true }) decisionNumber!: string | null;
+  @ApiProperty({ type: String, nullable: true })
+  effectiveSemesterStartDate!: string | null;
+  @ApiProperty() alreadyAssigned!: boolean;
+  @ApiProperty({ type: String, nullable: true })
+  assignedVersionNumber!: string | null;
+}
+
+export class BulkAssignCohortProgramsDto {
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  fromSemesterId!: string;
+
+  @ApiProperty({ type: [String] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(300)
+  @ArrayUnique()
+  @IsString({ each: true })
+  @IsNotEmpty({ each: true })
+  versionIds!: string[];
+}
+
+export class BulkAssignCohortProgramsResultDto {
+  @ApiProperty() assigned!: number;
+  @ApiProperty() skipped!: number;
 }
