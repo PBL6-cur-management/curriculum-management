@@ -189,7 +189,7 @@ export class SubjectGroupMembersService {
         }
       }
 
-      return tx.subjectGroupMember.create({
+      const promoted = await tx.subjectGroupMember.create({
         data: {
           subjectGroupId: group.id,
           lecturerId: lecturer.id,
@@ -199,6 +199,13 @@ export class SubjectGroupMembersService {
         },
         select: MEMBER_SELECT,
       });
+      if (!lecturer.orgUnitId && group.facultyId && tx.user?.update) {
+        await tx.user.update({
+          where: { id: lecturer.id },
+          data: { orgUnitId: group.facultyId },
+        });
+      }
+      return promoted;
     });
     this.logger.log(
       `Lecturer ${lecturerId} promoted to COORDINATOR in group ${groupId} by ${actorId}`,

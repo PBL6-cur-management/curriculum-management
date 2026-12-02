@@ -250,7 +250,7 @@ function toRoleDto(row: {
     description: row.description,
     isSystemRole: row.isSystemRole,
     scopeSource: row.scopeSource,
-    assignable: row.scopeSource === ScopeSource.NONE,
+    assignable: row.roleCode === 'R5' || !row.isSystemRole,
   };
 }
 

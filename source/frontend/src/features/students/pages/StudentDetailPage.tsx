@@ -100,6 +100,9 @@ export function StudentDetailPage() {
   }
   return (
     <DetailPageLayout>
+      <BackLink to={`${ROUTES.students}?${search}`}>
+        Danh sách sinh viên
+      </BackLink>
       <PageHeader
         title={
           student
@@ -108,9 +111,6 @@ export function StudentDetailPage() {
         }
         actions={
           <Flex gap="small" wrap>
-            <BackLink to={`${ROUTES.students}?${search}`}>
-              Danh sách sinh viên
-            </BackLink>
             {me?.permissions.includes('graduation.view') &&
               me.roles.some(
                 (role) => role.roleCode === 'R1' || role.roleCode === 'R3',

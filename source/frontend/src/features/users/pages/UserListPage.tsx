@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Button, Input, Result, Select, Tag } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { Link, generatePath } from 'react-router';
@@ -15,6 +15,7 @@ import {
   USER_STATUS_COLORS,
   USER_STATUS_LABELS,
 } from '../constants/userLabels';
+import { useRoles } from '../hooks/useRoleAssignments';
 import { useUserList } from '../hooks/useUsers';
 import type { CreatedUser, UserListParams, UserSummary } from '../api/users';
 import { UserFormModal } from '../components/UserFormModal';
@@ -30,25 +31,36 @@ const ROLE_LABELS: Record<string, string> = {
   R6: 'R6 — Sinh viên',
 };
 
-const ROLE_OPTIONS = Object.entries(ROLE_LABELS).map(([value, label]) => ({
-  value,
-  label,
-}));
-
 export function UserListPage() {
   const [params, setParams] = useState<UserListParams>({
     page: 1,
     pageSize: DEFAULT_PAGE_SIZE,
   });
-  const [roleFilter, setRoleFilter] = useState<string | undefined>();
   const { data, isPending, isError } = useUserList(params);
+  const { data: roles } = useRoles();
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<CreatedUser | null>(null);
-  const visibleItems = roleFilter
-    ? (data?.items ?? []).filter((user) =>
-        user.activeRoleCodes.includes(roleFilter),
-      )
-    : (data?.items ?? []);
+
+  const roleLabels = useMemo(() => {
+    const map: Record<string, string> = { ...ROLE_LABELS };
+    if (Array.isArray(roles)) {
+      for (const role of roles) {
+        if (!map[role.roleCode]) {
+          map[role.roleCode] = `${role.roleCode} — ${role.roleName}`;
+        }
+      }
+    }
+    return map;
+  }, [roles]);
+
+  const roleOptions = useMemo(
+    () =>
+      Object.entries(roleLabels).map(([value, label]) => ({
+        value,
+        label,
+      })),
+    [roleLabels],
+  );
 
   const columns: TableColumnsType<UserSummary> = [
     { title: 'Mã người dùng', dataIndex: 'userCode' },
@@ -71,7 +83,7 @@ export function UserListPage() {
       dataIndex: 'activeRoleCodes',
       render: (roles: string[]) =>
         roles.map((role) => (
-          <Tag key={role}>{ROLE_LABELS[role] ?? role}</Tag>
+          <Tag key={role}>{roleLabels[role] ?? role}</Tag>
         )),
     },
     {
@@ -140,9 +152,15 @@ export function UserListPage() {
               popupMatchSelectWidth={false}
               allowClear
               placeholder="Vai trò"
-              value={roleFilter}
-              options={ROLE_OPTIONS}
-              onChange={(value) => setRoleFilter(value)}
+              value={params.roleCode}
+              options={roleOptions}
+              onChange={(roleCode) =>
+                setParams((current) => ({
+                  ...current,
+                  page: 1,
+                  roleCode: roleCode || undefined,
+                }))
+              }
             />
             <Select
               aria-label="Trạng thái"
@@ -163,9 +181,9 @@ export function UserListPage() {
           <DataTable<UserSummary>
             rowKey="id"
             columns={columns}
-            dataSource={visibleItems}
+            dataSource={data?.items ?? []}
             loading={isPending}
-            total={roleFilter ? visibleItems.length : (data?.total ?? 0)}
+            total={data?.total ?? 0}
             page={params.page}
             pageSize={params.pageSize}
             emptyText="Chưa có tài khoản"
@@ -186,6 +204,7 @@ export function UserListPage() {
       />
       <TemporaryPasswordModal
         username={created?.user.username ?? ''}
+        userCode={created?.user.userCode}
         temporaryPassword={created?.temporaryPassword ?? null}
         onClose={() => setCreated(null)}
       />

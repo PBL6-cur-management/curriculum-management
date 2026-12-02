@@ -31,7 +31,7 @@ const MAJOR_PAGE = {
 };
 
 function renderPage(
-  permissions: string[] = ['program.view', 'program.editInfo'],
+  permissions: string[] = ['program.view', 'major.manage'],
 ) {
   const writes: { method: string; url: string; body: unknown }[] = [];
   const requestedUrls: string[] = [];

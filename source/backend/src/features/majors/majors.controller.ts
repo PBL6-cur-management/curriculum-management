@@ -55,7 +55,7 @@ export class MajorsController {
   }
 
   @Post()
-  @RequirePermission(PERMISSIONS.PROGRAM_EDIT_INFO)
+  @RequirePermission(PERMISSIONS.MAJOR_MANAGE)
   @ApiOperation({ summary: 'Tạo ngành đào tạo mới (Phòng Đào tạo)' })
   @ApiOkResponse({ type: MajorDto })
   create(
@@ -66,7 +66,7 @@ export class MajorsController {
   }
 
   @Patch(':majorId')
-  @RequirePermission(PERMISSIONS.PROGRAM_EDIT_INFO)
+  @RequirePermission(PERMISSIONS.MAJOR_MANAGE)
   @ApiOperation({ summary: 'Cập nhật ngành đào tạo (Phòng Đào tạo)' })
   @ApiOkResponse({ type: MajorDto })
   update(
@@ -78,7 +78,7 @@ export class MajorsController {
   }
 
   @Patch(':majorId/status')
-  @RequirePermission(PERMISSIONS.PROGRAM_EDIT_INFO)
+  @RequirePermission(PERMISSIONS.MAJOR_MANAGE)
   @ApiOperation({ summary: 'Đổi trạng thái ngành đào tạo' })
   @ApiOkResponse({ type: MajorDto })
   setStatus(

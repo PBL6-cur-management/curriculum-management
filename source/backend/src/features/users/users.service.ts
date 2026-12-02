@@ -1,5 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Prisma, UserStatus } from '../../generated/prisma/client.js';
+import {
+  Prisma,
+  ScopeSource,
+  ScopeType,
+  SubjectGroupMemberRole,
+  UserStatus,
+} from '../../generated/prisma/client.js';
+import { buildLecturerUsernameBase } from '../../shared/auth/username.js';
 import { AppException } from '../../shared/exception/app.exception.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
 import { PasswordService } from '../../shared/password/password.service.js';
@@ -32,15 +39,20 @@ export class UsersService {
   ) {}
 
   async list(query: ListUsersQueryDto): Promise<Page<UserSummaryDto>> {
-    const where: Prisma.UserWhereInput = {
-      status: query.status,
-      orgUnitId: query.orgUnitId,
-      ...(query.q && {
-        OR: [
+    const today = todayDate();
+    const searchOr: Prisma.UserWhereInput[] | undefined = query.q
+      ? [
           { username: { contains: query.q, mode: 'insensitive' } },
           { userCode: { contains: query.q, mode: 'insensitive' } },
           { fullName: { contains: query.q, mode: 'insensitive' } },
-        ],
+        ]
+      : undefined;
+    const where: Prisma.UserWhereInput = {
+      status: query.status,
+      orgUnitId: query.orgUnitId,
+      ...(searchOr && { OR: searchOr }),
+      ...(query.roleCode && {
+        AND: [buildRoleCodeFilter(query.roleCode, today)],
       }),
     };
     const [rows, total] = await this.prisma.$transaction([
@@ -52,7 +64,6 @@ export class UsersService {
       }),
       this.prisma.user.count({ where }),
     ]);
-    const today = todayDate();
     return toPage(
       rows.map((row) => toUserSummaryDto(row, today)),
       total,
@@ -65,28 +76,91 @@ export class UsersService {
   }
 
   async create(dto: CreateUserDto, actorId: string): Promise<CreatedUserDto> {
-    await this.assertUnique(dto.username, dto.userCode);
-    await this.assertOrgUnit(dto.orgUnitId);
+    const orgUnit = await this.assertOrgUnit(dto.orgUnitId);
+    const username = dto.username?.trim()
+      ? dto.username
+      : await this.generateUniqueUsername(dto.fullName, orgUnit?.unitCode);
+    const userCode = dto.userCode?.trim()
+      ? dto.userCode
+      : await this.generateUniqueUserCode();
+    await this.assertUnique(username, userCode);
+    if (dto.roleId) {
+      const role = await this.prisma.role.findUnique({
+        where: { id: dto.roleId },
+      });
+      const assignable =
+        Boolean(role) &&
+        (role!.roleCode === 'R5' ||
+          (!role!.isSystemRole && role!.scopeSource === ScopeSource.NONE));
+      if (!role || !assignable) {
+        throw new AppException(USER_ERRORS.ROLE_NOT_ASSIGNABLE);
+      }
+    }
     const temporaryPassword = generateTemporaryPassword();
+    const today = todayDate();
     try {
       const row = await this.prisma.user.create({
         data: {
-          username: dto.username,
-          userCode: dto.userCode,
+          username,
+          userCode,
           fullName: dto.fullName,
           email: dto.email,
           orgUnitId: dto.orgUnitId,
           passwordHash: await this.passwords.hash(temporaryPassword),
-          mustChangePassword: true,
+          mustChangePassword: false,
+          ...(dto.roleId
+            ? {
+                roleAssignments: {
+                  create: {
+                    roleId: dto.roleId,
+                    scopeType: dto.orgUnitId
+                      ? ScopeType.UNIT
+                      : ScopeType.SYSTEM,
+                    scopeUnitId: dto.orgUnitId ?? null,
+                    validFrom: today,
+                    assignedById: actorId,
+                  },
+                },
+              }
+            : {}),
         },
         select: USER_DETAIL_SELECT,
       });
       this.logger.log(`User ${row.id} (${row.username}) created by ${actorId}`);
-      return { user: toUserDetailDto(row, todayDate()), temporaryPassword };
+      return { user: toUserDetailDto(row, today), temporaryPassword };
     } catch (error) {
       this.throwUniqueError(error);
       throw error;
     }
+  }
+
+  private async generateUniqueUsername(
+    fullName: string,
+    unitCode?: string | null,
+  ): Promise<string> {
+    const base = buildLecturerUsernameBase(fullName, unitCode);
+    for (let suffix = 0; suffix < 1000; suffix++) {
+      const candidate = suffix === 0 ? base : `${base}${suffix + 1}`;
+      const existing = await this.prisma.user.findFirst({
+        where: { username: candidate },
+        select: { id: true },
+      });
+      if (!existing) return candidate;
+    }
+    return `${base}.${Date.now().toString(36).slice(-4)}`;
+  }
+
+  private async generateUniqueUserCode(): Promise<string> {
+    const total = await this.prisma.user.count();
+    for (let offset = 1; offset <= 1000; offset++) {
+      const candidate = `ND${String(total + offset).padStart(4, '0')}`;
+      const existing = await this.prisma.user.findFirst({
+        where: { userCode: candidate },
+        select: { id: true },
+      });
+      if (!existing) return candidate;
+    }
+    return `ND${Date.now().toString().slice(-6)}`;
   }
 
   async update(userId: string, dto: UpdateUserDto): Promise<UserDetailDto> {
@@ -136,7 +210,7 @@ export class UsersService {
       where: { id: userId },
       data: {
         passwordHash: await this.passwords.hash(temporaryPassword),
-        mustChangePassword: true,
+        mustChangePassword: false,
       },
     });
     this.logger.log(`Password of user ${userId} reset by ${actorId}`);
@@ -174,17 +248,20 @@ export class UsersService {
     }
   }
 
-  private async assertOrgUnit(orgUnitId?: string | null): Promise<void> {
+  private async assertOrgUnit(
+    orgUnitId?: string | null,
+  ): Promise<{ id: string; unitCode: string } | null> {
     if (!orgUnitId) {
-      return;
+      return null;
     }
     const unit = await this.prisma.orgUnit.findUnique({
       where: { id: orgUnitId },
-      select: { id: true },
+      select: { id: true, unitCode: true },
     });
     if (!unit) {
       throw new AppException(USER_ERRORS.ORG_UNIT_NOT_FOUND);
     }
+    return unit;
   }
 
   private async findOrThrow(userId: string): Promise<UserRow> {
@@ -240,4 +317,42 @@ export class UsersService {
         : USER_ERRORS.USER_CODE_TAKEN;
     throw new AppException(definition, [{ field, constraints: ['unique'] }]);
   }
+}
+
+function buildRoleCodeFilter(
+  roleCode: string,
+  today: Date,
+): Prisma.UserWhereInput {
+  const activePeriod = {
+    revokedAt: null,
+    validFrom: { lte: today },
+    OR: [{ validTo: null }, { validTo: { gte: today } }],
+  };
+  const branches: Prisma.UserWhereInput[] = [
+    {
+      roleAssignments: {
+        some: {
+          ...activePeriod,
+          role: { roleCode },
+        },
+      },
+    },
+  ];
+  if (roleCode === 'R3') {
+    branches.push({ programDirectorships: { some: activePeriod } });
+  } else if (roleCode === 'R4') {
+    branches.push({
+      subjectGroupMemberships: {
+        some: {
+          ...activePeriod,
+          memberRole: SubjectGroupMemberRole.COORDINATOR,
+        },
+      },
+    });
+  } else if (roleCode === 'R5') {
+    branches.push({ subjectGroupMemberships: { some: activePeriod } });
+  } else if (roleCode === 'R6') {
+    branches.push({ student: { isNot: null } });
+  }
+  return branches.length === 1 ? branches[0] : { OR: branches };
 }

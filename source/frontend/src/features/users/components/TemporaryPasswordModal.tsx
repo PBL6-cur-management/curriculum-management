@@ -1,34 +1,52 @@
-import { Modal, Typography } from 'antd';
+import { Descriptions, Modal, Typography } from 'antd';
 
 interface TemporaryPasswordModalProps {
   username: string;
+  userCode?: string;
   temporaryPassword: string | null;
   onClose: () => void;
 }
 
 export function TemporaryPasswordModal({
   username,
+  userCode,
   temporaryPassword,
   onClose,
 }: TemporaryPasswordModalProps) {
   return (
     <Modal
       open={temporaryPassword !== null}
-      title={`Mật khẩu tạm thời — ${username}`}
+      title={`Thông tin tài khoản — ${username}`}
       onOk={onClose}
       onCancel={onClose}
       maskClosable={false}
       cancelButtonProps={{ style: { display: 'none' } }}
     >
       <Typography.Paragraph>
-        Mật khẩu chỉ hiện một lần. Người dùng phải đổi mật khẩu khi đăng nhập
-        lần đầu.
+        Mật khẩu tạm thời chỉ hiển thị một lần. Vui lòng lưu lại để bàn giao cho
+        người dùng.
       </Typography.Paragraph>
-      {temporaryPassword && (
-        <Typography.Text copyable code>
-          {temporaryPassword}
-        </Typography.Text>
-      )}
+      <Descriptions column={1} size="small" bordered>
+        <Descriptions.Item label="Tên đăng nhập">
+          <Typography.Text copyable code>
+            {username}
+          </Typography.Text>
+        </Descriptions.Item>
+        {userCode && (
+          <Descriptions.Item label="Mã người dùng">
+            <Typography.Text copyable code>
+              {userCode}
+            </Typography.Text>
+          </Descriptions.Item>
+        )}
+        <Descriptions.Item label="Mật khẩu tạm thời">
+          {temporaryPassword && (
+            <Typography.Text copyable code>
+              {temporaryPassword}
+            </Typography.Text>
+          )}
+        </Descriptions.Item>
+      </Descriptions>
     </Modal>
   );
 }

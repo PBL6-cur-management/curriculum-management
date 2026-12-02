@@ -61,7 +61,7 @@ export async function addMembership(
   if (input.memberRole === SubjectGroupMemberRole.COORDINATOR) {
     await assertCoveredByMembership(db, group.id, lecturer.id, period);
   }
-  return db.subjectGroupMember.create({
+  const created = await db.subjectGroupMember.create({
     data: {
       subjectGroupId: group.id,
       lecturerId: lecturer.id,
@@ -71,6 +71,13 @@ export async function addMembership(
     },
     select: MEMBER_SELECT,
   });
+  if (!lecturer.orgUnitId && group.facultyId && db.user?.update) {
+    await db.user.update({
+      where: { id: lecturer.id },
+      data: { orgUnitId: group.facultyId },
+    });
+  }
+  return created;
 }
 
 // Returns the ended row first, then the coordinator rows it trimmed or revoked.

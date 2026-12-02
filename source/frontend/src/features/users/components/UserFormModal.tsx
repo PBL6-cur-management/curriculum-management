@@ -1,17 +1,19 @@
 import { useEffect } from 'react';
-import { App, Form, Input, Modal } from 'antd';
+import { App, Form, Input, Modal, Select } from 'antd';
 import {
   applyFieldErrors,
   errorMessage,
 } from '../../../shared/forms/applyFieldErrors';
 import { OrgUnitSelect } from '../../../shared/org-units/OrgUnitSelect';
+import { useRoles } from '../hooks/useRoleAssignments';
 import { useCreateUser, useUpdateUser } from '../hooks/useUsers';
 import type { CreatedUser, UserDetail } from '../api/users';
 import {
   EMAIL_RULES,
   FULL_NAME_RULES,
+  OPTIONAL_USER_CODE_RULES,
+  OPTIONAL_USERNAME_RULES,
   USER_CODE_RULES,
-  USERNAME_RULES,
 } from '../schema/userRules';
 
 interface UserFormModalProps {
@@ -33,6 +35,10 @@ export function UserFormModal({
   const { message } = App.useApp();
   const create = useCreateUser();
   const update = useUpdateUser();
+  const { data: roles } = useRoles();
+  const assignableRoles = (Array.isArray(roles) ? roles : []).filter(
+    (role) => role.roleCode === 'R5' || !role.isSystemRole,
+  );
   useEffect(() => {
     if (open)
       form.setFieldsValue({
@@ -46,14 +52,17 @@ export function UserFormModal({
   }, [form, initial, open]);
   async function submit(values: Record<string, string | null | undefined>) {
     try {
+      const trimmedUsername = values.username?.trim();
+      const trimmedUserCode = values.userCode?.trim();
       const result =
         mode === 'create'
           ? await create.mutateAsync({
-              username: values.username ?? '',
-              userCode: values.userCode ?? '',
               fullName: values.fullName ?? '',
+              ...(trimmedUsername ? { username: trimmedUsername } : {}),
+              ...(trimmedUserCode ? { userCode: trimmedUserCode } : {}),
               ...(values.email ? { email: values.email } : {}),
               ...(values.orgUnitId ? { orgUnitId: values.orgUnitId } : {}),
+              ...(values.roleId ? { roleId: values.roleId } : {}),
             })
           : await update.mutateAsync({
               userId: initial?.id ?? '',
@@ -79,16 +88,19 @@ export function UserFormModal({
       confirmLoading={create.isPending || update.isPending}
     >
       <Form form={form} layout="vertical" onFinish={submit}>
-        {mode === 'create' && (
+        <Form.Item name="fullName" label="Họ tên" rules={FULL_NAME_RULES}>
+          <Input placeholder="Ví dụ: Nguyễn Văn An" />
+        </Form.Item>
+        {mode === 'create' ? (
           <Form.Item
             name="username"
             label="Tên đăng nhập"
-            rules={USERNAME_RULES}
+            rules={OPTIONAL_USERNAME_RULES}
+            extra="Để trống để hệ thống tự sinh theo Mã khoa + chữ cái đầu họ tên (ví dụ: 102ntt)."
           >
-            <Input />
+            <Input placeholder="Để trống để hệ thống tự sinh" />
           </Form.Item>
-        )}
-        {mode === 'edit' && (
+        ) : (
           <Form.Item label="Tên đăng nhập">
             <Input value={initial?.username} disabled />
           </Form.Item>
@@ -96,12 +108,18 @@ export function UserFormModal({
         <Form.Item
           name="userCode"
           label="Mã người dùng"
-          rules={USER_CODE_RULES}
+          rules={mode === 'create' ? OPTIONAL_USER_CODE_RULES : USER_CODE_RULES}
+          extra={
+            mode === 'create'
+              ? 'Để trống để hệ thống tự cấp mã tự động (hoặc nhập mã cán bộ có sẵn).'
+              : undefined
+          }
         >
-          <Input />
-        </Form.Item>
-        <Form.Item name="fullName" label="Họ tên" rules={FULL_NAME_RULES}>
-          <Input />
+          <Input
+            placeholder={
+              mode === 'create' ? 'Để trống để hệ thống tự sinh' : undefined
+            }
+          />
         </Form.Item>
         <Form.Item name="email" label="Email" rules={EMAIL_RULES}>
           <Input />
@@ -109,6 +127,20 @@ export function UserFormModal({
         <Form.Item name="orgUnitId" label="Đơn vị">
           <OrgUnitSelect />
         </Form.Item>
+        {mode === 'create' && (
+          <Form.Item name="roleId" label="Vai trò">
+            <Select
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              placeholder="Chọn vai trò (tùy chọn)"
+              options={assignableRoles.map((role) => ({
+                value: role.id,
+                label: `${role.roleCode} — ${role.roleName}`,
+              }))}
+            />
+          </Form.Item>
+        )}
       </Form>
     </Modal>
   );

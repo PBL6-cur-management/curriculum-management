@@ -46,7 +46,11 @@ describe('UsersService', () => {
             Promise.resolve(userRow({ ...data })),
           ),
       },
-      orgUnit: { findUnique: vi.fn().mockResolvedValue({ id: 'unit-1' }) },
+      orgUnit: {
+        findUnique: vi
+          .fn()
+          .mockResolvedValue({ id: 'unit-1', unitCode: 'KHOA_CNTT' }),
+      },
     };
     const prismaService = {
       ...prisma,
@@ -128,13 +132,39 @@ describe('UsersService', () => {
       expect.objectContaining({
         data: expect.objectContaining({
           passwordHash: 'hashed-password',
-          mustChangePassword: true,
+          mustChangePassword: false,
         }),
       }),
     );
     expect(JSON.stringify(prisma.user.create.mock.calls[0])).not.toContain(
       result.temporaryPassword,
     );
+  });
+
+  it('auto-generates DUT faculty-prefixed username and userCode when omitted on create', async () => {
+    prisma.user.count.mockResolvedValue(42);
+    const cntt = await service.create(
+      {
+        fullName: 'Nguyễn Thành Thân',
+        orgUnitId: 'unit-1',
+      } as CreateUserDto,
+      'actor',
+    );
+    expect(cntt.user.username).toBe('102ntt');
+    expect(cntt.user.userCode).toBe('ND0043');
+
+    prisma.orgUnit.findUnique.mockResolvedValueOnce({
+      id: 'unit-106',
+      unitCode: 'DUT-106',
+    });
+    const dt = await service.create(
+      {
+        fullName: 'Đinh Bá Khương',
+        orgUnitId: 'unit-106',
+      } as CreateUserDto,
+      'actor',
+    );
+    expect(dt.user.username).toBe('106dbk');
   });
 
   it('refuses self-disable and keeps disable idempotent', async () => {
@@ -150,7 +180,7 @@ describe('UsersService', () => {
     expect(prisma.user.update).not.toHaveBeenCalled();
   });
 
-  it('forces a password change after reset', async () => {
+  it('generates a new temporary password on reset without forcing a password change', async () => {
     const result = await service.resetPassword('user-1', 'admin');
 
     expect(result.temporaryPassword).toHaveLength(12);
@@ -158,7 +188,7 @@ describe('UsersService', () => {
       expect.objectContaining({
         data: expect.objectContaining({
           passwordHash: 'hashed-password',
-          mustChangePassword: true,
+          mustChangePassword: false,
         }),
       }),
     );

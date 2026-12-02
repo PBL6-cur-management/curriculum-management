@@ -230,6 +230,11 @@ const SemesterDetailPage = lazy(() =>
     default: module.SemesterDetailPage,
   })),
 );
+const CohortDetailPage = lazy(() =>
+  import('./features/releases/pages/CohortDetailPage').then((module) => ({
+    default: module.CohortDetailPage,
+  })),
+);
 const VersionComparisonPage = lazy(() =>
   import('./features/releases/pages/VersionComparisonPage').then((module) => ({
     default: module.VersionComparisonPage,
@@ -602,6 +607,14 @@ export const router = createBrowserRouter([
             element: (
               <RequirePermission code={PERMISSIONS.semesterManage}>
                 <SemesterDetailPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: ROUTES.cohortDetail,
+            element: (
+              <RequirePermission code={PERMISSIONS.semesterManage}>
+                <CohortDetailPage />
               </RequirePermission>
             ),
           },

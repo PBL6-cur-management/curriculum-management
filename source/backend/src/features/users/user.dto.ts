@@ -1,6 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { Prisma } from '../../generated/prisma/client.js';
-import { UserStatus } from '../../generated/prisma/client.js';
+import {
+  SubjectGroupMemberRole,
+  UserStatus,
+} from '../../generated/prisma/client.js';
 import { OrgUnitRefDto } from '../../shared/dtos/ref.dto.js';
 
 export const USER_DETAIL_SELECT = {
@@ -22,6 +25,22 @@ export const USER_DETAIL_SELECT = {
       role: { select: { roleCode: true } },
     },
   },
+  subjectGroupMemberships: {
+    where: { revokedAt: null },
+    select: {
+      memberRole: true,
+      validFrom: true,
+      validTo: true,
+    },
+  },
+  programDirectorships: {
+    where: { revokedAt: null },
+    select: {
+      validFrom: true,
+      validTo: true,
+    },
+  },
+  student: { select: { id: true } },
 } as const satisfies Prisma.UserSelect;
 
 export type UserRow = Prisma.UserGetPayload<{
@@ -62,6 +81,41 @@ export class CreatedUserDto {
   @ApiProperty() temporaryPassword!: string;
 }
 
+function isLiveOn(
+  period: { validFrom: Date; validTo: Date | null },
+  today: Date,
+): boolean {
+  return (
+    period.validFrom <= today && (!period.validTo || period.validTo >= today)
+  );
+}
+
+function collectActiveRoleCodes(row: UserRow, today: Date): string[] {
+  const codes = new Set<string>();
+  for (const assignment of row.roleAssignments ?? []) {
+    if (isLiveOn(assignment, today)) {
+      codes.add(assignment.role.roleCode);
+    }
+  }
+  for (const directorship of row.programDirectorships ?? []) {
+    if (isLiveOn(directorship, today)) {
+      codes.add('R3');
+      break;
+    }
+  }
+  for (const membership of row.subjectGroupMemberships ?? []) {
+    if (!isLiveOn(membership, today)) continue;
+    codes.add('R5');
+    if (membership.memberRole === SubjectGroupMemberRole.COORDINATOR) {
+      codes.add('R4');
+    }
+  }
+  if (row.student) {
+    codes.add('R6');
+  }
+  return [...codes].sort((a, b) => a.localeCompare(b));
+}
+
 export function toUserSummaryDto(row: UserRow, today: Date): UserSummaryDto {
   return {
     id: row.id,
@@ -71,13 +125,7 @@ export function toUserSummaryDto(row: UserRow, today: Date): UserSummaryDto {
     email: row.email,
     orgUnit: row.orgUnit,
     status: row.status,
-    activeRoleCodes: row.roleAssignments
-      .filter(
-        (assignment) =>
-          assignment.validFrom <= today &&
-          (!assignment.validTo || assignment.validTo >= today),
-      )
-      .map((assignment) => assignment.role.roleCode),
+    activeRoleCodes: collectActiveRoleCodes(row, today),
   };
 }
 
@@ -90,13 +138,7 @@ export function toUserDetailDto(row: UserRow, today: Date): UserDetailDto {
     email: row.email,
     orgUnit: row.orgUnit,
     status: row.status,
-    activeRoleCodes: row.roleAssignments
-      .filter(
-        (assignment) =>
-          assignment.validFrom <= today &&
-          (!assignment.validTo || assignment.validTo >= today),
-      )
-      .map((assignment) => assignment.role.roleCode),
+    activeRoleCodes: collectActiveRoleCodes(row, today),
     mustChangePassword: row.mustChangePassword,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),

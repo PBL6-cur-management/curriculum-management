@@ -35,7 +35,7 @@ describe('AccountPage', () => {
     expect(await screen.findByText('Quản trị')).toBeInTheDocument();
     expect(screen.getByText('Chưa có')).toBeInTheDocument();
   });
-  it('shows the forced password-change warning', async () => {
+  it('does not show the forced password-change warning', async () => {
     renderAccount(
       vi
         .fn()
@@ -45,11 +45,12 @@ describe('AccountPage', () => {
           ),
         ),
     );
+    expect(await screen.findByText('Quản trị')).toBeInTheDocument();
     expect(
-      await screen.findByText(
+      screen.queryByText(
         'Bạn cần đổi mật khẩu trước khi tiếp tục sử dụng hệ thống.',
       ),
-    ).toBeInTheDocument();
+    ).not.toBeInTheDocument();
   });
   it('rejects a mismatched confirmation without sending a request', async () => {
     const fetchMock = vi

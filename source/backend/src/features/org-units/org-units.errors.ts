@@ -43,4 +43,35 @@ export const ORG_UNIT_ERRORS = {
     code: 'UNIT_HAS_ACTIVE_GROUPS',
     message: 'Đơn vị còn nhóm chuyên môn đang sử dụng.',
   },
+  MEMBER_NOT_FOUND: {
+    status: HttpStatus.NOT_FOUND,
+    code: 'MEMBER_NOT_FOUND',
+    message: 'Không tìm thấy giảng viên trong đơn vị này.',
+  },
+  MEMBER_NOT_IN_UNIT: {
+    status: HttpStatus.BAD_REQUEST,
+    code: 'MEMBER_NOT_IN_UNIT',
+    message:
+      'Chỉ có thể bổ nhiệm lãnh đạo từ danh sách giảng viên thuộc đơn vị này.',
+  },
+  MEMBER_IS_ACTIVE_LEADER: {
+    status: HttpStatus.CONFLICT,
+    code: 'MEMBER_IS_ACTIVE_LEADER',
+    message: 'Cần miễn nhiệm vai trò lãnh đạo trước khi gỡ khỏi đơn vị.',
+  },
+  LEADER_ALREADY_APPOINTED: {
+    status: HttpStatus.CONFLICT,
+    code: 'LEADER_ALREADY_APPOINTED',
+    message: 'Giảng viên này đang là lãnh đạo của đơn vị.',
+  },
+  LEADER_NOT_FOUND: {
+    status: HttpStatus.NOT_FOUND,
+    code: 'LEADER_NOT_FOUND',
+    message: 'Không tìm thấy phân công lãnh đạo này.',
+  },
+  MEMBER_INPUT_REQUIRED: {
+    status: HttpStatus.BAD_REQUEST,
+    code: 'MEMBER_INPUT_REQUIRED',
+    message: 'Chọn giảng viên có sẵn hoặc nhập họ tên để tạo mới.',
+  },
 } as const satisfies Record<string, ErrorDefinition>;
