@@ -1,4 +1,5 @@
 import {
+  Alert,
   App,
   Button,
   Checkbox,
@@ -14,17 +15,20 @@ import {
 } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { useMemo, useState } from 'react';
+import { palette, radius } from '../../../shared/design-system/tokens';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import type {
   BulkAssignTrackMode,
   Curriculum,
   CurriculumItem,
+  ProgramTrack,
 } from '../api/curriculum';
 import { useBulkAssignTrackItems } from '../hooks/useCurriculum';
 
 interface BulkAssignTrackModalProps {
   curriculum: Curriculum;
   initialItemIds?: string[];
+  defaultTrackId?: string;
   onClose: () => void;
   onSuccess?: () => void;
 }
@@ -33,9 +37,225 @@ type KindChoice = 'KEEP' | 'COMPULSORY' | 'ELECTIVE';
 
 const lower = (text: string) => text.toLocaleLowerCase('vi');
 
+const toHundredths = (raw: string | null | undefined): number => {
+  if (raw === null || raw === undefined || raw === '') return 0;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? Math.round(parsed * 100) : 0;
+};
+
+const formatCredits = (hundredths: number): string => {
+  const value = hundredths / 100;
+  return Number.isInteger(value)
+    ? String(value)
+    : value.toFixed(2).replace(/0$/, '');
+};
+
+const pairKey = (trackId: string | null, courseId: string): string =>
+  `${trackId ?? ''}|${courseId}`;
+
+interface TrackCreditProjection {
+  track: ProgramTrack;
+  currentBB: number;
+  projectedBB: number;
+  targetBB: number | null;
+  currentTC: number;
+  projectedTC: number;
+  targetTC: number | null;
+  exceedsBB: boolean;
+}
+
+function projectTrackCredits(
+  curriculum: Curriculum,
+  selectedItemIds: readonly string[],
+  targetTrackIds: readonly string[],
+  mode: BulkAssignTrackMode,
+  kind: KindChoice,
+): TrackCreditProjection[] {
+  if (targetTrackIds.length === 0) return [];
+
+  const currentBB = new Map<string, number>();
+  const currentTC = new Map<string, number>();
+  const projectedBB = new Map<string, number>();
+  const projectedTC = new Map<string, number>();
+  const taken = new Set<string>();
+  const itemById = new Map<string, CurriculumItem>();
+
+  for (const item of curriculum.items) {
+    itemById.set(item.id, item);
+    const tid = item.track?.id ?? null;
+    taken.add(pairKey(tid, item.course.id));
+    if (tid) {
+      const credits = toHundredths(item.course.credits);
+      if (item.isElective) {
+        const next = (currentTC.get(tid) ?? 0) + credits;
+        currentTC.set(tid, next);
+        projectedTC.set(tid, next);
+      } else {
+        const next = (currentBB.get(tid) ?? 0) + credits;
+        currentBB.set(tid, next);
+        projectedBB.set(tid, next);
+      }
+    }
+  }
+
+  const addCredits = (
+    tid: string | null,
+    isElective: boolean,
+    delta: number,
+  ) => {
+    if (!tid) return;
+    const map = isElective ? projectedTC : projectedBB;
+    map.set(tid, (map.get(tid) ?? 0) + delta);
+  };
+
+  const overrideElective =
+    kind === 'KEEP' ? undefined : kind === 'ELECTIVE';
+
+  for (const itemId of selectedItemIds) {
+    const source = itemById.get(itemId);
+    if (!source) continue;
+    const sourceTrackId = source.track?.id ?? null;
+    const credits = toHundredths(source.course.credits);
+    const nextElective = overrideElective ?? source.isElective;
+    let cloneTargets = targetTrackIds;
+
+    if (mode === 'MOVE') {
+      const first = targetTrackIds[0] ?? null;
+      cloneTargets = targetTrackIds.slice(1);
+      if (sourceTrackId === first) {
+        if (
+          overrideElective !== undefined &&
+          overrideElective !== source.isElective &&
+          first !== null
+        ) {
+          addCredits(first, source.isElective, -credits);
+          addCredits(first, overrideElective, credits);
+        }
+      } else if (!taken.has(pairKey(first, source.course.id))) {
+        addCredits(sourceTrackId, source.isElective, -credits);
+        addCredits(first, nextElective, credits);
+        taken.delete(pairKey(sourceTrackId, source.course.id));
+        taken.add(pairKey(first, source.course.id));
+      }
+    }
+
+    for (const targetTrackId of cloneTargets) {
+      const key = pairKey(targetTrackId, source.course.id);
+      if (taken.has(key)) continue;
+      addCredits(targetTrackId, nextElective, credits);
+      taken.add(key);
+    }
+  }
+
+  const trackById = new Map(curriculum.tracks.map((t) => [t.id, t]));
+  return targetTrackIds.flatMap((tid) => {
+    const track = trackById.get(tid);
+    if (!track) return [];
+    const curBB = currentBB.get(tid) ?? 0;
+    const projBB = projectedBB.get(tid) ?? 0;
+    const targetBB =
+      track.compulsoryCredits !== null
+        ? toHundredths(track.compulsoryCredits)
+        : null;
+    const curTC = currentTC.get(tid) ?? 0;
+    const projTC = projectedTC.get(tid) ?? 0;
+    const targetTC =
+      track.electiveCredits !== null
+        ? toHundredths(track.electiveCredits)
+        : null;
+    const exceedsBB =
+      targetBB !== null && projBB > targetBB && projBB > curBB;
+    return [
+      {
+        track,
+        currentBB: curBB,
+        projectedBB: projBB,
+        targetBB,
+        currentTC: curTC,
+        projectedTC: projTC,
+        targetTC,
+        exceedsBB,
+      },
+    ];
+  });
+}
+
+function CreditSummaryBadge({
+  label,
+  current,
+  projected,
+  target,
+  isElective,
+}: {
+  label: string;
+  current: number;
+  projected: number;
+  target: number | null;
+  isElective: boolean;
+}) {
+  const changed = projected !== current;
+  const valueText = changed
+    ? `${formatCredits(current)} → ${formatCredits(projected)}`
+    : formatCredits(projected);
+
+  if (target === null) {
+    return (
+      <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>
+        {label}:{' '}
+        <Typography.Text strong className="tabular">
+          {valueText} TC
+        </Typography.Text>
+      </Typography.Text>
+    );
+  }
+
+  let statusTag: { color: string; text: string };
+  if (!isElective) {
+    if (projected > target) {
+      statusTag = {
+        color: 'error',
+        text: `Vượt ${formatCredits(projected - target)} TC`,
+      };
+    } else if (projected === target) {
+      statusTag = { color: 'success', text: 'Đủ' };
+    } else {
+      statusTag = {
+        color: 'warning',
+        text: `Thiếu ${formatCredits(target - projected)} TC`,
+      };
+    }
+  } else if (projected >= target) {
+    statusTag = { color: 'success', text: 'Đạt tối thiểu' };
+  } else {
+    statusTag = {
+      color: 'warning',
+      text: `Thiếu ${formatCredits(target - projected)} TC`,
+    };
+  }
+
+  return (
+    <Flex align="center" gap={6} className="tabular">
+      <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>
+        {label}:
+      </Typography.Text>
+      <Typography.Text
+        strong
+        type={!isElective && projected > target ? 'danger' : undefined}
+        style={{ fontSize: 12.5 }}
+      >
+        {valueText} / {formatCredits(target)} TC
+      </Typography.Text>
+      <Tag color={statusTag.color} style={{ marginInlineEnd: 0 }}>
+        {statusTag.text}
+      </Tag>
+    </Flex>
+  );
+}
+
 export function BulkAssignTrackModal({
   curriculum,
   initialItemIds,
+  defaultTrackId,
   onClose,
   onSuccess,
 }: BulkAssignTrackModalProps) {
@@ -47,7 +267,9 @@ export function BulkAssignTrackModal({
   const [search, setSearch] = useState('');
   const [trackFilter, setTrackFilter] = useState<string>('ALL');
   const [toCommon, setToCommon] = useState(false);
-  const [targetTrackIds, setTargetTrackIds] = useState<string[]>([]);
+  const [targetTrackIds, setTargetTrackIds] = useState<string[]>(
+    defaultTrackId ? [defaultTrackId] : [],
+  );
   const [mode, setMode] = useState<BulkAssignTrackMode>('MOVE');
   const [kind, setKind] = useState<KindChoice>('KEEP');
 
@@ -65,18 +287,83 @@ export function BulkAssignTrackModal({
     );
   }, [curriculum.items, search, trackFilter]);
 
+  const selectedCredits = useMemo(() => {
+    const selectedSet = new Set(selectedItemIds);
+    let total = 0;
+    for (const row of curriculum.items) {
+      if (selectedSet.has(row.id)) {
+        total += toHundredths(row.course.credits);
+      }
+    }
+    return total;
+  }, [curriculum.items, selectedItemIds]);
+
+  const existingPairs = useMemo(
+    () =>
+      new Set(
+        curriculum.items.map((item) =>
+          pairKey(item.track?.id ?? null, item.course.id),
+        ),
+      ),
+    [curriculum.items],
+  );
+
+  const projections = useMemo(
+    () =>
+      toCommon
+        ? []
+        : projectTrackCredits(
+            curriculum,
+            selectedItemIds,
+            targetTrackIds,
+            mode,
+            kind,
+          ),
+    [curriculum, selectedItemIds, targetTrackIds, mode, kind, toCommon],
+  );
+
+  const exceededTracks = useMemo(
+    () => projections.filter((p) => p.exceedsBB),
+    [projections],
+  );
+
   const columns: TableColumnsType<CurriculumItem> = [
     { title: 'Mã HP', render: (_v, row) => row.course.courseCode, width: 100 },
-    { title: 'Tên học phần', render: (_v, row) => row.course.courseName },
-    { title: 'HK', dataIndex: 'plannedSemester', align: 'center', width: 56 },
+    {
+      title: 'Tên học phần',
+      render: (_v, row) => {
+        const alreadyInAllTargets =
+          !toCommon &&
+          targetTrackIds.length > 0 &&
+          targetTrackIds.every((tid) =>
+            existingPairs.has(pairKey(tid, row.course.id)),
+          );
+        return (
+          <Flex align="center" gap={6} wrap>
+            <span>{row.course.courseName}</span>
+            {alreadyInAllTargets && (
+              <Tag style={{ marginInlineEnd: 0 }}>Đã có ở đích</Tag>
+            )}
+          </Flex>
+        );
+      },
+    },
+    {
+      title: 'TC',
+      align: 'right',
+      width: 56,
+      className: 'tabular',
+      render: (_v, row) => row.course.credits,
+    },
+    { title: 'HK', dataIndex: 'plannedSemester', align: 'center', width: 52 },
     {
       title: 'Loại',
-      width: 90,
+      width: 86,
       render: (_v, row) => (row.isElective ? 'Tự chọn' : 'Bắt buộc'),
     },
     {
       title: 'Chuyên ngành',
-      width: 130,
+      width: 126,
       render: (_v, row) =>
         row.track ? (
           <Tag color="geekblue">{row.track.trackCode}</Tag>
@@ -87,7 +374,9 @@ export function BulkAssignTrackModal({
   ];
 
   const canSubmit =
-    selectedItemIds.length > 0 && (toCommon || targetTrackIds.length > 0);
+    selectedItemIds.length > 0 &&
+    (toCommon || targetTrackIds.length > 0) &&
+    exceededTracks.length === 0;
 
   const submit = () => {
     assign.mutate(
@@ -118,7 +407,7 @@ export function BulkAssignTrackModal({
     <Modal
       open
       title="Gán học phần vào chuyên ngành"
-      width={760}
+      width={860}
       onCancel={onClose}
       destroyOnHidden
       footer={
@@ -136,58 +425,7 @@ export function BulkAssignTrackModal({
       }
     >
       <Flex vertical gap="middle">
-        <Typography.Text strong>1. Chọn học phần</Typography.Text>
-        <Flex wrap gap="small" align="center">
-          <Input
-            allowClear
-            style={{ width: 260 }}
-            placeholder="Tìm mã hoặc tên học phần..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <Select
-            style={{ width: 200 }}
-            aria-label="Lọc theo chuyên ngành hiện tại"
-            value={trackFilter}
-            onChange={setTrackFilter}
-            options={[
-              { value: 'ALL', label: 'Tất cả' },
-              { value: 'COMMON', label: 'Khung chung' },
-              ...curriculum.tracks.map((t) => ({
-                value: t.id,
-                label: t.trackCode,
-              })),
-            ]}
-          />
-          <Button
-            size="small"
-            onClick={() =>
-              setSelectedItemIds((current) => [
-                ...new Set([...current, ...visible.map((row) => row.id)]),
-              ])
-            }
-          >
-            Chọn tất cả đang hiện
-          </Button>
-          <Button size="small" onClick={() => setSelectedItemIds([])}>
-            Bỏ chọn
-          </Button>
-          <Tag color="blue">Đã chọn {selectedItemIds.length} học phần</Tag>
-        </Flex>
-        <Table<CurriculumItem>
-          size="small"
-          rowKey="id"
-          pagination={false}
-          scroll={{ y: 240 }}
-          columns={columns}
-          dataSource={visible}
-          rowSelection={{
-            selectedRowKeys: selectedItemIds,
-            preserveSelectedRowKeys: true,
-            onChange: (keys) => setSelectedItemIds(keys.map(String)),
-          }}
-        />
-        <Typography.Text strong>2. Chuyên ngành đích và chế độ</Typography.Text>
+        <Typography.Text strong>1. Chuyên ngành đích và chế độ</Typography.Text>
         <Checkbox
           checked={toCommon}
           onChange={(e) => {
@@ -210,46 +448,161 @@ export function BulkAssignTrackModal({
                 label: `${t.trackCode} — ${t.trackName}`,
               }))}
             />
-            <Radio.Group
-              value={mode}
-              onChange={(e) => setMode(e.target.value as BulkAssignTrackMode)}
-            >
-              <Flex vertical gap={4}>
-                <Radio value="MOVE">
-                  Chuyển sang chuyên ngành đã chọn
-                  <Typography.Text type="secondary">
-                    {' '}
-                    (di chuyển dòng hiện tại sang chuyên ngành đầu tiên; nếu
-                    chọn nhiều chuyên ngành sẽ tự nhân bản sang các chuyên
-                    ngành còn lại)
-                  </Typography.Text>
-                </Radio>
-                <Radio value="COPY">
-                  Sao chép thêm sang chuyên ngành đã chọn
-                  <Typography.Text type="secondary">
-                    {' '}
-                    (giữ nguyên dòng gốc, tạo bản sao ở các chuyên ngành đích —
-                    phù hợp HP dùng chung nhiều chuyên ngành)
-                  </Typography.Text>
-                </Radio>
+            <Flex wrap align="center" justify="space-between" gap="small">
+              <Radio.Group
+                value={mode}
+                onChange={(e) => setMode(e.target.value as BulkAssignTrackMode)}
+              >
+                <Space wrap>
+                  <Radio value="MOVE">Chuyển sang chuyên ngành đích</Radio>
+                  <Radio value="COPY">Sao chép thêm (giữ dòng gốc)</Radio>
+                </Space>
+              </Radio.Group>
+              <Flex align="center" gap="small">
+                <span>Loại sau khi gán:</span>
+                <Select<KindChoice>
+                  style={{ width: 140 }}
+                  aria-label="Loại học phần sau khi gán"
+                  value={kind}
+                  onChange={setKind}
+                  options={[
+                    { value: 'KEEP', label: 'Giữ nguyên' },
+                    { value: 'COMPULSORY', label: 'Bắt buộc' },
+                    { value: 'ELECTIVE', label: 'Tự chọn' },
+                  ]}
+                />
               </Flex>
-            </Radio.Group>
+            </Flex>
           </>
         )}
-        <Flex align="center" gap="small">
-          <span>Loại học phần sau khi gán:</span>
-          <Select<KindChoice>
-            style={{ width: 160 }}
-            aria-label="Loại học phần sau khi gán"
-            value={kind}
-            onChange={setKind}
-            options={[
-              { value: 'KEEP', label: 'Giữ nguyên' },
-              { value: 'COMPULSORY', label: 'Bắt buộc' },
-              { value: 'ELECTIVE', label: 'Tự chọn' },
-            ]}
+        {toCommon && (
+          <Flex align="center" gap="small">
+            <span>Loại sau khi gán:</span>
+            <Select<KindChoice>
+              style={{ width: 140 }}
+              aria-label="Loại học phần sau khi gán"
+              value={kind}
+              onChange={setKind}
+              options={[
+                { value: 'KEEP', label: 'Giữ nguyên' },
+                { value: 'COMPULSORY', label: 'Bắt buộc' },
+                { value: 'ELECTIVE', label: 'Tự chọn' },
+              ]}
+            />
+          </Flex>
+        )}
+
+        {projections.length > 0 && (
+          <Flex
+            vertical
+            gap={6}
+            style={{
+              background: palette.slate50,
+              border: `1px solid ${palette.slate200}`,
+              borderRadius: radius.md,
+              padding: '8px 12px',
+            }}
+          >
+            {projections.map((p) => (
+              <Flex
+                key={p.track.id}
+                wrap
+                align="center"
+                justify="space-between"
+                gap={8}
+              >
+                <Typography.Text strong style={{ fontSize: 12.5 }}>
+                  {p.track.trackCode} — {p.track.trackName}
+                </Typography.Text>
+                <Flex wrap align="center" gap={12}>
+                  <CreditSummaryBadge
+                    label="Bắt buộc"
+                    current={p.currentBB}
+                    projected={p.projectedBB}
+                    target={p.targetBB}
+                    isElective={false}
+                  />
+                  <CreditSummaryBadge
+                    label="Tự chọn"
+                    current={p.currentTC}
+                    projected={p.projectedTC}
+                    target={p.targetTC}
+                    isElective
+                  />
+                </Flex>
+              </Flex>
+            ))}
+          </Flex>
+        )}
+
+        {exceededTracks.length > 0 && (
+          <Alert
+            type="error"
+            showIcon
+            title={
+              exceededTracks.length === 1
+                ? `Chuyên ngành ${exceededTracks[0]!.track.trackCode} vượt định mức tín chỉ bắt buộc (${formatCredits(exceededTracks[0]!.projectedBB)} / ${formatCredits(exceededTracks[0]!.targetBB!)} TC).`
+                : `Có ${exceededTracks.length} chuyên ngành vượt định mức tín chỉ bắt buộc.`
+            }
+            description="Vui lòng bỏ bớt học phần bắt buộc hoặc chuyển mục 'Loại sau khi gán' sang Tự chọn."
           />
+        )}
+
+        <Typography.Text strong>2. Chọn học phần</Typography.Text>
+        <Flex wrap gap="small" align="center" justify="space-between">
+          <Flex wrap gap="small" align="center">
+            <Input
+              allowClear
+              style={{ width: 260 }}
+              placeholder="Tìm mã hoặc tên học phần..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <Select
+              style={{ width: 190 }}
+              aria-label="Lọc theo chuyên ngành hiện tại"
+              value={trackFilter}
+              onChange={setTrackFilter}
+              options={[
+                { value: 'ALL', label: 'Tất cả' },
+                { value: 'COMMON', label: 'Khung chung' },
+                ...curriculum.tracks.map((t) => ({
+                  value: t.id,
+                  label: t.trackCode,
+                })),
+              ]}
+            />
+          </Flex>
+          <Flex wrap gap={6} align="center" className="tabular">
+            <Tag color="blue" style={{ marginInlineEnd: 0 }}>
+              Đã chọn {selectedItemIds.length} học phần
+            </Tag>
+            <Tag style={{ marginInlineEnd: 0 }}>
+              {formatCredits(selectedCredits)} TC
+            </Tag>
+            <Button
+              size="small"
+              disabled={selectedItemIds.length === 0}
+              onClick={() => setSelectedItemIds([])}
+            >
+              Bỏ chọn
+            </Button>
+          </Flex>
         </Flex>
+        <Table<CurriculumItem>
+          size="small"
+          rowKey="id"
+          pagination={false}
+          scroll={{ y: 240 }}
+          columns={columns}
+          dataSource={visible}
+          rowSelection={{
+            hideSelectAll: true,
+            selectedRowKeys: selectedItemIds,
+            preserveSelectedRowKeys: true,
+            onChange: (keys) => setSelectedItemIds(keys.map(String)),
+          }}
+        />
       </Flex>
     </Modal>
   );

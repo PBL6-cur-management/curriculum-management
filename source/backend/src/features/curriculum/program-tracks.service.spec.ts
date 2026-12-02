@@ -63,7 +63,6 @@ function access(
 }
 
 const R1 = access('DIRECT', true);
-const R4 = access('VIA_REQUEST', false, ['G1']);
 
 const dec = (value: string) => new Prisma.Decimal(value);
 
@@ -336,5 +335,75 @@ describe('ProgramTracksService.bulkAssign', () => {
       R1,
     );
     expect(result).toEqual({ updated: 0, created: 0, skipped: 0 });
+  });
+
+  it('rejects assigning compulsory courses that exceed track compulsoryCredits', async () => {
+    tx.programTrack.findMany.mockResolvedValue([
+      { id: 't1', trackCode: 'CNPM', compulsoryCredits: dec('6') },
+    ]);
+    tx.curriculumItem.findMany
+      .mockResolvedValueOnce([
+        source({
+          id: 'i2',
+          courseId: 'c2',
+          isElective: false,
+          course: { credits: dec('4') },
+        }),
+      ])
+      .mockResolvedValueOnce([
+        {
+          ...existingRow('i1', 't1', 'c1'),
+          isElective: false,
+          course: { credits: dec('3') },
+        },
+        {
+          ...existingRow('i2', null, 'c2'),
+          isElective: false,
+          course: { credits: dec('4') },
+        },
+      ]);
+    await expect(
+      service.bulkAssign(
+        'v1',
+        { itemIds: ['i2'], trackIds: ['t1'], mode: BulkAssignTrackMode.MOVE },
+        R1,
+      ),
+    ).rejects.toMatchObject({
+      code: 'TRACK_COMPULSORY_CREDITS_EXCEEDED',
+    });
+    expect(tx.curriculumItem.update).not.toHaveBeenCalled();
+  });
+
+  it('allows assigning courses as elective even when compulsoryCredits is 0', async () => {
+    tx.programTrack.findMany.mockResolvedValue([
+      { id: 't1', trackCode: 'KTVT', compulsoryCredits: dec('0') },
+    ]);
+    tx.curriculumItem.findMany
+      .mockResolvedValueOnce([
+        source({
+          id: 'i2',
+          courseId: 'c2',
+          isElective: false,
+          course: { credits: dec('3') },
+        }),
+      ])
+      .mockResolvedValueOnce([
+        {
+          ...existingRow('i2', null, 'c2'),
+          isElective: false,
+          course: { credits: dec('3') },
+        },
+      ]);
+    const result = await service.bulkAssign(
+      'v1',
+      {
+        itemIds: ['i2'],
+        trackIds: ['t1'],
+        mode: BulkAssignTrackMode.MOVE,
+        isElective: true,
+      },
+      R1,
+    );
+    expect(result).toEqual({ updated: 1, created: 0, skipped: 0 });
   });
 });

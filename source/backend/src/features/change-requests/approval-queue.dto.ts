@@ -34,7 +34,7 @@ export class ApprovalQueueItemDto {
     nullable: true,
     type: String,
     description:
-      'Group, program or faculty codes the caller stands for; null at level 4',
+      'Scope codes for the approval step (subject groups at L1, programs at L2, faculties at L3, affected programs or target code at L4)',
   })
   standsFor!: string | null;
   @ApiProperty({ type: UserRefDto }) createdBy!: UserRefDto;

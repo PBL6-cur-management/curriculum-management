@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import {
   ApprovalAction,
   ChangeRequestStatus,
+  ProgramStatus,
+  ProgramVersionStatus,
   type Prisma,
 } from '../../generated/prisma/client.js';
 import type { AccessContext } from '../../shared/authz/access-context.js';
@@ -58,13 +60,50 @@ type QueueStepRow = Prisma.ApprovalStepGetPayload<{
 // A row in the queue, with the grant behind it when the caller decides it for someone else (F-25).
 type QueueStep = QueueStepRow & { grant: UsableGrant | null };
 
+const ACTIVE_OR_PENDING_VERSIONS = [
+  ProgramVersionStatus.ACTIVE,
+  ProgramVersionStatus.PENDING,
+];
+
 const QUEUE_FINAL_SELECT = {
   ...QUEUE_REQUEST_FIELDS,
+  targetCode: true,
+  program: { select: { programCode: true } },
+  subjectGroup: { select: { groupCode: true } },
+  course: {
+    select: {
+      courseCode: true,
+      ownerGroup: { select: { groupCode: true } },
+      curriculumItems: {
+        where: {
+          version: {
+            sourceRequestId: null,
+            status: { in: ACTIVE_OR_PENDING_VERSIONS },
+            program: { status: ProgramStatus.ACTIVE },
+          },
+        },
+        select: {
+          version: {
+            select: { program: { select: { programCode: true } } },
+          },
+        },
+      },
+    },
+  },
   steps: {
-    where: { approvalLevel: APPROVAL_LEVEL.ACADEMIC_OFFICE },
-    select: { submissionRound: true, createdAt: true },
+    select: {
+      submissionRound: true,
+      approvalLevel: true,
+      createdAt: true,
+      forProgram: { select: { programCode: true } },
+      forSubjectGroup: { select: { groupCode: true } },
+      forFaculty: { select: { unitCode: true } },
+    },
   },
 } as const satisfies Prisma.ChangeRequestSelect;
+type QueueFinalRow = Prisma.ChangeRequestGetPayload<{
+  select: typeof QUEUE_FINAL_SELECT;
+}>;
 
 type QueueRequest = QueueStep['changeRequest'];
 
@@ -223,21 +262,61 @@ function toQueueItem(group: QueueStep[], today: Date): ApprovalQueueItemDto {
   };
 }
 
+function joinUniqueCodes(codes: readonly (string | null | undefined)[]): string | null {
+  const unique = [
+    ...new Set(codes.filter((code): code is string => Boolean(code?.trim()))),
+  ].sort();
+  return unique.length > 0 ? unique.join(', ') : null;
+}
+
+function resolveFinalScope(request: QueueFinalRow): string | null {
+  const roundSteps = request.steps.filter(
+    (candidate) => candidate.submissionRound === request.submissionRound,
+  );
+  const programCodes = [
+    request.program?.programCode,
+    ...roundSteps.map((candidate) => candidate.forProgram?.programCode),
+  ];
+  const directPrograms = joinUniqueCodes(programCodes);
+  if (directPrograms) return directPrograms;
+
+  const coursePrograms = joinUniqueCodes(
+    request.course?.curriculumItems.map(
+      (item) => item.version.program.programCode,
+    ) ?? [],
+  );
+  if (coursePrograms) return coursePrograms;
+
+  return (
+    joinUniqueCodes([request.subjectGroup?.groupCode]) ??
+    joinUniqueCodes([request.course?.courseCode]) ??
+    joinUniqueCodes([request.course?.ownerGroup?.groupCode]) ??
+    joinUniqueCodes(
+      roundSteps.map((candidate) => candidate.forSubjectGroup?.groupCode),
+    ) ??
+    joinUniqueCodes(
+      roundSteps.map((candidate) => candidate.forFaculty?.unitCode),
+    ) ??
+    joinUniqueCodes([request.targetCode])
+  );
+}
+
 function toFinalQueueItem(
-  request: QueueRequest & {
-    steps: { submissionRound: number; createdAt: Date }[];
-  },
+  request: QueueFinalRow,
   today: Date,
 ): ApprovalQueueItemDto {
+  const officeSteps = request.steps.filter(
+    (candidate) => candidate.approvalLevel === APPROVAL_LEVEL.ACADEMIC_OFFICE,
+  );
   const step =
-    request.steps.find(
+    officeSteps.find(
       (candidate) => candidate.submissionRound === request.submissionRound,
-    ) ?? request.steps[0];
+    ) ?? officeSteps[0];
   const submittedAt = step?.createdAt ?? request.levelEnteredAt ?? today;
   return {
     ...base(request, today),
     approvalLevel: APPROVAL_LEVEL.ACADEMIC_OFFICE,
-    standsFor: null,
+    standsFor: resolveFinalScope(request),
     submittedAt: submittedAt.toISOString(),
     delegatedFor: [],
   };
