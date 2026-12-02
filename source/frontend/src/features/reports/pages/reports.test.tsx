@@ -188,7 +188,10 @@ describe('ProgramComparisonPage (MH-60)', () => {
       ),
     ).toBe(true);
     expect(
-      screen.getByRole('columnheader', { name: 'HK PB 6.0' }),
+      screen.getByRole('columnheader', { name: 'Phiên bản 6.0' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('columnheader', { name: 'Phiên bản 5.0' }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('tab', { name: 'Chỉ có ở PB 5.0 (0)' }),

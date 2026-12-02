@@ -20,8 +20,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 12px;
+  gap: 6px;
+  padding: 12px 10px 12px 12px;
   border-block-end: 1px solid var(--ctdt-color-fill-secondary);
 }
 
@@ -29,17 +29,45 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px;
-  color: var(--ctdt-color-primary);
-  font-size: 17px;
-  font-weight: 700;
-  white-space: nowrap;
+  min-width: 0;
+  padding: 2px;
+  text-decoration: none;
 }
 
-.brand img {
+.logoFrame {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--ctdt-color-bg-container, #ffffff);
+}
+
+.logoFrame img {
   display: block;
   flex-shrink: 0;
   object-fit: contain;
+}
+
+.brandText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.brandTitle {
+  color: var(--ctdt-color-primary, #0071a6);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.brandSubtitle {
+  color: #475569;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
 }
 
 .collapseButton.collapseButton,
@@ -114,6 +142,11 @@
 
 [data-collapsed='true'] :is(.brandRow, .accountRow) {
   flex-direction: column;
+}
+
+[data-collapsed='true'] .brandRow {
+  padding-inline: 8px;
+  justify-content: center;
 }
 
 [data-collapsed='true'] :is(.account, .logout) {

@@ -39,10 +39,11 @@ describe('AppLayout', () => {
 
     expect(screen.queryByRole('banner')).not.toBeInTheDocument();
     expect(screen.getByRole('main')).toHaveTextContent('Trang làm việc');
-    expect(screen.getByText('QL CTĐT').closest('a')).toHaveAttribute(
+    expect(screen.getByText('Quản lý').closest('a')).toHaveAttribute(
       'href',
       ROUTES.home,
     );
+    expect(screen.getByText('Chương trình đào tạo')).toBeInTheDocument();
     expect(
       await screen.findByRole('link', { name: accountName }),
     ).toHaveAttribute('href', ROUTES.account);
@@ -57,13 +58,15 @@ describe('AppLayout', () => {
       'aria-controls',
       screen.getByRole('navigation').id,
     );
-    expect(screen.queryByText('QL CTĐT')).not.toBeInTheDocument();
+    expect(screen.queryByText('Quản lý')).not.toBeInTheDocument();
+    expect(screen.queryByText('Chương trình đào tạo')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: accountName })).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Thông báo' }),
     ).toBeInTheDocument();
     fireEvent.click(expand);
-    expect(screen.getByText('QL CTĐT')).toBeInTheDocument();
+    expect(screen.getByText('Quản lý')).toBeInTheDocument();
+    expect(screen.getByText('Chương trình đào tạo')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }));
     expect(

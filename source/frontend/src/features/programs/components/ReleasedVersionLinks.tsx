@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link, generatePath } from 'react-router';
 import { ROUTES } from '../../../routes';
 import { VERSION_STATUS_COLORS } from '../../../shared/constants/versionLabels';
+import { palette } from '../../../shared/design-system/tokens';
 import type { ProgramReleasedVersion } from '../api/programs';
 import {
   NO_RELEASED_VERSION_LABEL,
@@ -50,20 +51,33 @@ export function ReleasedVersionLinks({
     generatePath(ROUTES.curriculum, { programId, versionId });
 
   return (
-    <Flex align="center" wrap gap={6}>
+    <Flex vertical gap={2} align="flex-start">
       {sorted.slice(0, INLINE_COUNT).map((version) => (
-        <Flex key={version.id} align="center" gap={4}>
+        <Flex key={version.id} align="center" gap={6}>
           <Tooltip
             title={<VersionDetails version={version} />}
             trigger={['hover', 'focus']}
           >
-            <Link to={versionPath(version.id)}>{versionLabel(version)}</Link>
+            <Link
+              to={versionPath(version.id)}
+              style={{
+                fontVariantNumeric: 'tabular-nums',
+                lineHeight: 1.35,
+              }}
+            >
+              {versionLabel(version)}
+            </Link>
           </Tooltip>
           {version.status === 'ACTIVE' && (
             <Tag
               color={VERSION_STATUS_COLORS.ACTIVE}
               variant="filled"
-              style={{ marginInlineEnd: 0 }}
+              style={{
+                marginInlineEnd: 0,
+                fontSize: 11,
+                lineHeight: '16px',
+                paddingInline: 5,
+              }}
             >
               {VERSION_STATUS_LABELS.ACTIVE}
             </Tag>
@@ -94,6 +108,7 @@ export function ReleasedVersionLinks({
                     <Link
                       to={versionPath(version.id)}
                       onClick={() => setOpen(false)}
+                      style={{ fontVariantNumeric: 'tabular-nums' }}
                     >
                       {versionLabel(version)}
                     </Link>
@@ -107,8 +122,19 @@ export function ReleasedVersionLinks({
             </Flex>
           }
         >
-          <Button size="small" aria-expanded={open}>
-            +{remaining} khác
+          <Button
+            type="link"
+            size="small"
+            aria-expanded={open}
+            style={{
+              padding: 0,
+              height: 'auto',
+              fontSize: 12,
+              lineHeight: 1.4,
+              color: palette.brand,
+            }}
+          >
+            Xem thêm
           </Button>
         </Popover>
       )}

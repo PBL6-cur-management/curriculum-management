@@ -263,7 +263,7 @@ describe('ProgramListPage', () => {
         .getAllByRole('link', { name: /^\d+\.0$/ })
         .map((link) => link.textContent),
     ).toEqual(['10.0', '9.0']);
-    const overflow = row.getByRole('button', { name: '+2 khác' });
+    const overflow = row.getByRole('button', { name: 'Xem thêm' });
     expect(overflow).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(overflow);
     expect(overflow).toHaveAttribute('aria-expanded', 'true');

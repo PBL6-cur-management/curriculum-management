@@ -26,28 +26,26 @@ import { useProgramComparison } from '../hooks/useReports';
 
 type Side = 'left' | 'right';
 
-function sideColumns(
-  side: Side,
-  title: string,
-): TableColumnsType<ComparisonCourse> {
+function sideColumns(side: Side): TableColumnsType<ComparisonCourse> {
   return [
     {
-      title: `HK ${title}`,
+      title: 'HK',
       key: `${side}-semester`,
-      width: 90,
+      width: 64,
+      align: 'center',
       render: (_, row) => row[side]?.plannedSemester,
     },
     {
-      title: `TC ${title}`,
+      title: 'TC',
       key: `${side}-credits`,
-      width: 80,
+      width: 64,
       align: 'right',
       render: (_, row) => row[side]?.credits,
     },
     {
-      title: `Loại ${title}`,
+      title: 'Loại',
       key: `${side}-type`,
-      width: 110,
+      width: 96,
       render: (_, row) =>
         row[side] ? (row[side].isElective ? 'Tự chọn' : 'Bắt buộc') : null,
     },
@@ -55,21 +53,31 @@ function sideColumns(
 }
 
 const COURSE_COLUMNS: TableColumnsType<ComparisonCourse> = [
-  { title: 'Mã HP', dataIndex: 'courseCode', key: 'code', width: 120 },
+  { title: 'Mã HP', dataIndex: 'courseCode', key: 'code', width: 112 },
   { title: 'Tên học phần', dataIndex: 'courseName', key: 'name' },
 ];
 
 function exclusiveColumns(side: Side): TableColumnsType<ComparisonCourse> {
-  return [...COURSE_COLUMNS, ...sideColumns(side, '')];
+  return [...COURSE_COLUMNS, ...sideColumns(side)];
 }
 
 function ComparisonResult({ data }: { data: ProgramComparison }) {
-  const leftName = `PB ${data.left.versionNumber ?? '—'}`;
-  const rightName = `PB ${data.right.versionNumber ?? '—'}`;
+  const leftVersion = data.left.versionNumber ?? '—';
+  const rightVersion = data.right.versionNumber ?? '—';
+  const leftName = `PB ${leftVersion}`;
+  const rightName = `PB ${rightVersion}`;
   const sharedColumns: TableColumnsType<ComparisonCourse> = [
     ...COURSE_COLUMNS,
-    ...sideColumns('left', leftName),
-    ...sideColumns('right', rightName),
+    {
+      title: `Phiên bản ${leftVersion}`,
+      key: 'left-group',
+      children: sideColumns('left'),
+    },
+    {
+      title: `Phiên bản ${rightVersion}`,
+      key: 'right-group',
+      children: sideColumns('right'),
+    },
     {
       title: 'Khác nhau',
       key: 'differences',
@@ -86,6 +94,7 @@ function ComparisonResult({ data }: { data: ProgramComparison }) {
     columns: TableColumnsType<ComparisonCourse>,
   ) => (
     <Table
+      bordered
       rowKey="courseCode"
       size="small"
       columns={columns}

@@ -120,11 +120,17 @@ export function CourseListPage() {
       dataIndex: 'courseType',
       render: (type: CourseType) => COURSE_TYPE_LABELS[type],
     },
-    { title: 'Khoa phụ trách', dataIndex: ['ownerFaculty', 'unitName'] },
     {
-      title: 'Nhóm phụ trách',
-      dataIndex: ['ownerGroup', 'groupName'],
-      render: (name?: string) => formatEmpty(name, 'Chưa gán'),
+      title: 'Phụ trách',
+      key: 'ownership',
+      children: [
+        { title: 'Khoa', dataIndex: ['ownerFaculty', 'unitName'] },
+        {
+          title: 'Nhóm chuyên môn',
+          dataIndex: ['ownerGroup', 'groupName'],
+          render: (name?: string) => formatEmpty(name, 'Chưa gán'),
+        },
+      ],
     },
     {
       title: 'Trạng thái',
