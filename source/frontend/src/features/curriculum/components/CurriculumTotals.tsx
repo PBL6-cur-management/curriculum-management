@@ -25,25 +25,15 @@ const SEMESTER_COLUMNS: TableColumnsType<SemesterTotal> = [
 
 export function ProgramCreditsLine({
   credits,
+  inline = false,
 }: {
   credits: Curriculum['programCredits'];
+  inline?: boolean;
 }) {
   const { computed, declared, mismatch } = credits;
-  return (
-    <Flex
-      wrap
-      align="center"
-      justify="space-between"
-      gap={12}
-      className="tabular"
-      style={{
-        background: palette.white,
-        border: `1px solid ${palette.slate200}`,
-        borderRadius: radius.md,
-        padding: '8px 14px',
-      }}
-    >
-      <Flex wrap align="center" gap={16}>
+  const content = (
+    <Flex wrap align="center" gap={12} className="tabular">
+      <Flex wrap align="center" gap={10}>
         <Typography.Text style={{ fontSize: 13 }}>
           <Typography.Text type="secondary">Tổng TC: </Typography.Text>
           <Typography.Text strong>
@@ -77,7 +67,7 @@ export function ProgramCreditsLine({
           </Typography.Text>
         </Typography.Text>
       </Flex>
-      <Flex align="center" gap={8}>
+      <Flex align="center" gap={6}>
         {mismatch ? (
           <Tag
             color="warning"
@@ -102,6 +92,23 @@ export function ProgramCreditsLine({
           />
         </Tooltip>
       </Flex>
+    </Flex>
+  );
+  if (inline) return content;
+  return (
+    <Flex
+      wrap
+      align="center"
+      justify="space-between"
+      gap={12}
+      style={{
+        background: palette.white,
+        border: `1px solid ${palette.slate200}`,
+        borderRadius: radius.md,
+        padding: '8px 14px',
+      }}
+    >
+      {content}
     </Flex>
   );
 }
