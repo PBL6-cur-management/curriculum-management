@@ -1,6 +1,8 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { Prisma } from '../../generated/prisma/client.js';
 import type { AccessContext } from '../../shared/authz/access-context.js';
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
+import { toWireDecimal } from '../../shared/decimal/decimal.js';
 import { AppException } from '../../shared/exception/app.exception.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
 import { mapUniqueViolation } from '../../shared/prisma/unique-violation.js';
@@ -33,6 +35,11 @@ export const TRACK_ERRORS = {
     status: HttpStatus.CONFLICT,
     code: 'TRACK_IN_USE_BY_STUDENTS',
     message: 'Không thể xóa định hướng đang có sinh viên theo học.',
+  },
+  TRACK_COMPULSORY_CREDITS_EXCEEDED: {
+    status: HttpStatus.UNPROCESSABLE_ENTITY,
+    code: 'TRACK_COMPULSORY_CREDITS_EXCEEDED',
+    message: 'Số tín chỉ bắt buộc của chuyên ngành vượt quá định mức.',
   },
 } as const;
 
@@ -183,12 +190,17 @@ export class ProgramTracksService {
     const trackIds = [...new Set(dto.trackIds)];
 
     const result = await this.prisma.$transaction(async (tx) => {
+      let foundTracks: {
+        id: string;
+        trackCode?: string;
+        compulsoryCredits?: Prisma.Decimal | null;
+      }[] = [];
       if (trackIds.length > 0) {
-        const found = await tx.programTrack.findMany({
+        foundTracks = await tx.programTrack.findMany({
           where: { id: { in: trackIds }, versionId },
-          select: { id: true },
+          select: { id: true, trackCode: true, compulsoryCredits: true },
         });
-        if (found.length !== trackIds.length) {
+        if (foundTracks.length !== trackIds.length) {
           throw new AppException(TRACK_ERRORS.TRACK_NOT_FOUND);
         }
       }
@@ -196,6 +208,7 @@ export class ProgramTracksService {
       const sources = await tx.curriculumItem.findMany({
         where: { id: { in: itemIds }, versionId },
         include: {
+          course: { select: { credits: true } },
           requisites: true,
           ploMappings: { include: { cloLinks: true } },
         },
@@ -206,14 +219,82 @@ export class ProgramTracksService {
           id: true,
           trackId: true,
           courseId: true,
+          isElective: true,
           plannedSemester: true,
           sortOrder: true,
+          course: { select: { credits: true } },
         },
       });
 
       const pairKey = (trackId: string | null, courseId: string): string =>
         `${trackId ?? ''}|${courseId}`;
       const taken = new Set(existing.map((e) => pairKey(e.trackId, e.courseId)));
+
+      // Enforce compulsory credit caps on target tracks before mutating.
+      const cappedTracks = foundTracks.filter(
+        (t): t is { id: string; trackCode?: string; compulsoryCredits: Prisma.Decimal } =>
+          t.compulsoryCredits !== null && t.compulsoryCredits !== undefined,
+      );
+      if (cappedTracks.length > 0) {
+        const zero = new Prisma.Decimal(0);
+        const currentBB = new Map<string, Prisma.Decimal>();
+        const projectedBB = new Map<string, Prisma.Decimal>();
+        for (const e of existing) {
+          if (e.trackId && !e.isElective && e.course?.credits !== undefined) {
+            const next = (currentBB.get(e.trackId) ?? zero).add(e.course.credits);
+            currentBB.set(e.trackId, next);
+            projectedBB.set(e.trackId, next);
+          }
+        }
+        const simTaken = new Set(taken);
+        const simTargets: (string | null)[] =
+          trackIds.length > 0 ? trackIds : [null];
+        const addBB = (tid: string | null, delta: Prisma.Decimal) => {
+          if (!tid) return;
+          projectedBB.set(tid, (projectedBB.get(tid) ?? zero).add(delta));
+        };
+        for (const src of sources) {
+          const credits = src.course?.credits ?? zero;
+          const nextElective = dto.isElective ?? src.isElective;
+          let cloneTargets = simTargets;
+          if (dto.mode === BulkAssignTrackMode.MOVE) {
+            const first = simTargets[0] ?? null;
+            cloneTargets = simTargets.slice(1);
+            if (src.trackId === first) {
+              if (
+                dto.isElective !== undefined &&
+                dto.isElective !== src.isElective &&
+                first !== null
+              ) {
+                addBB(first, dto.isElective ? credits.neg() : credits);
+              }
+            } else if (!simTaken.has(pairKey(first, src.courseId))) {
+              if (!src.isElective) addBB(src.trackId, credits.neg());
+              if (!nextElective) addBB(first, credits);
+              simTaken.delete(pairKey(src.trackId, src.courseId));
+              simTaken.add(pairKey(first, src.courseId));
+            }
+          }
+          for (const targetTrackId of cloneTargets) {
+            const key = pairKey(targetTrackId, src.courseId);
+            if (simTaken.has(key)) continue;
+            if (!nextElective) addBB(targetTrackId, credits);
+            simTaken.add(key);
+          }
+        }
+        for (const track of cappedTracks) {
+          const cur = currentBB.get(track.id) ?? zero;
+          const proj = projectedBB.get(track.id) ?? zero;
+          if (proj.gt(track.compulsoryCredits) && proj.gt(cur)) {
+            const label = track.trackCode ?? track.id;
+            throw new AppException({
+              ...TRACK_ERRORS.TRACK_COMPULSORY_CREDITS_EXCEEDED,
+              message: `Chuyên ngành ${label} vượt định mức tín chỉ bắt buộc (${toWireDecimal(proj)} / ${toWireDecimal(track.compulsoryCredits)} TC).`,
+            });
+          }
+        }
+      }
+
       const maxSort = new Map<number, number>();
       for (const e of existing) {
         maxSort.set(

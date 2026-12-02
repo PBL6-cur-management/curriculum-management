@@ -4016,8 +4016,11 @@ export interface components {
             pageSize: number;
         };
         CreateMajorDto: {
-            /** @example 7480201 */
-            majorCode: string;
+            /**
+             * @description Bỏ trống để hệ thống tự sinh mã 7 chữ số theo bậc đào tạo (CD01→7, CD02→8, CD03→9).
+             * @example 7480201
+             */
+            majorCode?: string | null;
             /** @example Công nghệ Thông tin */
             majorName: string;
             englishName?: string | null;

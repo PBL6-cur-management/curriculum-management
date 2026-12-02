@@ -697,8 +697,12 @@ describe('CurriculumPage', () => {
       return original(input, init);
     });
     const rows = within(dialog).getAllByRole('row');
+    expect(
+      within(dialog).queryByRole('button', { name: /Chọn tất cả/ }),
+    ).not.toBeInTheDocument();
     fireEvent.click(within(rows[1]).getByRole('checkbox'));
     expect(within(dialog).getByText('Đã chọn 1 học phần')).toBeInTheDocument();
+    expect(within(dialog).getByText('3 TC')).toBeInTheDocument();
     fireEvent.mouseDown(within(dialog).getByLabelText('Chuyên ngành đích'));
     const options = await screen.findAllByText('CNPM — Công nghệ phần mềm');
     fireEvent.click(options[options.length - 1]);
@@ -712,4 +716,27 @@ describe('CurriculumPage', () => {
       trackIds: ['t-cnpm'],
       mode: 'MOVE',
     });
-  });});
+  });
+
+  it('blocks bulk-assign when projected compulsory credits exceed track limit', async () => {
+    const cnpm = trackFixture({ compulsoryCredits: '2', electiveCredits: '6' });
+    renderPage(fixture({ tracks: [cnpm] }));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: /Gán học phần/,
+      }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    const rows = within(dialog).getAllByRole('row');
+    fireEvent.click(within(rows[1]).getByRole('checkbox'));
+    fireEvent.mouseDown(within(dialog).getByLabelText('Chuyên ngành đích'));
+    const options = await screen.findAllByText('CNPM — Công nghệ phần mềm');
+    fireEvent.click(options[options.length - 1]);
+    expect(
+      await within(dialog).findByText(
+        /Chuyên ngành CNPM vượt định mức tín chỉ bắt buộc \(3 \/ 2 TC\)/,
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Gán' })).toBeDisabled();
+  });
+});

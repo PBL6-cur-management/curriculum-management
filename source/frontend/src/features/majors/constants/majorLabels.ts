@@ -16,6 +16,12 @@ export const DEGREE_GROUP_SHORT_LABELS: Record<string, string> = {
   CD03: 'Tiến sĩ',
 };
 
+export const DEGREE_GROUP_PREFIX: Record<string, string> = {
+  CD01: '7',
+  CD02: '8',
+  CD03: '9',
+};
+
 export const DEGREE_GROUP_OPTIONS = Object.entries(DEGREE_GROUP_LABELS).map(
   ([value, label]) => ({ value, label }),
 );
