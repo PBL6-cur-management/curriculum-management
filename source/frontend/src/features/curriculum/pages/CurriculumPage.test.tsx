@@ -739,4 +739,54 @@ describe('CurriculumPage', () => {
     ).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Gán' })).toBeDisabled();
   });
+
+  it('edits credits and semesterCount inside curriculum via Sửa TC & HK modal', async () => {
+    renderPage(fixture());
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Sửa TC & HK/ }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    const fetchMock = vi.mocked(fetch);
+    const original = fetchMock.getMockImplementation()!;
+    const writes: { url: string; body: unknown }[] = [];
+    fetchMock.mockImplementation((input, init) => {
+      const url = String(input);
+      if (init?.method === 'PATCH' && url.endsWith('/info')) {
+        writes.push({ url, body: JSON.parse(String(init.body)) });
+        return Promise.resolve(
+          json({
+            id: 'v1',
+            semesterCount: 8,
+            totalCredits: '130',
+            compulsoryCredits: '122',
+            electiveCredits: '8',
+          }),
+        );
+      }
+      return original(input, init);
+    });
+    fireEvent.change(within(dialog).getByLabelText('Số học kỳ'), {
+      target: { value: '8' },
+    });
+    fireEvent.change(within(dialog).getByLabelText('Tổng số tín chỉ'), {
+      target: { value: '130' },
+    });
+    fireEvent.change(within(dialog).getByLabelText('Tín chỉ bắt buộc'), {
+      target: { value: '122' },
+    });
+    fireEvent.change(within(dialog).getByLabelText('Tín chỉ tự chọn'), {
+      target: { value: '8' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+    await vi.waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]).toEqual({
+      url: '/api/program-versions/v1/info',
+      body: {
+        semesterCount: 8,
+        totalCredits: '130',
+        compulsoryCredits: '122',
+        electiveCredits: '8',
+      },
+    });
+  });
 });

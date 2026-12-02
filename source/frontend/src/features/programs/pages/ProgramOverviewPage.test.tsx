@@ -478,4 +478,43 @@ describe('ProgramOverviewPage', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Nhóm tự chọn' }));
     expect(await here()).toBe('/programs/p1/versions/v_copy/elective-groups');
   });
+
+  it('shows applied intake cohorts per version in the versions table', async () => {
+    renderPage({
+      ...PROGRAM,
+      draftVersion: null,
+      currentVersion: { id: 'v2', versionNumber: '2.0', status: 'ACTIVE' },
+      versions: [
+        { id: 'v2', versionNumber: '2.0', status: 'ACTIVE' },
+        { id: 'v1', versionNumber: '1.0', status: 'HISTORICAL' },
+      ],
+      releasedVersions: [
+        {
+          id: 'v2',
+          versionNumber: '2.0',
+          status: 'ACTIVE',
+          decisionNumber: null,
+          releaseYear: 2025,
+          cohorts: [
+            { id: 'c25', cohortCode: 'K2025', intakeYear: 2025 },
+            { id: 'c26', cohortCode: 'K2026', intakeYear: 2026 },
+          ],
+        },
+        {
+          id: 'v1',
+          versionNumber: '1.0',
+          status: 'HISTORICAL',
+          decisionNumber: null,
+          releaseYear: 2023,
+          cohorts: [],
+        },
+      ],
+    });
+    expect(await screen.findByText('Khóa tuyển sinh áp dụng')).toBeInTheDocument();
+    const k26 = screen.getByRole('link', { name: 'K2026' });
+    const k25 = screen.getByRole('link', { name: 'K2025' });
+    expect(k26).toHaveAttribute('href', '/cohorts/c26');
+    expect(k25).toHaveAttribute('href', '/cohorts/c25');
+    expect(screen.getByText('Chưa gán')).toBeInTheDocument();
+  });
 });

@@ -1,8 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ProgramVersionStatus } from '../../generated/prisma/client.js';
+import {
+  ChangeRequestType,
+  ProgramVersionStatus,
+} from '../../generated/prisma/client.js';
 import type { AccessContext } from '../../shared/authz/access-context.js';
 import { EDIT_PATH, editPathFor } from '../../shared/authz/edit-path.js';
-import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
+import {
+  PERMISSIONS,
+  type PermissionCode,
+} from '../../shared/authz/permission-codes.js';
+import { REQUEST_DRAFT_ERRORS } from '../../shared/change-requests/change-request.errors.js';
 import { canEditCopy } from '../../shared/change-requests/request-draft.js';
 import {
   assertVersionWritePath,
@@ -57,10 +64,48 @@ export class ProgramVersionInfoService {
     if (row.status !== ProgramVersionStatus.DRAFT) {
       throw new AppException(PROGRAM_ERRORS.VERSION_NOT_EDITABLE);
     }
+    const target = programTarget(row.program);
+    const hasInfoFields =
+      dto.programName !== undefined ||
+      dto.majorCode !== undefined ||
+      dto.majorName !== undefined;
+    const hasStructureFields =
+      dto.semesterCount !== undefined ||
+      dto.totalCredits !== undefined ||
+      dto.compulsoryCredits !== undefined ||
+      dto.electiveCredits !== undefined;
+    const requestType = row.sourceRequest?.requestType;
+    let permission: PermissionCode = PERMISSIONS.PROGRAM_EDIT_INFO;
+    if (requestType === ChangeRequestType.PROGRAM_INFO) {
+      if (hasStructureFields) {
+        throw new AppException({
+          ...REQUEST_DRAFT_ERRORS.WRONG_REQUEST_TYPE,
+          message:
+            'Số học kỳ và định mức tín chỉ phải được chỉnh sửa trong đề xuất Khung chương trình.',
+        });
+      }
+      permission = PERMISSIONS.PROGRAM_EDIT_INFO;
+    } else if (requestType === ChangeRequestType.CURRICULUM) {
+      if (hasInfoFields) {
+        throw new AppException({
+          ...REQUEST_DRAFT_ERRORS.WRONG_REQUEST_TYPE,
+          message:
+            'Tên chương trình và thông tin ngành phải được chỉnh sửa trong đề xuất Thông tin chương trình.',
+        });
+      }
+      permission = PERMISSIONS.CURRICULUM_EDIT;
+    } else if (
+      !row.sourceRequest &&
+      hasStructureFields &&
+      !hasInfoFields &&
+      access.modeFor(PERMISSIONS.PROGRAM_EDIT_INFO, target) === null
+    ) {
+      permission = PERMISSIONS.CURRICULUM_EDIT;
+    }
     await assertVersionWritePath(
       access,
-      PERMISSIONS.PROGRAM_EDIT_INFO,
-      programTarget(row.program),
+      permission,
+      target,
       row,
       () => programEditState(this.prisma, row.programId),
     );
