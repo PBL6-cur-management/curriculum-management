@@ -37,7 +37,6 @@ const SECTIONS: { title: string; paths: string[] }[] = [
       ROUTES.orgUnits,
       ROUTES.subjectGroups,
       ROUTES.permissionMatrix,
-      ROUTES.health,
     ],
   },
 ];

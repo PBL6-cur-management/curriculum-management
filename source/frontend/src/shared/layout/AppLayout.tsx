@@ -48,28 +48,28 @@ export function AppLayout() {
       >
         <div className={styles.sidebarInner} data-collapsed={collapsed}>
           <div className={styles.brandRow}>
-            <Link
-              className={styles.brand}
-              to={ROUTES.home}
-              aria-label="Trang chính"
-            >
-              <span className={styles.logoFrame}>
-                <img
-                  src="/logo-dut.webp"
-                  alt=""
-                  width={collapsed ? 36 : 40}
-                  height={collapsed ? 36 : 40}
-                />
-              </span>
-              {!collapsed && (
+            {!collapsed && (
+              <Link
+                className={styles.brand}
+                to={ROUTES.home}
+                aria-label="Trang chính"
+              >
+                <span className={styles.logoFrame}>
+                  <img
+                    src="/logo-dut.webp"
+                    alt=""
+                    width={40}
+                    height={40}
+                  />
+                </span>
                 <span className={styles.brandText}>
                   <span className={styles.brandTitle}>Quản lý</span>
                   <span className={styles.brandSubtitle}>
                     Chương trình đào tạo
                   </span>
                 </span>
-              )}
-            </Link>
+              </Link>
+            )}
             <Tooltip title={toggleLabel} placement="right">
               <Button
                 className={styles.collapseButton}

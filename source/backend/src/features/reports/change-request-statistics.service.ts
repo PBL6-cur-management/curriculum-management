@@ -141,7 +141,7 @@ export class ChangeRequestStatisticsService {
       byStatus: counts(rows.map((row) => row.status)),
       byType: counts(rows.map((row) => row.requestType)),
       byOrigin: counts(rows.map((row) => row.origin)),
-      levels: [1, 2, 3].map((level) => {
+      levels: [1, 2, 3, 4].map((level) => {
         const hours = byLevel.get(level) ?? [];
         return {
           approvalLevel: level,

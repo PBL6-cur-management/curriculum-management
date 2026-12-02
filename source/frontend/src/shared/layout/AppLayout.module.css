@@ -140,7 +140,7 @@
   color: #b91c1c;
 }
 
-[data-collapsed='true'] :is(.brandRow, .accountRow) {
+[data-collapsed='true'] .accountRow {
   flex-direction: column;
 }
 
