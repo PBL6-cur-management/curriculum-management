@@ -404,7 +404,7 @@ describe('SemestersService', () => {
         expect.objectContaining({
           where: {
             fromSemester: { startDate: { lte: current.startDate } },
-            cohort: { intakeYear: { lte: 2026 } },
+            cohort: { intakeYear: { gte: 2022, lte: 2026 } },
           },
         }),
       );
@@ -420,10 +420,57 @@ describe('SemestersService', () => {
       });
     });
 
+    it('excludes legacy programs with no active cohorts in the 5-year window unless issued in this semester', async () => {
+      programVersion.findMany.mockResolvedValue([
+        {
+          id: 'v-active',
+          programId: 'p-active',
+          programName: 'CNTT K2025',
+          versionNumber: '4.0',
+          decisionNumber: '1268/QĐ-ĐHBK',
+          status: ProgramVersionStatus.ACTIVE,
+          effectiveSemesterId: 's0',
+          program: { programCode: 'CNTT-KS-DT' },
+        },
+        {
+          id: 'v-legacy',
+          programId: 'p-legacy',
+          programName: 'CNTT K2019',
+          versionNumber: '1.0',
+          decisionNumber: '1526/QĐ-ĐHBK',
+          status: ProgramVersionStatus.ACTIVE,
+          effectiveSemesterId: 's-2019',
+          program: { programCode: 'CNTT-K2019' },
+        },
+      ]);
+      cohortVersion.findMany.mockResolvedValue([
+        {
+          id: 'cv-active',
+          cohortId: 'c-2025',
+          cohort: { cohortCode: 'K2025', intakeYear: 2025 },
+          programVersion: {
+            id: 'v-active',
+            programId: 'p-active',
+            programName: 'CNTT K2025',
+            versionNumber: '4.0',
+            decisionNumber: '1268/QĐ-ĐHBK',
+            program: { programCode: 'CNTT-KS-DT' },
+          },
+        },
+      ]);
+
+      const detail = await service.getSemesterDetail('s1');
+      expect(detail.releasedVersions.map((v) => v.programId)).toEqual([
+        'p-active',
+      ]);
+      expect(detail.counts.releasedVersions).toBe(1);
+    });
+
     it('includes up to 500 released versions and 1000 active cohort assignments', async () => {
       const versions = Array.from({ length: 501 }, (_, index) => ({
         id: `version-${index}`,
         programId: `program-${index}`,
+        effectiveSemesterId: 's1',
         program: { programCode: `P${index}` },
       }));
       programVersion.findMany.mockResolvedValue(versions);

@@ -124,16 +124,16 @@ export function SyllabusEditorPage() {
     canEditGradingFormula,
   } = data;
   const canEditContent = editPath === 'DIRECT';
-  const backBase = generatePath(ROUTES.syllabus, { courseId });
   const backLink = requestId
-    ? `${backBase}?${REQUEST_ID_PARAM}=${encodeURIComponent(requestId)}`
-    : backBase;
+    ? generatePath(ROUTES.changeRequestEdit, { requestId })
+    : generatePath(ROUTES.syllabus, { courseId });
+  const backLabel = requestId ? 'Về đề xuất' : BACK_TO_SYLLABUS;
   if (!draft || !(canEditContent || canEditClos || canEditGradingFormula))
     return (
       <Result
         status="info"
         title={NOT_DIRECTLY_EDITABLE}
-        extra={<Link to={backLink}>{BACK_TO_SYLLABUS}</Link>}
+        extra={<Link to={backLink}>{backLabel}</Link>}
       />
     );
   const tabProps: EditorTabProps = {
@@ -178,7 +178,7 @@ export function SyllabusEditorPage() {
 
   return (
     <Flex vertical gap="middle">
-      <BackLink to={backLink}>{BACK_TO_SYLLABUS}</BackLink>
+      <BackLink to={backLink}>{backLabel}</BackLink>
       <PageHeader
         title={
           <>

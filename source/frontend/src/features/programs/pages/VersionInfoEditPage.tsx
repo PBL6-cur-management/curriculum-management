@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import {
   App,
   Button,
@@ -8,6 +8,7 @@ import {
   Input,
   InputNumber,
   Result,
+  Select,
   Skeleton,
   Space,
   Typography,
@@ -21,6 +22,7 @@ import {
   applyFieldErrors,
   errorMessage,
 } from '../../../shared/forms/applyFieldErrors';
+import { useMajors } from '../../majors/hooks/useMajors';
 import type { UpdateVersionInfoRequest } from '../api/programs';
 import { CreditsGapHint } from '../components/CreditsGapHint';
 import { useUpdateVersionInfo, useVersionInfo } from '../hooks/usePrograms';
@@ -40,10 +42,37 @@ export function VersionInfoEditPage() {
   const navigate = useNavigate();
   const [form] = Form.useForm<Values>();
   const { data: info, isPending } = useVersionInfo(versionId);
+  const { data: majorsData } = useMajors({ status: 'ACTIVE', pageSize: 200 });
   const update = useUpdateVersionInfo(versionId);
   const total = Form.useWatch('totalCredits', form);
   const compulsory = Form.useWatch('compulsoryCredits', form);
   const elective = Form.useWatch('electiveCredits', form);
+  const watchedMajorCode = Form.useWatch('majorCode', form);
+  const majorOptions = useMemo(
+    () =>
+      (majorsData?.items ?? []).map((major) => ({
+        value: major.id,
+        label: `${major.majorCode} — ${major.majorName}`,
+      })),
+    [majorsData],
+  );
+  const selectedMajorId = useMemo(
+    () =>
+      (majorsData?.items ?? []).find(
+        (major) => major.majorCode === watchedMajorCode,
+      )?.id,
+    [majorsData, watchedMajorCode],
+  );
+  const handleMajorSelect = (majorId?: string) => {
+    if (!majorId) return;
+    const found = majorsData?.items.find((major) => major.id === majorId);
+    if (found) {
+      form.setFieldsValue({
+        majorCode: found.majorCode,
+        majorName: found.majorName,
+      });
+    }
+  };
   useEffect(() => {
     if (info)
       form.setFieldsValue({
@@ -116,6 +145,19 @@ export function VersionInfoEditPage() {
           </Row>
           <Typography.Title level={5}>Ngành</Typography.Title>
           <Row gutter={16}>
+            <Col xs={24} md={24}>
+              <Form.Item label="Ngành đào tạo">
+                <Select
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
+                  placeholder="Chọn ngành đào tạo để tự động điền mã và tên ngành"
+                  value={selectedMajorId}
+                  options={majorOptions}
+                  onChange={handleMajorSelect}
+                />
+              </Form.Item>
+            </Col>
             <Col xs={24} md={8}>
               <Form.Item
                 name="majorCode"

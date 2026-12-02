@@ -29,6 +29,9 @@ const DETAIL_LIMITS = {
   CHANGE_REQUESTS: 100,
 } as const;
 
+// Standard 5-year active training window for a semester (e.g. 2026-2027 => K2022..K2026).
+const ACTIVE_COHORT_WINDOW_YEARS = 5;
+
 // MH-10: the terms and intakes a release names. A start date that a released version already stands on never moves.
 @Injectable()
 export class SemestersService {
@@ -71,7 +74,14 @@ export class SemestersService {
       ? {
           fromSemester: { startDate: { lte: row.startDate! } },
           ...(Number.isFinite(academicStartYear)
-            ? { cohort: { intakeYear: { lte: academicStartYear } } }
+            ? {
+                cohort: {
+                  intakeYear: {
+                    gte: academicStartYear - (ACTIVE_COHORT_WINDOW_YEARS - 1),
+                    lte: academicStartYear,
+                  },
+                },
+              }
             : {}),
         }
       : { fromSemesterId: id };
@@ -155,35 +165,45 @@ export class SemestersService {
       }),
     ]);
 
-    // Deduplicate to the single latest effective version per program as of this semester.
-    const latestVersionByProgram = new Map<
-      string,
-      (typeof releasedVersionRows)[number]
-    >();
-    for (const version of releasedVersionRows) {
-      if (!latestVersionByProgram.has(version.programId)) {
-        latestVersionByProgram.set(version.programId, version);
-      }
-    }
-    const activeVersions = [...latestVersionByProgram.values()].slice(
-      0,
-      DETAIL_LIMITS.RELEASED_VERSIONS,
-    );
-
-    // Deduplicate to the latest cohort-version assignment per (cohort, program) as of this semester.
+    // Deduplicate to the latest cohort-version assignment per (cohort, program) within the 5-year active cohort window.
     const latestAssignmentByKey = new Map<
       string,
       (typeof cohortAssignmentRows)[number]
     >();
+    const activeCohortProgramIds = new Set<string>();
     for (const assignment of cohortAssignmentRows) {
       const key = `${assignment.cohortId ?? assignment.cohort.cohortCode}:${assignment.programVersion.programId}`;
       if (!latestAssignmentByKey.has(key)) {
         latestAssignmentByKey.set(key, assignment);
+        activeCohortProgramIds.add(assignment.programVersion.programId);
       }
     }
     const activeAssignments = [...latestAssignmentByKey.values()].slice(
       0,
       DETAIL_LIMITS.COHORT_ASSIGNMENTS,
+    );
+
+    // Deduplicate to the single latest effective version per program that is either
+    // applied to an active cohort in this 5-year window or issued directly in this semester.
+    const latestVersionByProgram = new Map<
+      string,
+      (typeof releasedVersionRows)[number]
+    >();
+    for (const version of releasedVersionRows) {
+      if (latestVersionByProgram.has(version.programId)) continue;
+      if (
+        hasStart &&
+        activeCohortProgramIds.size > 0 &&
+        !activeCohortProgramIds.has(version.programId) &&
+        version.effectiveSemesterId !== id
+      ) {
+        continue;
+      }
+      latestVersionByProgram.set(version.programId, version);
+    }
+    const activeVersions = [...latestVersionByProgram.values()].slice(
+      0,
+      DETAIL_LIMITS.RELEASED_VERSIONS,
     );
 
     return {

@@ -107,8 +107,8 @@ describe('SyllabusEditorPage', () => {
       screen.getByRole('tab', { name: /Tệp đính kèm/ }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('link', { name: 'Về trang đề cương' }),
-    ).toHaveAttribute('href', '/courses/c1/syllabus?requestId=r1');
+      screen.getByRole('link', { name: 'Về đề xuất' }),
+    ).toHaveAttribute('href', '/change-requests/r1/edit');
     expect(screen.getByRole('tab', { selected: true })).toHaveTextContent(
       /CLO|Chuẩn đầu ra/,
     );

@@ -63,12 +63,18 @@ export function SyllabusPage() {
   );
   return (
     <Flex vertical gap="middle">
-      {canViewCourse && (
-        <BackLink
-          to={generatePath(ROUTES.courseDetail, { courseId: data.course.id })}
-        >
-          {BACK_TO_COURSE}
+      {requestId ? (
+        <BackLink to={generatePath(ROUTES.changeRequestEdit, { requestId })}>
+          Về đề xuất
         </BackLink>
+      ) : (
+        canViewCourse && (
+          <BackLink
+            to={generatePath(ROUTES.courseDetail, { courseId: data.course.id })}
+          >
+            {BACK_TO_COURSE}
+          </BackLink>
+        )
       )}
       <PageHeader
         title={

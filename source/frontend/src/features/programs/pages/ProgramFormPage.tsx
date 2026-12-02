@@ -200,7 +200,7 @@ export function ProgramFormPage() {
                 allowClear
                 showSearch
                 optionFilterProp="label"
-                placeholder="Chọn ngành đào tạo (Cấp 0)"
+                placeholder="Chọn ngành đào tạo"
                 options={majorOptions}
                 onChange={handleMajorChange}
               />
