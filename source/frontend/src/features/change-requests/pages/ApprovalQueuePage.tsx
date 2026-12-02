@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ScopeCodes } from '../components/ScopeCodes';
-import { Flex, Input, Result, Select, Table, Tag } from 'antd';
+import { Flex, Input, Result, Select, Table, Tag, Typography } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { useUrlQuery } from '../../../shared/hooks/useUrlQuery';
 import { generatePath, Link } from 'react-router';
@@ -74,7 +74,9 @@ const COLUMNS: TableColumnsType<ApprovalQueueItem> = [
             }
           />
         ) : (
-          SELF_LABEL
+          <Typography.Text type="secondary">
+            {SCHOOL_WIDE_SCOPE_LABEL}
+          </Typography.Text>
         )}
         {item.delegatedFor.map((ref) => (
           <Tag key={ref.delegationId} color="purple">
@@ -98,8 +100,8 @@ const COLUMNS: TableColumnsType<ApprovalQueueItem> = [
   },
 ];
 
-// Approving in one's own name: there is nobody being stood in for.
-const SELF_LABEL = 'Chính mình';
+// Fallback when a request has no specific program, course, subject group or faculty code.
+const SCHOOL_WIDE_SCOPE_LABEL = 'Toàn trường';
 
 const TYPE_OPTIONS = Object.entries(REQUEST_TYPE_LABELS).map(
   ([value, label]) => ({ value, label }),

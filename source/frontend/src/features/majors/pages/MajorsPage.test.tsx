@@ -187,4 +187,54 @@ describe('MajorsPage', () => {
       }),
     });
   });
+
+  it('allows omitting majorCode when degreeGroup is selected for auto-generation', async () => {
+    const { writes } = renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: /Thêm ngành/ }));
+    fireEvent.mouseDown(await screen.findByLabelText('Bậc đào tạo'));
+    fireEvent.click(
+      await screen.findByText('Đại học (7xxxxxx)', {
+        selector: '.ant-select-item-option-content',
+      }),
+    );
+    fireEvent.change(screen.getByLabelText('Tên ngành (tiếng Việt)'), {
+      target: { value: 'Khoa học Dữ liệu' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo ngành' }));
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]).toEqual({
+      method: 'POST',
+      url: '/api/majors',
+      body: {
+        majorName: 'Khoa học Dữ liệu',
+        englishName: null,
+        degreeGroup: 'CD01',
+        facultyId: null,
+      },
+    });
+  });
+
+  it('blocks saving when manual majorCode prefix mismatches selected degreeGroup', async () => {
+    const { writes } = renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: /Thêm ngành/ }));
+    fireEvent.mouseDown(await screen.findByLabelText('Bậc đào tạo'));
+    fireEvent.click(
+      await screen.findByText('Đại học (7xxxxxx)', {
+        selector: '.ant-select-item-option-content',
+      }),
+    );
+    fireEvent.change(screen.getByLabelText('Mã ngành'), {
+      target: { value: '8480106' },
+    });
+    fireEvent.change(screen.getByLabelText('Tên ngành (tiếng Việt)'), {
+      target: { value: 'Ngành sai bậc' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo ngành' }));
+    expect(
+      await screen.findByText(
+        'Mã ngành bậc Đại học phải bắt đầu bằng "7" (7xxxxxx).',
+      ),
+    ).toBeInTheDocument();
+    expect(writes).toHaveLength(0);
+  });
 });

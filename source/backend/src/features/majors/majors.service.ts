@@ -4,11 +4,11 @@ import {
   MajorStatus,
   OrgUnitStatus,
   OrgUnitType,
+  Prisma,
   ProgramStatus,
   ProgramVersionStatus,
   SubjectGroupStatus,
   SyllabusStatus,
-  type Prisma,
 } from '../../generated/prisma/client.js';
 import type { AccessContext } from '../../shared/authz/access-context.js';
 import { assertSchoolWideDirect } from '../../shared/authz/edit-path.js';
@@ -19,6 +19,8 @@ import { ORG_UNIT_REF_SELECT } from '../../shared/dtos/ref.dto.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
 import { mapUniqueViolation } from '../../shared/prisma/unique-violation.js';
 import {
+  DEGREE_GROUP_PREFIX,
+  DEGREE_GROUP_SHORT_LABELS,
   MAJOR_INCLUDE,
   toMajorDto,
   type CreateMajorDto,
@@ -117,32 +119,56 @@ export class MajorsService {
 
   async create(dto: CreateMajorDto, access: AccessContext): Promise<MajorDto> {
     assertSchoolWideDirect(access, PERMISSIONS.MAJOR_MANAGE);
+    const manualCode = dto.majorCode?.trim() || null;
+    const degreeGroup = dto.degreeGroup?.trim() || null;
+    if (manualCode) {
+      this.assertCodeMatchesDegreeGroup(manualCode, degreeGroup, 'majorCode');
+    } else if (!degreeGroup || !DEGREE_GROUP_PREFIX[degreeGroup]) {
+      throw new AppException(MAJOR_ERRORS.MAJOR_CODE_OR_DEGREE_REQUIRED, [
+        { field: 'degreeGroup', constraints: ['requiredForAutoCode'] },
+      ]);
+    }
     const facultyId = dto.facultyId
       ? await this.validateFaculty(dto.facultyId)
       : null;
-    try {
-      const created = await this.prisma.major.create({
-        data: {
-          majorCode: dto.majorCode,
-          majorName: dto.majorName,
-          englishName: dto.englishName ?? null,
-          degreeGroup: dto.degreeGroup ?? null,
-          facultyId,
-        },
-        include: MAJOR_INCLUDE,
-      });
-      this.logger.log(`Major ${created.majorCode} created by ${access.userId}`);
-      return toMajorDto(
-        created,
-        (await this.statsFor([created.id])).get(created.id),
-      );
-    } catch (error) {
-      throw mapUniqueViolation(
-        error,
-        MAJOR_ERRORS.MAJOR_CODE_TAKEN,
-        'majorCode',
-      );
+    const autoPrefix = manualCode ? null : DEGREE_GROUP_PREFIX[degreeGroup!];
+    const maxAttempts = autoPrefix ? 5 : 1;
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      const majorCode =
+        manualCode ?? (await this.generateMajorCode(autoPrefix!));
+      try {
+        const created = await this.prisma.major.create({
+          data: {
+            majorCode,
+            majorName: dto.majorName,
+            englishName: dto.englishName ?? null,
+            degreeGroup,
+            facultyId,
+          },
+          include: MAJOR_INCLUDE,
+        });
+        this.logger.log(
+          `Major ${created.majorCode} created by ${access.userId}`,
+        );
+        return toMajorDto(
+          created,
+          (await this.statsFor([created.id])).get(created.id),
+        );
+      } catch (error) {
+        const isUniqueCollision =
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2002';
+        if (autoPrefix && isUniqueCollision && attempt < maxAttempts) {
+          continue;
+        }
+        throw mapUniqueViolation(
+          error,
+          MAJOR_ERRORS.MAJOR_CODE_TAKEN,
+          'majorCode',
+        );
+      }
     }
+    throw new AppException(MAJOR_ERRORS.MAJOR_CODE_EXHAUSTED);
   }
 
   async update(
@@ -156,6 +182,13 @@ export class MajorsService {
       select: { id: true, majorCode: true },
     });
     if (!existing) throw new AppException(MAJOR_ERRORS.MAJOR_NOT_FOUND);
+    if (dto.degreeGroup !== undefined) {
+      this.assertCodeMatchesDegreeGroup(
+        existing.majorCode,
+        dto.degreeGroup,
+        'degreeGroup',
+      );
+    }
     const facultyId =
       dto.facultyId === undefined
         ? undefined
@@ -539,6 +572,39 @@ export class MajorsService {
       subjectGroups,
       cohortBreakdown,
     };
+  }
+
+  private assertCodeMatchesDegreeGroup(
+    majorCode: string,
+    degreeGroup: string | null | undefined,
+    field: 'majorCode' | 'degreeGroup',
+  ): void {
+    if (!degreeGroup) return;
+    const expectedPrefix = DEGREE_GROUP_PREFIX[degreeGroup];
+    if (!expectedPrefix) return;
+    if (!majorCode.startsWith(expectedPrefix)) {
+      const degreeLabel = DEGREE_GROUP_SHORT_LABELS[degreeGroup] ?? degreeGroup;
+      throw new AppException(
+        {
+          ...MAJOR_ERRORS.MAJOR_CODE_PREFIX_MISMATCH,
+          message: `Mã ngành bậc ${degreeLabel} phải bắt đầu bằng "${expectedPrefix}" (${expectedPrefix}xxxxxx).`,
+        },
+        [{ field, constraints: ['degreeGroupPrefix'] }],
+      );
+    }
+  }
+
+  private async generateMajorCode(prefix: string): Promise<string> {
+    const existing = await this.prisma.major.findMany({
+      where: { majorCode: { startsWith: prefix } },
+      select: { majorCode: true },
+    });
+    const taken = new Set(existing.map((row) => row.majorCode));
+    for (let seq = 1; seq <= 999_999; seq += 1) {
+      const candidate = `${prefix}${String(seq).padStart(6, '0')}`;
+      if (!taken.has(candidate)) return candidate;
+    }
+    throw new AppException(MAJOR_ERRORS.MAJOR_CODE_EXHAUSTED);
   }
 
   private async validateFaculty(facultyId: string): Promise<string> {

@@ -575,6 +575,13 @@ export function CurriculumPage() {
         <BulkAssignTrackModal
           curriculum={curriculum}
           initialItemIds={selectedItemIds}
+          defaultTrackId={
+            filters.trackFilter &&
+            filters.trackFilter !== 'ALL' &&
+            filters.trackFilter !== 'COMMON'
+              ? filters.trackFilter
+              : undefined
+          }
           onClose={() => setBulkAssignOpen(false)}
           onSuccess={() => setSelectedItemIds([])}
         />

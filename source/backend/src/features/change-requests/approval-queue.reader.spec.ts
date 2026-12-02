@@ -152,7 +152,7 @@ describe('ApprovalQueueReader', () => {
     );
   });
 
-  it('adds the level-3 requests for an academic-office holder, longest waiting first', async () => {
+  it('adds level-4 requests for an academic-office holder with affected program codes, longest waiting first', async () => {
     roleFindFirst.mockResolvedValue({ id: 'ra' });
     stepsFindMany.mockResolvedValue([
       step({}, { id: 'r1', requestCode: 'DX-1' }),
@@ -165,14 +165,127 @@ describe('ApprovalQueueReader', () => {
           status: ChangeRequestStatus.PENDING_ACADEMIC_OFFICE,
           levelEnteredAt: new Date(Date.now() - 9 * 86_400_000),
         }),
+        targetCode: '1022863',
+        program: null,
+        subjectGroup: null,
+        course: {
+          courseCode: '1022863',
+          ownerGroup: { groupCode: 'CNTT-CNPM' },
+          curriculumItems: [],
+        },
         steps: [
-          { submissionRound: 1, createdAt: new Date('2026-09-01T00:00:00Z') },
+          {
+            submissionRound: 1,
+            approvalLevel: APPROVAL_LEVEL.DIRECTOR,
+            createdAt: new Date('2026-08-30T00:00:00Z'),
+            forProgram: { programCode: 'CNTT-KS-HTTT' },
+            forSubjectGroup: null,
+            forFaculty: null,
+          },
+          {
+            submissionRound: 1,
+            approvalLevel: APPROVAL_LEVEL.DIRECTOR,
+            createdAt: new Date('2026-08-30T00:00:00Z'),
+            forProgram: { programCode: 'CNTT-KS-CNPM' },
+            forSubjectGroup: null,
+            forFaculty: null,
+          },
+          {
+            submissionRound: 1,
+            approvalLevel: APPROVAL_LEVEL.ACADEMIC_OFFICE,
+            createdAt: new Date('2026-09-01T00:00:00Z'),
+            forProgram: null,
+            forSubjectGroup: null,
+            forFaculty: null,
+          },
         ],
       },
     ]);
     const items = await reader.read({}, access);
     expect(items.map((item) => item.requestCode)).toEqual(['DX-2', 'DX-1']);
-    expect(items[0]).toMatchObject({ approvalLevel: 4, standsFor: null });
+    expect(items[0]).toMatchObject({
+      approvalLevel: 4,
+      standsFor: 'CNTT-KS-CNPM, CNTT-KS-HTTT',
+      submittedAt: '2026-09-01T00:00:00.000Z',
+    });
+  });
+
+  it('resolves level-4 scope from target program, course curriculum items, subject group, or course code', async () => {
+    roleFindFirst.mockResolvedValue({ id: 'ra' });
+    const entered = new Date('2026-10-05T00:00:00Z');
+    requestsFindMany.mockResolvedValue([
+      {
+        ...request({
+          id: 'r-prog',
+          requestCode: 'DX-A',
+          requestType: ChangeRequestType.CURRICULUM,
+          status: ChangeRequestStatus.PENDING_ACADEMIC_OFFICE,
+          levelEnteredAt: entered,
+        }),
+        targetCode: 'CNTT-KS-DT',
+        program: { programCode: 'CNTT-KS-DT' },
+        subjectGroup: null,
+        course: null,
+        steps: [],
+      },
+      {
+        ...request({
+          id: 'r-course-linked',
+          requestCode: 'DX-B',
+          status: ChangeRequestStatus.PENDING_ACADEMIC_OFFICE,
+          levelEnteredAt: entered,
+        }),
+        targetCode: '1020001',
+        program: null,
+        subjectGroup: null,
+        course: {
+          courseCode: '1020001',
+          ownerGroup: null,
+          curriculumItems: [
+            { version: { program: { programCode: 'CNTT-CN-CNPM' } } },
+          ],
+        },
+        steps: [],
+      },
+      {
+        ...request({
+          id: 'r-course-unlinked',
+          requestCode: 'DX-C',
+          status: ChangeRequestStatus.PENDING_ACADEMIC_OFFICE,
+          levelEnteredAt: entered,
+        }),
+        targetCode: '1029999',
+        program: null,
+        subjectGroup: null,
+        course: {
+          courseCode: '1029999',
+          ownerGroup: { groupCode: 'CNTT-KHMT' },
+          curriculumItems: [],
+        },
+        steps: [],
+      },
+      {
+        ...request({
+          id: 'r-org',
+          requestCode: 'DX-D',
+          requestType: ChangeRequestType.ORGANIZATION,
+          status: ChangeRequestStatus.PENDING_ACADEMIC_OFFICE,
+          levelEnteredAt: entered,
+        }),
+        targetCode: 'CNTT-CNPM',
+        program: null,
+        subjectGroup: { groupCode: 'CNTT-CNPM' },
+        course: null,
+        steps: [],
+      },
+    ]);
+    const items = await reader.read({}, access);
+    expect(items.map((item) => [item.requestCode, item.standsFor])).toEqual([
+      ['DX-A', 'CNTT-KS-DT'],
+      ['DX-B', 'CNTT-CN-CNPM'],
+      ['DX-C', '1029999'],
+      ['DX-D', 'CNTT-CNPM'],
+    ]);
   });
 
   it('gives a non-holder no level-3 query and passes the type filter to both queries', async () => {
@@ -188,7 +301,7 @@ describe('ApprovalQueueReader', () => {
     });
   });
 
-  it('falls back to levelEnteredAt when a final-level request has no level-4 step row', async () => {
+  it('falls back to levelEnteredAt and null scope when a final-level request has no steps or target metadata', async () => {
     const entered = new Date('2026-10-05T00:00:00Z');
     roleFindFirst.mockResolvedValue({ id: 'ra' });
     requestsFindMany.mockResolvedValue([
@@ -199,6 +312,10 @@ describe('ApprovalQueueReader', () => {
           status: ChangeRequestStatus.PENDING_ACADEMIC_OFFICE,
           levelEnteredAt: entered,
         }),
+        targetCode: '',
+        program: null,
+        subjectGroup: null,
+        course: null,
         steps: [],
       },
     ]);
@@ -207,6 +324,7 @@ describe('ApprovalQueueReader', () => {
     expect(items[0]).toMatchObject({
       requestCode: 'DX-LEGACY',
       approvalLevel: 4,
+      standsFor: null,
       submittedAt: entered.toISOString(),
     });
   });

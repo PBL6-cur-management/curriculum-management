@@ -31,6 +31,18 @@ export const MAJOR_LIMITS = {
   QUERY_MAX: 100,
 } as const;
 
+export const DEGREE_GROUP_PREFIX: Readonly<Record<string, string>> = {
+  CD01: '7',
+  CD02: '8',
+  CD03: '9',
+};
+
+export const DEGREE_GROUP_SHORT_LABELS: Readonly<Record<string, string>> = {
+  CD01: 'Đại học',
+  CD02: 'Thạc sĩ',
+  CD03: 'Tiến sĩ',
+};
+
 export class MajorRefDto {
   @ApiProperty() id!: string;
   @ApiProperty() majorCode!: string;
@@ -97,11 +109,19 @@ export class MajorQueryDto extends PageQueryDto {
 }
 
 export class CreateMajorDto {
-  @ApiProperty({ maxLength: MAJOR_LIMITS.CODE_MAX, example: '7480201' })
-  @Transform(trimString)
+  @ApiPropertyOptional({
+    maxLength: MAJOR_LIMITS.CODE_MAX,
+    nullable: true,
+    type: String,
+    example: '7480201',
+    description:
+      'Bỏ trống để hệ thống tự sinh mã 7 chữ số theo bậc đào tạo (CD01→7, CD02→8, CD03→9).',
+  })
+  @Transform(emptyToNull)
+  @IsOptional()
   @IsString()
-  @Length(1, MAJOR_LIMITS.CODE_MAX)
-  majorCode!: string;
+  @MaxLength(MAJOR_LIMITS.CODE_MAX)
+  majorCode?: string | null;
 
   @ApiProperty({
     maxLength: MAJOR_LIMITS.NAME_MAX,

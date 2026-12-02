@@ -1,5 +1,5 @@
 import { App, Form, Input, Modal, Select } from 'antd';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import {
   applyFieldErrors,
   errorMessage,
@@ -8,10 +8,15 @@ import { OrgUnitSelect } from '../../../shared/org-units/OrgUnitSelect';
 import type { CreateMajorRequest, MajorItem } from '../api/majors';
 import {
   DEGREE_GROUP_OPTIONS,
+  DEGREE_GROUP_PREFIX,
   FACULTY_UNIT_TYPES,
 } from '../constants/majorLabels';
 import { useCreateMajor, useUpdateMajor } from '../hooks/useMajors';
-import { MAJOR_CODE_RULES, MAJOR_NAME_RULES } from '../schema/majorRules';
+import {
+  buildDegreeGroupRules,
+  buildMajorCodeRules,
+  MAJOR_NAME_RULES,
+} from '../schema/majorRules';
 
 interface MajorFormModalProps {
   open: boolean;
@@ -26,9 +31,23 @@ export function MajorFormModal({
 }: MajorFormModalProps) {
   const { message } = App.useApp();
   const [form] = Form.useForm<CreateMajorRequest>();
+  const selectedDegreeGroup = Form.useWatch('degreeGroup', form);
   const createMutation = useCreateMajor();
   const updateMutation = useUpdateMajor();
   const isSaving = createMutation.isPending || updateMutation.isPending;
+
+  const isEditing = Boolean(editing);
+  const majorCodeRules = useMemo(
+    () => buildMajorCodeRules(isEditing),
+    [isEditing],
+  );
+  const degreeGroupRules = useMemo(
+    () => buildDegreeGroupRules(editing?.majorCode),
+    [editing?.majorCode],
+  );
+  const expectedPrefix = selectedDegreeGroup
+    ? DEGREE_GROUP_PREFIX[selectedDegreeGroup]
+    : undefined;
 
   useEffect(() => {
     if (!open) return;
@@ -46,9 +65,11 @@ export function MajorFormModal({
   }, [open, editing, form]);
 
   const handleSave = (values: CreateMajorRequest) => {
-    const onSuccess = () => {
+    const onSuccess = (saved: MajorItem) => {
       void message.success(
-        editing ? 'Đã cập nhật ngành đào tạo.' : 'Đã thêm ngành đào tạo mới.',
+        editing
+          ? 'Đã cập nhật ngành đào tạo.'
+          : `Đã thêm ngành đào tạo mới (${saved.majorCode}).`,
       );
       form.resetFields();
       onClose();
@@ -75,9 +96,11 @@ export function MajorFormModal({
       return;
     }
 
+    const trimmedCode = values.majorCode?.trim();
     createMutation.mutate(
       {
-        ...values,
+        majorName: values.majorName,
+        ...(trimmedCode ? { majorCode: trimmedCode } : {}),
         englishName: values.englishName || null,
         degreeGroup: values.degreeGroup ?? null,
         facultyId: values.facultyId ?? null,
@@ -106,11 +129,37 @@ export function MajorFormModal({
         onFinish={handleSave}
       >
         <Form.Item
+          name="degreeGroup"
+          label="Bậc đào tạo"
+          rules={degreeGroupRules}
+        >
+          <Select
+            allowClear
+            placeholder="Chọn bậc đào tạo"
+            options={DEGREE_GROUP_OPTIONS}
+          />
+        </Form.Item>
+        <Form.Item
           name="majorCode"
           label="Mã ngành"
-          rules={MAJOR_CODE_RULES}
+          dependencies={['degreeGroup']}
+          rules={majorCodeRules}
+          extra={
+            editing
+              ? undefined
+              : expectedPrefix
+                ? `Để trống để hệ thống tự sinh mã 7 chữ số đầu "${expectedPrefix}" theo bậc đào tạo.`
+                : 'Nhập mã ngành thủ công hoặc chọn bậc đào tạo để hệ thống tự sinh.'
+          }
         >
-          <Input disabled={Boolean(editing)} placeholder="Ví dụ: 7480201" />
+          <Input
+            disabled={isEditing}
+            placeholder={
+              expectedPrefix
+                ? `Để trống để tự sinh (${expectedPrefix}xxxxxx) hoặc nhập, vd: ${expectedPrefix}480201`
+                : 'Ví dụ: 7480201 (hoặc chọn bậc đào tạo để tự sinh)'
+            }
+          />
         </Form.Item>
         <Form.Item
           name="majorName"
@@ -121,9 +170,6 @@ export function MajorFormModal({
         </Form.Item>
         <Form.Item name="englishName" label="Tên ngành (tiếng Anh)">
           <Input placeholder="Ví dụ: Information Technology" />
-        </Form.Item>
-        <Form.Item name="degreeGroup" label="Bậc đào tạo">
-          <Select allowClear options={DEGREE_GROUP_OPTIONS} />
         </Form.Item>
         <Form.Item name="facultyId" label="Khoa phụ trách">
           <OrgUnitSelect

@@ -335,6 +335,7 @@ describe('MajorsService', () => {
       {
         majorCode: '7480201',
         majorName: 'Công nghệ Thông tin',
+        degreeGroup: 'CD01',
         facultyId: 'f1',
       },
       R1,
@@ -350,6 +351,82 @@ describe('MajorsService', () => {
     await expect(
       service.create({ majorCode: '7480201', majorName: 'Dup' }, R1),
     ).rejects.toMatchObject({ code: 'MAJOR_CODE_TAKEN' });
+  });
+
+  it('auto-generates an unused 7-digit majorCode matching degreeGroup prefix when omitted', async () => {
+    major.findMany.mockResolvedValueOnce([
+      { majorCode: '7000001' },
+      { majorCode: '7480201' },
+    ]);
+    major.create.mockImplementationOnce(
+      ({ data }: { data: { majorCode: string; degreeGroup: string } }) =>
+        Promise.resolve(
+          majorRow({ majorCode: data.majorCode, degreeGroup: data.degreeGroup }),
+        ),
+    );
+    const createdUg = await service.create(
+      { majorName: 'Khoa học dữ liệu mới', degreeGroup: 'CD01' },
+      R1,
+    );
+    expect(createdUg.majorCode).toBe('7000002');
+
+    major.findMany.mockResolvedValueOnce([{ majorCode: '8420201' }]);
+    major.create.mockImplementationOnce(
+      ({ data }: { data: { majorCode: string; degreeGroup: string } }) =>
+        Promise.resolve(
+          majorRow({ majorCode: data.majorCode, degreeGroup: data.degreeGroup }),
+        ),
+    );
+    const createdMs = await service.create(
+      { majorName: 'Thạc sĩ CNTT mới', degreeGroup: 'CD02' },
+      R1,
+    );
+    expect(createdMs.majorCode).toBe('8000001');
+
+    major.findMany.mockResolvedValueOnce([]);
+    major.create.mockImplementationOnce(
+      ({ data }: { data: { majorCode: string; degreeGroup: string } }) =>
+        Promise.resolve(
+          majorRow({ majorCode: data.majorCode, degreeGroup: data.degreeGroup }),
+        ),
+    );
+    const createdPhd = await service.create(
+      { majorName: 'Tiến sĩ CNTT mới', degreeGroup: 'CD03' },
+      R1,
+    );
+    expect(createdPhd.majorCode).toBe('9000001');
+  });
+
+  it('requires degreeGroup when majorCode is omitted', async () => {
+    await expect(
+      service.create({ majorName: 'Ngành thiếu mã và bậc' }, R1),
+    ).rejects.toMatchObject({
+      code: 'MAJOR_CODE_OR_DEGREE_REQUIRED',
+      details: [{ field: 'degreeGroup', constraints: ['requiredForAutoCode'] }],
+    });
+  });
+
+  it('rejects manual majorCode that mismatches degreeGroup prefix on create and update', async () => {
+    await expect(
+      service.create(
+        {
+          majorCode: '8480201',
+          majorName: 'Ngành lệch bậc',
+          degreeGroup: 'CD01',
+        },
+        R1,
+      ),
+    ).rejects.toMatchObject({
+      code: 'MAJOR_CODE_PREFIX_MISMATCH',
+      details: [{ field: 'majorCode', constraints: ['degreeGroupPrefix'] }],
+    });
+
+    await expect(
+      service.update('m1', { degreeGroup: 'CD02' }, R1),
+    ).rejects.toMatchObject({
+      code: 'MAJOR_CODE_PREFIX_MISMATCH',
+      details: [{ field: 'degreeGroup', constraints: ['degreeGroupPrefix'] }],
+    });
   });
 
   it('rejects unchanged status transition', async () => {
