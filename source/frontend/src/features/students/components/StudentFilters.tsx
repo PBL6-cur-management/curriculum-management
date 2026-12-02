@@ -47,10 +47,10 @@ export function StudentFilters({
     <>
       <Select
         aria-label="Học kỳ"
+        popupMatchSelectWidth={false}
         placeholder="Mọi học kỳ"
         allowClear
         value={params.semesterId || undefined}
-        style={{ minWidth: 220 }}
         loading={semesters.isPending}
         options={semesters.data?.map((semester) => ({
           value: semester.id,
@@ -63,12 +63,12 @@ export function StudentFilters({
       />
       <Select
         aria-label="Chương trình"
+        popupMatchSelectWidth={false}
         placeholder="Chương trình"
         allowClear={!contextOnly}
         showSearch
         optionFilterProp="label"
         value={params.programId || undefined}
-        style={{ minWidth: 260 }}
         loading={!enrolledPrograms?.length && programs.isFetching}
         options={programOptions}
         onChange={(value) => onChange({ programId: value })}
@@ -77,10 +77,10 @@ export function StudentFilters({
         <>
           <Select
             aria-label="Khóa"
+            popupMatchSelectWidth={false}
             placeholder="Khóa"
             allowClear
             value={params.cohortId}
-            style={{ minWidth: 130 }}
             options={cohorts.data?.map((cohort) => ({
               value: cohort.id,
               label: cohort.cohortCode,
@@ -93,7 +93,6 @@ export function StudentFilters({
             placeholder="Trạng thái"
             allowClear
             value={params.status}
-            style={{ minWidth: 160 }}
             options={Object.entries(STUDENT_STATUS_LABELS).map(
               ([value, label]) => ({ value, label }),
             )}
@@ -103,7 +102,6 @@ export function StudentFilters({
             ariaLabel="Tìm sinh viên"
             placeholder="Mã sinh viên hoặc họ tên"
             value={params.q}
-            style={{ width: 280 }}
             delayMs={STUDENT_SEARCH_DEBOUNCE_MS}
             onCommit={(q) => onChange({ q })}
           />

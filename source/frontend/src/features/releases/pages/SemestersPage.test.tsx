@@ -47,7 +47,8 @@ describe('SemestersPage (MH-10)', () => {
   it('lists semesters with their start dates (or none yet) and the cohorts', async () => {
     renderPage();
 
-    expect(await screen.findByText('2026-2027-2')).toBeInTheDocument();
+    const codeLink = await screen.findByRole('link', { name: '2026-2027-2' });
+    expect(codeLink).toHaveAttribute('href', '/semesters/s1');
     expect(screen.getByText('18/01/2027')).toBeInTheDocument();
     expect(screen.getByText('Chưa có')).toBeInTheDocument();
     expect(screen.getByText('K2026')).toBeInTheDocument();

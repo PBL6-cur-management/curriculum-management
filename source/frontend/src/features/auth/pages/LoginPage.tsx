@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
-import { Alert, Button, Flex, Form, Input, Typography } from 'antd';
+import { LockOutlined, UserOutlined } from '@ant-design/icons';
+import { Alert, Button, Divider, Form, Input, Typography } from 'antd';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import type { LoginRedirectState } from '../../../shared/auth/RequireAuth';
 import { useMe } from '../../../shared/auth/useMe';
@@ -13,12 +14,16 @@ import { useLogin } from '../hooks/useLogin';
 import { REQUIRED_PASSWORD, REQUIRED_USERNAME } from '../schema/authRules';
 
 const BRAND_VARS = {
-  '--login-from': palette.headerFrom,
-  '--login-to': palette.headerTo,
+  '--login-deep': '#00547c',
+  '--login-brand': palette.brand,
+  '--login-brand-strong': palette.brandStrong,
   '--login-on-brand': palette.white,
+  '--login-canvas': palette.slate50,
+  '--login-surface': palette.white,
+  '--login-border': palette.slate200,
   '--login-ink': palette.slate800,
   '--login-muted': palette.slate500,
-  '--login-fill': palette.slate200,
+  '--login-fill': palette.slate100,
   '--block-general': palette.brand,
   '--block-core': palette.pass,
   '--block-major': palette.warn,
@@ -33,47 +38,74 @@ export function LoginPage() {
   const from =
     (useLocation().state as LoginRedirectState | null)?.from ?? ROUTES.home;
   if (me) return <Navigate to={from} replace />;
+
   const onFinish = (values: LoginRequest) =>
     loginMutation.mutate(values, {
       onSuccess: () => void navigate(from, { replace: true }),
     });
+
   const signInAsDemo = () => {
     if (!demo) return;
     form.setFieldsValue(demo);
     onFinish(demo);
   };
+
   return (
     <div className={styles.page} style={BRAND_VARS}>
       <section className={styles.brand}>
-        <div className={styles.identity}>
-          <span className={styles.logo}>
-            <img src="/logo-dut.webp" alt="Logo Trường Đại học Bách khoa" />
-          </span>
-          <div>
-            <p className={styles.unit}>Trường Đại học Bách khoa – ĐH Đà Nẵng</p>
-            <p className={styles.appName}>Quản lý Chương trình đào tạo</p>
+        <div className={styles.gridOverlay} aria-hidden="true" />
+        <div className={styles.radialGlow} aria-hidden="true" />
+
+        <header className={styles.brandHeader}>
+          <div className={styles.identity}>
+            <span className={styles.logoFrame}>
+              <img src="/logo-dut.webp" alt="Logo Trường Đại học Bách khoa" />
+            </span>
+            <p className={styles.unit}>
+              ĐẠI HỌC ĐÀ NẴNG · TRƯỜNG ĐẠI HỌC BÁCH KHOA
+            </p>
           </div>
-        </div>
+          <div className={styles.headlineBlock}>
+            <h1 className={styles.headline}>
+              Hệ thống Quản lý Chương trình đào tạo
+            </h1>
+            <p className={styles.subtitle}>
+              Chuẩn hóa khung chương trình, đề cương học phần, chuẩn đầu ra và
+              quy trình phê duyệt đa cấp.
+            </p>
+          </div>
+        </header>
+
         <div className={styles.showcaseSlot}>
           <LoginShowcase />
         </div>
+
+        <footer className={styles.brandFooter}>
+          <span>Khoa Công nghệ Thông tin · Trường Đại học Bách khoa</span>
+          <span>Cổng quản trị &amp; đào tạo nội bộ</span>
+        </footer>
       </section>
+
       <main className={styles.formSide}>
-        <div className={styles.form}>
-          <Typography.Title
-            level={3}
-            style={{ marginTop: 0, marginBottom: 24 }}
-          >
-            Đăng nhập
-          </Typography.Title>
+        <div className={styles.card}>
+          <div className={styles.cardHeader}>
+            <Typography.Title level={3} className={styles.cardTitle}>
+              Đăng nhập hệ thống
+            </Typography.Title>
+            <Typography.Paragraph className={styles.cardSubtitle}>
+              Dành cho giảng viên, cán bộ quản lý và sinh viên
+            </Typography.Paragraph>
+          </div>
+
           {loginMutation.isError && (
             <Alert
               type="error"
               showIcon
               title={loginMutation.error.message}
-              style={{ marginBottom: 16 }}
+              style={{ marginBottom: 20 }}
             />
           )}
+
           <Form<LoginRequest>
             form={form}
             layout="vertical"
@@ -85,35 +117,54 @@ export function LoginPage() {
               label="Tên đăng nhập"
               rules={REQUIRED_USERNAME}
             >
-              <Input autoComplete="username" autoFocus />
+              <Input
+                size="large"
+                prefix={<UserOutlined style={{ color: palette.slate400 }} />}
+                placeholder="Nhập mã cán bộ, giảng viên hoặc MSSV"
+                autoComplete="username"
+                autoFocus
+              />
             </Form.Item>
             <Form.Item
               name="password"
               label="Mật khẩu"
               rules={REQUIRED_PASSWORD}
+              style={{ marginBottom: 24 }}
             >
-              <Input.Password autoComplete="current-password" />
+              <Input.Password
+                size="large"
+                prefix={<LockOutlined style={{ color: palette.slate400 }} />}
+                placeholder="Nhập mật khẩu"
+                autoComplete="current-password"
+              />
             </Form.Item>
             <Button
               type="primary"
               htmlType="submit"
+              size="large"
               block
               loading={loginMutation.isPending}
+              className={styles.submitBtn}
             >
               Đăng nhập
             </Button>
           </Form>
+
           {demo && (
-            <Flex justify="center" style={{ marginTop: 16 }}>
+            <div className={styles.demoSection}>
+              <Divider plain className={styles.demoDivider}>
+                Trải nghiệm nhanh
+              </Divider>
               <Button
-                size="small"
-                type="link"
+                size="large"
+                block
                 onClick={signInAsDemo}
                 disabled={loginMutation.isPending}
+                className={styles.demoBtn}
               >
                 Dùng tài khoản demo
               </Button>
-            </Flex>
+            </div>
           )}
         </div>
       </main>

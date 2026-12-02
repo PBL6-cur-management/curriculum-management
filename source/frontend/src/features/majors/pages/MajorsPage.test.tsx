@@ -133,11 +133,11 @@ describe('MajorsPage', () => {
     expect(screen.getByText('1.250')).toBeInTheDocument();
 
     expect(
-      screen.getByRole('link', { name: 'Danh sách CTĐT' }),
-    ).toHaveAttribute('href', '/programs');
+      screen.queryByRole('link', { name: 'Danh sách CTĐT' }),
+    ).not.toBeInTheDocument();
     expect(
-      screen.getByRole('link', { name: 'Báo cáo so sánh' }),
-    ).toHaveAttribute('href', '/reports/program-comparison');
+      screen.queryByRole('link', { name: 'Báo cáo so sánh' }),
+    ).not.toBeInTheDocument();
     fireEvent.click(
       screen.getByRole('button', { name: 'Thao tác ngành 7480201' }),
     );

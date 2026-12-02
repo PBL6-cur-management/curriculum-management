@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Flex, Input, Segmented, Select } from 'antd';
+import { Input, Segmented, Select } from 'antd';
 import { PERMISSIONS } from '../../../shared/auth/permissions';
 import { useCan } from '../../../shared/auth/useCan';
+import { FilterBar } from '../../../shared/design-system';
 import { OrgUnitSelect } from '../../../shared/org-units/OrgUnitSelect';
 import { useSubjectGroups } from '../../../shared/subject-groups/useSubjectGroups';
 import type { CourseQuery, CourseStatus, CourseType } from '../api/courses';
@@ -66,18 +67,17 @@ export function CourseFilters({ value, onChange }: CourseFiltersProps) {
         DISCONTINUED: COURSE_STATUS_LABELS.DISCONTINUED,
       };
   return (
-    <Flex className="list-filters" wrap gap="small">
+    <FilterBar className="course-list-filters">
       <Input.Search
         allowClear
         placeholder="Tìm theo mã hoặc tên học phần"
         value={search}
         onChange={(event) => setSearch(event.target.value)}
-        style={{ width: 280 }}
       />
       <OrgUnitSelect
         popupMatchSelectWidth={false}
         types={['FACULTY']}
-        style={{ minWidth: 200, width: 220 }}
+        style={{ width: 220 }}
         value={value.ownerFacultyId}
         onChange={(ownerFacultyId) =>
           onChange({
@@ -93,7 +93,6 @@ export function CourseFilters({ value, onChange }: CourseFiltersProps) {
           showSearch
           optionFilterProp="label"
           placeholder="Nhóm chuyên môn"
-          style={{ minWidth: 200 }}
           value={value.ownerGroupId}
           options={groups.map((group) => ({
             value: group.id,
@@ -106,7 +105,6 @@ export function CourseFilters({ value, onChange }: CourseFiltersProps) {
         popupMatchSelectWidth={false}
         allowClear
         placeholder="Loại học phần"
-        style={{ minWidth: 160 }}
         value={value.courseType}
         options={options<CourseType>(COURSE_TYPE_LABELS)}
         onChange={(courseType?: CourseType) => onChange({ courseType })}
@@ -115,7 +113,6 @@ export function CourseFilters({ value, onChange }: CourseFiltersProps) {
         popupMatchSelectWidth={false}
         allowClear
         placeholder="Trạng thái"
-        style={{ minWidth: 150 }}
         value={value.status?.[0]}
         options={options<CourseStatus>(
           statuses as Record<CourseStatus, string>,
@@ -129,6 +126,6 @@ export function CourseFilters({ value, onChange }: CourseFiltersProps) {
         value={toOrigin(value.foreign)}
         onChange={(origin) => onChange({ foreign: toForeign(origin) })}
       />
-    </Flex>
+    </FilterBar>
   );
 }

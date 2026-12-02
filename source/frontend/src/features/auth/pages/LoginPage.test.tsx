@@ -113,4 +113,22 @@ describe('LoginPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Đăng nhập' }));
     expect(await screen.findByText('Nhập tên đăng nhập')).toBeInTheDocument();
   });
+  it('switches showcase scenes via pill tabs without React key warnings', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    renderLogin(vi.fn().mockResolvedValue(new Response('{}', { status: 401 })));
+    await screen.findByLabelText('Tên đăng nhập');
+    const approvalTab = screen.getByRole('tab', {
+      name: /Luồng đề xuất & phê duyệt 4 cấp/,
+    });
+    fireEvent.click(approvalTab);
+    expect(approvalTab).toHaveAttribute('aria-selected', 'true');
+    expect(
+      screen.getByText('Luồng đề xuất & phê duyệt 4 cấp minh bạch'),
+    ).toBeInTheDocument();
+    const keyWarnings = errorSpy.mock.calls.filter((args) =>
+      String(args[0]).includes('same key'),
+    );
+    expect(keyWarnings).toHaveLength(0);
+    errorSpy.mockRestore();
+  });
 });

@@ -193,6 +193,11 @@ const ApprovalQueuePage = lazy(() =>
     (module) => ({ default: module.ApprovalQueuePage }),
   ),
 );
+const ApprovalWorkflowPage = lazy(() =>
+  import('./features/change-requests/pages/ApprovalWorkflowPage').then(
+    (module) => ({ default: module.ApprovalWorkflowPage }),
+  ),
+);
 const ApprovalDelegationsPage = lazy(() =>
   import('./features/approval-delegations/pages/ApprovalDelegationsPage').then(
     (module) => ({ default: module.ApprovalDelegationsPage }),
@@ -217,6 +222,11 @@ const VersionInfoEditPage = lazy(() =>
 const SemestersPage = lazy(() =>
   import('./features/releases/pages/SemestersPage').then((module) => ({
     default: module.SemestersPage,
+  })),
+);
+const SemesterDetailPage = lazy(() =>
+  import('./features/releases/pages/SemesterDetailPage').then((module) => ({
+    default: module.SemesterDetailPage,
   })),
 );
 const VersionComparisonPage = lazy(() =>
@@ -587,6 +597,14 @@ export const router = createBrowserRouter([
             ),
           },
           {
+            path: ROUTES.semesterDetail,
+            element: (
+              <RequirePermission code={PERMISSIONS.semesterManage}>
+                <SemesterDetailPage />
+              </RequirePermission>
+            ),
+          },
+          {
             path: ROUTES.cohortVersionAssignmentStart,
             element: (
               <RequirePermission code={PERMISSIONS.versionAssignCohort}>
@@ -665,6 +683,14 @@ export const router = createBrowserRouter([
             element: (
               <RequirePermission code={PERMISSIONS.changeRequestView}>
                 <ApprovalQueuePage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: ROUTES.approvalWorkflow,
+            element: (
+              <RequirePermission code={PERMISSIONS.changeRequestView}>
+                <ApprovalWorkflowPage />
               </RequirePermission>
             ),
           },

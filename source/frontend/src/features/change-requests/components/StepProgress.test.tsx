@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { ApprovalStep } from '../api/changeRequests';
 import { step } from '../testFixtures';
@@ -82,6 +82,34 @@ describe('StepProgress', () => {
       screen.getByText('Người duyệt là người tạo đề xuất'),
     ).toBeInTheDocument();
     expect(screen.getByText('Đã duyệt')).toBeInTheDocument();
+  });
+
+  it('shows three approver entries per level until the remaining entries are expanded', () => {
+    const steps = ([1, 2] as const).flatMap((level) =>
+      Array.from({ length: 5 }, (_, index) =>
+        step(`${level}-${index}`, level, {
+          approver: {
+            id: `${level}-${index}`,
+            fullName: `Cấp ${level}, người ${index + 1}`,
+          },
+        }),
+      ),
+    );
+    render(<StepProgress steps={steps} />);
+    const [levelOne, levelTwo] = screen.getAllByRole('button', {
+      name: 'Xem thêm (+2)',
+    });
+    expect(screen.getByText('Cấp 2, người 3')).toBeVisible();
+    expect(screen.queryByText('Cấp 2, người 4')).not.toBeInTheDocument();
+    expect(levelTwo).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(levelTwo);
+    expect(screen.getByText('Cấp 2, người 5')).toBeVisible();
+    expect(screen.queryByText('Cấp 1, người 5')).not.toBeInTheDocument();
+    expect(levelOne).toHaveAttribute('aria-expanded', 'false');
+    const collapse = screen.getByRole('button', { name: 'Thu gọn' });
+    expect(collapse).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(collapse);
+    expect(screen.queryByText('Cấp 2, người 5')).not.toBeInTheDocument();
   });
 });
 

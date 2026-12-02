@@ -1,0 +1,146 @@
+.ant-table-wrapper
+  .ant-table-thead
+  > tr
+  > th:is(
+    .ant-table-cell-fix,
+    .ant-table-cell-fix-left,
+    .ant-table-cell-fix-right
+  ) {
+  color: var(--ctdt-table-header-color, #fff);
+  background: var(--ctdt-table-header-bg, #0071a6);
+}
+
+.ant-table-wrapper .ant-table-thead > tr > th.ant-table-column-sort {
+  background: var(--ctdt-table-header-sort-active-bg, #005d8a);
+}
+
+.ant-table-wrapper
+  .ant-table-thead
+  > tr
+  > th.ant-table-column-has-sorters:hover {
+  background: var(--ctdt-table-header-sort-hover-bg, #006494);
+}
+
+.ant-table-wrapper
+  .ant-table-thead
+  > tr
+  > th.ant-table-column-has-sorters:focus-visible {
+  color: var(--ctdt-table-header-color, #fff);
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+.ant-table-wrapper
+  .ant-table-thead
+  th
+  :is(.ant-table-column-sorter, .ant-table-filter-trigger) {
+  color: var(--ctdt-table-header-color, #fff);
+}
+
+.ant-table-thead
+  :is(.ant-table-column-sorter-up, .ant-table-column-sorter-down) {
+  opacity: 0.72;
+}
+
+.ant-table-wrapper
+  .ant-table-thead
+  :is(.ant-table-column-sorter-up, .ant-table-column-sorter-down).active {
+  color: var(--ctdt-table-header-color, #fff);
+  opacity: 1;
+}
+
+.ant-table-wrapper .ant-table-thead th .ant-table-filter-trigger.active {
+  background: var(
+    --ctdt-table-header-filter-hover-bg,
+    rgba(255, 255, 255, 0.16)
+  );
+  box-shadow: inset 0 -2px currentColor;
+}
+
+.ant-table-wrapper
+  .ant-table-thead
+  .ant-table-selection
+  :is(.ant-checkbox-inner, .ant-checkbox-wrapper:hover .ant-checkbox-inner) {
+  border-color: var(--ctdt-table-header-color, #fff);
+  background: transparent;
+}
+
+.ant-table-wrapper
+  .ant-table-thead
+  .ant-table-selection
+  :is(.ant-checkbox-checked, .ant-checkbox-indeterminate)
+  .ant-checkbox-inner {
+  background: var(--ctdt-table-header-color, #fff);
+}
+
+.ant-table-wrapper
+  .ant-table-thead
+  .ant-table-selection
+  .ant-checkbox-disabled {
+  opacity: 0.55;
+}
+
+.ant-table-wrapper
+  .ant-table-thead
+  .ant-table-selection
+  .ant-checkbox-checked
+  .ant-checkbox-inner::after {
+  border-color: var(--ctdt-table-header-bg, #0071a6);
+}
+
+.ant-table-wrapper
+  .ant-table-thead
+  .ant-table-selection
+  .ant-checkbox-indeterminate
+  .ant-checkbox-inner::after {
+  background: var(--ctdt-table-header-bg, #0071a6);
+}
+
+.ant-table-wrapper
+  .ant-table-thead
+  .ant-table-selection
+  .ant-table-selection-extra
+  .anticon {
+  color: var(--ctdt-table-header-color, #fff);
+}
+
+.program-list-table .ant-table-cell {
+  overflow-wrap: anywhere;
+}
+
+/* The course table follows its filter bar. Its name and foreign-course tag share one cell. */
+.course-list-filters
+  + .ant-table-wrapper
+  .ant-table-row
+  > td:nth-child(2)
+  > .ant-flex {
+  max-inline-size: 32ch;
+}
+
+.course-list-filters
+  + .ant-table-wrapper
+  .ant-table-row
+  > td:nth-child(2)
+  > .ant-flex
+  > span:first-child {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.course-list-filters
+  + .ant-table-wrapper
+  .ant-table-row:focus-within
+  > td:nth-child(2)
+  > .ant-flex
+  > span:first-child,
+.course-list-filters
+  + .ant-table-wrapper
+  .ant-table-row
+  > td:nth-child(2):hover
+  > .ant-flex
+  > span:first-child {
+  -webkit-line-clamp: unset;
+}

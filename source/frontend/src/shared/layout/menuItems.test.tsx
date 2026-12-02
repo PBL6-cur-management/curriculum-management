@@ -165,6 +165,7 @@ describe('app menu', () => {
     expect(childKeys(withView, APPROVALS)).toEqual([
       ROUTES.approvalQueue,
       ROUTES.changeRequests,
+      ROUTES.approvalWorkflow,
     ]);
   });
 
@@ -173,6 +174,7 @@ describe('app menu', () => {
       leafKeys(toMenuItems(APP_MENU, permissions as never));
     expect(keys(['semester.manage'])).toContain(ROUTES.semesters);
     expect(keys(['course.view'])).not.toContain(ROUTES.semesters);
+    expect(selectedMenuPath(APP_MENU, '/semesters/s1')).toBe(ROUTES.semesters);
   });
 
   it.each([
@@ -204,7 +206,10 @@ describe('app menu', () => {
       ['R5'],
       false,
     );
-    expect(childKeys(lecturer, APPROVALS)).toEqual([ROUTES.changeRequests]);
+    expect(childKeys(lecturer, APPROVALS)).toEqual([
+      ROUTES.changeRequests,
+      ROUTES.approvalWorkflow,
+    ]);
     const delegate = toMenuItems(
       APP_MENU,
       ['changeRequest.view'],
