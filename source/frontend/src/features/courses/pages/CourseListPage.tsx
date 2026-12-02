@@ -84,6 +84,7 @@ export function CourseListPage() {
       title: 'Mã',
       dataIndex: 'courseCode',
       key: 'courseCode',
+      width: 88,
       sorter: true,
       sortOrder: sortOrderOf(query, 'courseCode'),
       render: (code: string, course) => (
@@ -96,6 +97,7 @@ export function CourseListPage() {
       title: 'Tên học phần',
       dataIndex: 'courseName',
       key: 'courseName',
+      width: 240,
       sorter: true,
       sortOrder: sortOrderOf(query, 'courseName'),
       render: (name: string, course) => (
@@ -111,6 +113,7 @@ export function CourseListPage() {
       title: 'Tín chỉ',
       dataIndex: 'credits',
       key: 'credits',
+      width: 72,
       sorter: true,
       sortOrder: sortOrderOf(query, 'credits'),
       align: 'right',
@@ -118,16 +121,24 @@ export function CourseListPage() {
     {
       title: 'Loại',
       dataIndex: 'courseType',
+      width: 96,
       render: (type: CourseType) => COURSE_TYPE_LABELS[type],
     },
     {
       title: 'Phụ trách',
       key: 'ownership',
       children: [
-        { title: 'Khoa', dataIndex: ['ownerFaculty', 'unitName'] },
+        {
+          title: 'Khoa',
+          dataIndex: ['ownerFaculty', 'unitName'],
+          width: 185,
+          ellipsis: true,
+        },
         {
           title: 'Nhóm chuyên môn',
           dataIndex: ['ownerGroup', 'groupName'],
+          width: 205,
+          ellipsis: true,
           render: (name?: string) => formatEmpty(name, 'Chưa gán'),
         },
       ],
@@ -135,6 +146,7 @@ export function CourseListPage() {
     {
       title: 'Trạng thái',
       dataIndex: 'status',
+      width: 112,
       render: (status: CourseStatus) => <CourseStatusTag status={status} />,
     },
   ];
@@ -161,10 +173,11 @@ export function CourseListPage() {
       <CourseFilters value={query} onChange={applyFilters} />
       <Table<CourseSummary>
         rowKey="id"
+        tableLayout="fixed"
         columns={columns}
         dataSource={data?.items ?? []}
         loading={isFetching}
-        scroll={{ x: 'max-content' }}
+        scroll={{ x: 960 }}
         locale={{ emptyText: 'Chưa có học phần' }}
         pagination={{
           current: query.page,

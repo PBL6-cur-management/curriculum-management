@@ -108,7 +108,7 @@ export function ProgramListPage() {
     {
       title: 'Chương trình',
       key: 'program',
-      width: 240,
+      width: 195,
       ellipsis: { showTitle: false },
       render: (_value, row) => (
         <Link to={generatePath(ROUTES.programDetail, { programId: row.id })}>
@@ -137,7 +137,7 @@ export function ProgramListPage() {
         {
           title: PROGRAM_COLUMN_LABELS.MAJOR_CODE,
           dataIndex: 'majorCode',
-          width: 96,
+          width: 78,
           render: (code: string) => (
             <span style={{ fontVariantNumeric: 'tabular-nums' }}>{code}</span>
           ),
@@ -145,20 +145,20 @@ export function ProgramListPage() {
         {
           title: 'Tên ngành',
           dataIndex: 'majorName',
-          width: 170,
+          width: 135,
           ellipsis: true,
         },
         {
           title: PROGRAM_FILTER_LABELS.DEGREE_LEVEL,
           dataIndex: 'degreeLevel',
-          width: 96,
+          width: 70,
           render: (level: DegreeLevel) => DEGREE_LEVEL_LABELS[level],
         },
       ],
     },
     {
       title: 'Phiên bản',
-      width: 160,
+      width: 112,
       render: (_value, row) => (
         <ReleasedVersionLinks
           programId={row.id}
@@ -168,7 +168,7 @@ export function ProgramListPage() {
     },
     {
       title: PROGRAM_COLUMN_LABELS.COHORTS,
-      width: 110,
+      width: 84,
       render: (_value, row) => (
         <CohortLinks programId={row.id} versions={row.releasedVersions} />
       ),
@@ -180,14 +180,14 @@ export function ProgramListPage() {
         {
           title: 'Khoa',
           key: 'faculty',
-          width: 150,
+          width: 135,
           ellipsis: true,
           render: (_value, row) => row.faculty.unitName,
         },
         {
           title: 'Giám đốc CTĐT',
           key: 'directors',
-          width: 150,
+          width: 125,
           ellipsis: true,
           render: (_value, row) =>
             row.directors.length ? (
@@ -203,7 +203,7 @@ export function ProgramListPage() {
     {
       title: 'Trạng thái',
       dataIndex: 'status',
-      width: 120,
+      width: 108,
       render: (status: ProgramStatus, row) => (
         <ProgramStatusTag
           status={status}
@@ -297,7 +297,7 @@ export function ProgramListPage() {
       <DataTable<ProgramSummary>
         className="program-list-table"
         tableLayout="fixed"
-        scroll={{ x: 'max-content' }}
+        scroll={{ x: 1020 }}
         rowKey="id"
         columns={columns}
         dataSource={data?.items ?? []}

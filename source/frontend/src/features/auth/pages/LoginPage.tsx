@@ -1,10 +1,9 @@
 import type { CSSProperties } from 'react';
 import { LockOutlined, UserOutlined } from '@ant-design/icons';
-import { Alert, Button, Divider, Form, Input, Typography } from 'antd';
+import { Alert, Button, Form, Input, Typography } from 'antd';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import type { LoginRedirectState } from '../../../shared/auth/RequireAuth';
 import { useMe } from '../../../shared/auth/useMe';
-import { demoLogin } from '../../../shared/config/demoFlags';
 import { palette } from '../../../shared/design-system/tokens';
 import { ROUTES } from '../../../routes';
 import type { LoginRequest } from '../api/auth';
@@ -34,7 +33,6 @@ export function LoginPage() {
   const loginMutation = useLogin();
   const navigate = useNavigate();
   const [form] = Form.useForm<LoginRequest>();
-  const demo = demoLogin();
   const from =
     (useLocation().state as LoginRedirectState | null)?.from ?? ROUTES.home;
   if (me) return <Navigate to={from} replace />;
@@ -43,12 +41,6 @@ export function LoginPage() {
     loginMutation.mutate(values, {
       onSuccess: () => void navigate(from, { replace: true }),
     });
-
-  const signInAsDemo = () => {
-    if (!demo) return;
-    form.setFieldsValue(demo);
-    onFinish(demo);
-  };
 
   return (
     <div className={styles.page} style={BRAND_VARS}>
@@ -149,23 +141,6 @@ export function LoginPage() {
               Đăng nhập
             </Button>
           </Form>
-
-          {demo && (
-            <div className={styles.demoSection}>
-              <Divider plain className={styles.demoDivider}>
-                Trải nghiệm nhanh
-              </Divider>
-              <Button
-                size="large"
-                block
-                onClick={signInAsDemo}
-                disabled={loginMutation.isPending}
-                className={styles.demoBtn}
-              >
-                Dùng tài khoản demo
-              </Button>
-            </div>
-          )}
         </div>
       </main>
     </div>

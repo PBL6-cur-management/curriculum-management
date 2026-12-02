@@ -19,6 +19,7 @@ import {
   toCohortDto,
   toSemesterDto,
 } from '../../shared/releases/semester.dto.js';
+import { sortProgramVersionsDesc } from '../../shared/releases/version-sort.js';
 import { rowCourse } from '../../shared/curriculum/row-course.js';
 import { revisionForItems } from '../../shared/syllabi/revision-for-items.js';
 import { toIsoDay } from '../../shared/time/today.js';
@@ -90,7 +91,7 @@ export class VersionHistoryReader {
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       include: REF_INCLUDE,
     });
-    return { versions: rows.map(toVersionRef) };
+    return { versions: sortProgramVersionsDesc(rows).map(toVersionRef) };
   }
 
   async detail(
