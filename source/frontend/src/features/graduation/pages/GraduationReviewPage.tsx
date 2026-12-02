@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Alert, Button, Card, Skeleton } from 'antd';
+import { Alert, Button, Card, Flex, Skeleton } from 'antd';
 import { useSearchParams } from 'react-router';
 import { useMe } from '../../../shared/auth/useMe';
 import { DetailPageLayout, PageHeader } from '../../../shared/design-system';
@@ -112,18 +112,20 @@ export function GraduationReviewPage() {
           {saved && <GraduationAuditSummary audit={saved} />}
           {result && <GraduationResultView result={result} />}
           {canSave && (
-            <Button
-              type="primary"
-              disabled={
-                outcome?.status !== 'REVIEWED' ||
-                live.isFetching ||
-                save.isPending
-              }
-              loading={save.isPending}
-              onClick={persist}
-            >
-              Lưu lần xét
-            </Button>
+            <Flex justify="flex-start">
+              <Button
+                type="primary"
+                disabled={
+                  outcome?.status !== 'REVIEWED' ||
+                  live.isFetching ||
+                  save.isPending
+                }
+                loading={save.isPending}
+                onClick={persist}
+              >
+                Lưu lần xét
+              </Button>
+            </Flex>
           )}
           {save.isError && <GraduationError error={save.error} />}
           {!accessBlocked && (

@@ -10,6 +10,7 @@ import {
 } from '../../../shared/api/pagination';
 import { PERMISSIONS } from '../../../shared/auth/permissions';
 import { useCan } from '../../../shared/auth/useCan';
+import { useMe } from '../../../shared/auth/useMe';
 import type {
   CourseQuery,
   CourseStatus,
@@ -72,7 +73,11 @@ export function CourseListPage() {
     QUERY_KINDS,
   );
   const { data, isFetching, isError } = useCourseList(query);
+  const { data: me } = useMe();
   const canEdit = useCan(PERMISSIONS.courseEdit);
+  const hasRoles = Array.isArray(me?.roles) && me.roles.length > 0;
+  const canCreateCourse =
+    canEdit && (!hasRoles || me.roles.some((role) => role.roleCode === 'R1'));
   const navigate = useNavigate();
   const applyFilters = useCallback(
     (filters: Partial<CourseQuery>) =>
@@ -158,7 +163,7 @@ export function CourseListPage() {
         title="Danh mục học phần"
         actions={
           <>
-            {canEdit && (
+            {canCreateCourse && (
               <Button
                 type="primary"
                 onClick={() => void navigate(ROUTES.courseNew)}

@@ -208,31 +208,36 @@ export function GraduationResultView({ result }: GraduationResultViewProps) {
         rowKey="curriculumItemId"
         dataSource={result.recognitions}
         pagination={false}
-        scroll={{ x: 'max-content' }}
+        scroll={{ x: 860 }}
         locale={{ emptyText: 'Chưa có học phần được công nhận' }}
         columns={[
           {
             title: 'Học phần yêu cầu',
+            width: 220,
             render: (_, item) =>
               `${item.requiredCourse.courseCode} — ${item.requiredCourse.courseName}`,
           },
           {
             title: 'Học phần đã học',
+            width: 220,
             render: (_, item) =>
               `${item.studiedCourse.courseCode} — ${item.studiedCourse.courseName}`,
           },
           {
             title: 'Công nhận',
+            width: 150,
             render: (_, item) =>
               `${item.viaEquivalence ? 'Tương đương' : 'Đúng học phần'} · ${item.completionStatus === 'EXEMPT' ? 'Miễn học' : 'Đã đạt'}`,
           },
           {
             title: 'Tín chỉ yêu cầu / công nhận',
+            width: 120,
             render: (_, item) =>
               `${displayCredits(item.requiredCredits)} / ${displayCredits(item.recognizedCredits)}`,
           },
           {
             title: 'Cơ sở tín chỉ',
+            width: 150,
             render: (_, item) => CREDIT_BASIS_LABELS[item.creditBasis],
           },
         ]}

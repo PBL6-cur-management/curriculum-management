@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Alert, Button } from 'antd';
 import { generatePath, Link, useSearchParams } from 'react-router';
 import { ROUTES } from '../../../routes';
@@ -61,18 +61,23 @@ export function StudentListPage() {
     if (linkSemester) next.set('semesterId', linkSemester);
     return next.toString();
   })();
-  function change(
-    values: Record<string, string | undefined>,
-    resetPage = true,
-  ) {
-    const next = new URLSearchParams(search);
-    if (resetPage) next.delete('page');
-    for (const [key, value] of Object.entries(values)) {
-      if (value) next.set(key, value);
-      else next.delete(key);
-    }
-    setSearch(next, { replace: true });
-  }
+  const change = useCallback(
+    (values: Record<string, string | undefined>, resetPage = true) => {
+      setSearch(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (resetPage) next.delete('page');
+          for (const [key, value] of Object.entries(values)) {
+            if (value) next.set(key, value);
+            else next.delete(key);
+          }
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setSearch],
+  );
   return (
     <>
       <ListPageLayout
@@ -152,7 +157,7 @@ export function StudentListPage() {
                     title: 'Khóa',
                     render: (_, student) => student.cohort.cohortCode,
                   },
-                  { title: 'Mã ngành', dataIndex: 'major' },
+                  { title: 'Ngành đào tạo', dataIndex: 'major' },
                   {
                     title: 'Trạng thái',
                     render: (_, student) => (

@@ -57,6 +57,8 @@ describe('StudentsReadService', () => {
   let studentCount: ReturnType<typeof vi.fn>;
   let studentFindFirst: ReturnType<typeof vi.fn>;
   let programFindMany: ReturnType<typeof vi.fn>;
+  let enrollmentFindFirst: ReturnType<typeof vi.fn>;
+  let resolveManyForAccess: ReturnType<typeof vi.fn>;
   let transaction: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
@@ -64,6 +66,10 @@ describe('StudentsReadService', () => {
     studentCount = vi.fn().mockResolvedValue(0);
     studentFindFirst = vi.fn().mockResolvedValue(null);
     programFindMany = vi.fn().mockResolvedValue([]);
+    enrollmentFindFirst = vi.fn().mockResolvedValue(null);
+    resolveManyForAccess = vi
+      .fn()
+      .mockResolvedValue([{ enrollmentId: 'entry', programVersionId: 'v1' }]);
     const tx = {
       semester: { findUnique: vi.fn().mockResolvedValue(semester) },
       student: {
@@ -73,13 +79,16 @@ describe('StudentsReadService', () => {
         findUnique: vi.fn().mockResolvedValue({ id: 'st' }),
       },
       program: { findMany: programFindMany },
-      programEnrollment: { findMany: vi.fn().mockResolvedValue([]) },
+      programEnrollment: {
+        findFirst: enrollmentFindFirst,
+        findMany: vi.fn().mockResolvedValue([]),
+      },
       programVersion: { findMany: vi.fn().mockResolvedValue([]) },
     };
     transaction = vi.fn((run: (t: unknown) => unknown) => run(tx));
     service = new StudentsReadService(
       { $transaction: transaction } as unknown as PrismaService,
-      {} as StudentAppliedVersionReader,
+      { resolveManyForAccess } as unknown as StudentAppliedVersionReader,
       {} as AcademicResultsReader,
     );
   });
@@ -136,13 +145,50 @@ describe('StudentsReadService', () => {
   });
 
   describe('detail', () => {
-    it('requires a program for a director', async () => {
+    it('infers a directed program covering the semester and prefers open enrollments', async () => {
+      enrollmentFindFirst.mockResolvedValue({ programId: 'p1' });
+      studentFindFirst.mockResolvedValue({
+        id: 'st',
+        updatedAt: semester.startDate,
+        cohort: { id: 'k25', cohortCode: 'K25', intakeYear: 2025 },
+        admissionSemester: semester,
+        statusSemester: semester,
+      });
+      await expect(
+        service.detail(director, 'st', { semesterId: 'sem' }),
+      ).resolves.toMatchObject({ id: 'st' });
+
+      expect(enrollmentFindFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            studentId: 'st',
+            programId: { in: ['p1'] },
+            fromSemester: { startDate: { lte: semester.startDate } },
+            OR: [
+              { untilSemesterId: null },
+              { untilSemester: { startDate: { gt: semester.startDate } } },
+            ],
+          },
+        }),
+      );
+      expect(enrollmentFindFirst.mock.calls[0]![0].orderBy[0]).toEqual({
+        untilSemester: { startDate: { sort: 'desc', nulls: 'first' } },
+      });
+      expect(resolveManyForAccess).toHaveBeenCalledWith(
+        director,
+        'PROGRESS',
+        [{ studentId: 'st', programId: 'p1', semesterId: 'sem' }],
+        expect.anything(),
+      );
+    });
+
+    it('rejects a student-first lookup without a scoped enrollment', async () => {
       await expect(
         service.detail(director, 'st', { semesterId: 'sem' }),
       ).rejects.toMatchObject({
-        code: STUDENT_ERRORS.PROGRAM_CONTEXT_REQUIRED.code,
+        code: 'OUT_OF_SCOPE',
       });
-      expect(transaction).not.toHaveBeenCalled();
+      expect(studentFindFirst).not.toHaveBeenCalled();
     });
 
     it('reports a student outside the scope as not found', async () => {

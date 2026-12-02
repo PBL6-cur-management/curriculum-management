@@ -5,14 +5,23 @@ import {
   UserStatus,
   type Prisma,
 } from '../../generated/prisma/client.js';
+import { USER_REF_SELECT, type UserRefDto } from '../dtos/ref.dto.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { APPROVAL_LEVEL } from './approval.constants.js';
+import {
+  facultyLeadershipScope,
+  facultyLeadershipStepScope,
+} from './faculty-leadership.js';
 
-type Db = PrismaService | Prisma.TransactionClient;
+type GrantReader = Pick<PrismaService, 'approvalDelegation'>;
+export type DelegatedVisibilityDb = GrantReader &
+  Pick<PrismaService, 'changeRequest' | 'roleAssignment'>;
 
 export interface UsableGrant {
   id: string;
   delegatorId: string;
   scopeLevel: number | null;
+  delegator: UserRefDto;
 }
 
 // F-25 (US-114): a grant counts only while ACTIVE, inside its inclusive Viet Nam days and with both accounts
@@ -33,19 +42,39 @@ export function usableGrantWhere(
 
 // Oldest grant first, so overlapping grants for one delegator always leave the same evidence (D3).
 export function usableGrants(
-  db: Db,
+  db: GrantReader,
   delegateId: string,
   today: Date,
 ): Promise<UsableGrant[]> {
   return db.approvalDelegation.findMany({
     where: usableGrantWhere(delegateId, today),
-    select: { id: true, delegatorId: true, scopeLevel: true },
+    select: {
+      id: true,
+      delegatorId: true,
+      scopeLevel: true,
+      delegator: { select: USER_REF_SELECT },
+    },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   });
 }
 
 export const grantCovers = (grant: UsableGrant, level: number): boolean =>
   grant.scopeLevel === null || grant.scopeLevel === level;
+
+export function facultyLeadershipGrants(
+  db: Pick<PrismaService, 'roleAssignment'>,
+  grants: readonly UsableGrant[],
+  today: Date,
+) {
+  return Promise.all(
+    grants
+      .filter((grant) => grantCovers(grant, APPROVAL_LEVEL.FACULTY_LEADERSHIP))
+      .map(async (grant) => ({
+        grant,
+        scope: await facultyLeadershipScope(db, grant.delegatorId, today),
+      })),
+  );
+}
 
 // The grant that stands behind deciding one row of `approverId` at `level`, or null.
 export function grantFor(
@@ -61,18 +90,30 @@ export function grantFor(
   );
 }
 
-// What a delegate may read: requests waiting on a delegator's named row now, and requests the delegate already
-// decided through a grant (so the answer to their own click stays readable). Never the delegator's whole scope.
+// Delegates can read requests awaiting their decision, and requests they already decided through a grant.
 export async function delegatedVisibleWhere(
-  db: Db,
+  db: DelegatedVisibilityDb,
   userId: string,
   today: Date,
+  requestId: string,
 ): Promise<Prisma.ChangeRequestWhereInput[]> {
   const grants = await usableGrants(db, userId, today);
   const decided: Prisma.ChangeRequestWhereInput = {
     steps: { some: { delegation: { delegateId: userId } } },
   };
   if (grants.length === 0) return [decided];
+  const facultyGrants = await facultyLeadershipGrants(db, grants, today);
+  const facultyWhere = facultyLeadershipStepScope(
+    facultyGrants.map(({ scope }) => scope),
+  );
+  const facultyPending = ChangeRequestStatus.PENDING_FACULTY_LEADERSHIP;
+  // Use the same round on the request and its step so a returned round cannot grant access.
+  const facultyRequest =
+    facultyWhere &&
+    (await db.changeRequest.findUnique({
+      where: { id: requestId, status: facultyPending },
+      select: { submissionRound: true },
+    }));
   return [
     decided,
     {
@@ -95,5 +136,21 @@ export async function delegatedVisibleWhere(
         },
       },
     },
+    ...(facultyRequest && facultyWhere
+      ? [
+          {
+            status: facultyPending,
+            submissionRound: facultyRequest.submissionRound,
+            steps: {
+              some: {
+                ...facultyWhere,
+                action: ApprovalAction.PENDING,
+                approvalLevel: APPROVAL_LEVEL.FACULTY_LEADERSHIP,
+                submissionRound: facultyRequest.submissionRound,
+              },
+            },
+          },
+        ]
+      : []),
   ];
 }

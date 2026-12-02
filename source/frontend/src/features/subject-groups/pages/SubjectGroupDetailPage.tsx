@@ -1,9 +1,21 @@
 import { useState } from 'react';
-import { Alert, Button, Card, Flex, Result, Tag, Typography } from 'antd';
-import { useParams } from 'react-router';
-import { ApiError } from '../../../shared/api/client';
+import {
+  Alert,
+  Button,
+  Card,
+  Flex,
+  Result,
+  Table,
+  Tag,
+  Typography,
+} from 'antd';
+import { generatePath, Link, useParams } from 'react-router';
+import { ROUTES } from '../../../routes';
+import { ApiError, withQuery } from '../../../shared/api/client';
 import { useCan } from '../../../shared/auth/useCan';
 import { PERMISSIONS } from '../../../shared/auth/permissions';
+import type { CourseSummary } from '../../courses/api/courses';
+import { useCourseList } from '../../courses/hooks/useCourses';
 import type { SubjectGroupMember } from '../api/subjectGroupAdmin';
 import { AddMemberModal } from '../components/AddMemberModal';
 import { MemberTable } from '../components/MemberTable';
@@ -13,12 +25,17 @@ import {
   GROUP_STATUS_LABELS,
   NO_COORDINATOR_LABEL,
 } from '../constants/subjectGroupLabels';
-import { PageSkeleton } from '../../../shared/design-system';
+import { BackLink, PageSkeleton } from '../../../shared/design-system';
 
 export function SubjectGroupDetailPage() {
   const { groupId = '' } = useParams();
   const canManage = useCan(PERMISSIONS.orgUnitManage);
   const { data: group, isPending, error } = useSubjectGroup(groupId);
+  const courses = useCourseList({
+    ownerGroupId: groupId,
+    page: 1,
+    pageSize: 10,
+  });
   const [showHistory, setShowHistory] = useState(false);
   const [memberRole, setMemberRole] = useState<
     SubjectGroupMember['memberRole'] | null
@@ -42,8 +59,16 @@ export function SubjectGroupDetailPage() {
       )
       .map((row) => row.lecturer.id),
   ]);
+  const managedCourses = Array.isArray(courses.data?.items)
+    ? courses.data.items
+    : [];
+  const managedCourseTotal =
+    typeof courses.data?.total === 'number'
+      ? courses.data.total
+      : managedCourses.length;
   return (
     <Flex vertical gap="middle">
+      <BackLink to={ROUTES.subjectGroups}>Nhóm chuyên môn</BackLink>
       <Card
         title={
           <>
@@ -94,6 +119,48 @@ export function SubjectGroupDetailPage() {
           rows={visibleRows.filter((row) => row.memberRole === 'MEMBER')}
           canManage={canManage}
           activeCoordinatorIds={activeCoordinatorIds}
+        />
+      </Card>
+      <Card
+        title={`Học phần phụ trách (${managedCourseTotal})`}
+        extra={
+          <Link to={withQuery(ROUTES.courses, { ownerGroupId: group.id })}>
+            <Button type="link" style={{ paddingInline: 0 }}>
+              Xem tất cả học phần
+            </Button>
+          </Link>
+        }
+      >
+        <Table<CourseSummary>
+          rowKey="id"
+          size="small"
+          pagination={false}
+          loading={courses.isPending}
+          dataSource={managedCourses}
+          locale={{
+            emptyText: 'Nhóm chuyên môn chưa phụ trách học phần nào.',
+          }}
+          columns={[
+            {
+              title: 'Mã học phần',
+              dataIndex: 'courseCode',
+              width: 140,
+              render: (code: string, row) => (
+                <Link
+                  to={generatePath(ROUTES.courseDetail, { courseId: row.id })}
+                >
+                  {code}
+                </Link>
+              ),
+            },
+            { title: 'Tên học phần', dataIndex: 'courseName' },
+            {
+              title: 'Tín chỉ',
+              dataIndex: 'credits',
+              width: 90,
+              align: 'right',
+            },
+          ]}
         />
       </Card>
       <AddMemberModal

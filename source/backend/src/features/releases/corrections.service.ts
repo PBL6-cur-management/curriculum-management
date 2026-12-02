@@ -161,11 +161,8 @@ export class CorrectionsService {
           where: { programVersionId: original.id },
           data: { programVersionId: released.id },
         });
-        if (isHistorical && tx.programEnrollment) {
-          await tx.programEnrollment.updateMany({
-            where: { appliedVersionId: original.id, untilSemesterId: null },
-            data: { appliedVersionId: released.id },
-          });
+        if (isHistorical) {
+          await moveOpenEnrollments(tx, original.id, released.id);
         }
       }
       // A correction of a Pending version whose semester has begun since is activated now, not tomorrow.
@@ -199,6 +196,40 @@ export class CorrectionsService {
   }
 }
 
+async function moveOpenEnrollments(
+  tx: Prisma.TransactionClient,
+  originalId: string,
+  releasedId: string,
+): Promise<void> {
+  const open = { appliedVersionId: originalId, untilSemesterId: null };
+  const [oldTracks, newTracks] = await Promise.all([
+    tx.programTrack.findMany({
+      where: { enrollments: { some: open } },
+      select: { id: true, trackCode: true },
+    }),
+    tx.programTrack.findMany({
+      where: { versionId: releasedId },
+      select: { id: true, trackCode: true },
+    }),
+  ]);
+  const newIdByCode = new Map(
+    newTracks.map((track) => [track.trackCode, track.id]),
+  );
+  for (const track of oldTracks) {
+    await tx.programEnrollment.updateMany({
+      where: { ...open, trackId: track.id },
+      data: {
+        appliedVersionId: releasedId,
+        trackId: newIdByCode.get(track.trackCode) ?? null,
+      },
+    });
+  }
+  await tx.programEnrollment.updateMany({
+    where: { ...open, trackId: null },
+    data: { appliedVersionId: releasedId },
+  });
+}
+
 // Active, Pending, or Historical versions that are still in use (have assigned CohortVersion or active ProgramEnrollment rows).
 async function correctableVersion(
   tx: Prisma.TransactionClient,
@@ -218,7 +249,9 @@ async function correctableVersion(
   if (version.status === ProgramVersionStatus.HISTORICAL) {
     const cohortCount =
       typeof tx.cohortVersion?.count === 'function'
-        ? await tx.cohortVersion.count({ where: { programVersionId: version.id } })
+        ? await tx.cohortVersion.count({
+            where: { programVersionId: version.id },
+          })
         : 0;
     const enrollmentCount =
       typeof tx.programEnrollment?.count === 'function'

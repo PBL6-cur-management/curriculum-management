@@ -231,6 +231,15 @@ export function FinalApprovalPage() {
             <Checkbox>Cho phép ban hành vào học kỳ đã bắt đầu</Checkbox>
           </Form.Item>
         )}
+        {semesterStarted && allowPastSemester && (
+          <Alert
+            type="warning"
+            showIcon
+            title="Cảnh báo ban hành lùi học kỳ"
+            description="Phiên bản mới sẽ có hiệu lực ngược về học kỳ đã bắt đầu, có thể ảnh hưởng đến dữ liệu ghi danh, kế hoạch học tập và kết quả xét tốt nghiệp của sinh viên trong học kỳ này."
+            style={{ marginBottom: 16 }}
+          />
+        )}
         <Button
           type="primary"
           htmlType="submit"

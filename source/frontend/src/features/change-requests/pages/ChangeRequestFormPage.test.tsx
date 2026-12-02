@@ -93,7 +93,7 @@ describe('ChangeRequestFormPage', () => {
     expect(await screen.findByText(label)).toBeInTheDocument();
     expect(screen.queryByText(courseId)).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Tạo đề xuất' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo nháp & soạn nội dung' }));
     expect(await screen.findByText('Bàn soạn đề xuất')).toBeInTheDocument();
     expect(writes[0].body).toMatchObject({
       targetType: 'COURSE',
@@ -143,7 +143,7 @@ describe('ChangeRequestFormPage', () => {
       screen.queryByText('1024034 — Kỹ thuật máy tính'),
     ).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Tạo đề xuất' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo nháp & soạn nội dung' }));
     expect(await screen.findByText('Bàn soạn đề xuất')).toBeInTheDocument();
     expect(writes[0].body).toMatchObject({
       targetType: 'PROGRAM',
@@ -162,7 +162,7 @@ describe('ChangeRequestFormPage', () => {
     expect(
       await screen.findByText('1024034 — Kỹ thuật máy tính'),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Tạo đề xuất' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo nháp & soạn nội dung' }));
     expect(await screen.findByText('Bàn soạn đề xuất')).toBeInTheDocument();
     expect(writes[0]).toMatchObject({
       method: 'POST',
@@ -186,7 +186,7 @@ describe('ChangeRequestFormPage', () => {
     expect(
       await screen.findByText('1024034 — Kỹ thuật máy tính'),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Tạo đề xuất' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo nháp & soạn nội dung' }));
     expect(await screen.findByText('Bàn soạn đề xuất')).toBeInTheDocument();
     expect(writes[0]).toMatchObject({
       method: 'POST',
@@ -203,7 +203,7 @@ describe('ChangeRequestFormPage', () => {
     const { writes } = renderForm(PREFILLED);
     await fillHeader();
     await screen.findByText('1024034 — Kỹ thuật máy tính');
-    fireEvent.click(screen.getByRole('button', { name: 'Tạo đề xuất' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo nháp & soạn nội dung' }));
     expect(await screen.findByText('Bàn soạn đề xuất')).toBeInTheDocument();
     expect(writes[0]).toMatchObject({
       method: 'POST',
@@ -230,7 +230,7 @@ describe('ChangeRequestFormPage', () => {
         screen.getByText('Số văn bản').closest('.ant-form-item-required'),
       ).not.toBeNull(),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Tạo đề xuất' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo nháp & soạn nội dung' }));
     expect(
       await screen.findByText(
         'Nhập số văn bản căn cứ của Trường.',
@@ -242,7 +242,7 @@ describe('ChangeRequestFormPage', () => {
     fireEvent.change(screen.getByLabelText('Số văn bản'), {
       target: { value: '123/QĐ-ĐHBK' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Tạo đề xuất' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo nháp & soạn nội dung' }));
     await waitFor(() => expect(writes).toHaveLength(1));
     expect(writes[0].body).toMatchObject({
       origin: 'UNIVERSITY',
@@ -348,7 +348,7 @@ describe('ChangeRequestFormPage', () => {
     expect(await screen.findByText('DX-2026-0000')).toBeInTheDocument();
     expect(screen.getByText(/Giảng viên B/)).toBeInTheDocument();
     expect(screen.getByText('Chờ Điều phối duyệt')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Tạo đề xuất' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Tạo nháp & soạn nội dung' })).toBeEnabled();
   });
 
   it('puts a server refusal about the target under the target field', async () => {
@@ -378,7 +378,7 @@ describe('ChangeRequestFormPage', () => {
     });
     await fillHeader();
     await screen.findByText('1024034 — Kỹ thuật máy tính');
-    fireEvent.click(screen.getByRole('button', { name: 'Tạo đề xuất' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo nháp & soạn nội dung' }));
     expect(await screen.findByText(/hãy sửa trực tiếp/)).toBeInTheDocument();
   });
 });

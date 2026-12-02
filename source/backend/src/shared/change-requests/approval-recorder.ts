@@ -9,7 +9,11 @@ import {
 import { AppException } from '../exception/app.exception.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { isAcademicOfficeHolder } from './academic-office.js';
-import { facultyLeadershipScope } from './faculty-leadership.js';
+import {
+  coversFaculty,
+  facultyLeadershipScope,
+  facultyLeadershipStepScope,
+} from './faculty-leadership.js';
 import { levelOfStatus } from './approval-rules.js';
 import {
   APPROVAL_LEVEL,
@@ -17,7 +21,11 @@ import {
   type ApprovalLevel,
 } from './approval.constants.js';
 import { APPROVAL_ERRORS } from './approval.errors.js';
-import { grantFor, usableGrants } from './delegation-authority.js';
+import {
+  facultyLeadershipGrants,
+  grantFor,
+  usableGrants,
+} from './delegation-authority.js';
 import { blocksSelfApproval } from './self-approval.js';
 
 type Db = PrismaService | Prisma.TransactionClient;
@@ -100,26 +108,15 @@ export class ApprovalRecorder {
         facultyLeadershipScope(db, userId, today),
         usableGrants(db, userId, today),
       ]);
-      const levelGrants = grants.filter(
-        (g) => g.scopeLevel === null || g.scopeLevel === level,
-      );
-      const delegatorScopes = await Promise.all(
-        levelGrants.map(async (grant) => ({
-          grant,
-          scope: await facultyLeadershipScope(db, grant.delegatorId, today),
-        })),
-      );
-      if (
-        !ownScope.all &&
-        ownScope.facultyIds.length === 0 &&
-        delegatorScopes.every(
-          (d) => !d.scope.all && d.scope.facultyIds.length === 0,
-        )
-      ) {
-        return [];
-      }
+      const facultyGrants = await facultyLeadershipGrants(db, grants, today);
+      const scopeWhere = facultyLeadershipStepScope([
+        ownScope,
+        ...facultyGrants.map(({ scope }) => scope),
+      ]);
+      if (!scopeWhere) return [];
       const rows = await db.approvalStep.findMany({
         where: {
+          ...scopeWhere,
           changeRequestId: request.id,
           submissionRound: request.submissionRound,
           approvalLevel: level,
@@ -128,17 +125,11 @@ export class ApprovalRecorder {
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       });
       return rows.flatMap((row): ActionableRow[] => {
-        const facultyId = row.forFacultyId;
-        if (
-          ownScope.all ||
-          (facultyId !== null && ownScope.facultyIds.includes(facultyId))
-        ) {
+        if (coversFaculty(ownScope, row.forFacultyId)) {
           return [{ ...row, viaDelegationId: null }];
         }
-        const matched = delegatorScopes.find(
-          (d) =>
-            d.scope.all ||
-            (facultyId !== null && d.scope.facultyIds.includes(facultyId)),
+        const matched = facultyGrants.find(({ scope }) =>
+          coversFaculty(scope, row.forFacultyId),
         );
         return matched ? [{ ...row, viaDelegationId: matched.grant.id }] : [];
       });

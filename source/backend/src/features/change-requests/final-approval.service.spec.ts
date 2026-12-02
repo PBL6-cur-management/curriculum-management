@@ -68,6 +68,7 @@ describe('FinalApprovalService', () => {
       findUniqueOrThrow: ReturnType<typeof vi.fn>;
       update: ReturnType<typeof vi.fn>;
     };
+    changeRequestCohort: { findMany: ReturnType<typeof vi.fn> };
     semester: { findUnique: ReturnType<typeof vi.fn> };
     changeItem: { count: ReturnType<typeof vi.fn> };
     user: { findUnique: ReturnType<typeof vi.fn> };
@@ -94,6 +95,7 @@ describe('FinalApprovalService', () => {
         findUniqueOrThrow: vi.fn().mockResolvedValue({ ...request }),
         update: vi.fn(step('update')),
       },
+      changeRequestCohort: { findMany: vi.fn().mockResolvedValue([]) },
       semester: {
         findUnique: vi.fn().mockResolvedValue({
           id: 'sem',
@@ -205,6 +207,39 @@ describe('FinalApprovalService', () => {
         'EFFECTIVE',
       );
     });
+
+    it.each([{ cohortIds: undefined }, { cohortIds: ['old-cohort'] }])(
+      'finalizes a queued course relation even with legacy cohort choices (%j)',
+      async ({ cohortIds }) => {
+        const queued = {
+          ...request,
+          requestType: ChangeRequestType.COURSE_RELATION,
+          targetType: 'COURSE',
+        };
+        db.changeRequest.findFirst.mockResolvedValue(queued);
+        db.changeRequest.findUniqueOrThrow.mockResolvedValue(queued);
+        db.changeRequestCohort.findMany.mockResolvedValue([
+          { cohortId: 'old-cohort' },
+        ]);
+        applier.apply.mockResolvedValue([]);
+
+        await service.approve('r1', { ...dto, cohortIds }, OFFICE);
+
+        expect(db.changeRequestCohort.findMany).not.toHaveBeenCalled();
+        expect(applier.apply).toHaveBeenCalledWith(
+          db,
+          queued,
+          expect.objectContaining({
+            dto: { ...dto, cohortIds: [] },
+          }),
+        );
+        expect(recorder.close).toHaveBeenCalledWith(
+          db,
+          'r1',
+          ChangeRequestStatus.EFFECTIVE,
+        );
+      },
+    );
 
     it('leaves the request pending when applying it fails: nothing recorded, closed or sent', async () => {
       applier.apply.mockRejectedValue(

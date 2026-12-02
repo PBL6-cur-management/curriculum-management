@@ -116,7 +116,7 @@ export function EnrollmentHistoryTable({
           render: (_, enrollment) => enrollment.fromSemester.semesterCode,
         },
         {
-          title: 'Kết thúc (không gồm)',
+          title: 'Đến trước học kỳ',
           render: (_, enrollment) =>
             enrollment.untilSemester?.semesterCode ?? 'Chưa kết thúc',
         },

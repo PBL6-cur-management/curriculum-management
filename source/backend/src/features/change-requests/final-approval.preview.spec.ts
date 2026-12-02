@@ -71,6 +71,26 @@ describe('FinalApprovalPreviewReader', () => {
     );
   });
 
+  it('omits legacy cohort choices from a course relation preview', async () => {
+    prisma.changeRequestCohort.findMany.mockResolvedValue([
+      { cohort: { id: 'old-cohort', cohortCode: 'K26', intakeYear: 2026 } },
+    ]);
+    await expect(
+      reader.read({
+        id: 'r1',
+        requestCode: 'DX-2026-0001',
+        requestType: ChangeRequestType.COURSE_RELATION,
+        targetType: 'COURSE',
+        effectiveSemesterId: null,
+      } as ChangeRequest),
+    ).resolves.toMatchObject({
+      kind: 'AUTHORED',
+      canAssignCohorts: false,
+      targetCohorts: [],
+    });
+    expect(prisma.changeRequestCohort.findMany).not.toHaveBeenCalled();
+  });
+
   it('runs consistency checks for every target program on a syllabus change request preview', async () => {
     const cntt = {
       id: 'v-cntt',
