@@ -161,7 +161,7 @@ export function InitialReleasePage() {
         <Form.Item
           name="effectiveSemesterId"
           label="Học kỳ hiệu lực"
-          extra="Học kỳ đã bắt đầu thì phiên bản Đang hiệu lực ngay; học kỳ sau thì Chờ hiệu lực đến ngày bắt đầu."
+          extra="Nếu học kỳ đã bắt đầu, phiên bản sẽ ở trạng thái Mới nhất ngay. Nếu học kỳ chưa bắt đầu, phiên bản sẽ ở trạng thái Chờ hiệu lực đến ngày bắt đầu."
           rules={[{ required: true, message: 'Chọn học kỳ hiệu lực.' }]}
         >
           <SemesterSelect />

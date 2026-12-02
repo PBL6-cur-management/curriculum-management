@@ -11,6 +11,7 @@ import { queryClient } from './shared/api/queryClient';
 import { appTheme } from './shared/design-system/theme.js';
 import '@fontsource-variable/roboto/index.css';
 import './shared/design-system/motion.css';
+import './shared/design-system/filters.css';
 
 dayjs.locale('vi');
 

@@ -1,7 +1,15 @@
+import {
+  ArrowDownOutlined,
+  ArrowUpOutlined,
+  DeleteOutlined,
+  StopOutlined,
+} from '@ant-design/icons';
 import { useState } from 'react';
-import { App, Button, Popconfirm, Table, Tag } from 'antd';
-import type { TableColumnsType } from 'antd';
+import { App, Table, Tag } from 'antd';
+import type { MenuProps, TableColumnsType } from 'antd';
+import dayjs from 'dayjs';
 import { ApiError } from '../../../shared/api/client';
+import { RowActionMenu } from '../../../shared/design-system';
 import {
   formatPeriod,
   VALIDITY_STATE_COLORS,
@@ -121,48 +129,82 @@ export function MemberTable({
     {
       title: 'Người gán',
       render: (_value, row) =>
-        `${row.assignedBy?.fullName ?? '—'} · ${row.createdAt}`,
+        `${row.assignedBy?.fullName ?? '—'} · ${dayjs(row.createdAt).format('DD/MM/YYYY HH:mm')}`,
     },
     {
       title: 'Người thu hồi',
       render: (_value, row) =>
         row.revokedBy
-          ? `${row.revokedBy.fullName} · ${row.revokedAt ?? ''}`
+          ? `${row.revokedBy.fullName} · ${row.revokedAt ? dayjs(row.revokedAt).format('DD/MM/YYYY HH:mm') : ''}`
           : '—',
     },
     ...(canManage
       ? [
           {
             title: 'Thao tác',
-            render: (_: unknown, row: SubjectGroupMember) =>
-              ['ACTIVE', 'SCHEDULED'].includes(row.state) ? (
-                <>
-                  {row.state === 'ACTIVE' &&
-                    row.memberRole === 'MEMBER' &&
-                    !activeCoordinatorIds?.has(row.lecturer.id) && (
-                      <Button type="link" onClick={() => confirmPromote(row)}>
-                        Thăng cấp Điều phối
-                      </Button>
-                    )}
-                  {row.state === 'ACTIVE' &&
-                    row.memberRole === 'COORDINATOR' && (
-                      <Button type="link" onClick={() => confirmDemote(row)}>
-                        Hạ xuống Thành viên
-                      </Button>
-                    )}
-                  <Button type="link" onClick={() => setEnding(row)}>
-                    Kết thúc
-                  </Button>
-                  <Popconfirm
-                    title="Dùng khi dòng này nhập nhầm. Lịch sử vẫn giữ dòng đã thu hồi."
-                    onConfirm={() => void revokeRow(row)}
-                  >
-                    <Button type="link" danger>
-                      Thu hồi
-                    </Button>
-                  </Popconfirm>
-                </>
-              ) : null,
+            key: 'actions',
+            width: 72,
+            align: 'center' as const,
+            fixed: 'right' as const,
+            render: (_: unknown, row: SubjectGroupMember) => {
+              if (!['ACTIVE', 'SCHEDULED'].includes(row.state)) return null;
+              const items: MenuProps['items'] = [];
+              if (
+                row.state === 'ACTIVE' &&
+                row.memberRole === 'MEMBER' &&
+                !activeCoordinatorIds?.has(row.lecturer.id)
+              ) {
+                items.push({
+                  key: 'promote',
+                  icon: <ArrowUpOutlined />,
+                  label: 'Thăng cấp Điều phối',
+                  onClick: () => confirmPromote(row),
+                });
+              }
+              if (
+                row.state === 'ACTIVE' &&
+                row.memberRole === 'COORDINATOR'
+              ) {
+                items.push({
+                  key: 'demote',
+                  icon: <ArrowDownOutlined />,
+                  label: 'Hạ xuống Thành viên',
+                  onClick: () => confirmDemote(row),
+                });
+              }
+              items.push(
+                {
+                  key: 'end',
+                  icon: <StopOutlined />,
+                  label: 'Kết thúc',
+                  onClick: () => setEnding(row),
+                },
+                { type: 'divider' },
+                {
+                  key: 'revoke',
+                  icon: <DeleteOutlined />,
+                  label: 'Thu hồi',
+                  danger: true,
+                  onClick: () => {
+                    modal.confirm({
+                      title: 'Thu hồi dòng thành viên?',
+                      content:
+                        'Dùng khi dòng này nhập nhầm. Lịch sử vẫn giữ dòng đã thu hồi.',
+                      okText: 'Thu hồi',
+                      cancelText: 'Hủy',
+                      okButtonProps: { danger: true },
+                      onOk: () => revokeRow(row),
+                    });
+                  },
+                },
+              );
+              return (
+                <RowActionMenu
+                  items={items}
+                  ariaLabel={`Thao tác thành viên ${row.lecturer.fullName}`}
+                />
+              );
+            },
           },
         ]
       : []),
@@ -173,6 +215,7 @@ export function MemberTable({
         rowKey="id"
         columns={columns}
         dataSource={rows}
+        scroll={{ x: 'max-content' }}
         pagination={false}
       />
       <EndMemberModal

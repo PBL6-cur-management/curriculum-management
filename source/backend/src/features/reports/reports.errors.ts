@@ -6,10 +6,16 @@ export const REPORT_ERRORS = {
     code: 'REPORT_VERSION_NOT_FOUND',
     message: 'Không tìm thấy phiên bản chương trình để lập báo cáo.',
   },
-  SAME_PROGRAM: {
+  DIFFERENT_PROGRAM: {
     status: HttpStatus.BAD_REQUEST,
-    code: 'REPORT_SAME_PROGRAM',
-    message: 'Chọn hai phiên bản của hai chương trình khác nhau để so sánh.',
+    code: 'REPORT_DIFFERENT_PROGRAM',
+    message:
+      'Chỉ hỗ trợ so sánh hai phiên bản khác nhau của cùng một chương trình đào tạo.',
+  },
+  SAME_VERSION: {
+    status: HttpStatus.BAD_REQUEST,
+    code: 'REPORT_SAME_VERSION',
+    message: 'Chọn hai phiên bản khác nhau để so sánh.',
   },
   NOT_ISSUED: {
     status: HttpStatus.CONFLICT,

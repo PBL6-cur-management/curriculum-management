@@ -52,15 +52,48 @@ export function NotificationItem({
   }
 
   return (
-    <List.Item onClick={() => void open()} style={{ cursor: 'pointer' }}>
+    <List.Item
+      onClick={() => void open()}
+      style={{
+        cursor: 'pointer',
+        background: unread ? '#f0f7ff' : undefined,
+        paddingInline: 14,
+      }}
+    >
       <List.Item.Meta
         title={
-          <Typography.Text strong={unread}>
-            {notification.content}
-          </Typography.Text>
+          <Flex align="baseline" style={{ position: 'relative' }}>
+            {unread && (
+              <span
+                role="img"
+                aria-label="Chưa đọc"
+                style={{
+                  position: 'absolute',
+                  insetInlineStart: 0,
+                  top: '0.55em',
+                  width: 6,
+                  height: 6,
+                  borderRadius: '50%',
+                  background: '#1677ff',
+                }}
+              />
+            )}
+            <Typography.Text
+              strong={unread}
+              type={unread ? undefined : 'secondary'}
+              style={{ marginInlineStart: 14 }}
+            >
+              {notification.content}
+            </Typography.Text>
+          </Flex>
         }
         description={
-          <Flex gap="small" align="center" wrap>
+          <Flex
+            gap="small"
+            align="center"
+            wrap
+            style={{ paddingInlineStart: 14 }}
+          >
             {dayjs(notification.createdAt).format(DATE_TIME_FORMAT)}
             {showEmail && email && <Tag color={email.color}>{email.label}</Tag>}
           </Flex>

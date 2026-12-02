@@ -88,3 +88,24 @@ Thầy và Cô chốt lại 2 luồng duyệt chuẩn (bổ sung cấp Lãnh đ�
 ## 4. Lịch họp tiếp theo
 
 - **Thời gian:** Thứ Năm tuần sau (yêu cầu nhóm hoàn thiện các góp ý trên và tham gia đầy đủ thành viên).
+
+---
+
+## 5. Góp ý bổ sung: Ngành, chuyên ngành và định hướng CTĐT
+
+### 5.1. Quản lý ngành
+
+- Bổ sung **cấp 0 (level 0): Ngành**.
+- **Đơn vị quản lý:** Phòng Đào tạo.
+
+### 5.2. Đề xuất phân nhánh trong từng phiên bản CTĐT
+
+- CTĐT có các phiên bản **1.0, 2.0, 3.0, …**.
+- Đề xuất bổ sung một cấp **định hướng / chuyên ngành** bên trong mỗi phiên bản. Ví dụ: phiên bản **1.0** có các định hướng **A, B, C** để sinh viên lựa chọn.
+- Khi sao chép (clone) sang phiên bản mới, sao chép cả các định hướng / chuyên ngành thuộc phiên bản đó.
+
+### 5.3. Nội dung cần làm rõ
+
+- Quan hệ giữa **Ngành → Chuyên ngành → CTĐT** và đề xuất **định hướng nằm trong từng phiên bản CTĐT** cần được trao đổi để thống nhất cấu trúc.
+- Sinh viên có phải học bắt buộc toàn bộ học phần của chuyên ngành đã chọn hay không? Câu hỏi này **chưa được trả lời trong đoạn trao đổi bên dưới**.
+

@@ -27,6 +27,7 @@ import {
 interface AssignableItem {
   id: string;
   versionId: string;
+  trackId: string | null;
   isElective: boolean;
   electiveGroupId: string | null;
   course: { courseCode: string };
@@ -136,6 +137,7 @@ export class ElectiveGroupsService {
       select: {
         id: true,
         versionId: true,
+        trackId: true,
         isElective: true,
         electiveGroupId: true,
         course: { select: { courseCode: true } },
@@ -205,9 +207,9 @@ function assertHasMinimum(
   }
 }
 
-// Checks the database cannot make: same version, and a clear message naming the course.
+// Checks the database cannot make: same version, same track, and a clear message naming the course.
 function assertAssignable(
-  group: { id: string; versionId: string },
+  group: { id: string; versionId: string; trackId: string | null },
   ids: readonly string[],
   items: readonly AssignableItem[],
 ): void {
@@ -223,6 +225,17 @@ function assertAssignable(
     throw new AppException({
       ...base,
       message: `${base.message}: ${compulsory.course.courseCode}.`,
+    });
+  }
+  const groupTrackId = group.trackId ?? null;
+  const mismatchedTrack = items.find(
+    (item) => (item.trackId ?? null) !== groupTrackId,
+  );
+  if (mismatchedTrack) {
+    const base = CURRICULUM_ERRORS.ITEM_TRACK_MISMATCH;
+    throw new AppException({
+      ...base,
+      message: `${base.message}: ${mismatchedTrack.course.courseCode}.`,
     });
   }
   const elsewhere = items.find(

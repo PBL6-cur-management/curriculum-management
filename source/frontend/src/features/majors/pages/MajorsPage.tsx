@@ -1,4 +1,11 @@
-import { PlusOutlined } from '@ant-design/icons';
+import {
+  PlusOutlined,
+  EyeOutlined,
+  UnorderedListOutlined,
+  EditOutlined,
+  StopOutlined,
+  PlayCircleOutlined,
+} from '@ant-design/icons';
 import {
   App,
   Button,
@@ -13,6 +20,7 @@ import {
   Tooltip,
   Typography,
 } from 'antd';
+import type { MenuProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
 import { Link, generatePath } from 'react-router';
@@ -20,7 +28,7 @@ import { ROUTES } from '../../../routes';
 import { withQuery } from '../../../shared/api/client';
 import { PERMISSIONS } from '../../../shared/auth/permissions';
 import { useCan } from '../../../shared/auth/useCan';
-import { PageHeader } from '../../../shared/design-system';
+import { PageHeader, RowActionMenu } from '../../../shared/design-system';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import { OrgUnitSelect } from '../../../shared/org-units/OrgUnitSelect';
 import type { MajorItemExtended, MajorStatus } from '../api/majors';
@@ -200,7 +208,8 @@ export function MajorsPage() {
     {
       title: 'Thao tác',
       key: 'actions',
-      width: canManage ? 245 : 135,
+      width: 72,
+      align: 'center',
       fixed: 'right',
       render: (_: unknown, row: MajorItemExtended) => {
         const detailUrl = generatePath(ROUTES.majorDetail, { majorId: row.id });
@@ -208,31 +217,47 @@ export function MajorsPage() {
           majorId: row.id,
           status: 'ALL',
         });
+        const items: MenuProps['items'] = [
+          {
+            key: 'detail',
+            icon: <EyeOutlined />,
+            label: <Link to={detailUrl}>Chi tiết</Link>,
+          },
+          {
+            key: 'programs',
+            icon: <UnorderedListOutlined />,
+            label: <Link to={programsUrl}>CTĐT</Link>,
+          },
+          ...(canManage
+            ? [
+                {
+                  key: 'edit',
+                  icon: <EditOutlined />,
+                  label: 'Sửa',
+                  onClick: () => openEdit(row),
+                },
+                { type: 'divider' as const },
+                {
+                  key: 'status',
+                  icon:
+                    row.status === 'ACTIVE' ? (
+                      <StopOutlined />
+                    ) : (
+                      <PlayCircleOutlined />
+                    ),
+                  label: row.status === 'ACTIVE' ? 'Ngừng' : 'Mở lại',
+                  danger: row.status === 'ACTIVE',
+                  disabled: statusMutation.isPending,
+                  onClick: () => handleStatusToggle(row),
+                },
+              ]
+            : []),
+        ];
         return (
-          <Space size={4}>
-            <Link to={detailUrl}>
-              <Button size="small">Chi tiết</Button>
-            </Link>
-            <Link to={programsUrl}>
-              <Button size="small" type="text">
-                CTĐT
-              </Button>
-            </Link>
-            {canManage && (
-              <>
-                <Button size="small" onClick={() => openEdit(row)}>
-                  Sửa
-                </Button>
-                <Button
-                  size="small"
-                  loading={statusMutation.isPending}
-                  onClick={() => handleStatusToggle(row)}
-                >
-                  {row.status === 'ACTIVE' ? 'Ngừng' : 'Mở lại'}
-                </Button>
-              </>
-            )}
-          </Space>
+          <RowActionMenu
+            items={items}
+            ariaLabel={`Thao tác ngành ${row.majorCode}`}
+          />
         );
       },
     },
@@ -264,7 +289,7 @@ export function MajorsPage() {
         }
       />
       <Card size="small">
-        <Flex gap="small" wrap align="center">
+        <Flex className="list-filters" gap="small" wrap align="center">
           <Input.Search
             placeholder="Tìm theo mã ngành hoặc tên ngành..."
             allowClear
@@ -276,6 +301,7 @@ export function MajorsPage() {
             }}
           />
           <Select
+            popupMatchSelectWidth={false}
             allowClear
             placeholder="Bậc đào tạo"
             style={{ width: 190 }}
@@ -288,6 +314,7 @@ export function MajorsPage() {
           />
           <div style={{ minWidth: 240 }}>
             <OrgUnitSelect
+              popupMatchSelectWidth={false}
               types={FACULTY_UNIT_TYPES}
               placeholder="Khoa phụ trách"
               value={facultyId}
@@ -298,6 +325,7 @@ export function MajorsPage() {
             />
           </div>
           <Select
+            popupMatchSelectWidth={false}
             allowClear
             placeholder="Trạng thái"
             style={{ width: 150 }}

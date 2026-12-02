@@ -10,6 +10,14 @@ Một dòng cho mỗi tính năng; việc chi tiết (CV-xxx) ở `docs/planning
 
 ---
 
+## Rà soát production — 30/11/2026
+
+| Item | Status | Notes |
+|---|---|---|
+| Báo cáo luồng và phản hồi UI | ✅ local | [Báo cáo nghiệp vụ cho người vận hành](../reviews/2026-11-30/bao-cao-luong-nghiep-vu.html), đã viết lại với 9 sơ đồ phân nhánh, ví dụ 3→4 TC và phạm vi/thời điểm tác động. Tái hiện status=ALL 400 và HK7-1 trên production chỉ đọc; sửa URL, menu thao tác ngành, sidebar, bố cục lọc, bảng CTĐT và dung sai cảnh báo cùng kỳ. FE 126 test, BE 518 test; build/typecheck qua; chưa deploy. Lượt viết lại báo cáo chạy lại 110 test/7 file liên quan, không cộng dồn lượt trùng. |
+| Xác minh dữ liệu HK7-1 và nghiệp vụ ghi | ❌ | Đối chiếu ngưỡng 6 TC / danh sách 3 TC với nguồn; kiểm trên bản sao dữ liệu các luồng duyệt, gán khóa, chuyển CTĐT, nhập điểm, xét tốt nghiệp/queue, GPA biên và phân quyền R1–R6. Không coi GET production thành nghiệm thu end-to-end. |
+| Chốt tác động học phần và hiệu lực | ❌ | Danh mục cập nhật ngay sau duyệt; loại môn/tương đương còn dùng chung; ngoại lệ kỳ đã bắt đầu có thể tự chọn trên UI; đính chính có thể chuyển khóa đang học; cập nhật đề cương nhiều CTĐT có thể bỏ qua CTĐT lỗi. Đã giải thích trong báo cáo, chưa sửa các cơ chế này. |
+
 ## F-28 — Demo mobile (phần backend)
 
 | # | Item | Status | Notes |

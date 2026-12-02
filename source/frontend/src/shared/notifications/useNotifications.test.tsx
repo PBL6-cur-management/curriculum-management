@@ -3,7 +3,12 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NOTIFICATION_POLL_MS } from './notificationConstants';
-import { useMarkNotificationRead, useUnreadCount } from './useNotifications';
+import {
+  NOTIFICATION_QUERY_KEYS,
+  useMarkAllNotificationsRead,
+  useMarkNotificationRead,
+  useUnreadCount,
+} from './useNotifications';
 
 function wrapper() {
   const client = new QueryClient({
@@ -55,4 +60,61 @@ describe('notification hooks', () => {
     await act(() => result.current.mark.mutateAsync('n1'));
     await waitFor(() => expect(result.current.unread.data?.count).toBe(1));
   });
+
+  it.each([false, true])(
+    'updates all cached lists before the write settles (mark all: %s)',
+    async (all) => {
+      let reply!: (response: Response) => void;
+      const pending = new Promise<Response>((resolve) => {
+        reply = resolve;
+      });
+      fetchMock.mockImplementationOnce(() =>
+        Promise.resolve(new Response(JSON.stringify({ count: 2 }))),
+      );
+      fetchMock.mockImplementationOnce(() => pending);
+      const { Wrapper, client } = wrapper();
+      const { result } = renderHook(
+        () => ({
+          unread: useUnreadCount(),
+          mark: useMarkNotificationRead(),
+          markAll: useMarkAllNotificationsRead(),
+        }),
+        { wrapper: Wrapper },
+      );
+      await waitFor(() => expect(result.current.unread.data?.count).toBe(2));
+      const keys = [
+        NOTIFICATION_QUERY_KEYS.list({ page: 1, pageSize: 5 }),
+        NOTIFICATION_QUERY_KEYS.list({ page: 1, pageSize: 20, unread: true }),
+      ];
+      const items = [
+        { id: 'n1', readStatus: 'UNREAD' },
+        { id: 'n2', readStatus: 'UNREAD' },
+      ];
+      for (const key of keys) client.setQueryData(key, { items });
+
+      act(() => {
+        if (all) result.current.markAll.mutate();
+        else result.current.mark.mutate('n1');
+      });
+      await waitFor(() =>
+        expect(result.current.unread.data?.count).toBe(all ? 0 : 1),
+      );
+      expect(
+        all ? result.current.markAll.isPending : result.current.mark.isPending,
+      ).toBe(true);
+      for (const key of keys)
+        expect(client.getQueryData(key)).toEqual({
+          items: [
+            { id: 'n1', readStatus: 'READ' },
+            { id: 'n2', readStatus: all ? 'READ' : 'UNREAD' },
+          ],
+        });
+
+      count = 3;
+      reply(new Response(JSON.stringify(all ? { count: 0 } : { id: 'n1' })));
+      await waitFor(() => expect(result.current.unread.data?.count).toBe(3));
+      for (const key of keys)
+        expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+    },
+  );
 });

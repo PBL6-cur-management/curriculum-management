@@ -75,16 +75,14 @@ export class GraduationInputReader {
     const frameItems = version.curriculumItems.filter(
       (row) => (row.trackId ?? null) === null || row.trackId === trackId,
     );
-    const frameGroupIds = new Set(
-      frameItems.flatMap((row) =>
-        row.electiveGroupId ? [row.electiveGroupId] : [],
-      ),
-    );
     const frameGroups = version.electiveGroups.filter(
-      (group) =>
-        (group.trackId ?? null) === null ||
-        group.trackId === trackId ||
-        frameGroupIds.has(group.id),
+      (group) => (group.trackId ?? null) === null || group.trackId === trackId,
+    );
+    const validGroupIds = new Set(frameGroups.map((group) => group.id));
+    const excludedTrackGroupIds = new Set(
+      version.electiveGroups
+        .filter((group) => !validGroupIds.has(group.id))
+        .map((group) => group.id),
     );
     const attempts = await capability.attempts(tx);
     if (attempts.some((attempt) => attempt.studentId !== resolved.studentId))
@@ -108,13 +106,29 @@ export class GraduationInputReader {
         ),
       ),
     ];
-    const [members, blocks] = await Promise.all([
+    const frameCourseIds = frameItems.map((row) => row.courseId);
+    const [members, blocks, replacementRows] = await Promise.all([
       tx.course.findMany({
         where: { equivalenceGroupId: { in: equivalenceIds } },
         orderBy: { id: 'asc' },
       }),
       tx.knowledgeBlock.findMany({ orderBy: { blockCode: 'asc' } }),
+      frameCourseIds.length > 0 && tx.courseRelation
+        ? tx.courseRelation.findMany({
+            where: {
+              sourceCourseId: { in: frameCourseIds },
+              relationType: 'REPLACEMENT',
+              targetCourse: { status: 'ACTIVE' },
+            },
+            select: { sourceCourseId: true, targetCourseId: true },
+            orderBy: [{ sourceCourseId: 'asc' }, { targetCourseId: 'asc' }],
+          })
+        : Promise.resolve([]),
     ]);
+    const replacements = replacementRows.map((row) => ({
+      sourceCourseId: row.sourceCourseId,
+      replacementCourseId: row.targetCourseId,
+    }));
     const frameByCourse = new Map(frameItems.map((row) => [row.courseId, row]));
     const courses = new Map(
       [...catalog, ...members].map((course) => [course.id, course]),
@@ -151,6 +165,7 @@ export class GraduationInputReader {
       ...(versionTracks.length > 0
         ? { tracks: { hasTracks: true as const, selectedTrackId: trackId } }
         : {}),
+      ...(replacements.length > 0 ? { replacements } : {}),
       frame: frameItems.map((row) => ({
         id: row.id,
         course: {
@@ -161,7 +176,10 @@ export class GraduationInputReader {
         credits: row.creditsSnapshot!.toString(),
         courseType: row.course.courseType,
         isElective: row.isElective,
-        electiveGroupId: row.electiveGroupId,
+        electiveGroupId:
+          row.electiveGroupId && excludedTrackGroupIds.has(row.electiveGroupId)
+            ? null
+            : row.electiveGroupId,
         blockSymbol: row.blockSymbol,
         plannedSemester: row.plannedSemester,
         sortOrder: row.sortOrder,

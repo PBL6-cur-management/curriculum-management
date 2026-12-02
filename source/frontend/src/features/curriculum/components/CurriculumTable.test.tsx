@@ -41,18 +41,21 @@ describe('curriculum eligibility column', () => {
       screen.queryByRole('columnheader', { name: 'Đăng ký được?' }),
     ).not.toBeInTheDocument();
   });
-  it('shows named reason actions and version-pinned syllabus links in student mode', () => {
+  it('shows named reason actions and version-pinned syllabus links in student mode', async () => {
     const onShow = show(true);
     expect(
       screen.getByRole('columnheader', { name: 'Đăng ký được?' }),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Xem lý do MAT101' }));
     expect(onShow).toHaveBeenCalledWith('i-MAT101');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Thao tác học phần MAT101' }),
+    );
     expect(
-      screen.getAllByRole('link', { name: 'Đề cương' })[0],
+      await screen.findByRole('link', { name: 'Đề cương' }),
     ).toHaveAttribute('href', '/courses/c-MAT101/syllabus?versionId=v1');
     expect(
-      screen.queryByRole('button', { name: /Sửa/ }),
+      screen.queryByRole('menuitem', { name: /Sửa/ }),
     ).not.toBeInTheDocument();
   });
 });

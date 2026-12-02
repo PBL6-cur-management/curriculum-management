@@ -1,4 +1,4 @@
-import { Alert, Flex, List, Table, Typography } from 'antd';
+import { Alert, Flex, List, Table, Tag } from 'antd';
 import type {
   FinalApprovalProgram,
   FinalApprovalPreview as Preview,
@@ -71,27 +71,26 @@ export function FinalApprovalPreview({ preview }: FinalApprovalPreviewProps) {
               dataIndex: 'droppedCloLinks',
             },
             {
-              title: 'Vấn đề',
+              title: 'Kiểm tra trước ban hành',
               key: 'issues',
               render: (_: unknown, program) => {
                 const errors = program.consistencyIssues.filter(
                   (issue) => issue.severity === 'ERROR',
                 );
                 if (errors.length === 0 && program.syllabusIssues.length === 0)
-                  return 'Không có';
+                  return <Tag color="success">Đạt</Tag>;
                 return (
-                  <List
-                    size="small"
-                    dataSource={[
-                      ...errors.map((issue) => issue.message),
-                      ...program.syllabusIssues.map(syllabusIssueText),
-                    ]}
-                    renderItem={(text) => (
-                      <List.Item>
-                        <Typography.Text type="danger">{text}</Typography.Text>
-                      </List.Item>
-                    )}
-                  />
+                  <Flex vertical align="start" gap="small">
+                    <Tag color="error">Có lỗi chặn ban hành</Tag>
+                    <List
+                      size="small"
+                      dataSource={[
+                        ...errors.map((issue) => issue.message),
+                        ...program.syllabusIssues.map(syllabusIssueText),
+                      ]}
+                      renderItem={(text) => <List.Item>{text}</List.Item>}
+                    />
+                  </Flex>
                 );
               },
             },

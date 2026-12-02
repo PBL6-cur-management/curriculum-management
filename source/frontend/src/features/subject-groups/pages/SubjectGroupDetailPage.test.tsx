@@ -202,13 +202,13 @@ describe('SubjectGroupDetailPage', () => {
     );
 
     await screen.findByText('Nguyễn An');
-    // Only u1 (non-coordinator) gets the promote button; u2 is already an active coordinator.
-    const promoteButtons = screen.getAllByRole('button', {
-      name: 'Thăng cấp Điều phối',
-    });
-    expect(promoteButtons).toHaveLength(1);
-
-    fireEvent.click(promoteButtons[0]);
+    // Only u1 (non-coordinator) gets the promote action; u2 is already an active coordinator.
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Thao tác thành viên Nguyễn An' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: /Thăng cấp Điều phối/ }),
+    );
     const promoteDialog = await screen.findByRole('dialog');
     fireEvent.click(
       within(promoteDialog).getByRole('button', {
@@ -219,10 +219,14 @@ describe('SubjectGroupDetailPage', () => {
       expect(posts).toContain('/api/subject-groups/g/coordinators/u1/promote'),
     );
 
-    const demoteButton = screen.getByRole('button', {
-      name: 'Hạ xuống Thành viên',
+    const tranBinhMenus = screen.getAllByRole('button', {
+      name: 'Thao tác thành viên Trần Bình',
     });
-    fireEvent.click(demoteButton);
+    // Coordinator row menu offers demote.
+    fireEvent.click(tranBinhMenus[0]);
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: /Hạ xuống Thành viên/ }),
+    );
     const [demoteHeading] = await screen.findAllByText(
       'Hạ quyền Điều phối của Trần Bình?',
     );

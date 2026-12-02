@@ -89,6 +89,7 @@ export function StudentFilters({
           />
           <Select
             aria-label="Trạng thái sinh viên"
+            popupMatchSelectWidth={false}
             placeholder="Trạng thái"
             allowClear
             value={params.status}

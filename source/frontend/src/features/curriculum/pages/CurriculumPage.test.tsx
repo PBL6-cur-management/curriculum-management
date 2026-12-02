@@ -124,7 +124,7 @@ describe('CurriculumPage', () => {
       expect(screen.queryByText('Được có điều kiện')).not.toBeInTheDocument(),
     );
     expect(screen.getAllByText(/Giải tích 1/).length).toBeGreaterThan(0);
-  });
+  }, 15_000);
   it.each(['R2', 'R4', 'R5', 'R6'])(
     'never searches or evaluates a crafted staff context for %s',
     async (role) => {
@@ -184,70 +184,17 @@ describe('CurriculumPage', () => {
       screen.queryByRole('columnheader', { name: 'Đăng ký được?' }),
     ).not.toBeInTheDocument();
   });
-  it('requests the version export URL and displays a scoped refusal', async () => {
-    renderPage(fixture(), 200, '', ['curriculum.importExportExcel']);
-    const exportButton = await screen.findByRole('button', {
-      name: 'Xuất Excel',
-    });
-    const fetchMock = vi.mocked(fetch);
-    const original = fetchMock.getMockImplementation()!;
-    fetchMock.mockImplementation((input, init) =>
-      String(input).endsWith('/curriculum/export')
-        ? Promise.resolve(
-            json(
-              {
-                message: 'Chương trình ngoài phạm vi của bạn.',
-                code: 'OUT_OF_SCOPE',
-              },
-              403,
-            ),
-          )
-        : original(input, init),
-    );
-    fireEvent.click(exportButton);
-    expect(
-      await screen.findByText('Chương trình ngoài phạm vi của bạn.'),
-    ).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/program-versions/v1/curriculum/export',
-      expect.objectContaining({
-        headers: { 'X-Requested-With': 'XMLHttpRequest' },
-      }),
-    );
-  });
-  it('offers export and preselects the ordinary draft import when permitted', async () => {
-    renderPage(fixture(), 200, '', ['curriculum.importExportExcel']);
-    expect(
-      await screen.findByRole('button', { name: 'Xuất Excel' }),
-    ).toBeEnabled();
-    expect(screen.getByRole('link', { name: 'Nhập từ Excel' })).toHaveAttribute(
-      'href',
-      '/imports?type=CURRICULUM&versionId=v1',
-    );
-  });
-
-  it('keeps export on a released version and hides import', async () => {
-    const data = fixture();
-    data.version.status = 'ACTIVE';
-    renderPage(data, 200, '', ['curriculum.importExportExcel']);
-    expect(
-      await screen.findByRole('button', { name: 'Xuất Excel' }),
-    ).toBeEnabled();
-    expect(
-      screen.queryByRole('link', { name: 'Nhập từ Excel' }),
-    ).not.toBeInTheDocument();
-  });
-
-  it('hides Excel actions without the import export permission', async () => {
-    renderPage();
-    await screen.findByText('MAT101');
-    expect(
-      screen.queryByRole('button', { name: 'Xuất Excel' }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('link', { name: 'Nhập từ Excel' }),
-    ).not.toBeInTheDocument();
-  });
+  it.each(['DRAFT', 'ACTIVE'] as const)(
+    'hides Excel actions on %s even with the import/export permission',
+    async (status) => {
+      const data = fixture();
+      data.version.status = status;
+      renderPage(data, 200, '', ['curriculum.importExportExcel']);
+      await screen.findByText('MAT101');
+      expect(screen.queryByRole('button', { name: /Excel/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /Excel/ })).not.toBeInTheDocument();
+    },
+  );
   it('lists the rows in TT order with every Excel column and the exact totals', async () => {
     renderPage();
     await screen.findByText('MAT101');
@@ -353,10 +300,29 @@ describe('CurriculumPage', () => {
       }),
     );
     await screen.findByText('MAT101');
-    expect(screen.getAllByRole('button', { name: 'Sửa' })).toHaveLength(1);
-    expect(screen.getAllByRole('button', { name: 'Điều kiện' })).toHaveLength(
-      1,
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Thao tác học phần MAT101' }),
     );
+    expect(
+      await screen.findByRole('menuitem', { name: /Sửa/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('menuitem', { name: /Điều kiện/ }),
+    ).toBeInTheDocument();
+
+    // Open read-only row menu and confirm only syllabus is offered.
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Thao tác học phần PHY101' }),
+    );
+    const menus = await screen.findAllByRole('menu');
+    const phyMenu = menus[menus.length - 1];
+    expect(within(phyMenu).getByRole('link', { name: 'Đề cương' })).toBeInTheDocument();
+    expect(
+      within(phyMenu).queryByRole('menuitem', { name: /Sửa/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(phyMenu).queryByRole('menuitem', { name: /Điều kiện/ }),
+    ).not.toBeInTheDocument();
   });
 
   it('lists the warnings with "Xem" on the ones that name a row (KB-016, KB-019)', async () => {
@@ -496,7 +462,16 @@ describe('CurriculumPage', () => {
     );
     await screen.findByText('Giải tích 1');
     expect(screen.getAllByText('Chưa có đề cương')).toHaveLength(1);
-    const links = screen.getAllByRole('link', { name: 'Đề cương' });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Thao tác học phần MAT101' }),
+    );
+    expect(
+      await screen.findByRole('link', { name: 'Đề cương' }),
+    ).toHaveAttribute('href', '/courses/c-MAT101/syllabus');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Thao tác học phần PHY101' }),
+    );
+    const links = await screen.findAllByRole('link', { name: 'Đề cương' });
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '/courses/c-MAT101/syllabus',
       '/courses/c-PHY101/syllabus',

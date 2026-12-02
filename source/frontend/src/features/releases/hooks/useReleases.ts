@@ -3,6 +3,7 @@ import { CHANGE_REQUEST_QUERY_ROOT } from '../../../shared/change-requests/chang
 import { COURSE_QUERY_ROOT } from '../../../shared/courses/courseQueryKeys';
 import { CURRICULUM_QUERY_ROOT } from '../../../shared/curriculum/curriculumQueryRoot';
 import { OUTCOME_QUERY_ROOT } from '../../../shared/outcomes/outcomeQueryRoot';
+import { PUBLICATION_QUERY_ROOT } from '../../../shared/publication/publicationQueryRoot';
 import { RELEASE_OPTIONS_QUERY_ROOT } from '../../../shared/releases/semesters';
 import {
   createCohort,
@@ -195,6 +196,7 @@ function useInvalidateReleased() {
         SYLLABUS_ROOT,
         CONSISTENCY_ROOT,
         CHANGE_REQUEST_QUERY_ROOT,
+        PUBLICATION_QUERY_ROOT,
       ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
     );
 }

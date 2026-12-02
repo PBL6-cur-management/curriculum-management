@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { Select } from 'antd';
 import type { OrgUnit } from './orgUnits';
 import { useOrgUnits } from './useOrgUnits';
@@ -7,8 +8,10 @@ interface OrgUnitSelectProps {
   onChange?: (value: string | null) => void;
   activeOnly?: boolean;
   allowClear?: boolean;
+  popupMatchSelectWidth?: boolean;
   types?: readonly OrgUnit['unitType'][];
   placeholder?: string;
+  style?: CSSProperties;
 }
 
 export function OrgUnitSelect({
@@ -16,8 +19,10 @@ export function OrgUnitSelect({
   onChange,
   activeOnly = true,
   allowClear = true,
+  popupMatchSelectWidth,
   types,
   placeholder = 'Chọn đơn vị',
+  style = { width: '100%' },
 }: OrgUnitSelectProps) {
   const { data = [], isPending } = useOrgUnits();
   const options = data
@@ -29,6 +34,7 @@ export function OrgUnitSelect({
     .map((unit) => ({ value: unit.id, label: unit.unitName }));
   return (
     <Select
+      popupMatchSelectWidth={popupMatchSelectWidth}
       value={value ?? undefined}
       onChange={(next) => onChange?.(next ?? null)}
       options={options}
@@ -38,7 +44,7 @@ export function OrgUnitSelect({
       optionFilterProp="label"
       placeholder={placeholder}
       aria-label={placeholder}
-      style={{ width: '100%' }}
+      style={style}
     />
   );
 }

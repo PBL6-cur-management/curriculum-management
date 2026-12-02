@@ -70,6 +70,7 @@ function groupRow(patch: Record<string, unknown> = {}) {
   return {
     id: 'g1',
     versionId: 'v1',
+    trackId: null as string | null,
     groupCode: 'TC1',
     groupName: 'Tự chọn 1',
     minCredits: dec('6'),
@@ -83,6 +84,7 @@ function groupRow(patch: Record<string, unknown> = {}) {
 const item = (patch: Record<string, unknown> = {}) => ({
   id: 'a',
   versionId: 'v1',
+  trackId: null as string | null,
   isElective: true,
   electiveGroupId: null,
   course: { courseCode: 'IT101' },
@@ -225,6 +227,59 @@ describe('ElectiveGroupsService', () => {
       await expect(
         service.assignItems('g1', { itemIds: ['a'] }, R1),
       ).rejects.toMatchObject({ code: 'ITEM_IN_OTHER_GROUP' });
+    });
+
+    it('rejects a track item assigned to a common-core elective group', async () => {
+      electiveGroup.findUnique.mockResolvedValue(groupRow({ trackId: null }));
+      curriculumItem.findMany.mockResolvedValue([
+        item({ trackId: 't-ai', course: { courseCode: 'IT401' } }),
+      ]);
+      await expect(
+        service.assignItems('g1', { itemIds: ['a'] }, R1),
+      ).rejects.toMatchObject({
+        code: 'ITEM_TRACK_MISMATCH',
+        message: expect.stringContaining('IT401'),
+      });
+      expect(curriculumItem.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('rejects a common-core item or another track item assigned to a track A elective group', async () => {
+      electiveGroup.findUnique.mockResolvedValue(groupRow({ trackId: 't-ai' }));
+
+      curriculumItem.findMany.mockResolvedValueOnce([
+        item({ trackId: null, course: { courseCode: 'IT101' } }),
+      ]);
+      await expect(
+        service.assignItems('g1', { itemIds: ['a'] }, R1),
+      ).rejects.toMatchObject({
+        code: 'ITEM_TRACK_MISMATCH',
+        message: expect.stringContaining('IT101'),
+      });
+
+      curriculumItem.findMany.mockResolvedValueOnce([
+        item({ trackId: 't-se', course: { courseCode: 'IT402' } }),
+      ]);
+      await expect(
+        service.assignItems('g1', { itemIds: ['a'] }, R1),
+      ).rejects.toMatchObject({
+        code: 'ITEM_TRACK_MISMATCH',
+        message: expect.stringContaining('IT402'),
+      });
+      expect(curriculumItem.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('allows assigning items that belong to the same track as the elective group', async () => {
+      electiveGroup.findUnique.mockResolvedValue(groupRow({ trackId: 't-ai' }));
+      electiveGroup.findUniqueOrThrow.mockResolvedValue(
+        groupRow({ trackId: 't-ai' }),
+      );
+      curriculumItem.findMany.mockResolvedValue([
+        item({ id: 'a', trackId: 't-ai' }),
+      ]);
+      await expect(
+        service.assignItems('g1', { itemIds: ['a'] }, R1),
+      ).resolves.toBeDefined();
+      expect(curriculumItem.updateMany).toHaveBeenCalledTimes(2);
     });
 
     it('refuses a row of another version', async () => {

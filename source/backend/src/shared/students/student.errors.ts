@@ -45,6 +45,12 @@ export const STUDENT_ERRORS = {
     code: 'INVALID_ENROLLMENT_INTERVAL',
     message: 'Thao tác này không hợp lệ với quá trình theo học hiện tại.',
   },
+  ALREADY_IN_TARGET_VERSION: {
+    status: HttpStatus.CONFLICT,
+    code: 'ALREADY_IN_TARGET_VERSION',
+    message:
+      'Sinh viên đang theo học đúng phiên bản và định hướng/chuyên ngành đích.',
+  },
   ACCOUNT_IDENTITY_CONFLICT: {
     status: HttpStatus.CONFLICT,
     code: 'ACCOUNT_IDENTITY_CONFLICT',

@@ -1,4 +1,5 @@
 import { Collapse, Empty, Flex, Table, Tag, Typography } from 'antd';
+import { diffSectionLabel } from '../../../shared/diffs/diffSectionLabel';
 import type { ChangeDiff, DiffSection } from '../api/changeRequests';
 import {
   DIFF_CHANGE_COLORS,
@@ -83,7 +84,7 @@ export function DiffView({ diff }: DiffViewProps) {
         defaultActiveKey={diff.sections.map((section) => section.entityType)}
         items={diff.sections.map((section) => ({
           key: section.entityType,
-          label: `${section.title} (${section.rows.length})`,
+          label: `${diffSectionLabel(section.entityType, section.title)} (${section.rows.length})`,
           children: (
             <Flex vertical gap="middle">
               {section.rows.map((row) => (

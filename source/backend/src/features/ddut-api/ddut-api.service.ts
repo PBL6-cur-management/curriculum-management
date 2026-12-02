@@ -60,6 +60,7 @@ interface StudentCall {
     programId: string;
     semesterId: string;
     programVersionId: string;
+    trackId: string | null;
   };
   context: DdutStudentContextDto;
 }
@@ -122,7 +123,7 @@ export class DdutApiService {
           startDate: semester.startDate,
         }),
       },
-      select: { programId: true },
+      select: { programId: true, trackId: true },
     });
     if (!enrollment) throw new AppException(INTEGRATION_ERRORS.NO_CONTEXT);
     const access = integrationAccess(clientId, student.id);
@@ -145,7 +146,11 @@ export class DdutApiService {
     });
     return {
       access,
-      lookup: { ...baseLookup, programVersionId: applied.programVersionId },
+      lookup: {
+        ...baseLookup,
+        programVersionId: applied.programVersionId,
+        trackId: enrollment.trackId ?? null,
+      },
       context: {
         studentCode: student.studentCode,
         programCode: version.program.programCode,
@@ -318,6 +323,7 @@ export class DdutApiService {
     )
       throw new AppException(INTEGRATION_ERRORS.SELECTOR_REQUIRED);
     let versionId: string;
+    let studentTrackId: string | null = null;
     let context: DdutSyllabusDto['context'];
     if (byStudent) {
       const call = await this.studentCall(
@@ -326,6 +332,7 @@ export class DdutApiService {
         query.semester,
       );
       versionId = call.lookup.programVersionId;
+      studentTrackId = call.lookup.trackId;
       context = {
         programCode: call.context.programCode,
         versionNumber: call.context.versionNumber,
@@ -350,8 +357,20 @@ export class DdutApiService {
         studentCode: null,
       };
     }
+    const trackWhere: Prisma.CurriculumItemWhereInput = byStudent
+      ? studentTrackId
+        ? { OR: [{ trackId: null }, { trackId: studentTrackId }] }
+        : { trackId: null }
+      : {};
     const item = await this.prisma.curriculumItem.findFirst({
-      where: { versionId, course: { courseCode: courseCode.trim() } },
+      where: {
+        versionId,
+        course: { courseCode: courseCode.trim() },
+        ...trackWhere,
+      },
+      ...(byStudent && studentTrackId
+        ? { orderBy: { trackId: { sort: 'asc', nulls: 'last' } } }
+        : {}),
       select: {
         syllabus: { select: { id: true, status: true, revisionNumber: true } },
       },
@@ -389,6 +408,8 @@ export class DdutApiService {
       studentLookup,
     );
     const outcome = await this.graduation.live(call.access, studentLookup);
+    const studentTrackId =
+      call.lookup.trackId ?? curriculum.enrolledTrackId ?? null;
     return {
       meta: meta(),
       context: call.context,
@@ -398,7 +419,7 @@ export class DdutApiService {
         outcome.status === 'CANNOT_AUDIT'
           ? { code: outcome.error.code, message: outcome.error.message }
           : null,
-      terms: toDdutProgressTerms(curriculum.terms),
+      terms: toDdutProgressTerms(curriculum.terms, studentTrackId),
     };
   }
 

@@ -11,6 +11,7 @@ import {
   updateRelationMinScore,
 } from '../../shared/courses/course-relation.writer.js';
 import type { ConsistencyChecker } from '../../shared/curriculum/consistency-checker.js';
+import { CONSISTENCY_ERRORS } from '../../shared/curriculum/consistency-errors.js';
 import { AppException } from '../../shared/exception/app.exception.js';
 import { COURSE_WRITE_ERRORS } from '../../shared/courses/course-write.errors.js';
 import type { VersionContentCopier } from '../../shared/programs/version-content.copier.js';
@@ -307,6 +308,84 @@ describe('FinalApprovalApplier', () => {
       await expect(run(syllabusRequest)).rejects.toThrow('CONSISTENCY_FAILED');
       // The exception unwinds the caller's transaction: two promotions happened inside it and none survive.
       expect(publisher.promote).toHaveBeenCalledTimes(2);
+    });
+
+    it('is strictly all-or-nothing when 1 of 2 programs fails with an AppException: names the failing program and does not silently skip', async () => {
+      const cntt = {
+        ...target('p-cntt'),
+        program: { programCode: 'CNTT' },
+      };
+      const dtvt = {
+        ...target('p-dtvt'),
+        program: { programCode: 'DTVT' },
+      };
+      db.programVersion.findMany.mockImplementation(
+        (args: { where: { sourceRequestId?: null } }) =>
+          Promise.resolve(
+            args.where.sourceRequestId === null
+              ? [cntt, dtvt]
+              : [{ versionNumber: '1.0' }],
+          ),
+      );
+      consistency.assertPasses
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce(
+          new AppException(CONSISTENCY_ERRORS.CONSISTENCY_FAILED, [
+            {
+              field: 'MISSING_SYLLABUS',
+              constraints: ['Học phần EE101 chưa có đề cương.'],
+            },
+          ]),
+        );
+
+      const rejection = run(syllabusRequest);
+      await expect(rejection).rejects.toBeInstanceOf(AppException);
+      await expect(rejection).rejects.toMatchObject({
+        code: 'CONSISTENCY_FAILED',
+        message: expect.stringContaining('DTVT'),
+        details: [
+          {
+            field: 'DTVT:MISSING_SYLLABUS',
+            constraints: ['Học phần EE101 chưa có đề cương.'],
+          },
+        ],
+      });
+      expect(publisher.promote).toHaveBeenCalledTimes(1);
+    });
+
+    it('propagates EFFECTIVE_BEFORE_BASE with the failing program code in a multi-program fan-out', async () => {
+      const cntt = {
+        ...target('p-cntt'),
+        program: { programCode: 'CNTT' },
+      };
+      const dtvt = {
+        ...target('p-dtvt'),
+        effectiveSemesterId: 'sem-future',
+        program: { programCode: 'DTVT' },
+      };
+      db.programVersion.findMany.mockImplementation(
+        (args: { where: { sourceRequestId?: null } }) =>
+          Promise.resolve(
+            args.where.sourceRequestId === null
+              ? [cntt, dtvt]
+              : [{ versionNumber: '1.0' }],
+          ),
+      );
+      db.semester.findUnique.mockImplementation(
+        ({ where }: { where: { id: string } }) =>
+          Promise.resolve({
+            startDate:
+              where.id === 'sem-future'
+                ? new Date('2027-01-01T00:00:00.000Z')
+                : new Date('2026-01-01T00:00:00.000Z'),
+          }),
+      );
+
+      await expect(run(syllabusRequest)).rejects.toMatchObject({
+        code: 'EFFECTIVE_BEFORE_BASE',
+        message: expect.stringContaining('DTVT'),
+        details: [{ field: 'programCode', constraints: ['DTVT'] }],
+      });
     });
   });
 

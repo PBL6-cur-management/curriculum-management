@@ -1,4 +1,14 @@
-import { Alert, Card, Descriptions, Flex, Table, Typography } from 'antd';
+import { WarningOutlined } from '@ant-design/icons';
+import {
+  Alert,
+  Card,
+  Collapse,
+  Descriptions,
+  Flex,
+  Table,
+  Typography,
+  theme,
+} from 'antd';
 import { StatusTag } from '../../../shared/design-system';
 import type { GraduationResult } from '../schema/graduation';
 import {
@@ -19,6 +29,7 @@ interface GraduationResultViewProps {
   result: GraduationResult;
 }
 export function GraduationResultView({ result }: GraduationResultViewProps) {
+  const { token } = theme.useToken();
   if (result.schemaVersion !== 1 || result.ruleVersion !== 'graduation-v1')
     return (
       <Alert
@@ -29,6 +40,12 @@ export function GraduationResultView({ result }: GraduationResultViewProps) {
       />
     );
   const context = result.context;
+  const warningGroups = new Map<keyof typeof WARNING_LABELS, string[]>();
+  for (const { code, message } of result.warnings) {
+    const messages = warningGroups.get(code);
+    if (messages) messages.push(message);
+    else warningGroups.set(code, [message]);
+  }
   return (
     <Flex vertical gap="middle">
       <Card
@@ -91,15 +108,41 @@ export function GraduationResultView({ result }: GraduationResultViewProps) {
           ]}
         />
       </Card>
-      {result.warnings.map((warning, index) => (
-        <Alert
-          key={`${warning.code}-${index}`}
-          type="warning"
-          showIcon
-          title={WARNING_LABELS[warning.code]}
-          description={warning.message}
+      {warningGroups.size > 0 && (
+        <Collapse
+          size="small"
+          items={[
+            {
+              key: 'warnings',
+              label: (
+                <Flex align="center" gap="small" wrap>
+                  <WarningOutlined
+                    aria-hidden
+                    style={{ color: token.colorWarningText }}
+                  />
+                  Lưu ý đối chiếu dữ liệu ({result.warnings.length} ghi chú)
+                </Flex>
+              ),
+              children: (
+                <Flex vertical gap="small">
+                  {[...warningGroups].map(([code, messages]) => (
+                    <div key={code}>
+                      <Typography.Text strong>
+                        {WARNING_LABELS[code]}
+                      </Typography.Text>
+                      <ul style={{ marginBlock: 4, paddingInlineStart: 20 }}>
+                        {messages.map((message, index) => (
+                          <li key={index}>{message}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </Flex>
+              ),
+            },
+          ]}
         />
-      ))}
+      )}
       <GraduationShortfalls shortfalls={result.shortfalls} />
       <Typography.Title level={4}>Tiến độ nhóm tự chọn</Typography.Title>
       <Table

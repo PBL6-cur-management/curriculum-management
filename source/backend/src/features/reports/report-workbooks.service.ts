@@ -109,8 +109,10 @@ export class ReportWorkbooksService {
       this.source.read(access, leftId, PERMISSIONS.REPORT_BENCHMARK),
       this.source.read(access, rightId, PERMISSIONS.REPORT_BENCHMARK),
     ]);
-    if (left.programId === right.programId)
-      throw new AppException(REPORT_ERRORS.SAME_PROGRAM);
+    if (left.programId !== right.programId)
+      throw new AppException(REPORT_ERRORS.DIFFERENT_PROGRAM);
+    if (left.id === right.id)
+      throw new AppException(REPORT_ERRORS.SAME_VERSION);
     return { left, right, result: compareVersions(left, right) };
   }
 

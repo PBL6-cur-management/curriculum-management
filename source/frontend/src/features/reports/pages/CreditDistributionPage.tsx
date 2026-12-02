@@ -1,7 +1,5 @@
 import {
   Alert,
-  App,
-  Button,
   Card,
   Col,
   Flex,
@@ -18,11 +16,7 @@ import {
   formatEmpty,
 } from '../../../shared/design-system';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
-import {
-  downloadCreditDistribution,
-  type CreditBucket,
-  type CreditDistribution,
-} from '../api/reports';
+import { type CreditBucket, type CreditDistribution } from '../api/reports';
 import { VersionPicker } from '../components/VersionPicker';
 import { useCreditDistribution } from '../hooks/useReports';
 
@@ -192,36 +186,14 @@ function DistributionResult({ data }: { data: CreditDistribution }) {
 
 // MH-61 — US-106: credits by block, semester and course type; an elective minimum is a requirement, not a semester load.
 export default function CreditDistributionPage() {
-  const { message } = App.useApp();
   const [pick, setPick] = useState({ programId: '', versionId: '' });
-  const [downloading, setDownloading] = useState(false);
   const distribution = useCreditDistribution(pick.versionId);
-
-  const download = async () => {
-    setDownloading(true);
-    try {
-      await downloadCreditDistribution(pick.versionId);
-    } catch (error) {
-      message.error(errorMessage(error, 'Không tải được file phân bổ.'));
-    } finally {
-      setDownloading(false);
-    }
-  };
 
   return (
     <Flex vertical gap="middle">
       <PageHeader
         title="Phân bổ tín chỉ"
         subtitle="Tín chỉ của một phiên bản theo khối kiến thức, học kỳ và loại học phần."
-        actions={
-          <Button
-            disabled={!distribution.data}
-            loading={downloading}
-            onClick={() => void download()}
-          >
-            Xuất Excel
-          </Button>
-        }
       />
       <FilterBar>
         <VersionPicker label="Chương trình" {...pick} onChange={setPick} />

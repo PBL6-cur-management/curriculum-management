@@ -36,6 +36,11 @@ export interface GraduationInputSnapshot {
   };
   // Present only when the applied version defines tracks.
   tracks?: { hasTracks: true; selectedTrackId: string | null };
+  // Active QH5 REPLACEMENT relations for frame courses (omitted when empty).
+  replacements?: Array<{
+    sourceCourseId: string;
+    replacementCourseId: string;
+  }>;
   frame: GraduationFrameFact[];
   groups: Array<{
     id: string;

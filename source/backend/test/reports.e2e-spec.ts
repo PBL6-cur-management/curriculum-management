@@ -1,5 +1,7 @@
 import type request from 'supertest';
 import ExcelJS from 'exceljs';
+import { ProgramVersionStatus } from '../src/generated/prisma/client.js';
+import { PrismaService } from '../src/shared/prisma/prisma.service.js';
 import { createAccount, loginAgent } from './fixtures/accounts.js';
 import { createProgram } from './fixtures/programs.js';
 import {
@@ -37,10 +39,24 @@ describe('Accreditation reports (F-23)', () => {
     right = await seedGraduationFixture(harness.app, harness.office);
   });
 
-  it('compares two programs and exports the same split (US-105)', async () => {
+  it('compares two versions of the same program and exports the same split (US-105)', async () => {
+    const prisma = harness.app.get(PrismaService);
+    const secondVersion = await prisma.programVersion.create({
+      data: {
+        programId: left.programId,
+        programName: 'Chương trình phiên bản 2',
+        majorCode: 'M01',
+        majorName: 'Ngành mẫu',
+        semesterCount: 8,
+        totalCredits: '9',
+        compulsoryCredits: '3',
+        electiveCredits: '6',
+        status: ProgramVersionStatus.DRAFT,
+      },
+    });
     const query = {
       leftVersionId: left.versionId,
-      rightVersionId: right.versionId,
+      rightVersionId: secondVersion.id,
     };
     const res = await harness.office
       .get('/api/reports/program-comparison')
@@ -49,13 +65,18 @@ describe('Accreditation reports (F-23)', () => {
     expect(res.body.summary).toMatchObject({
       sharedCount: 0,
       leftOnlyCount: 4,
-      rightOnlyCount: 4,
+      rightOnlyCount: 0,
     });
+    await harness.office
+      .get('/api/reports/program-comparison')
+      .query({ leftVersionId: left.versionId, rightVersionId: right.versionId })
+      .expect(400)
+      .expect((r) => expect(r.body.code).toBe('REPORT_DIFFERENT_PROGRAM'));
     await harness.office
       .get('/api/reports/program-comparison')
       .query({ leftVersionId: left.versionId, rightVersionId: left.versionId })
       .expect(400)
-      .expect((r) => expect(r.body.code).toBe('REPORT_SAME_PROGRAM'));
+      .expect((r) => expect(r.body.code).toBe('REPORT_SAME_VERSION'));
     const file = await bytes(
       harness.office.get('/api/reports/program-comparison/export').query(query),
     )

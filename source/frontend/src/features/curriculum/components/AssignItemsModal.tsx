@@ -1,4 +1,4 @@
-import { App, Modal, Transfer } from 'antd';
+import { Alert, App, Flex, Modal, Transfer } from 'antd';
 import { useState } from 'react';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import type { Curriculum, ElectiveGroup } from '../api/curriculum';
@@ -10,8 +10,7 @@ interface AssignItemsModalProps {
   onClose: () => void;
 }
 
-// Offers elective rows with no group plus this group's own rows. Compulsory rows and rows of another group are never listed,
-// so the server's GROUP_REQUIRES_ELECTIVE and ITEM_IN_OTHER_GROUP stay a guard rather than a path the user walks (US-026).
+// Offer ungrouped electives and members of this group within the same track (US-026).
 export function AssignItemsModal({
   curriculum,
   group,
@@ -20,14 +19,22 @@ export function AssignItemsModal({
   const { message } = App.useApp();
   const assign = useAssignGroupItems(curriculum.version.id);
   const [selected, setSelected] = useState<string[]>(group.itemIds);
-  const offered = curriculum.items.filter(
+  const eligible = curriculum.items.filter(
     (item) =>
       item.isElective &&
       (item.electiveGroup === null || item.electiveGroup.id === group.id),
   );
+  const offered = eligible.filter(
+    (item) => (item.track?.id ?? null) === (group.trackId ?? null),
+  );
+  const offeredIds = new Set(offered.map((item) => item.id));
+  const targetKeys = selected.filter((id) => offeredIds.has(id));
+  const hasOutOfTrackMembers = eligible.some(
+    (item) => item.electiveGroup?.id === group.id && !offeredIds.has(item.id),
+  );
   const submit = () =>
     assign.mutate(
-      { groupId: group.id, itemIds: selected },
+      { groupId: group.id, itemIds: targetKeys },
       {
         onSuccess: onClose,
         onError: (reason) =>
@@ -48,24 +55,42 @@ export function AssignItemsModal({
       confirmLoading={assign.isPending}
       destroyOnHidden
     >
-      <Transfer
-        showSearch
-        dataSource={offered.map((item) => ({
-          key: item.id,
-          title: `${item.course.courseCode} — ${item.course.courseName} (${item.course.credits} TC)`,
-        }))}
-        titles={['Tự chọn chưa thuộc nhóm', `Trong nhóm ${group.groupCode}`]}
-        targetKeys={selected}
-        onChange={(keys) => setSelected(keys as string[])}
-        render={(entry) => entry.title ?? ''}
-        filterOption={(input, entry) =>
-          (entry.title ?? '')
-            .toLocaleLowerCase('vi')
-            .includes(input.toLocaleLowerCase('vi'))
-        }
-        listStyle={{ width: 320, height: 320 }}
-        locale={{ itemUnit: 'học phần', itemsUnit: 'học phần' }}
-      />
+      <Flex vertical gap="middle">
+        {offered.length < eligible.length && (
+          <Alert
+            type={hasOutOfTrackMembers ? 'warning' : 'info'}
+            showIcon
+            title={
+              group.trackId
+                ? 'Chỉ hiển thị học phần tự chọn cùng chuyên ngành hoặc định hướng với nhóm.'
+                : 'Chỉ hiển thị học phần tự chọn thuộc khung chung.'
+            }
+            description={
+              hasOutOfTrackMembers
+                ? 'Các học phần đã gán sai phạm vi sẽ được gỡ khỏi nhóm khi lưu.'
+                : undefined
+            }
+          />
+        )}
+        <Transfer
+          showSearch
+          dataSource={offered.map((item) => ({
+            key: item.id,
+            title: `${item.course.courseCode} — ${item.course.courseName} (${item.course.credits} TC)`,
+          }))}
+          titles={['Tự chọn chưa thuộc nhóm', `Trong nhóm ${group.groupCode}`]}
+          targetKeys={targetKeys}
+          onChange={(keys) => setSelected(keys as string[])}
+          render={(entry) => entry.title ?? ''}
+          filterOption={(input, entry) =>
+            (entry.title ?? '')
+              .toLocaleLowerCase('vi')
+              .includes(input.toLocaleLowerCase('vi'))
+          }
+          listStyle={{ width: 320, height: 320 }}
+          locale={{ itemUnit: 'học phần', itemsUnit: 'học phần' }}
+        />
+      </Flex>
     </Modal>
   );
 }

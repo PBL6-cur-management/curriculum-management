@@ -161,7 +161,10 @@ describe('ElectiveGroupsPage', () => {
       }),
     );
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Chọn học phần' }),
+      await screen.findByRole('button', { name: 'Thao tác nhóm TC1' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: /Chọn học phần/ }),
     );
     const dialog = await screen.findByRole('dialog');
     expect(
@@ -182,7 +185,10 @@ describe('ElectiveGroupsPage', () => {
       }),
     );
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Chọn học phần' }),
+      await screen.findByRole('button', { name: 'Thao tác nhóm TC1' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: /Chọn học phần/ }),
     );
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByText(/IT302 — Hệ điều hành/));
@@ -198,6 +204,55 @@ describe('ElectiveGroupsPage', () => {
       ]),
     );
   });
+
+  it.each([
+    { trackId: 't-cnpm', available: 'IT301', excluded: 'IT302' },
+    { trackId: null, available: 'IT302', excluded: 'IT301' },
+  ])(
+    'only assigns electives in the group track ($trackId)',
+    async ({ trackId, available, excluded }) => {
+      const track = trackFixture();
+      const otherTrack = trackFixture({ id: 't-khdl', trackCode: 'KHDL' });
+      const { writes } = renderPage(
+        fixture({
+          tracks: [track, otherTrack],
+          items: [
+            item('IT301', 'Mạng máy tính', { isElective: true, track }),
+            item('IT302', 'Hệ điều hành', { isElective: true }),
+            item('IT303', 'Khoa học dữ liệu', {
+              isElective: true,
+              track: otherTrack,
+            }),
+          ],
+          electiveGroups: [group({ trackId })],
+        }),
+      );
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Thao tác nhóm TC1' }),
+      );
+      fireEvent.click(
+        await screen.findByRole('menuitem', { name: /Chọn học phần/ }),
+      );
+      const dialog = within(await screen.findByRole('dialog'));
+      expect(
+        dialog.getByText(/Chỉ hiển thị học phần tự chọn/),
+      ).toBeInTheDocument();
+      expect(dialog.queryByText(new RegExp(excluded))).not.toBeInTheDocument();
+      expect(dialog.queryByText(/IT303/)).not.toBeInTheDocument();
+      fireEvent.click(dialog.getByText(new RegExp(available)));
+      fireEvent.click(dialog.getByRole('button', { name: /right/i }));
+      fireEvent.click(dialog.getByRole('button', { name: 'Lưu' }));
+      await waitFor(() =>
+        expect(writes).toEqual([
+          {
+            method: 'PUT',
+            url: '/api/elective-groups/g1/items',
+            body: { itemIds: [`i-${available}`] },
+          },
+        ]),
+      );
+    },
+  );
 
   it('needs one minimum before the form is sent', async () => {
     const { writes } = renderPage();

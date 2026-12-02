@@ -6,6 +6,7 @@ interface SemesterSelectProps {
   value?: string;
   onChange?: (id: string) => void;
   disabled?: boolean;
+  popupMatchSelectWidth?: boolean;
   id?: string;
 }
 
@@ -15,11 +16,13 @@ export function SemesterSelect({
   value,
   onChange,
   disabled,
+  popupMatchSelectWidth,
   id,
 }: SemesterSelectProps) {
   const { data, isPending } = useSemesters();
   return (
     <Select
+      popupMatchSelectWidth={popupMatchSelectWidth}
       id={id}
       value={value}
       onChange={onChange}

@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { App } from 'antd';
 import type { ReactNode } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -9,7 +15,6 @@ import type {
   CreditDistribution,
   ProgramComparison,
 } from '../api/reports';
-import AccreditationExportPage from './AccreditationExportPage';
 import ChangeRequestStatisticsPage from './ChangeRequestStatisticsPage';
 import CreditDistributionPage from './CreditDistributionPage';
 import ProgramComparisonPage from './ProgramComparisonPage';
@@ -62,9 +67,38 @@ function stub(answer: Answer) {
       const detail = /^\/api\/programs\/(p\w)$/.exec(path);
       if (detail) {
         const program = PROGRAMS.find((item) => item.id === detail[1])!;
+        const history =
+          program.id === 'pA'
+            ? [
+                {
+                  id: 'vA-5',
+                  versionNumber: '5.0',
+                  status: 'HISTORICAL',
+                  decisionNumber: null,
+                },
+                {
+                  id: 'vA-6',
+                  versionNumber: '6.0',
+                  status: 'ACTIVE',
+                  decisionNumber: null,
+                },
+                {
+                  id: 'vA-4',
+                  versionNumber: '4.0',
+                  status: 'HISTORICAL',
+                  decisionNumber: null,
+                },
+              ]
+            : program.id === 'pB'
+              ? [program.currentVersion]
+              : [];
         return json({
           ...program,
-          versions: [program.currentVersion],
+          versions: [
+            ...history,
+            { id: 'vDraft', versionNumber: null, status: 'DRAFT' },
+          ],
+          releasedVersions: history,
         });
       }
       return answer(url) ?? json({});
@@ -87,8 +121,8 @@ function renderPage(page: ReactNode) {
   );
 }
 
-async function pickProgram(label: string, optionTitle: string) {
-  fireEvent.mouseDown(screen.getByLabelText(`${label}: chương trình`));
+async function pickOption(label: string, optionTitle: string) {
+  fireEvent.mouseDown(screen.getByLabelText(label));
   const options = await screen.findAllByTitle(optionTitle);
   fireEvent.click(options[options.length - 1]!);
 }
@@ -96,10 +130,15 @@ async function pickProgram(label: string, optionTitle: string) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('ProgramComparisonPage (MH-60)', () => {
-  it('compares the current versions of two programs', async () => {
+  it('defaults to the two newest released versions of one program and prevents duplicate picks', async () => {
     const result: ProgramComparison = {
-      left: ref('A'),
-      right: ref('B'),
+      left: { ...ref('A'), id: 'vA-6', versionNumber: '6.0' },
+      right: {
+        ...ref('A'),
+        id: 'vA-5',
+        versionNumber: '5.0',
+        status: 'HISTORICAL',
+      },
       summary: {
         sharedCount: 1,
         equivalentCount: 0,
@@ -138,16 +177,70 @@ describe('ProgramComparisonPage (MH-60)', () => {
     );
     renderPage(<ProgramComparisonPage />);
     expect(
-      screen.getByText('Chọn phiên bản của hai chương trình để so sánh.'),
+      screen.getByText('Chọn chương trình đào tạo để so sánh phiên bản.'),
     ).toBeInTheDocument();
-    await pickProgram('Chương trình A', 'CTA — Chương trình A');
-    await pickProgram('Chương trình B', 'CTB — Chương trình B');
+    await pickOption('Chương trình đào tạo', 'CTA — Chương trình A');
     expect(await screen.findByText('Lập trình')).toBeInTheDocument();
     expect(screen.getByText('Học kỳ')).toBeInTheDocument();
     expect(
-      calls.some((url) => url.includes('leftVersionId=vA&rightVersionId=vB')),
+      calls.some((url) =>
+        url.includes('leftVersionId=vA-6&rightVersionId=vA-5'),
+      ),
     ).toBe(true);
-    expect(screen.getByRole('button', { name: 'Xuất Excel' })).toBeEnabled();
+    expect(
+      screen.getByRole('columnheader', { name: 'HK PB 6.0' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('tab', { name: 'Chỉ có ở PB 5.0 (0)' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Xuất Excel' }),
+    ).not.toBeInTheDocument();
+
+    for (const [label, other] of [
+      ['Phiên bản A', 'PB 5.0'],
+      ['Phiên bản B', 'PB 6.0'],
+    ]) {
+      const select = screen.getByRole('combobox', { name: label });
+      fireEvent.mouseDown(select);
+      const list = within(
+        document.getElementById(select.getAttribute('aria-controls')!)!,
+      );
+      expect(await list.findByRole('option', { name: other })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+      expect(
+        list.queryByRole('option', { name: /Nháp/ }),
+      ).not.toBeInTheDocument();
+      if (label === 'Phiên bản B') {
+        fireEvent.click(list.getByRole('option', { name: 'PB 4.0' }));
+      }
+    }
+    await waitFor(() =>
+      expect(
+        calls.some((url) =>
+          url.includes('leftVersionId=vA-6&rightVersionId=vA-4'),
+        ),
+      ).toBe(true),
+    );
+  });
+
+  it('resets the version pair and explains when the new program has only one release', async () => {
+    const calls = stub(() => undefined);
+    renderPage(<ProgramComparisonPage />);
+    await pickOption('Chương trình đào tạo', 'CTB — Chương trình B');
+    expect(
+      await screen.findByText(
+        'Chương trình này hiện chỉ có 1 phiên bản đã ban hành, chưa thể so sánh.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('combobox', { name: 'Phiên bản B' }),
+    ).toBeDisabled();
+    expect(
+      calls.some((url) => url.includes('/api/reports/program-comparison')),
+    ).toBe(false);
   });
 });
 
@@ -199,7 +292,7 @@ describe('CreditDistributionPage (MH-61)', () => {
           : undefined,
       );
       renderPage(<CreditDistributionPage />);
-      await pickProgram('Chương trình', 'CTA — Chương trình A');
+      await pickOption('Chương trình: chương trình', 'CTA — Chương trình A');
       expect(
         await screen.findByText(
           partial
@@ -208,6 +301,9 @@ describe('CreditDistributionPage (MH-61)', () => {
         ),
       ).toBeInTheDocument();
       expect(screen.getByText('Chưa gán khối kiến thức')).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Xuất Excel' }),
+      ).not.toBeInTheDocument();
       if (partial) {
         expect(
           screen.getByText(/Nhóm tự chọn theo số học phần/),
@@ -226,74 +322,6 @@ describe('CreditDistributionPage (MH-61)', () => {
       }
     },
   );
-});
-
-describe('AccreditationExportPage (MH-62)', () => {
-  it('names the courses that block the dossier', async () => {
-    stub((url) =>
-      url.includes('/accreditation/export')
-        ? json(
-            {
-              code: 'REPORT_GRADING_UNAVAILABLE',
-              message: 'Chưa đủ dữ liệu đánh giá.',
-              details: [
-                { field: 'HP1', constraints: ['gradingMissing'] },
-                { field: 'HP2', constraints: ['gradingMissing'] },
-              ],
-            },
-            409,
-          )
-        : undefined,
-    );
-    renderPage(<AccreditationExportPage />);
-    await pickProgram('Chương trình', 'CTA — Chương trình A');
-    const button = screen.getByRole('button', { name: 'Tải hồ sơ' });
-    await waitFor(() => expect(button).toBeEnabled());
-    fireEvent.click(button);
-    expect(
-      await screen.findByText('Học phần cần bổ sung: HP1, HP2'),
-    ).toBeInTheDocument();
-  });
-
-  it('allows matrices for a draft-only program and disables its dossier', async () => {
-    const calls = stub((url) =>
-      url.endsWith('/matrices/export') ? json({}, 500) : undefined,
-    );
-    renderPage(<AccreditationExportPage />);
-    await pickProgram('Chương trình', 'CTC — Chương trình C');
-    const matrices = screen.getByRole('button', { name: 'Tải ma trận' });
-    await waitFor(() => expect(matrices).toBeEnabled());
-    expect(screen.getByRole('button', { name: 'Tải hồ sơ' })).toBeDisabled();
-    fireEvent.click(matrices);
-    await waitFor(() =>
-      expect(calls).toContain('/api/reports/versions/vC/matrices/export'),
-    );
-  });
-
-  it('explains that the chosen issued version has an empty curriculum', async () => {
-    stub((url) =>
-      url.endsWith('/accreditation/export')
-        ? json(
-            {
-              code: 'REPORT_CURRICULUM_EMPTY',
-              message: 'Phiên bản chưa có học phần trong khung chương trình.',
-            },
-            409,
-          )
-        : undefined,
-    );
-    renderPage(<AccreditationExportPage />);
-    await pickProgram('Chương trình', 'CTA — Chương trình A');
-    const dossier = screen.getByRole('button', { name: 'Tải hồ sơ' });
-    await waitFor(() => expect(dossier).toBeEnabled());
-    fireEvent.click(dossier);
-    expect(
-      await screen.findByText(
-        'Phiên bản chưa có học phần trong khung chương trình.',
-      ),
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/Học phần cần bổ sung:/)).not.toBeInTheDocument();
-  });
 });
 
 describe('ChangeRequestStatisticsPage (MH-44)', () => {

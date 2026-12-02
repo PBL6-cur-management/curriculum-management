@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   ProgramVersionStatus,
   type ChangeRequest,
@@ -62,8 +62,6 @@ export interface ApplyContext {
 // Anything that throws rolls the whole approval back and the request stays at level 3.
 @Injectable()
 export class FinalApprovalApplier {
-  private readonly logger = new Logger(FinalApprovalApplier.name);
-
   constructor(
     private readonly consistency: ConsistencyChecker,
     private readonly publisher: VersionPublisher,
@@ -118,8 +116,8 @@ export class FinalApprovalApplier {
 
   // SYLLABUS_CONTENT, GRADING_FORMULA and course-level OUTCOME: the copy is published as the next revision FIRST,
   // then every program holding the course gets a new minor version pinned to it.
-  // Resilient fan-out: when multiple programs share the course, a pre-existing issue on one program logs a warning
-  // and skips that program instead of rolling back the entire syllabus update.
+  // Strictly All-or-Nothing: if any affected program fails validation or promotion, the error propagates with
+  // the failing program's code so the entire approval transaction rolls back completely.
   private async publishSyllabus(
     tx: Prisma.TransactionClient,
     request: ChangeRequest,
@@ -150,9 +148,7 @@ export class FinalApprovalApplier {
       },
     );
     const released: ProgramVersion[] = [];
-    const multiProgram = targets.length > 1;
     for (const target of targets) {
-      let shellId: string | null = null;
       try {
         await assertNotBeforeBase(tx, target, context.semester);
         const shell = await tx.programVersion.create({
@@ -163,7 +159,6 @@ export class FinalApprovalApplier {
           },
           select: { id: true },
         });
-        shellId = shell.id;
         await this.copier.copy(tx, target.id, shell.id);
         await tx.curriculumItem.updateMany({
           where: { versionId: shell.id, courseId },
@@ -182,14 +177,23 @@ export class FinalApprovalApplier {
           ),
         );
       } catch (error) {
-        if (!multiProgram || !(error instanceof AppException)) {
+        if (!(error instanceof AppException)) {
           throw error;
         }
-        if (shellId) {
-          await tx.programVersion.delete({ where: { id: shellId } });
-        }
-        this.logger.warn(
-          `Resilient fan-out skipped program ${target.programId} (${target.program?.programCode ?? target.programId}) for request ${request.requestCode}: ${error.code} — ${error.message}`,
+        const programCode = target.program?.programCode ?? target.programId;
+        const details = error.details?.length
+          ? error.details.map((detail) => ({
+              field: `${programCode}:${detail.field}`,
+              constraints: detail.constraints,
+            }))
+          : [{ field: 'programCode', constraints: [programCode] }];
+        throw new AppException(
+          {
+            status: error.getStatus(),
+            code: error.code,
+            message: `CTĐT ${programCode}: ${error.message}`,
+          },
+          details,
         );
       }
     }

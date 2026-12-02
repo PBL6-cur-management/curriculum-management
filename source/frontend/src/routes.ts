@@ -68,6 +68,7 @@ export const ROUTES = {
   studentProgress: '/student/progress',
   studentRegistration: '/student/registration',
   studentGraduation: '/student/graduation',
+  dataIntegration: '/data-integration',
   integrationClients: '/integration-clients',
   reportComparison: '/reports/program-comparison',
   reportCredits: '/reports/credit-distribution',

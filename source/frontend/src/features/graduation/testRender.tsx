@@ -283,9 +283,10 @@ export function renderGraduationPage(options: GraduationRenderOptions) {
         programName: 'Chương trình tổng hợp',
       },
     ],
-    '/api/graduation/student-options?programId=program&semesterId=semester&page=1&pageSize=20':
+    '/api/graduation/student-options?programId=program&semesterId=semester&page=1&pageSize=100':
       {
         ...emptyPage,
+        pageSize: 100,
         total: 1,
         items: [
           {

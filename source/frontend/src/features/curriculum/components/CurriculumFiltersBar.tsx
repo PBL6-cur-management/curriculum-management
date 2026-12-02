@@ -39,7 +39,7 @@ export function CurriculumFiltersBar({
       ? undefined
       : (filters.blockSymbol ?? NO_BLOCK_VALUE);
   return (
-    <Flex wrap gap="small" align="center">
+    <Flex className="list-filters" wrap gap="small" align="center">
       <Input.Search
         allowClear
         placeholder="Tìm theo mã hoặc tên học phần"
@@ -48,6 +48,7 @@ export function CurriculumFiltersBar({
         style={{ width: 280 }}
       />
       <Select
+        popupMatchSelectWidth={false}
         allowClear
         placeholder="Học kỳ"
         style={{ minWidth: 120 }}
@@ -59,6 +60,7 @@ export function CurriculumFiltersBar({
         onChange={(semester?: number) => patch({ semester: semester ?? null })}
       />
       <Select
+        popupMatchSelectWidth={false}
         allowClear
         placeholder="Khối kiến thức"
         style={{ minWidth: 180 }}

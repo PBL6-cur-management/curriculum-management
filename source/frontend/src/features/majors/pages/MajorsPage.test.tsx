@@ -138,10 +138,12 @@ describe('MajorsPage', () => {
     expect(
       screen.getByRole('link', { name: 'Báo cáo so sánh' }),
     ).toHaveAttribute('href', '/reports/program-comparison');
-    expect(screen.getByRole('link', { name: 'Chi tiết' })).toHaveAttribute(
-      'href',
-      '/majors/m1',
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Thao tác ngành 7480201' }),
     );
+    expect(
+      await screen.findByRole('link', { name: 'Chi tiết' }),
+    ).toHaveAttribute('href', '/majors/m1');
     expect(screen.getByRole('link', { name: 'CTĐT' })).toHaveAttribute(
       'href',
       '/programs?majorId=m1&status=ALL',
@@ -159,9 +161,9 @@ describe('MajorsPage', () => {
     fireEvent.click(toggle);
 
     await waitFor(() =>
-      expect(
-        requestedUrls.some((u) => u.includes('hasPrograms=true')),
-      ).toBe(true),
+      expect(requestedUrls.some((u) => u.includes('hasPrograms=true'))).toBe(
+        true,
+      ),
     );
   });
 

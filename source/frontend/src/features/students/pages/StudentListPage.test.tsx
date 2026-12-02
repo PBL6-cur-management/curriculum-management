@@ -93,34 +93,20 @@ describe('StudentListPage', () => {
       await screen.findByRole('link', { name: '000123' }),
     ).toBeInTheDocument();
   });
-  it('exports transfer Excel respecting active filters and runs bulk transfer with summary', async () => {
-    vi.stubGlobal(
-      'URL',
-      class extends URL {
-        static createObjectURL = vi.fn(() => 'blob:transfer');
-        static revokeObjectURL = vi.fn();
-      },
-    );
-    const click = vi
-      .spyOn(HTMLAnchorElement.prototype, 'click')
-      .mockImplementation(() => undefined);
+  it('keeps bulk transfer available and hides Excel actions', async () => {
     const student2 = {
       ...student,
       id: 'st2',
       studentCode: '000124',
       fullName: 'Sinh viên hai',
     };
-    const { fetchMock, writes } = renderStudentPage({
+    const { writes } = renderStudentPage({
       element: <StudentListPage />,
       path: '/students?cohortId=c1&programId=p1',
       responses: new Map<string, unknown>([
         [
           '/api/students?programId=p1&cohortId=c1&page=1&pageSize=20',
           { items: [student, student2], total: 2, page: 1, pageSize: 20 },
-        ],
-        [
-          '/api/students/enrollments/transfers/export?cohortId=c1&programId=p1',
-          new Response('xlsx-bytes'),
         ],
         [
           '/api/students/st1/enrollment-targets?programId=p1&semesterId=s1',
@@ -160,18 +146,12 @@ describe('StudentListPage', () => {
         }),
     });
     await screen.findByRole('link', { name: '000123' });
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Xuất Excel chuyển CTĐT' }),
-    );
-    await waitFor(() =>
-      expect(
-        fetchMock.mock.calls.some(([path]) =>
-          String(path).includes(
-            '/api/students/enrollments/transfers/export?cohortId=c1&programId=p1',
-          ),
-        ),
-      ).toBe(true),
-    );
+    expect(
+      screen.queryByRole('button', { name: /Excel/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: /Excel/ }),
+    ).not.toBeInTheDocument();
     const bulkBtn = screen.getByRole('button', {
       name: 'Chuyển CTĐT hàng loạt',
     });
@@ -226,7 +206,6 @@ describe('StudentListPage', () => {
         basisDecision: 'QĐ-99 — Chuyển diện đại trà',
       },
     });
-    click.mockRestore();
   });
   it('shows a recoverable error rather than treating refusal as an empty list', async () => {
     renderStudentPage({
