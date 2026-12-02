@@ -14,6 +14,7 @@ import {
   UserRefDto,
 } from '../../shared/dtos/ref.dto.js';
 import { activeDirectorWhere } from '../../shared/programs/active-director.js';
+import { sortProgramVersionsDesc } from '../../shared/releases/version-sort.js';
 import { MajorRefDto } from '../majors/majors.dto.js';
 import { isReleased, releaseYearOf } from './program-release-year.js';
 
@@ -167,10 +168,10 @@ export type VersionInfoRow = ProgramRow['versions'][number];
 
 // Active version, else the newest one; before the first release that is the Draft.
 export function currentVersion(row: ProgramRow): VersionInfoRow {
+  const sorted = sortProgramVersionsDesc(row.versions);
   return (
-    row.versions.find(
-      (version) => version.status === ProgramVersionStatus.ACTIVE,
-    ) ?? row.versions[0]
+    sorted.find((version) => version.status === ProgramVersionStatus.ACTIVE) ??
+    sorted[0]
   );
 }
 
@@ -280,7 +281,7 @@ export function toProgramDetailDto(
   return Object.assign(toProgramSummaryDto(row), {
     currentVersionInfo: toVersionInfo(currentVersion(row)),
     draftVersion: draft ? toVersionInfo(draft) : null,
-    versions: row.versions.map(toVersionRef),
+    versions: sortProgramVersionsDesc(row.versions).map(toVersionRef),
     clonedFrom: row.clonedFrom
       ? {
           programId: row.clonedFrom.program.id,

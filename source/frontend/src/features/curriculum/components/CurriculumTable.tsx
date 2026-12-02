@@ -83,10 +83,15 @@ export function CurriculumTable({
     ...(sortable
       ? [{ key: 'drag', width: 40, render: () => <DragHandle /> }]
       : []),
-    { title: 'TT', dataIndex: 'displayOrder', width: 56 },
-    { title: 'Mã HP', render: (_value, item) => item.course.courseCode },
+    { title: 'TT', dataIndex: 'displayOrder', width: 42 },
+    {
+      title: 'Mã HP',
+      width: 78,
+      render: (_value, item) => item.course.courseCode,
+    },
     {
       title: 'Tên học phần',
+      width: 190,
       render: (_value, item) => (
         <Space size={4} wrap>
           {item.course.courseName}
@@ -96,12 +101,14 @@ export function CurriculumTable({
     },
     {
       title: 'TC',
+      width: 44,
       align: 'right',
       render: (_value, item) => item.course.credits,
     },
-    { title: 'Học kỳ', dataIndex: 'plannedSemester', align: 'center' },
+    { title: 'HK', dataIndex: 'plannedSemester', width: 44, align: 'center' },
     {
       title: 'Khối',
+      width: 66,
       render: (_value, item) =>
         item.blockSymbol && (
           <Tooltip title={item.blockName ?? undefined}>
@@ -111,6 +118,7 @@ export function CurriculumTable({
     },
     {
       title: 'Loại',
+      width: 108,
       render: (_value, item) => (
         <Space size={4} wrap>
           <span>
@@ -134,12 +142,14 @@ export function CurriculumTable({
         {
           title: HT_DA_LABEL,
           key: 'htDa',
+          width: 54,
           align: 'center',
           render: (_value, item) => flag(item.htDa),
         },
         {
           title: TQ_DA_LABEL,
           key: 'tqDa',
+          width: 54,
           align: 'center',
           render: (_value, item) => flag(item.tqDa),
         },
@@ -150,14 +160,16 @@ export function CurriculumTable({
       key: 'min-scores',
       children: [
         {
-          title: 'Điểm học',
+          title: 'Học',
           key: 'minStudiedScore',
+          width: 54,
           align: 'right',
           render: (_value, item) => item.minStudiedScore,
         },
         {
-          title: 'Điểm chuyển',
+          title: 'Chuyển',
           key: 'minTransferScore',
+          width: 68,
           align: 'right',
           render: (_value, item) => item.minTransferScore,
         },
@@ -165,15 +177,15 @@ export function CurriculumTable({
     },
     {
       title: 'Điều kiện',
+      width: 112,
       render: (_value, item) => <RequisiteTags item={item} />,
     },
-    { title: 'Ghi chú', dataIndex: 'note' },
+    { title: 'Ghi chú', dataIndex: 'note', width: 92, ellipsis: true },
     {
       title: 'Thao tác',
       key: 'actions',
-      width: 72,
+      width: 66,
       align: 'center',
-      fixed: 'right',
       render: (_value, item) => (
         <CurriculumItemActions
           versionId={curriculum.version.id}
@@ -189,6 +201,7 @@ export function CurriculumTable({
   const table = (
     <Table<CurriculumItem>
       size="small"
+      tableLayout="fixed"
       rowKey="id"
       pagination={false}
       loading={isSaving}
@@ -202,7 +215,7 @@ export function CurriculumTable({
           : undefined
       }
       dataSource={items}
-      scroll={{ x: 'max-content' }}
+      scroll={{ x: 1020 }}
       components={sortable ? { body: { row: SortableRow } } : undefined}
       rowClassName={(item) =>
         item.id === focusId ? 'ant-table-row-selected' : ''
