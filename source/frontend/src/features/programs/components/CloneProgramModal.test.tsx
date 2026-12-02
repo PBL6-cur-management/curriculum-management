@@ -125,7 +125,7 @@ describe('CloneProgramModal', () => {
 
   it('allows leaving the code blank so the server auto-generates it', async () => {
     const { posts } = renderModal(() =>
-      json({ ...program, id: 'p2', programCode: 'CNTT-KS-KTMT-2' }, 201),
+      json({ id: 'p2', programCode: 'CNTT-KS-KTMT-2' }, 201),
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Nhân bản' }));
     await waitFor(() => expect(posts).toHaveLength(1));

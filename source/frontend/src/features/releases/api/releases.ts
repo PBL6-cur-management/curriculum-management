@@ -129,6 +129,29 @@ export interface CohortDetail {
   changeRequests: SemesterChangeRequest[];
 }
 
+export interface CohortBulkAssignPreviewItem {
+  programId: string;
+  programCode: string;
+  programName: string;
+  facultyName: string;
+  activeVersionId: string;
+  versionNumber: string | null;
+  decisionNumber: string | null;
+  effectiveSemesterStartDate: string | null;
+  alreadyAssigned: boolean;
+  assignedVersionNumber: string | null;
+}
+
+export interface BulkAssignCohortProgramsInput {
+  fromSemesterId: string;
+  versionIds: string[];
+}
+
+export interface BulkAssignCohortProgramsResult {
+  assigned: number;
+  skipped: number;
+}
+
 export const fetchAssignmentPrograms = (query: AssignmentProgramQuery) =>
   getJson<AssignmentProgramPage>(withQuery('/programs', { ...query }));
 export const fetchVersionComparison = (
@@ -202,6 +225,19 @@ export const fetchSemesterDetail = (id: string) =>
   getJson<SemesterDetail>(`/semesters/${encodeURIComponent(id)}/detail`);
 export const fetchCohortDetail = (id: string) =>
   getJson<CohortDetail>(`/cohorts/${encodeURIComponent(id)}/detail`);
+export const fetchCohortActivePrograms = (cohortId: string) =>
+  getJson<CohortBulkAssignPreviewItem[]>(
+    `/cohorts/${encodeURIComponent(cohortId)}/active-programs`,
+  );
+export const bulkAssignCohortPrograms = (
+  cohortId: string,
+  body: BulkAssignCohortProgramsInput,
+) =>
+  sendJson<BulkAssignCohortProgramsResult>(
+    'POST',
+    `/cohorts/${encodeURIComponent(cohortId)}/bulk-assign`,
+    body,
+  );
 export const createSemester = (body: SemesterInput) =>
   sendJson<Schemas['SemesterDto']>('POST', '/semesters', body);
 export const updateSemester = (id: string, body: SemesterPatch) =>
