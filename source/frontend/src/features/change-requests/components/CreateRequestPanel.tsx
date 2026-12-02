@@ -1,4 +1,4 @@
-import { App, Flex, Form } from 'antd';
+import { App, Col, Flex, Form, Row } from 'antd';
 import { generatePath, useNavigate } from 'react-router';
 import { ROUTES } from '../../../routes';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
@@ -11,6 +11,7 @@ import type { RequestHeaderValues } from '../schema/requestRules';
 import { applyRequestError } from '../utils/requestErrors';
 import { ConflictAlert } from './ConflictAlert';
 import { RequestHeaderForm } from './RequestHeaderForm';
+import { RequestTypeScopeGuide } from './RequestTypeScopeGuide';
 
 interface CreateRequestPanelProps {
   types: readonly ChangeRequestType[];
@@ -26,7 +27,8 @@ export function CreateRequestPanel({
   const navigate = useNavigate();
   const [form] = Form.useForm<RequestHeaderValues>();
   const create = useCreateChangeRequest();
-  const targetType = Form.useWatch('targetType', form);
+  const requestType = Form.useWatch('requestType', form) ?? defaults.requestType;
+  const targetType = Form.useWatch('targetType', form) ?? defaults.targetType;
   const targetId = Form.useWatch('targetId', form);
   const conflicts = useConflicts(targetType, targetId || undefined);
   const onFinish = (values: RequestHeaderValues) =>
@@ -59,14 +61,26 @@ export function CreateRequestPanel({
   return (
     <Flex vertical gap="middle">
       <ConflictAlert conflicts={conflicts.data ?? []} />
-      <RequestHeaderForm
-        form={form}
-        mode="create"
-        types={types}
-        initialValues={defaults}
-        onFinish={onFinish}
-        submitting={create.isPending}
-      />
+      <Row gutter={[24, 16]} align="top">
+        <Col xs={24} lg={14}>
+          <RequestHeaderForm
+            form={form}
+            mode="create"
+            types={types}
+            initialValues={defaults}
+            onFinish={onFinish}
+            submitting={create.isPending}
+          />
+        </Col>
+        <Col xs={24} lg={10}>
+          <div style={{ position: 'sticky', top: 16 }}>
+            <RequestTypeScopeGuide
+              requestType={requestType}
+              targetType={targetType}
+            />
+          </div>
+        </Col>
+      </Row>
     </Flex>
   );
 }

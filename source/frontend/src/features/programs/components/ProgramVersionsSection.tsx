@@ -1,9 +1,13 @@
-import { Button, Card, Flex, Table, Tag } from 'antd';
+import { Button, Card, Flex, Table, Tag, Typography } from 'antd';
 import { generatePath, Link } from 'react-router';
 import { ROUTES } from '../../../routes';
 import { PERMISSIONS } from '../../../shared/auth/permissions';
 import { useCan } from '../../../shared/auth/useCan';
-import type { ProgramDetail, ProgramVersionRef } from '../api/programs';
+import type {
+  ProgramCohortRef,
+  ProgramDetail,
+  ProgramVersionRef,
+} from '../api/programs';
 import {
   VERSION_STATUS_LABELS,
   versionWithDecision,
@@ -12,6 +16,13 @@ import {
 interface ProgramVersionsSectionProps {
   program: ProgramDetail;
 }
+
+const sortCohortsDesc = (cohorts: readonly ProgramCohortRef[]) =>
+  [...cohorts].sort(
+    (a, b) =>
+      b.intakeYear - a.intakeYear ||
+      b.cohortCode.localeCompare(a.cohortCode, 'vi', { numeric: true }),
+  );
 
 // The versions of a program, and the way to the release (R1, the first Draft only) and to the history (MH-46).
 // A released version opens its read-only detail (MH-47); the Draft opens the curriculum it is still built in.
@@ -23,6 +34,12 @@ export function ProgramVersionsSection({
     (version) => version.status === 'DRAFT',
   );
   const draft = program.draftVersion;
+  const cohortsByVersionId = new Map(
+    (program.releasedVersions ?? []).map((released) => [
+      released.id,
+      sortCohortsDesc(released.cohorts),
+    ]),
+  );
   return (
     <Card
       title="Phiên bản"
@@ -69,6 +86,36 @@ export function ProgramVersionsSection({
             render: (_: unknown, version) => (
               <Tag>{VERSION_STATUS_LABELS[version.status]}</Tag>
             ),
+          },
+          {
+            title: 'Khóa tuyển sinh áp dụng',
+            key: 'cohorts',
+            render: (_: unknown, version) => {
+              if (version.status === 'DRAFT') {
+                return <Typography.Text type="secondary">—</Typography.Text>;
+              }
+              const cohorts = cohortsByVersionId.get(version.id) ?? [];
+              if (cohorts.length === 0) {
+                return (
+                  <Typography.Text type="secondary">Chưa gán</Typography.Text>
+                );
+              }
+              return (
+                <Flex wrap gap={4} className="tabular">
+                  {cohorts.map((cohort) => (
+                    <Tag key={cohort.id} style={{ marginInlineEnd: 0 }}>
+                      <Link
+                        to={generatePath(ROUTES.cohortDetail, {
+                          cohortId: cohort.id,
+                        })}
+                      >
+                        {cohort.cohortCode}
+                      </Link>
+                    </Tag>
+                  ))}
+                </Flex>
+              );
+            },
           },
         ]}
       />
