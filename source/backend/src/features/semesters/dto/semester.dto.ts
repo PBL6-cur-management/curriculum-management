@@ -86,6 +86,12 @@ export class SemesterDetailCountsDto {
 
   @ApiProperty()
   enrollmentsStarted!: number;
+
+  @ApiPropertyOptional()
+  classSections?: number;
+
+  @ApiPropertyOptional()
+  activeStudents?: number;
 }
 
 export class SemesterReleasedVersionItemDto {
@@ -109,6 +115,9 @@ export class SemesterReleasedVersionItemDto {
 
   @ApiProperty({ enum: ProgramVersionStatus })
   status!: ProgramVersionStatus;
+
+  @ApiPropertyOptional()
+  issuedInThisSemester?: boolean;
 }
 
 export class SemesterCohortAssignmentItemDto {

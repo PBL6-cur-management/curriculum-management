@@ -42,6 +42,8 @@ export interface SemesterDetailCounts {
   cohortAssignments: number;
   changeRequests: number;
   enrollmentsStarted: number;
+  classSections?: number;
+  activeStudents?: number;
 }
 
 export interface SemesterReleasedVersion {
@@ -52,6 +54,7 @@ export interface SemesterReleasedVersion {
   versionNumber: string | null;
   status: VersionRef['status'];
   decisionNumber: string | null;
+  issuedInThisSemester?: boolean;
 }
 
 export interface SemesterCohortAssignment {

@@ -128,20 +128,23 @@ export function SemesterDetailPage() {
         label="Tổng quan học kỳ"
         items={[
           {
-            label: 'Phiên bản CTĐT hiệu lực',
+            label: 'CTĐT đang áp dụng',
             value: counts.releasedVersions,
           },
           {
-            label: 'Khóa áp dụng từ kỳ này',
+            label: 'Khóa đang áp dụng',
             value: counts.cohortAssignments,
           },
           {
-            label: 'Đề xuất hiệu lực kỳ này',
-            value: counts.changeRequests,
+            label: 'Lớp học phần đã mở',
+            value: counts.classSections ?? 0,
           },
           {
-            label: 'Lượt ghi danh bắt đầu',
-            value: counts.enrollmentsStarted,
+            label:
+              counts.activeStudents !== undefined
+                ? 'SV có điểm trong kỳ'
+                : 'Lượt ghi danh bắt đầu',
+            value: counts.activeStudents ?? counts.enrollmentsStarted,
           },
         ]}
       />
@@ -208,9 +211,19 @@ export function SemesterDetailPage() {
                     {
                       title: 'Trạng thái',
                       dataIndex: 'status',
-                      width: 150,
-                      render: (status: SemesterReleasedVersion['status']) => (
-                        <VersionStatusTag status={status} />
+                      width: 190,
+                      render: (
+                        status: SemesterReleasedVersion['status'],
+                        row,
+                      ) => (
+                        <Flex align="center" gap={6} wrap>
+                          <VersionStatusTag status={status} />
+                          {row.issuedInThisSemester && (
+                            <Tag color="cyan" style={{ marginInlineEnd: 0 }}>
+                              Ban hành kỳ này
+                            </Tag>
+                          )}
+                        </Flex>
                       ),
                     },
                   ]}

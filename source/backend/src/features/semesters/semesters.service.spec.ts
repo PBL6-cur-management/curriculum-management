@@ -300,12 +300,14 @@ describe('SemestersService', () => {
           versionNumber: '2026.1',
           decisionNumber: '123/QĐ-ĐHBK',
           status: ProgramVersionStatus.ACTIVE,
+          effectiveSemesterId: 's1',
           program: { programCode: 'CNTT' },
         },
       ]);
       cohortVersion.findMany.mockResolvedValue([
         {
           id: 'cv1',
+          cohortId: 'c1',
           cohort: { cohortCode: 'K2026', intakeYear: 2026 },
           programVersion: {
             id: 'v1',
@@ -339,10 +341,12 @@ describe('SemestersService', () => {
           startDate: '2027-01-18',
         },
         counts: {
-          releasedVersions: 3,
-          cohortAssignments: 2,
+          releasedVersions: 1,
+          cohortAssignments: 1,
           changeRequests: 1,
           enrollmentsStarted: 42,
+          classSections: 0,
+          activeStudents: 0,
         },
         releasedVersions: [
           {
@@ -353,6 +357,7 @@ describe('SemestersService', () => {
             versionNumber: '2026.1',
             decisionNumber: '123/QĐ-ĐHBK',
             status: ProgramVersionStatus.ACTIVE,
+            issuedInThisSemester: true,
           },
         ],
         cohortAssignments: [
@@ -383,7 +388,6 @@ describe('SemestersService', () => {
       expect(programVersion.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
-            effectiveSemesterId: 's1',
             sourceRequestId: null,
             status: {
               in: [
@@ -392,22 +396,16 @@ describe('SemestersService', () => {
                 ProgramVersionStatus.HISTORICAL,
               ],
             },
+            effectiveSemester: { startDate: { lte: current.startDate } },
           },
-          orderBy: [
-            { program: { programCode: 'asc' } },
-            { versionNumber: 'desc' },
-          ],
-          take: 200,
         }),
       );
       expect(cohortVersion.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { fromSemesterId: 's1' },
-          orderBy: [
-            { cohort: { intakeYear: 'desc' } },
-            { programVersion: { program: { programCode: 'asc' } } },
-          ],
-          take: 200,
+          where: {
+            fromSemester: { startDate: { lte: current.startDate } },
+            cohort: { intakeYear: { lte: 2026 } },
+          },
         }),
       );
       expect(changeRequest.findMany).toHaveBeenCalledWith(
@@ -433,6 +431,8 @@ describe('SemestersService', () => {
         cohortAssignments: 0,
         changeRequests: 0,
         enrollmentsStarted: 0,
+        classSections: 0,
+        activeStudents: 0,
       });
       expect(detail.releasedVersions).toEqual([]);
       expect(detail.cohortAssignments).toEqual([]);
