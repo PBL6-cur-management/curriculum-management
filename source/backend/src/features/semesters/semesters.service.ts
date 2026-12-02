@@ -15,7 +15,11 @@ import {
 } from '../../shared/releases/semester.dto.js';
 import { VersionActivator } from '../../shared/releases/version.activator.js';
 import { fromIsoDay, toIsoDay, todayDate } from '../../shared/time/today.js';
-import { CreateCohortDto, UpdateCohortDto } from './dto/cohort.dto.js';
+import {
+  CohortDetailDto,
+  CreateCohortDto,
+  UpdateCohortDto,
+} from './dto/cohort.dto.js';
 import {
   CreateSemesterDto,
   SemesterDetailDto,
@@ -341,6 +345,143 @@ export class SemestersService {
         'semesterCode',
       );
     }
+  }
+
+  async getCohortDetail(id: string): Promise<CohortDetailDto> {
+    const row = await this.prisma.cohort.findUnique({ where: { id } });
+    if (!row) {
+      throw new AppException(SEMESTER_ERRORS.COHORT_NOT_FOUND);
+    }
+
+    const spanYears = Array.from(
+      { length: ACTIVE_COHORT_WINDOW_YEARS },
+      (_, offset) => {
+        const start = row.intakeYear + offset;
+        return `${start}-${start + 1}`;
+      },
+    );
+
+    const [
+      cohortVersions,
+      totalStudents,
+      studentsByProgram,
+      semesters,
+      changeRequests,
+    ] = await Promise.all([
+      this.prisma.cohortVersion.findMany({
+        where: { cohortId: id },
+        orderBy: [
+          { programVersion: { program: { programCode: 'asc' } } },
+          { fromSemester: { startDate: 'desc' } },
+        ],
+        select: {
+          id: true,
+          fromSemester: {
+            select: { id: true, semesterCode: true, academicYear: true },
+          },
+          programVersion: {
+            select: {
+              id: true,
+              programId: true,
+              programName: true,
+              versionNumber: true,
+              decisionNumber: true,
+              program: { select: { programCode: true } },
+            },
+          },
+        },
+      }),
+      this.prisma.student?.count
+        ? this.prisma.student.count({ where: { cohortId: id } })
+        : Promise.resolve(0),
+      this.prisma.programEnrollment?.groupBy
+        ? this.prisma.programEnrollment.groupBy({
+            by: ['programId'],
+            where: {
+              untilSemesterId: null,
+              student: { cohortId: id },
+            },
+            _count: { studentId: true },
+          })
+        : Promise.resolve([]),
+      this.prisma.semester.findMany({
+        where: { academicYear: { in: spanYears } },
+        orderBy: [{ academicYear: 'desc' }, { termInYear: 'desc' }],
+      }),
+      this.prisma.changeRequest.findMany({
+        where: { targetCohorts: { some: { cohortId: id } } },
+        orderBy: { createdAt: 'desc' },
+        take: DETAIL_LIMITS.CHANGE_REQUESTS,
+        select: {
+          id: true,
+          requestCode: true,
+          title: true,
+          requestType: true,
+          status: true,
+          createdAt: true,
+        },
+      }),
+    ]);
+
+    const studentCountMap = new Map<string, number>();
+    for (const entry of studentsByProgram) {
+      studentCountMap.set(entry.programId, entry._count.studentId);
+    }
+
+    const latestByProgram = new Map<
+      string,
+      (typeof cohortVersions)[number]
+    >();
+    for (const assignment of cohortVersions) {
+      if (!latestByProgram.has(assignment.programVersion.programId)) {
+        latestByProgram.set(assignment.programVersion.programId, assignment);
+      }
+    }
+
+    const programVersions = [...latestByProgram.values()].map((assignment) => ({
+      id: assignment.id,
+      programId: assignment.programVersion.programId,
+      programCode: assignment.programVersion.program.programCode,
+      programName: assignment.programVersion.programName,
+      versionId: assignment.programVersion.id,
+      versionNumber: assignment.programVersion.versionNumber,
+      decisionNumber: assignment.programVersion.decisionNumber,
+      fromSemesterId: assignment.fromSemester.id,
+      fromSemesterCode: assignment.fromSemester.semesterCode,
+      fromAcademicYear: assignment.fromSemester.academicYear,
+      studentCount:
+        studentCountMap.get(assignment.programVersion.programId) ?? 0,
+    }));
+
+    return {
+      cohort: {
+        id: row.id,
+        cohortCode: row.cohortCode,
+        intakeYear: row.intakeYear,
+      },
+      counts: {
+        programs: programVersions.length,
+        students: totalStudents,
+        semesters: semesters.length,
+        changeRequests: changeRequests.length,
+      },
+      programVersions,
+      semesters: semesters.map((semester) => ({
+        id: semester.id,
+        semesterCode: semester.semesterCode,
+        academicYear: semester.academicYear,
+        termInYear: semester.termInYear,
+        startDate: dayOrNull(semester.startDate),
+      })),
+      changeRequests: changeRequests.map((request) => ({
+        id: request.id,
+        requestCode: request.requestCode,
+        title: request.title,
+        requestType: request.requestType,
+        status: request.status,
+        createdAt: request.createdAt.toISOString(),
+      })),
+    };
   }
 
   async createCohort(

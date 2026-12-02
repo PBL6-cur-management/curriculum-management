@@ -1,5 +1,4 @@
-import { useEffect } from 'react';
-import { Alert, App, DatePicker, Form, Modal, Radio, Select } from 'antd';
+import { App, DatePicker, Form, Modal, Radio, Select } from 'antd';
 import dayjs from 'dayjs';
 import { ApiError } from '../../../shared/api/client';
 import { OrgUnitSelect } from '../../../shared/org-units/OrgUnitSelect';
@@ -19,18 +18,12 @@ export function AssignRoleModal({
 }: AssignRoleModalProps) {
   const [form] = Form.useForm();
   const { message } = App.useApp();
-  const { data: roles = [] } = useRoles();
+  const { data: roles } = useRoles();
   const assign = useAssignRole(userId);
-  const roleId = Form.useWatch<string | undefined>('roleId', form);
   const scopeType = Form.useWatch('scopeType', form);
-  const selectedRole = roles.find((role) => role.id === roleId);
-  const isR2 = selectedRole?.roleCode === 'R2';
-
-  useEffect(() => {
-    if (isR2 && scopeType !== 'UNIT') {
-      form.setFieldValue('scopeType', 'UNIT');
-    }
-  }, [isR2, scopeType, form]);
+  const assignableRoles = (Array.isArray(roles) ? roles : []).filter(
+    (role) => role.roleCode === 'R5' || !role.isSystemRole,
+  );
   async function submit(values: {
     roleId: string;
     scopeType: 'SYSTEM' | 'UNIT';
@@ -62,13 +55,6 @@ export function AssignRoleModal({
       onOk={() => form.submit()}
       confirmLoading={assign.isPending}
     >
-      <Alert
-        type="info"
-        showIcon
-        style={{ marginBottom: 16 }}
-        title="Chỉ hiển thị vai trò gán trực tiếp (R1, R2 và vai trò tùy biến)"
-        description="Các vai trò theo phân công (Giám đốc CTĐT R3, Điều phối R4, Giảng viên R5, Sinh viên R6) được cấp tự động tại màn hình Chương trình đào tạo, Nhóm chuyên môn hoặc Hồ sơ sinh viên."
-      />
       <Form
         form={form}
         layout="vertical"
@@ -84,18 +70,16 @@ export function AssignRoleModal({
             showSearch
             optionFilterProp="label"
             placeholder="Chọn vai trò cần gán"
-            options={roles
-              .filter((role) => role.assignable)
-              .map((role) => ({
-                value: role.id,
-                label: `${role.roleCode} — ${role.roleName}`,
-              }))}
+            options={assignableRoles.map((role) => ({
+              value: role.id,
+              label: `${role.roleCode} — ${role.roleName}`,
+            }))}
           />
         </Form.Item>
         <Form.Item name="scopeType" label="Phạm vi">
           <Radio.Group
             options={[
-              { value: 'SYSTEM', label: 'Toàn hệ thống', disabled: isR2 },
+              { value: 'SYSTEM', label: 'Toàn hệ thống' },
               { value: 'UNIT', label: 'Đơn vị' },
             ]}
           />
@@ -103,18 +87,10 @@ export function AssignRoleModal({
         {scopeType === 'UNIT' && (
           <Form.Item
             name="scopeUnitId"
-            label={isR2 ? 'Khoa' : 'Đơn vị'}
-            rules={[
-              {
-                required: true,
-                message: isR2 ? 'Chọn khoa phụ trách' : 'Chọn đơn vị',
-              },
-            ]}
+            label="Đơn vị"
+            rules={[{ required: true, message: 'Chọn đơn vị' }]}
           >
-            <OrgUnitSelect
-              types={isR2 ? ['FACULTY'] : undefined}
-              placeholder={isR2 ? 'Chọn khoa' : 'Chọn đơn vị'}
-            />
+            <OrgUnitSelect placeholder="Chọn đơn vị" />
           </Form.Item>
         )}
         <Form.Item

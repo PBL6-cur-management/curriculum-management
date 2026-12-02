@@ -25,7 +25,7 @@ const R1 = new AccessContext('admin', [
     scopeUnitId: null,
     scope: { orgUnitIds: [], programIds: [], subjectGroupIds: [] },
     permissions: new Map([
-      [PERMISSIONS.PROGRAM_EDIT_INFO, { mode: 'DIRECT', scope: 'ALL' }],
+      [PERMISSIONS.MAJOR_MANAGE, { mode: 'DIRECT', scope: 'ALL' }],
       [PERMISSIONS.PROGRAM_VIEW, { mode: 'DIRECT', scope: 'ALL' }],
     ]),
   } as unknown as ActiveAssignment,

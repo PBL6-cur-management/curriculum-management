@@ -23,7 +23,5 @@ export function RequireAuth() {
         state={{ from: pathname } satisfies LoginRedirectState}
       />
     );
-  if (me.mustChangePassword && pathname !== ROUTES.account)
-    return <Navigate to={ROUTES.account} replace />;
   return <Outlet />;
 }

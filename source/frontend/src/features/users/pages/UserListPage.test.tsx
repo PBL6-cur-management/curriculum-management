@@ -140,6 +140,46 @@ describe('UserListPage', () => {
     expect(await screen.findByText('Temp1234')).toBeInTheDocument();
   });
 
+  it('allows creating an account with only fullName so server auto-generates username and userCode', async () => {
+    const created = {
+      user: {
+        ...users.items[0],
+        username: 'an.nv',
+        userCode: 'ND0002',
+        fullName: 'Nguyễn Văn An',
+        mustChangePassword: true,
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-01T00:00:00Z',
+      },
+      temporaryPassword: 'Temp9999',
+    };
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify(
+            String(input).includes('org-units')
+              ? []
+              : init?.method === 'POST'
+                ? created
+                : users,
+          ),
+          { status: init?.method === 'POST' ? 201 : 200 },
+        ),
+      ),
+    );
+    renderPage(fetchMock);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Thêm tài khoản' }),
+    );
+    fireEvent.change(await screen.findByLabelText('Họ tên'), {
+      target: { value: 'Nguyễn Văn An' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+    expect(await screen.findByText('Temp9999')).toBeInTheDocument();
+    expect(screen.getByText('an.nv')).toBeInTheDocument();
+    expect(screen.getByText('ND0002')).toBeInTheDocument();
+  });
+
   it('shows USERNAME_TAKEN under the username field', async () => {
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
       Promise.resolve(

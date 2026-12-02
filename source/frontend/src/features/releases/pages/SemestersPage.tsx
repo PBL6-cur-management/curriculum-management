@@ -137,19 +137,48 @@ export function SemestersPage() {
           dataSource={cohorts.data ?? []}
           pagination={false}
           columns={[
-            { title: 'Mã khóa', dataIndex: 'cohortCode' },
+            {
+              title: 'Mã khóa',
+              dataIndex: 'cohortCode',
+              render: (_: unknown, cohort) => (
+                <Tooltip title="Xem chi tiết khóa tuyển sinh">
+                  <Link
+                    to={generatePath(ROUTES.cohortDetail, {
+                      cohortId: cohort.id,
+                    })}
+                    style={{ fontWeight: 600 }}
+                  >
+                    {cohort.cohortCode}
+                  </Link>
+                </Tooltip>
+              ),
+            },
             { title: 'Năm tuyển sinh', dataIndex: 'intakeYear' },
             {
               title: '',
               key: 'actions',
               render: (_: unknown, cohort) => (
-                <Button
-                  type="link"
-                  aria-label={`Sửa khóa ${cohort.cohortCode}`}
-                  onClick={() => setCohortDialog({ cohort })}
-                >
-                  Sửa
-                </Button>
+                <Space size={4}>
+                  <Link
+                    to={generatePath(ROUTES.cohortDetail, {
+                      cohortId: cohort.id,
+                    })}
+                  >
+                    <Button
+                      type="link"
+                      aria-label={`Xem chi tiết khóa ${cohort.cohortCode}`}
+                    >
+                      Xem chi tiết
+                    </Button>
+                  </Link>
+                  <Button
+                    type="link"
+                    aria-label={`Sửa khóa ${cohort.cohortCode}`}
+                    onClick={() => setCohortDialog({ cohort })}
+                  >
+                    Sửa
+                  </Button>
+                </Space>
               ),
             },
           ]}

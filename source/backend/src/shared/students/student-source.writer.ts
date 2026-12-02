@@ -187,7 +187,7 @@ async function createAccount(
       username: account.username,
       fullName: row.profile.fullName,
       passwordHash: account.passwordHash,
-      mustChangePassword: true,
+      mustChangePassword: false,
       status: UserStatus.ACTIVE,
       roleAssignments: {
         create: {

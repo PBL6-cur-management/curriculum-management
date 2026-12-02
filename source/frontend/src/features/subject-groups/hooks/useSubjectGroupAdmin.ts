@@ -36,7 +36,10 @@ export function useDeactivationImpact(groupId: string | null) {
 }
 function useInvalidateGroups() {
   const client = useQueryClient();
-  return () => client.invalidateQueries({ queryKey: subjectGroupsQueryKey });
+  return () => {
+    void client.invalidateQueries({ queryKey: subjectGroupsQueryKey });
+    void client.invalidateQueries({ queryKey: ['users'] });
+  };
 }
 export function useCreateSubjectGroup() {
   const invalidate = useInvalidateGroups();

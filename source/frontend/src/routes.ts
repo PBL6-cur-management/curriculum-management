@@ -52,6 +52,7 @@ export const ROUTES = {
   finalApproval: '/change-requests/:requestId/final-approval',
   semesters: '/semesters',
   semesterDetail: '/semesters/:semesterId',
+  cohortDetail: '/cohorts/:cohortId',
   changeRequests: '/change-requests',
   changeRequestNew: '/change-requests/new',
   changeRequestOrganizationalNew: '/change-requests/new-organizational',

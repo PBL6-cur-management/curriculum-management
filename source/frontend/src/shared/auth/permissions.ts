@@ -16,6 +16,7 @@ export const PERMISSIONS = {
   courseView: 'course.view',
   courseEdit: 'course.edit',
   courseRelationEdit: 'courseRelation.edit',
+  majorManage: 'major.manage',
   programView: 'program.view',
   programEditInfo: 'program.editInfo',
   programClone: 'program.clone',

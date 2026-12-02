@@ -76,6 +76,7 @@ export const APP_MENU: readonly AppMenuItem[] = [
         path: ROUTES.semesters,
         label: 'Học kỳ và khóa tuyển sinh',
         permission: PERMISSIONS.semesterManage,
+        also: [ROUTES.semesterDetail, ROUTES.cohortDetail],
       },
     ],
   },

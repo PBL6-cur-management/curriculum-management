@@ -21,22 +21,32 @@ export const USER_FIELD_LIMITS = {
 export const USERNAME_PATTERN = /^[a-z0-9._-]+$/;
 
 export class CreateUserDto {
-  @ApiProperty()
-  @Transform(({ value }) =>
-    typeof value === 'string' ? normalizeUsername(value) : value,
-  )
+  @ApiPropertyOptional({
+    description: 'Leave blank to auto-generate from fullName',
+  })
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (typeof value !== 'string') return value;
+    const normalized = normalizeUsername(value);
+    return normalized.length > 0 ? normalized : undefined;
+  })
   @IsString()
   @Length(USER_FIELD_LIMITS.USERNAME_MIN, USER_FIELD_LIMITS.USERNAME_MAX)
   @Matches(USERNAME_PATTERN)
-  username!: string;
+  username?: string;
 
-  @ApiProperty()
-  @Transform(({ value }) =>
-    typeof value === 'string' ? value.trim().toUpperCase() : value,
-  )
+  @ApiPropertyOptional({
+    description: 'Leave blank to auto-generate a unique user code',
+  })
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (typeof value !== 'string') return value;
+    const trimmed = value.trim().toUpperCase();
+    return trimmed.length > 0 ? trimmed : undefined;
+  })
   @IsString()
   @Length(1, USER_FIELD_LIMITS.USER_CODE_MAX)
-  userCode!: string;
+  userCode?: string;
 
   @ApiProperty()
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
@@ -54,4 +64,12 @@ export class CreateUserDto {
   @IsOptional()
   @IsString()
   orgUnitId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Optional initial role (R5 lecturer or a custom non-system role)',
+  })
+  @IsOptional()
+  @IsString()
+  roleId?: string;
 }

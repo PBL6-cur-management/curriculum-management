@@ -5,7 +5,14 @@ import type { components } from '../../../shared/api/schema';
 export type UserSummary = components['schemas']['UserSummaryDto'];
 export type UserDetail = components['schemas']['UserDetailDto'];
 export type UserPage = components['schemas']['UserPageDto'];
-export type CreateUserRequest = components['schemas']['CreateUserDto'];
+export type CreateUserRequest = Omit<
+  components['schemas']['CreateUserDto'],
+  'username' | 'userCode'
+> & {
+  username?: string;
+  userCode?: string;
+  roleId?: string;
+};
 export type UpdateUserRequest = components['schemas']['UpdateUserDto'];
 export type CreatedUser = components['schemas']['CreatedUserDto'];
 export type TemporaryPassword = components['schemas']['TemporaryPasswordDto'];
@@ -15,6 +22,7 @@ export interface UserListParams extends PageParams {
   q?: string;
   orgUnitId?: string;
   status?: UserStatus;
+  roleCode?: string;
 }
 
 const USERS_PATH = '/users';

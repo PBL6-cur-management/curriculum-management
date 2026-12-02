@@ -20,4 +20,12 @@ export class ListUsersQueryDto extends PageQueryDto {
   @IsOptional()
   @IsEnum(UserStatus)
   status?: UserStatus;
+
+  @ApiPropertyOptional({
+    description: 'Filter by active role code (R1..R6 or custom role code)',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  roleCode?: string;
 }

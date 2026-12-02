@@ -135,6 +135,13 @@ export const PERMISSION_CATALOG: readonly PermissionSeed[] = [
     cells: { R1: X, R3: D, R4: DP, R5: DP },
   },
   {
+    code: PERMISSIONS.MAJOR_MANAGE,
+    name: 'Quản lý danh mục ngành đào tạo',
+    group: FunctionGroup.PROGRAM,
+    source: 'FEEDBACK 5.1',
+    cells: { R1: X },
+  },
+  {
     code: PERMISSIONS.PROGRAM_VIEW,
     name: 'Xem CTĐT',
     group: FunctionGroup.PROGRAM,

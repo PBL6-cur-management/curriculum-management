@@ -116,7 +116,7 @@ export class MajorsService {
   }
 
   async create(dto: CreateMajorDto, access: AccessContext): Promise<MajorDto> {
-    assertSchoolWideDirect(access, PERMISSIONS.PROGRAM_EDIT_INFO);
+    assertSchoolWideDirect(access, PERMISSIONS.MAJOR_MANAGE);
     const facultyId = dto.facultyId
       ? await this.validateFaculty(dto.facultyId)
       : null;
@@ -150,7 +150,7 @@ export class MajorsService {
     dto: UpdateMajorDto,
     access: AccessContext,
   ): Promise<MajorDto> {
-    assertSchoolWideDirect(access, PERMISSIONS.PROGRAM_EDIT_INFO);
+    assertSchoolWideDirect(access, PERMISSIONS.MAJOR_MANAGE);
     const existing = await this.prisma.major.findUnique({
       where: { id: majorId },
       select: { id: true, majorCode: true },
@@ -184,7 +184,7 @@ export class MajorsService {
     status: MajorStatus,
     access: AccessContext,
   ): Promise<MajorDto> {
-    assertSchoolWideDirect(access, PERMISSIONS.PROGRAM_EDIT_INFO);
+    assertSchoolWideDirect(access, PERMISSIONS.MAJOR_MANAGE);
     const existing = await this.prisma.major.findUnique({
       where: { id: majorId },
       select: { id: true, majorCode: true, status: true },

@@ -48,7 +48,7 @@ describe('RequireAuth', () => {
     renderGuard('/');
     expect(await screen.findByText('login marker')).toBeInTheDocument();
   });
-  it('redirects first-login password changes to account', async () => {
+  it('allows authenticated users even when mustChangePassword is true', async () => {
     vi.stubGlobal(
       'fetch',
       vi
@@ -60,7 +60,7 @@ describe('RequireAuth', () => {
         ),
     );
     renderGuard('/');
-    expect(await screen.findByText('account marker')).toBeInTheDocument();
+    expect(await screen.findByText('home marker')).toBeInTheDocument();
   });
   it('renders the requested page for an authenticated user', async () => {
     vi.stubGlobal(

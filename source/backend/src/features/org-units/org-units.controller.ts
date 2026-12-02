@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -21,6 +22,17 @@ import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
 import { RequirePermission } from '../../shared/authz/require-permission.decorator.js';
 import { AnyAuthenticated } from '../../shared/authz/any-authenticated.decorator.js';
 import { CreateOrgUnitDto } from './create-org-unit.dto.js';
+import {
+  AddedOrgUnitMemberDto,
+  AddOrgUnitMemberDto,
+  AppointOrgUnitLeaderDto,
+  OrgUnitLeaderDto,
+  OrgUnitMemberDto,
+  OrgUnitPersonnelDto,
+  UpdateOrgUnitLeaderDto,
+  UpdateOrgUnitMemberDto,
+} from './org-unit-personnel.dto.js';
+import { OrgUnitPersonnelService } from './org-unit-personnel.service.js';
 import { OrgUnitQueryDto } from './org-unit-query.dto.js';
 import { UpdateOrgUnitDto } from './update-org-unit.dto.js';
 import { OrgUnitDto } from './org-unit.dto.js';
@@ -30,7 +42,10 @@ import { OrgUnitsService } from './org-units.service.js';
 @ApiCookieAuth()
 @Controller('org-units')
 export class OrgUnitsController {
-  constructor(private readonly orgUnits: OrgUnitsService) {}
+  constructor(
+    private readonly orgUnits: OrgUnitsService,
+    private readonly personnel: OrgUnitPersonnelService,
+  ) {}
 
   @Get()
   @AnyAuthenticated()
@@ -80,5 +95,78 @@ export class OrgUnitsController {
     @CurrentUser() actor: AuthenticatedUser,
   ) {
     return this.orgUnits.activate(unitId, actor.id);
+  }
+
+  @Get(':unitId/personnel')
+  @AnyAuthenticated()
+  @ApiOkResponse({ type: OrgUnitPersonnelDto })
+  getPersonnel(@Param('unitId') unitId: string): Promise<OrgUnitPersonnelDto> {
+    return this.personnel.getPersonnel(unitId);
+  }
+
+  @Post(':unitId/members')
+  @RequirePermission(PERMISSIONS.ORG_UNIT_MANAGE)
+  @ApiCreatedResponse({ type: AddedOrgUnitMemberDto })
+  addMember(
+    @Param('unitId') unitId: string,
+    @Body() dto: AddOrgUnitMemberDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ): Promise<AddedOrgUnitMemberDto> {
+    return this.personnel.addMember(unitId, dto, actor.id);
+  }
+
+  @Patch(':unitId/members/:userId')
+  @RequirePermission(PERMISSIONS.ORG_UNIT_MANAGE)
+  @ApiOkResponse({ type: OrgUnitMemberDto })
+  updateMember(
+    @Param('unitId') unitId: string,
+    @Param('userId') userId: string,
+    @Body() dto: UpdateOrgUnitMemberDto,
+  ): Promise<OrgUnitMemberDto> {
+    return this.personnel.updateMember(unitId, userId, dto);
+  }
+
+  @Delete(':unitId/members/:userId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequirePermission(PERMISSIONS.ORG_UNIT_MANAGE)
+  removeMember(
+    @Param('unitId') unitId: string,
+    @Param('userId') userId: string,
+    @CurrentUser() actor: AuthenticatedUser,
+  ): Promise<void> {
+    return this.personnel.removeMember(unitId, userId, actor.id);
+  }
+
+  @Post(':unitId/leaders')
+  @RequirePermission(PERMISSIONS.ORG_UNIT_MANAGE)
+  @ApiCreatedResponse({ type: OrgUnitLeaderDto })
+  appointLeader(
+    @Param('unitId') unitId: string,
+    @Body() dto: AppointOrgUnitLeaderDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ): Promise<OrgUnitLeaderDto> {
+    return this.personnel.appointLeader(unitId, dto, actor.id);
+  }
+
+  @Patch(':unitId/leaders/:assignmentId')
+  @RequirePermission(PERMISSIONS.ORG_UNIT_MANAGE)
+  @ApiOkResponse({ type: OrgUnitLeaderDto })
+  updateLeader(
+    @Param('unitId') unitId: string,
+    @Param('assignmentId') assignmentId: string,
+    @Body() dto: UpdateOrgUnitLeaderDto,
+  ): Promise<OrgUnitLeaderDto> {
+    return this.personnel.updateLeader(unitId, assignmentId, dto);
+  }
+
+  @Delete(':unitId/leaders/:assignmentId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequirePermission(PERMISSIONS.ORG_UNIT_MANAGE)
+  removeLeader(
+    @Param('unitId') unitId: string,
+    @Param('assignmentId') assignmentId: string,
+    @CurrentUser() actor: AuthenticatedUser,
+  ): Promise<void> {
+    return this.personnel.removeLeader(unitId, assignmentId, actor.id);
   }
 }
