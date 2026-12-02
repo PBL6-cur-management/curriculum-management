@@ -1,4 +1,5 @@
 import { Flex, Form, Select } from 'antd';
+import { FilterBar } from '../../../shared/design-system';
 import { SemesterSelect } from '../../../shared/releases/SemesterSelect';
 import type { GraduationBatchFilter } from '../schema/graduation';
 import {
@@ -7,12 +8,6 @@ import {
   useGraduationSemesters,
 } from '../hooks/useGraduation';
 import { GraduationError } from './GraduationError';
-
-const FILTER_STYLE = {
-  flex: '1 1 200px',
-  minWidth: 'min(200px, 100%)',
-  marginBottom: 0,
-};
 
 interface GraduationBatchFiltersProps {
   onChange: (filters: GraduationBatchFilter) => void;
@@ -48,11 +43,10 @@ export function GraduationBatchFilters({
       }}
     >
       <Flex vertical gap="small">
-        <Flex gap="middle" wrap>
+        <FilterBar>
           <Form.Item
             name="semesterId"
             label="Học kỳ xét"
-            style={FILTER_STYLE}
             rules={[
               { required: true, message: 'Chọn học kỳ để lập danh sách xét.' },
             ]}
@@ -62,7 +56,7 @@ export function GraduationBatchFilters({
           <Form.Item
             name="programId"
             label="Chương trình"
-            style={{ ...FILTER_STYLE, flex: '2 1 280px', minWidth: 'min(280px, 100%)' }}
+            style={{ width: 250 }}
             dependencies={['cohortId']}
             rules={[
               {
@@ -96,7 +90,7 @@ export function GraduationBatchFilters({
               }))}
             />
           </Form.Item>
-          <Form.Item name="cohortId" label="Khóa" style={FILTER_STYLE}>
+          <Form.Item name="cohortId" label="Khóa">
             <Select
               popupMatchSelectWidth={false}
               allowClear
@@ -109,7 +103,7 @@ export function GraduationBatchFilters({
               }))}
             />
           </Form.Item>
-        </Flex>
+        </FilterBar>
         {[semesters, programs, cohorts].map(
           (query, index) =>
             query.isError && (

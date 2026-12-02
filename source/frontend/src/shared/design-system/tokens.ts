@@ -5,6 +5,8 @@ export const palette = {
   brand: '#0071a6',
   brandStrong: '#005b86',
   brandSoft: '#e6f1f7',
+  tableHeaderSorted: '#005d8a',
+  tableHeaderHover: '#006494',
 
   headerFrom: '#1e40af', // blue-800
   headerTo: '#2563eb', // blue-600

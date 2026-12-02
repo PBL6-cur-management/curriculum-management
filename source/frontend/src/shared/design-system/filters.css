@@ -1,30 +1,43 @@
-/* Shared list filters: wrap controls predictably without full-width orphan rows. */
 .list-filters {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  margin-block-end: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--ctdt-color-border-secondary, #e2e8f0);
+  border-radius: 8px;
+  background: var(--ctdt-color-bg-container, #fff);
 }
+
 .list-filters > * {
-  flex: 0 1 240px;
-  min-width: 0 !important;
+  min-width: 0;
   max-width: 100%;
 }
+
 .list-filters > .ant-input-search {
-  flex-basis: 300px;
+  width: 250px;
 }
-.list-filters > .ant-btn,
-.list-filters > .ant-segmented {
-  flex: 0 1 auto;
+
+.list-filters > :is(.ant-select, .ant-picker, .ant-form-item) {
+  width: 165px;
+  min-width: min(165px, 100%);
 }
+
+.list-filters > .ant-form-item {
+  align-self: flex-start;
+  margin-bottom: 0;
+}
+
+.list-filters-extra {
+  margin-inline-start: auto;
+}
+
 .ant-select-dropdown {
   max-width: calc(100vw - 24px);
 }
 .ant-select-dropdown .ant-select-item-option-content {
   white-space: normal;
-  overflow-wrap: anywhere;
-}
-.program-list-table .ant-table-cell {
   overflow-wrap: anywhere;
 }
 .list-filter-form {
@@ -36,10 +49,4 @@
 .list-filter-form > .ant-form-item {
   flex: 1 1 240px;
   min-width: 0;
-}
-@media (max-width: 600px) {
-  .list-filters > * {
-    flex-basis: 100%;
-    width: 100% !important;
-  }
 }

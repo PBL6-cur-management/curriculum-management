@@ -16,8 +16,18 @@ import {
 import { VersionActivator } from '../../shared/releases/version.activator.js';
 import { fromIsoDay, toIsoDay, todayDate } from '../../shared/time/today.js';
 import { CreateCohortDto, UpdateCohortDto } from './dto/cohort.dto.js';
-import { CreateSemesterDto, UpdateSemesterDto } from './dto/semester.dto.js';
+import {
+  CreateSemesterDto,
+  SemesterDetailDto,
+  UpdateSemesterDto,
+} from './dto/semester.dto.js';
 import { SEMESTER_ERRORS } from './semesters.errors.js';
+
+const DETAIL_LIMITS = {
+  RELEASED_VERSIONS: 200,
+  COHORT_ASSIGNMENTS: 200,
+  CHANGE_REQUESTS: 100,
+} as const;
 
 // MH-10: the terms and intakes a release names. A start date that a released version already stands on never moves.
 @Injectable()
@@ -34,6 +44,142 @@ export class SemestersService {
       orderBy: [{ academicYear: 'desc' }, { termInYear: 'desc' }],
     });
     return rows.map(toSemesterDto);
+  }
+
+  async getSemesterDetail(id: string): Promise<SemesterDetailDto> {
+    const row = await this.prisma.semester.findUnique({ where: { id } });
+    if (!row) {
+      throw new AppException(SEMESTER_ERRORS.SEMESTER_NOT_FOUND);
+    }
+
+    const releasedWhere: Prisma.ProgramVersionWhereInput = {
+      effectiveSemesterId: id,
+      sourceRequestId: null,
+      status: {
+        in: [
+          ProgramVersionStatus.ACTIVE,
+          ProgramVersionStatus.PENDING,
+          ProgramVersionStatus.HISTORICAL,
+        ],
+      },
+    };
+    const cohortAssignmentWhere: Prisma.CohortVersionWhereInput = {
+      fromSemesterId: id,
+    };
+    const changeRequestWhere: Prisma.ChangeRequestWhereInput = {
+      effectiveSemesterId: id,
+    };
+
+    const [
+      releasedVersionsCount,
+      cohortAssignmentsCount,
+      changeRequestsCount,
+      enrollmentsStarted,
+      releasedVersionRows,
+      cohortAssignmentRows,
+      changeRequestRows,
+    ] = await Promise.all([
+      this.prisma.programVersion.count({ where: releasedWhere }),
+      this.prisma.cohortVersion.count({ where: cohortAssignmentWhere }),
+      this.prisma.changeRequest.count({ where: changeRequestWhere }),
+      this.prisma.programEnrollment.count({ where: { fromSemesterId: id } }),
+      this.prisma.programVersion.findMany({
+        where: releasedWhere,
+        orderBy: [
+          { program: { programCode: 'asc' } },
+          { versionNumber: 'desc' },
+        ],
+        take: DETAIL_LIMITS.RELEASED_VERSIONS,
+        select: {
+          id: true,
+          programId: true,
+          programName: true,
+          versionNumber: true,
+          decisionNumber: true,
+          status: true,
+          program: { select: { programCode: true } },
+        },
+      }),
+      this.prisma.cohortVersion.findMany({
+        where: cohortAssignmentWhere,
+        orderBy: [
+          { cohort: { intakeYear: 'desc' } },
+          { programVersion: { program: { programCode: 'asc' } } },
+        ],
+        take: DETAIL_LIMITS.COHORT_ASSIGNMENTS,
+        select: {
+          id: true,
+          cohort: { select: { cohortCode: true, intakeYear: true } },
+          programVersion: {
+            select: {
+              id: true,
+              programId: true,
+              programName: true,
+              versionNumber: true,
+              decisionNumber: true,
+              program: { select: { programCode: true } },
+            },
+          },
+        },
+      }),
+      this.prisma.changeRequest.findMany({
+        where: changeRequestWhere,
+        orderBy: { createdAt: 'desc' },
+        take: DETAIL_LIMITS.CHANGE_REQUESTS,
+        select: {
+          id: true,
+          requestCode: true,
+          title: true,
+          requestType: true,
+          status: true,
+          createdAt: true,
+        },
+      }),
+    ]);
+
+    return {
+      semester: {
+        id: row.id,
+        semesterCode: row.semesterCode,
+        academicYear: row.academicYear,
+        term: row.termInYear,
+        startDate: dayOrNull(row.startDate),
+      },
+      counts: {
+        releasedVersions: releasedVersionsCount,
+        cohortAssignments: cohortAssignmentsCount,
+        changeRequests: changeRequestsCount,
+        enrollmentsStarted,
+      },
+      releasedVersions: releasedVersionRows.map((version) => ({
+        versionId: version.id,
+        programId: version.programId,
+        programCode: version.program.programCode,
+        programName: version.programName,
+        versionNumber: version.versionNumber,
+        decisionNumber: version.decisionNumber,
+        status: version.status,
+      })),
+      cohortAssignments: cohortAssignmentRows.map((assignment) => ({
+        id: assignment.id,
+        cohortCode: assignment.cohort.cohortCode,
+        intakeYear: assignment.cohort.intakeYear,
+        programId: assignment.programVersion.programId,
+        programCode: assignment.programVersion.program.programCode,
+        programName: assignment.programVersion.programName,
+        versionId: assignment.programVersion.id,
+        versionNumber: assignment.programVersion.versionNumber,
+        decisionNumber: assignment.programVersion.decisionNumber,
+      })),
+      changeRequests: changeRequestRows.map((request) => ({
+        id: request.id,
+        requestCode: request.requestCode,
+        title: request.title,
+        requestType: request.requestType,
+        status: request.status,
+        createdAt: request.createdAt.toISOString(),
+      })),
+    };
   }
 
   async listCohorts(): Promise<CohortDto[]> {

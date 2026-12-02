@@ -6,6 +6,8 @@ const LOADERS: Record<string, () => Promise<unknown>> = {
     import('../../features/notifications/pages/NotificationsPage'),
   [ROUTES.approvalQueue]: () =>
     import('../../features/change-requests/pages/ApprovalQueuePage'),
+  [ROUTES.approvalWorkflow]: () =>
+    import('../../features/change-requests/pages/ApprovalWorkflowPage'),
   [ROUTES.approvalDelegations]: () =>
     import('../../features/approval-delegations/pages/ApprovalDelegationsPage'),
   [ROUTES.changeRequests]: () =>

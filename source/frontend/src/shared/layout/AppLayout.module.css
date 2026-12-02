@@ -1,0 +1,136 @@
+.sidebar.sidebar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  box-sizing: border-box;
+  height: 100vh;
+  height: 100dvh;
+  border-inline-end: 1px solid var(--ctdt-color-border-secondary, #e2e8f0);
+  background: var(--ctdt-color-bg-container, #fff);
+  transition: none;
+}
+
+.sidebarInner {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.brandRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px;
+  border-block-end: 1px solid var(--ctdt-color-fill-secondary);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
+  color: var(--ctdt-color-primary);
+  font-size: 17px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.brand img {
+  display: block;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+.collapseButton.collapseButton,
+.accountRow :global(.anticon-bell) {
+  color: #334155;
+}
+
+.collapseButton.collapseButton {
+  flex: none;
+  border-color: var(--ctdt-color-border-secondary);
+}
+
+.navigation {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-block: 8px;
+}
+
+.navigation :global(.ant-menu-inline-collapsed) {
+  width: 100%;
+}
+
+.footer {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-block-start: 1px solid var(--ctdt-color-fill-secondary);
+  padding: 12px;
+}
+
+.accountRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.account {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 6px;
+  border-radius: 8px;
+  color: var(--ctdt-color-text);
+  font-weight: 500;
+}
+
+.account:hover {
+  background: var(--ctdt-color-fill-secondary);
+}
+
+.accountName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account .avatar {
+  flex: none;
+  background: var(--ctdt-color-primary-bg);
+  color: var(--ctdt-color-primary);
+}
+
+.logout.logout {
+  justify-content: flex-start;
+  padding-inline: 8px;
+  color: #b91c1c;
+}
+
+[data-collapsed='true'] :is(.brandRow, .accountRow) {
+  flex-direction: column;
+}
+
+[data-collapsed='true'] :is(.account, .logout) {
+  justify-content: center;
+}
+
+.content.content {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  max-width: 1600px;
+  margin-inline: auto;
+  padding: 20px 24px;
+}
+
+@media (max-width: 600px) {
+  .content.content {
+    padding-inline: 12px;
+  }
+}

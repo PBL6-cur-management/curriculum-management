@@ -12,6 +12,7 @@ import { appTheme } from './shared/design-system/theme.js';
 import '@fontsource-variable/roboto/index.css';
 import './shared/design-system/motion.css';
 import './shared/design-system/filters.css';
+import './shared/design-system/table.css';
 
 dayjs.locale('vi');
 

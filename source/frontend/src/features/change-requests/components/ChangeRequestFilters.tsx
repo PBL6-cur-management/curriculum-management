@@ -1,5 +1,6 @@
 import { Flex, InputNumber, Select, Space, Switch, Typography } from 'antd';
 import { REQUEST_STATUS_LABELS } from '../../../shared/change-requests/requestStatus';
+import { FilterBar } from '../../../shared/design-system';
 import type {
   ChangeRequestQuery,
   ChangeRequestStatus,
@@ -28,13 +29,12 @@ export function ChangeRequestFilters({
   onChange,
 }: ChangeRequestFiltersProps) {
   return (
-    <Flex className="list-filters" gap="small" wrap align="center">
+    <FilterBar>
       <Select<ChangeRequestStatus>
         popupMatchSelectWidth={false}
         allowClear
         aria-label="Trạng thái"
         placeholder="Trạng thái"
-        style={{ minWidth: 200 }}
         value={value.status}
         options={options(REQUEST_STATUS_LABELS)}
         onChange={(status) => onChange({ status })}
@@ -44,7 +44,6 @@ export function ChangeRequestFilters({
         allowClear
         aria-label="Loại đề xuất"
         placeholder="Loại đề xuất"
-        style={{ minWidth: 240 }}
         value={value.requestType}
         options={options(REQUEST_TYPE_LABELS)}
         onChange={(requestType) => onChange({ requestType })}
@@ -54,7 +53,6 @@ export function ChangeRequestFilters({
         allowClear
         aria-label="Nguồn"
         placeholder="Nguồn"
-        style={{ minWidth: 200 }}
         value={value.origin}
         options={options(ORIGIN_LABELS)}
         onChange={(origin) => onChange({ origin })}
@@ -81,6 +79,6 @@ export function ChangeRequestFilters({
         />
         <Typography.Text>Chỉ đề xuất của tôi</Typography.Text>
       </Flex>
-    </Flex>
+    </FilterBar>
   );
 }

@@ -9,7 +9,6 @@ import {
 import {
   App,
   Button,
-  Card,
   Flex,
   Input,
   Select,
@@ -28,7 +27,11 @@ import { ROUTES } from '../../../routes';
 import { withQuery } from '../../../shared/api/client';
 import { PERMISSIONS } from '../../../shared/auth/permissions';
 import { useCan } from '../../../shared/auth/useCan';
-import { PageHeader, RowActionMenu } from '../../../shared/design-system';
+import {
+  FilterBar,
+  PageHeader,
+  RowActionMenu,
+} from '../../../shared/design-system';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import { OrgUnitSelect } from '../../../shared/org-units/OrgUnitSelect';
 import type { MajorItemExtended, MajorStatus } from '../api/majors';
@@ -107,13 +110,24 @@ export function MajorsPage() {
     {
       title: 'Tên ngành đào tạo',
       key: 'majorName',
+      width: 240,
+      ellipsis: { showTitle: false },
       render: (_, row) => (
         <Flex vertical>
           <Link to={generatePath(ROUTES.majorDetail, { majorId: row.id })}>
-            {row.majorName}
+            <Typography.Text
+              ellipsis={{ tooltip: true }}
+              style={{ color: 'inherit' }}
+            >
+              {row.majorName}
+            </Typography.Text>
           </Link>
           {row.englishName && (
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            <Typography.Text
+              type="secondary"
+              ellipsis={{ tooltip: true }}
+              style={{ fontSize: 12 }}
+            >
               {row.englishName}
             </Typography.Text>
           )}
@@ -135,11 +149,18 @@ export function MajorsPage() {
     {
       title: 'Khoa phụ trách',
       key: 'faculty',
+      width: 180,
+      ellipsis: { showTitle: false },
       render: (_, row) =>
         row.faculty ? (
-          <Tooltip title="Xem các CTĐT thuộc khoa này">
+          <Tooltip title={row.faculty.unitName} trigger={['hover', 'focus']}>
             <Link
               to={withQuery(ROUTES.programs, { facultyId: row.faculty.id })}
+              style={{
+                display: 'block',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
             >
               {row.faculty.unitName}
             </Link>
@@ -269,89 +290,75 @@ export function MajorsPage() {
         title="Danh mục ngành đào tạo"
         subtitle="Cấp 0 (Level 0) — quản lý mã ngành quốc gia (Đại học, Thạc sĩ, Tiến sĩ) liên kết với các chương trình đào tạo."
         actions={
-          <Space wrap size="small">
-            <Link to={ROUTES.programs}>
-              <Button>Danh sách CTĐT</Button>
-            </Link>
-            <Link to={ROUTES.reportComparison}>
-              <Button>Báo cáo so sánh</Button>
-            </Link>
-            {canManage && (
-              <Button
-                type="primary"
-                icon={<PlusOutlined />}
-                onClick={openCreate}
-              >
-                Thêm ngành
-              </Button>
-            )}
-          </Space>
+          canManage ? (
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={openCreate}
+            >
+              Thêm ngành
+            </Button>
+          ) : undefined
         }
       />
-      <Card size="small">
-        <Flex className="list-filters" gap="small" wrap align="center">
-          <Input.Search
-            placeholder="Tìm theo mã ngành hoặc tên ngành..."
-            allowClear
-            style={{ width: 280 }}
-            value={q}
-            onChange={(e) => {
-              setQ(e.target.value);
+      <FilterBar>
+        <Input.Search
+          placeholder="Tìm theo mã ngành hoặc tên ngành..."
+          allowClear
+          value={q}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setPage(1);
+          }}
+        />
+        <Select
+          popupMatchSelectWidth={false}
+          allowClear
+          placeholder="Bậc đào tạo"
+          options={DEGREE_GROUP_OPTIONS}
+          value={degreeGroup}
+          onChange={(val?: string) => {
+            setDegreeGroup(val);
+            setPage(1);
+          }}
+        />
+        <OrgUnitSelect
+          popupMatchSelectWidth={false}
+          style={{ width: 220 }}
+          types={FACULTY_UNIT_TYPES}
+          placeholder="Khoa phụ trách"
+          value={facultyId}
+          onChange={(val) => {
+            setFacultyId(val ?? undefined);
+            setPage(1);
+          }}
+        />
+        <Select
+          popupMatchSelectWidth={false}
+          allowClear
+          placeholder="Trạng thái"
+          options={[
+            { value: 'ACTIVE', label: MAJOR_STATUS_LABELS.ACTIVE },
+            { value: 'INACTIVE', label: MAJOR_STATUS_LABELS.INACTIVE },
+          ]}
+          value={status}
+          onChange={(val?: MajorStatus) => {
+            setStatus(val);
+            setPage(1);
+          }}
+        />
+        <Space size="small">
+          <Switch
+            id="only-with-programs-switch"
+            checked={onlyWithPrograms}
+            onChange={(checked) => {
+              setOnlyWithPrograms(checked);
               setPage(1);
             }}
           />
-          <Select
-            popupMatchSelectWidth={false}
-            allowClear
-            placeholder="Bậc đào tạo"
-            style={{ width: 190 }}
-            options={DEGREE_GROUP_OPTIONS}
-            value={degreeGroup}
-            onChange={(val?: string) => {
-              setDegreeGroup(val);
-              setPage(1);
-            }}
-          />
-          <div style={{ minWidth: 240 }}>
-            <OrgUnitSelect
-              popupMatchSelectWidth={false}
-              types={FACULTY_UNIT_TYPES}
-              placeholder="Khoa phụ trách"
-              value={facultyId}
-              onChange={(val) => {
-                setFacultyId(val ?? undefined);
-                setPage(1);
-              }}
-            />
-          </div>
-          <Select
-            popupMatchSelectWidth={false}
-            allowClear
-            placeholder="Trạng thái"
-            style={{ width: 150 }}
-            options={[
-              { value: 'ACTIVE', label: MAJOR_STATUS_LABELS.ACTIVE },
-              { value: 'INACTIVE', label: MAJOR_STATUS_LABELS.INACTIVE },
-            ]}
-            value={status}
-            onChange={(val?: MajorStatus) => {
-              setStatus(val);
-              setPage(1);
-            }}
-          />
-          <Space size="small" style={{ marginInlineStart: 4 }}>
-            <Switch
-              id="only-with-programs-switch"
-              checked={onlyWithPrograms}
-              onChange={(checked) => {
-                setOnlyWithPrograms(checked);
-                setPage(1);
-              }}
-            />
-            <Typography.Text>Chỉ ngành đã có CTĐT</Typography.Text>
-          </Space>
-        </Flex>
-      </Card>
+          <Typography.Text>Chỉ ngành đã có CTĐT</Typography.Text>
+        </Space>
+      </FilterBar>
       <Table<MajorItemExtended>
         rowKey="id"
         loading={majors.isPending}
