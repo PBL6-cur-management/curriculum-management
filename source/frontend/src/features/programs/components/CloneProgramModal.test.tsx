@@ -123,12 +123,16 @@ describe('CloneProgramModal', () => {
     ).toBeInTheDocument();
   });
 
-  it('refuses an empty code without posting', async () => {
-    const { posts } = renderModal(() => json({}, 201));
+  it('allows leaving the code blank so the server auto-generates it', async () => {
+    const { posts } = renderModal(() =>
+      json({ ...program, id: 'p2', programCode: 'CNTT-KS-KTMT-2' }, 201),
+    );
     fireEvent.click(await screen.findByRole('button', { name: 'Nhân bản' }));
-    expect(
-      await screen.findByText('Nhập mã chương trình.'),
-    ).toBeInTheDocument();
-    expect(posts).toHaveLength(0);
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0].body).not.toHaveProperty('programCode');
+    expect(posts[0].body).toMatchObject({
+      programName: 'Kỹ thuật máy tính',
+      sourceVersionId: 'v2',
+    });
   });
 });

@@ -8,6 +8,7 @@ import {
   Length,
   Matches,
 } from 'class-validator';
+import { emptyToNullUpperCase } from '../../shared/dtos/transforms.js';
 import { CREATABLE_UNIT_TYPES } from './org-unit-hierarchy.js';
 
 export const ORG_UNIT_FIELD_LIMITS = { CODE_MAX: 32, NAME_MAX: 200 } as const;
@@ -23,14 +24,19 @@ export function hasLegacyUnitAbbreviation(value: string): boolean {
 }
 
 export class CreateOrgUnitDto {
-  @ApiProperty({ maxLength: ORG_UNIT_FIELD_LIMITS.CODE_MAX })
-  @Transform(({ value }) =>
-    typeof value === 'string' ? value.trim().toUpperCase() : value,
-  )
+  @ApiPropertyOptional({
+    maxLength: ORG_UNIT_FIELD_LIMITS.CODE_MAX,
+    nullable: true,
+    type: String,
+    description:
+      'Để trống để hệ thống tự sinh mã đơn vị theo loại và tên đơn vị.',
+  })
+  @Transform(emptyToNullUpperCase)
+  @IsOptional()
   @IsString()
   @Length(1, ORG_UNIT_FIELD_LIMITS.CODE_MAX)
   @Matches(UNIT_CODE_PATTERN)
-  unitCode!: string;
+  unitCode?: string | null;
 
   @ApiProperty({ maxLength: ORG_UNIT_FIELD_LIMITS.NAME_MAX })
   @Transform(({ value }) =>

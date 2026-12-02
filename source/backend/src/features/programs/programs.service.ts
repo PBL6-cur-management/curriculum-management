@@ -12,6 +12,12 @@ import {
   editPathFor,
 } from '../../shared/authz/edit-path.js';
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
+import {
+  AUTO_CODE_RETRY_ATTEMPTS,
+  initialsCode,
+  isPrismaUniqueViolation,
+  uniqueCode,
+} from '../../shared/codes/auto-code.js';
 import { AppException } from '../../shared/exception/app.exception.js';
 import { COMMON_ERRORS } from '../../shared/exception/error-codes.js';
 import { HOME_FACULTY_CODE } from '../../shared/org-units/home-faculty.js';
@@ -27,7 +33,7 @@ import { CurriculumFactsReader } from '../../shared/curriculum/curriculum-facts.
 import { assertCreditsAddUp } from './credits-check.js';
 import { assertSemestersCoverCurriculum } from './semester-check.js';
 import { versionData } from './version-data.js';
-import { CreateProgramDto } from './create-program.dto.js';
+import { CreateProgramDto, PROGRAM_LIMITS } from './create-program.dto.js';
 import {
   draftVersion,
   programInclude,
@@ -132,37 +138,80 @@ export class ProgramsService {
   ): Promise<ProgramDetailDto> {
     assertSchoolWideDirect(access, PERMISSIONS.PROGRAM_EDIT_INFO);
     assertCreditsAddUp(dto);
-    const facultyId = await this.resolveFaculty(dto.facultyId);
-    try {
-      const program = await this.prisma.program.create({
-        data: {
-          programCode: dto.programCode,
-          facultyId,
-          ...(dto.majorId ? { majorId: dto.majorId } : {}),
-          degreeLevel: dto.degreeLevel,
-          versions: {
-            create: {
-              programName: dto.programName,
-              majorCode: dto.majorCode,
-              majorName: dto.majorName,
-              semesterCount: dto.semesterCount,
-              totalCredits: dto.totalCredits,
-              compulsoryCredits: dto.compulsoryCredits,
-              electiveCredits: dto.electiveCredits,
+    const faculty = await this.resolveFaculty(dto.facultyId);
+    const manualCode = dto.programCode?.trim() || null;
+    const maxAttempts = manualCode ? 1 : AUTO_CODE_RETRY_ATTEMPTS;
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      const programCode =
+        manualCode ??
+        (await this.generateProgramCode(
+          faculty.unitCode,
+          dto.degreeLevel,
+          dto.programName,
+        ));
+      try {
+        const program = await this.prisma.program.create({
+          data: {
+            programCode,
+            facultyId: faculty.id,
+            ...(dto.majorId ? { majorId: dto.majorId } : {}),
+            degreeLevel: dto.degreeLevel,
+            versions: {
+              create: {
+                programName: dto.programName,
+                majorCode: dto.majorCode,
+                majorName: dto.majorName,
+                semesterCount: dto.semesterCount,
+                totalCredits: dto.totalCredits,
+                compulsoryCredits: dto.compulsoryCredits,
+                electiveCredits: dto.electiveCredits,
+              },
             },
           },
-        },
-        select: { id: true },
-      });
-      this.logger.log(`Program ${dto.programCode} created by ${access.userId}`);
-      return await this.toDetail(await this.findOrThrow(program.id), access);
-    } catch (error) {
-      throw mapUniqueViolation(
-        error,
-        PROGRAM_ERRORS.PROGRAM_CODE_TAKEN,
-        'programCode',
-      );
+          select: { id: true },
+        });
+        this.logger.log(`Program ${programCode} created by ${access.userId}`);
+        return await this.toDetail(await this.findOrThrow(program.id), access);
+      } catch (error) {
+        if (!manualCode && isPrismaUniqueViolation(error) && attempt < maxAttempts) {
+          continue;
+        }
+        throw mapUniqueViolation(
+          error,
+          PROGRAM_ERRORS.PROGRAM_CODE_TAKEN,
+          'programCode',
+        );
+      }
     }
+    throw new AppException(PROGRAM_ERRORS.PROGRAM_CODE_TAKEN);
+  }
+
+  async generateProgramCode(
+    facultyUnitCode: string | null | undefined,
+    degreeLevel: string,
+    programName: string,
+  ): Promise<string> {
+    const degreeShort = DEGREE_SHORT_CODE[degreeLevel] ?? 'CT';
+    const facultyShort = facultyUnitCode
+      ? facultyUnitCode
+          .replace(/^KHOA_/i, '')
+          .replace(/^DUT-/i, '')
+          .replace(/[^A-Z0-9]/gi, '')
+          .toUpperCase()
+          .slice(0, 6)
+      : 'CTDT';
+    const namePart = initialsCode(programName, 6);
+    const base = `${facultyShort}-${degreeShort}-${namePart}`;
+    const existing = await this.prisma.program.findMany({
+      where: { programCode: { startsWith: base.slice(0, PROGRAM_LIMITS.CODE_MAX - 3) } },
+      select: { programCode: true },
+    });
+    return uniqueCode(
+      base,
+      existing.map((item) => item.programCode),
+      PROGRAM_LIMITS.CODE_MAX,
+      '-',
+    );
   }
 
   // Info lives on the Draft version (M-3); with no Draft the program has been released and only a request can change it.
@@ -270,10 +319,12 @@ export class ProgramsService {
   }
 
   // The faculty must be an active FACULTY unit; omitted means the home faculty.
-  private async resolveFaculty(facultyId: string | undefined): Promise<string> {
+  private async resolveFaculty(
+    facultyId: string | undefined,
+  ): Promise<{ id: string; unitCode?: string }> {
     const faculty = await this.prisma.orgUnit.findUnique({
       where: facultyId ? { id: facultyId } : { unitCode: HOME_FACULTY_CODE },
-      select: { id: true, unitType: true, status: true },
+      select: { id: true, unitCode: true, unitType: true, status: true },
     });
     if (
       !faculty ||
@@ -287,6 +338,13 @@ export class ProgramsService {
         },
       ]);
     }
-    return faculty.id;
+    return { id: faculty.id, unitCode: faculty.unitCode };
   }
 }
+
+const DEGREE_SHORT_CODE: Record<string, string> = {
+  ENGINEER: 'KS',
+  BACHELOR: 'CN',
+  MASTER: 'THS',
+  DOCTOR: 'TS',
+};

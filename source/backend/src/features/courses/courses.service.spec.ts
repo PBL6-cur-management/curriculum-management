@@ -360,6 +360,24 @@ describe('CoursesService', () => {
       expect(course.create.mock.calls[0][0].data.ownerGroupId).toBeNull();
     });
 
+    it('auto-generates a 7-digit faculty-prefixed courseCode when omitted', async () => {
+      course.findMany.mockResolvedValue([
+        { courseCode: '1020001' },
+        { courseCode: '1020002' },
+      ]);
+      const created = await service.create(
+        {
+          courseName: 'Học máy',
+          credits: '3',
+          courseType: CourseType.THEORY,
+          ownerFacultyId: HOME.id,
+        },
+        R1,
+      );
+      expect(course.create.mock.calls[0][0].data.courseCode).toBe('1020003');
+      expect(created.courseCode).toBe('1020003');
+    });
+
     it('asks R3 to use a change request for a foreign course', async () => {
       orgUnit.findUnique.mockResolvedValue({
         ...MATH,

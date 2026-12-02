@@ -28,11 +28,6 @@ export const CURRICULUM_SCORE_RULES: Rule[] = [
 
 export const TRACK_CODE_RULES: Rule[] = [
   {
-    required: true,
-    whitespace: true,
-    message: 'Nhập mã định hướng (ví dụ: CNPM).',
-  },
-  {
     max: CURRICULUM_FORM_LIMITS.TRACK_CODE_MAX,
     message: `Mã định hướng tối đa ${CURRICULUM_FORM_LIMITS.TRACK_CODE_MAX} ký tự.`,
   },

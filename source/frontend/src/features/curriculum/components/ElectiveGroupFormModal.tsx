@@ -21,7 +21,7 @@ interface ElectiveGroupFormModalProps {
 }
 
 interface GroupFormValues {
-  groupCode: string;
+  groupCode?: string;
   groupName: string;
   trackId?: string | null;
   minCredits?: string | null;
@@ -61,8 +61,9 @@ export function ElectiveGroupFormModal({
   }));
 
   const submit = (values: GroupFormValues) => {
+    const manualCode = values.groupCode?.trim();
     const body = {
-      groupCode: values.groupCode.trim(),
+      ...(manualCode ? { groupCode: manualCode } : {}),
       groupName: values.groupName.trim(),
       trackId: values.trackId ?? null,
       minCredits: values.minCredits?.trim() ? values.minCredits.trim() : null,
@@ -106,14 +107,25 @@ export function ElectiveGroupFormModal({
           name="groupCode"
           label="Mã nhóm"
           rules={[
-            { required: true, whitespace: true, message: 'Nhập mã nhóm.' },
+            ...(group
+              ? [{ required: true, whitespace: true, message: 'Nhập mã nhóm.' }]
+              : []),
             {
               max: CURRICULUM_FORM_LIMITS.GROUP_CODE_MAX,
               message: `Mã nhóm tối đa ${CURRICULUM_FORM_LIMITS.GROUP_CODE_MAX} ký tự.`,
             },
           ]}
+          extra={
+            group
+              ? undefined
+              : 'Để trống để hệ thống tự sinh (TC1, TC2, ...).'
+          }
         >
-          <Input />
+          <Input
+            placeholder={
+              group ? undefined : 'Tự sinh (TC1, TC2...) nếu để trống'
+            }
+          />
         </Form.Item>
         <Form.Item
           name="groupName"

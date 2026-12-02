@@ -24,7 +24,7 @@ function ProgramCohortAssignments({ programId }: { programId: string }) {
     <DetailPageLayout>
       <PageHeader
         compact
-        title="Gán phiên bản cho khóa"
+        title="Lịch sử gán phiên bản chương trình"
         actions={
           <Button
             type="primary"
@@ -38,6 +38,10 @@ function ProgramCohortAssignments({ programId }: { programId: string }) {
             Gán phiên bản
           </Button>
         }
+      />
+      <AppliedCohortVersionPanel
+        programId={programId}
+        initialCohortId={initialCohortId}
       />
       <Alert type="info" showIcon title={ASSIGNMENT_NOTE} />
       <Typography.Text type="secondary">
@@ -65,10 +69,6 @@ function ProgramCohortAssignments({ programId }: { programId: string }) {
           retry={() => void history.refetch()}
         />
       )}
-      <AppliedCohortVersionPanel
-        programId={programId}
-        initialCohortId={initialCohortId}
-      />
       {dialog && schedule.data && history.data && (
         <CohortVersionAssignmentForm
           key={dialog.assignmentId ?? 'create'}

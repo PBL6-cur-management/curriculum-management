@@ -26,7 +26,7 @@ import { COURSE_RULES } from '../schema/courseRules';
 import { PageHeader, PageSkeleton } from '../../../shared/design-system';
 
 interface CourseFormValues {
-  courseCode: string;
+  courseCode?: string;
   courseName: string;
   englishName?: string;
   credits: string;
@@ -104,9 +104,10 @@ export function CourseFormPage() {
       };
       update.mutate({ courseId, body }, { onSuccess, onError });
     } else {
+      const manualCode = values.courseCode?.trim().toUpperCase();
       create.mutate(
         {
-          courseCode: values.courseCode,
+          ...(manualCode ? { courseCode: manualCode } : {}),
           courseName: values.courseName,
           englishName: values.englishName,
           credits: values.credits,
@@ -152,9 +153,19 @@ export function CourseFormPage() {
           name="courseCode"
           label="Mã học phần"
           rules={COURSE_RULES.courseCode}
-          normalize={(value: string) => value.toUpperCase()}
+          normalize={(value: string) => value?.toUpperCase() ?? ''}
+          extra={
+            editing
+              ? undefined
+              : 'Để trống để hệ thống tự sinh mã theo khoa phụ trách.'
+          }
         >
-          <Input disabled={editing} />
+          <Input
+            disabled={editing}
+            placeholder={
+              editing ? undefined : 'Để trống để tự sinh theo khoa'
+            }
+          />
         </Form.Item>
         <Form.Item
           name="courseName"

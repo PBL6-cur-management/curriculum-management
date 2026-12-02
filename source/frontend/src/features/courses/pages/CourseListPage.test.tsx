@@ -86,27 +86,27 @@ describe('CourseListPage', () => {
     allowed.clear();
   });
 
-  it('renders rows with the other-faculty tag and hides the add button without course.edit', async () => {
+  it('renders rows without the other-faculty tag/filter and hides the add button without course.edit', async () => {
     mockFetch();
     renderPage();
     expect(await screen.findByText('Nhập môn lập trình')).toBeInTheDocument();
     const row = screen.getByText('Giải tích').closest('tr')!;
-    expect(row).toHaveTextContent('Khoa khác');
-    expect(
-      screen.getByText('Nhập môn lập trình').closest('tr'),
-    ).not.toHaveTextContent('Khoa khác');
+    expect(row).not.toHaveTextContent('Khoa khác');
+    expect(screen.queryByRole('radio', { name: 'Của Khoa' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: 'Khoa khác' })).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Thêm học phần' }),
     ).not.toBeInTheDocument();
   });
 
-  it('shows the add button with course.edit', async () => {
+  it('opens the create-course modal when clicking Thêm học phần with course.edit', async () => {
     allowed.add('course.edit');
     mockFetch();
     renderPage();
-    expect(
-      await screen.findByRole('button', { name: 'Thêm học phần' }),
-    ).toBeInTheDocument();
+    const button = await screen.findByRole('button', { name: 'Thêm học phần' });
+    fireEvent.click(button);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByLabelText('Mã học phần')).toBeInTheDocument();
   });
 
   it('sends one search request after the debounce with q', async () => {
@@ -125,24 +125,6 @@ describe('CourseListPage', () => {
       ),
     );
     expect(courseRequests(fetchMock)).toHaveLength(before + 1);
-  });
-
-  it('filters other-faculty courses and resets to page 1', async () => {
-    const fetchMock = mockFetch();
-    renderPage();
-    await screen.findByText('Nhập môn lập trình');
-    fireEvent.click(screen.getByTitle('2'));
-    await waitFor(() =>
-      expect(courseRequests(fetchMock).at(-1)?.searchParams.get('page')).toBe(
-        '2',
-      ),
-    );
-    fireEvent.click(screen.getByRole('radio', { name: 'Khoa khác' }));
-    await waitFor(() => {
-      const last = courseRequests(fetchMock).at(-1)!;
-      expect(last.searchParams.get('foreign')).toBe('true');
-      expect(last.searchParams.get('page')).toBe('1');
-    });
   });
 
   it('sorts by credits descending after two clicks on the header', async () => {

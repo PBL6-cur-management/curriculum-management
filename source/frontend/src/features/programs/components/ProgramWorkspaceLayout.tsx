@@ -163,7 +163,7 @@ function useWorkspaceGroups(): WorkspaceGroup[] {
         },
         {
           key: ROUTES.cohortVersionAssignments,
-          label: 'Gán cho khóa',
+          label: 'Lịch sử gán phiên bản',
           scope: 'program',
           visible: canAssignCohort,
         },
@@ -202,7 +202,7 @@ function BackToList() {
 
 export function ProgramWorkspaceLayout() {
   const { programId = '', versionId } = useParams();
-  const { pathname } = useLocation();
+  const { pathname, state: locationState } = useLocation();
   const navigate = useNavigate();
   const { data: program, isPending, error } = useProgram(programId);
   const versionInfoQuery = useVersionInfo(versionId ?? '');
@@ -265,6 +265,11 @@ export function ProgramWorkspaceLayout() {
   const subPages =
     current && current.group.pages.length > 1 ? current.group.pages : null;
 
+  const backState = locationState as {
+    backTo?: string;
+    backLabel?: string;
+  } | null;
+
   return (
     <Flex vertical gap={12}>
       <Flex vertical gap={2}>
@@ -276,6 +281,10 @@ export function ProgramWorkspaceLayout() {
             preferHistory
           >
             Quay lại đề xuất {sourceRequest.requestCode}
+          </BackLink>
+        ) : backState?.backTo && backState.backLabel ? (
+          <BackLink to={backState.backTo} preferHistory>
+            {backState.backLabel}
           </BackLink>
         ) : (
           <BackToList />

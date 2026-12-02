@@ -52,15 +52,16 @@ export function OrgUnitFormModal({
     parentUnitId?: string;
   }) {
     try {
-      if (mode === 'create')
+      if (mode === 'create') {
+        const manualCode = values.unitCode?.trim().toUpperCase();
         await create.mutateAsync({
-          unitCode: values.unitCode ?? '',
+          ...(manualCode ? { unitCode: manualCode } : {}),
           unitName: values.unitName,
           unitType: values.unitType ?? 'FACULTY',
           isExternal: Boolean(values.isExternal),
           parentUnitId: values.parentUnitId ?? parent?.id ?? '',
         });
-      else
+      } else
         await update.mutateAsync({
           unitId: unit?.id ?? '',
           body: {
@@ -93,8 +94,13 @@ export function OrgUnitFormModal({
     >
       <Form form={form} layout="vertical" onFinish={submit}>
         {mode === 'create' ? (
-          <Form.Item name="unitCode" label="Mã đơn vị" rules={UNIT_CODE_RULES}>
-            <Input />
+          <Form.Item
+            name="unitCode"
+            label="Mã đơn vị"
+            rules={UNIT_CODE_RULES}
+            extra="Để trống để hệ thống tự sinh theo loại và tên đơn vị."
+          >
+            <Input placeholder="Tự sinh nếu để trống" />
           </Form.Item>
         ) : (
           <Form.Item label="Mã đơn vị">

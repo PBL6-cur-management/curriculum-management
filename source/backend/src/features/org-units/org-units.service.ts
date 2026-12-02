@@ -4,6 +4,12 @@ import {
   OrgUnitType,
   SubjectGroupStatus,
 } from '../../generated/prisma/client.js';
+import {
+  AUTO_CODE_RETRY_ATTEMPTS,
+  initialsCode,
+  isPrismaUniqueViolation,
+  uniqueCode,
+} from '../../shared/codes/auto-code.js';
 import { AppException } from '../../shared/exception/app.exception.js';
 import type { ErrorDefinition } from '../../shared/exception/error-definition.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
@@ -12,6 +18,7 @@ import {
   CreateOrgUnitDto,
   hasLegacyUnitAbbreviation,
   normalizeUnitName,
+  ORG_UNIT_FIELD_LIMITS,
 } from './create-org-unit.dto.js';
 import { OrgUnitQueryDto } from './org-unit-query.dto.js';
 import { UpdateOrgUnitDto } from './update-org-unit.dto.js';
@@ -42,33 +49,64 @@ export class OrgUnitsService {
       ORG_UNIT_ERRORS.PARENT_INVALID,
     );
     assertParentUsable(dto.unitType, parent);
-    const unitCode = dto.unitCode.trim().toUpperCase();
+    const manualCode = dto.unitCode?.trim().toUpperCase() || null;
     const unitName = normalizeUnitName(dto.unitName);
-    if (hasLegacyUnitAbbreviation(unitName)) {
-      this.logger.warn(
-        `Org unit ${unitCode} uses abbreviated name "${unitName}"; prefer full "Khoa " / "Phòng " prefix`,
-      );
+    const maxAttempts = manualCode ? 1 : AUTO_CODE_RETRY_ATTEMPTS;
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      const unitCode =
+        manualCode ?? (await this.generateUnitCode(dto.unitType, unitName));
+      if (attempt === 1 && hasLegacyUnitAbbreviation(unitName)) {
+        this.logger.warn(
+          `Org unit ${unitCode} uses abbreviated name "${unitName}"; prefer full "Khoa " / "Phòng " prefix`,
+        );
+      }
+      try {
+        const row = await this.prisma.orgUnit.create({
+          data: {
+            unitCode,
+            unitName,
+            unitType: dto.unitType,
+            isExternal: dto.isExternal ?? false,
+            parentUnitId: parent.id,
+          },
+          select: ORG_UNIT_SELECT,
+        });
+        this.logger.log(`Org unit ${row.unitCode} created by ${actorId}`);
+        return toOrgUnitDto(row);
+      } catch (error) {
+        if (!manualCode && isPrismaUniqueViolation(error) && attempt < maxAttempts) {
+          continue;
+        }
+        throw mapUniqueViolation(
+          error,
+          ORG_UNIT_ERRORS.UNIT_CODE_TAKEN,
+          'unitCode',
+        );
+      }
     }
-    try {
-      const row = await this.prisma.orgUnit.create({
-        data: {
-          unitCode,
-          unitName,
-          unitType: dto.unitType,
-          isExternal: dto.isExternal ?? false,
-          parentUnitId: parent.id,
-        },
-        select: ORG_UNIT_SELECT,
-      });
-      this.logger.log(`Org unit ${row.unitCode} created by ${actorId}`);
-      return toOrgUnitDto(row);
-    } catch (error) {
-      throw mapUniqueViolation(
-        error,
-        ORG_UNIT_ERRORS.UNIT_CODE_TAKEN,
-        'unitCode',
-      );
-    }
+    throw new AppException(ORG_UNIT_ERRORS.UNIT_CODE_TAKEN);
+  }
+
+  private async generateUnitCode(
+    unitType: string,
+    unitName: string,
+  ): Promise<string> {
+    const prefix = UNIT_TYPE_PREFIX[unitType] ?? 'DV';
+    const stripped = unitName.replace(
+      /^(?:Khoa|Phòng|Bộ môn|Trung tâm|Viện|Ban)\s+/iu,
+      '',
+    );
+    const base = `${prefix}_${initialsCode(stripped || unitName, 10)}`;
+    const existing = await this.prisma.orgUnit.findMany({
+      where: { unitCode: { startsWith: prefix } },
+      select: { unitCode: true },
+    });
+    return uniqueCode(
+      base,
+      existing.map((item) => item.unitCode),
+      ORG_UNIT_FIELD_LIMITS.CODE_MAX,
+      '_',
+    );
   }
 
   async update(
@@ -186,3 +224,10 @@ function assertParentUsable(
   if (parent.status !== OrgUnitStatus.ACTIVE)
     throw new AppException(ORG_UNIT_ERRORS.PARENT_INACTIVE);
 }
+
+const UNIT_TYPE_PREFIX: Record<string, string> = {
+  FACULTY: 'KHOA',
+  DEPARTMENT: 'BM',
+  OFFICE: 'PHONG',
+  CENTER: 'TT',
+};

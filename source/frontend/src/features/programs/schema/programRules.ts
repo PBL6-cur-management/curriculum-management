@@ -19,7 +19,6 @@ const creditRules = (required: string): Rule[] => [
 ];
 
 export const PROGRAM_CODE_RULES: Rule[] = [
-  { required: true, whitespace: true, message: 'Nhập mã chương trình.' },
   {
     max: PROGRAM_CODE_MAX,
     message: `Mã chương trình tối đa ${PROGRAM_CODE_MAX} ký tự.`,

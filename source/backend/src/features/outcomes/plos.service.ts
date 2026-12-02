@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { AccessContext } from '../../shared/authz/access-context.js';
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
+import { nextSequentialCode } from '../../shared/codes/auto-code.js';
 import { AppException } from '../../shared/exception/app.exception.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
 import { mapUniqueViolation } from '../../shared/prisma/unique-violation.js';
@@ -69,11 +70,24 @@ export class PlosService {
       if (count >= OUTCOME_LIMITS.PLOS_MAX) {
         throw new AppException(OUTCOME_ERRORS.PLOS_LIMIT);
       }
+      const manualCode = dto.ploCode?.trim().toUpperCase() || null;
+      let ploCode = manualCode;
+      if (!ploCode) {
+        const existing = await tx.pLO.findMany({
+          where: { versionId },
+          select: { ploCode: true },
+        });
+        ploCode = nextSequentialCode(
+          existing.map((item) => item.ploCode),
+          'PLO',
+          0,
+        );
+      }
       try {
         const created = await tx.pLO.create({
           data: {
             versionId,
-            ploCode: dto.ploCode,
+            ploCode,
             description: dto.description,
             sortOrder: count + 1,
             englishDescription: dto.englishDescription ?? null,
@@ -108,7 +122,7 @@ export class PlosService {
       const updated = await this.prisma.pLO.update({
         where: { id: ploId },
         data: {
-          ...(dto.ploCode !== undefined && { ploCode: dto.ploCode }),
+          ...(dto.ploCode ? { ploCode: dto.ploCode } : {}),
           ...(dto.description !== undefined && {
             description: dto.description,
           }),

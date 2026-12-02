@@ -20,7 +20,7 @@ interface CloneProgramModalProps {
 }
 
 interface CloneValues {
-  programCode: string;
+  programCode?: string;
   programName: string;
   sourceVersionId: string;
 }
@@ -33,9 +33,17 @@ export function CloneProgramModal({
   const { message } = App.useApp();
   const clone = useCloneProgram();
   const navigate = useNavigate();
-  const onFinish = (values: CloneValues) =>
-    clone.mutate(
-      { programId: program.id, body: values },
+  const onFinish = (values: CloneValues) => {
+    const manualCode = values.programCode?.trim();
+    return clone.mutate(
+      {
+        programId: program.id,
+        body: {
+          ...(manualCode ? { programCode: manualCode } : {}),
+          programName: values.programName,
+          sourceVersionId: values.sourceVersionId,
+        },
+      },
       {
         onSuccess: (created) => {
           onClose();
@@ -51,6 +59,7 @@ export function CloneProgramModal({
         },
       },
     );
+  };
   return (
     <Modal
       open
@@ -81,8 +90,9 @@ export function CloneProgramModal({
           name="programCode"
           label="Mã chương trình mới"
           rules={PROGRAM_CODE_RULES}
+          extra="Để trống để hệ thống tự sinh mã chương trình."
         >
-          <Input />
+          <Input placeholder="Tự sinh nếu để trống" />
         </Form.Item>
         <Form.Item
           name="programName"

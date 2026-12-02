@@ -1,8 +1,8 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { useUrlQuery } from '../../../shared/hooks/useUrlQuery';
-import { Button, Flex, Result, Table, Tag } from 'antd';
+import { Button, Flex, Result, Table } from 'antd';
 import type { TableColumnsType, TableProps } from 'antd';
-import { Link, generatePath, useNavigate } from 'react-router';
+import { Link, generatePath } from 'react-router';
 import { ROUTES } from '../../../routes';
 import {
   DEFAULT_PAGE_SIZE,
@@ -18,11 +18,9 @@ import type {
   CourseType,
 } from '../api/courses';
 import { CourseFilters } from '../components/CourseFilters';
+import { CourseFormModal } from '../components/CourseFormModal';
 import { CourseStatusTag } from '../components/CourseStatusTag';
-import {
-  COURSE_TYPE_LABELS,
-  FOREIGN_COURSE_LABEL,
-} from '../constants/courseLabels';
+import { COURSE_TYPE_LABELS } from '../constants/courseLabels';
 import { useCourseList } from '../hooks/useCourses';
 import { formatEmpty, PageHeader } from '../../../shared/design-system';
 import { SectionNav } from '../../../shared/layout/SectionNav';
@@ -35,7 +33,6 @@ const QUERY_KINDS = {
   page: 'number',
   pageSize: 'number',
   status: 'list',
-  foreign: 'boolean',
 } as const;
 const SORT_KEYS = ['courseCode', 'courseName', 'credits', 'updatedAt'] as const;
 
@@ -78,7 +75,7 @@ export function CourseListPage() {
   const hasRoles = Array.isArray(me?.roles) && me.roles.length > 0;
   const canCreateCourse =
     canEdit && (!hasRoles || me.roles.some((role) => role.roleCode === 'R1'));
-  const navigate = useNavigate();
+  const [createOpen, setCreateOpen] = useState(false);
   const applyFilters = useCallback(
     (filters: Partial<CourseQuery>) =>
       setQuery((current) => ({ ...current, ...filters, page: 1 })),
@@ -105,14 +102,6 @@ export function CourseListPage() {
       width: 240,
       sorter: true,
       sortOrder: sortOrderOf(query, 'courseName'),
-      render: (name: string, course) => (
-        <Flex align="center" gap={8} wrap>
-          <span>{name}</span>
-          {course.isForeign && (
-            <Tag style={{ marginInlineEnd: 0 }}>{FOREIGN_COURSE_LABEL}</Tag>
-          )}
-        </Flex>
-      ),
     },
     {
       title: 'Tín chỉ',
@@ -164,10 +153,7 @@ export function CourseListPage() {
         actions={
           <>
             {canCreateCourse && (
-              <Button
-                type="primary"
-                onClick={() => void navigate(ROUTES.courseNew)}
-              >
+              <Button type="primary" onClick={() => setCreateOpen(true)}>
                 Thêm học phần
               </Button>
             )}
@@ -196,6 +182,7 @@ export function CourseListPage() {
           setQuery((current) => toCourseQuery(current, pagination, sorter))
         }
       />
+      <CourseFormModal open={createOpen} onClose={() => setCreateOpen(false)} />
     </Flex>
   );
 }

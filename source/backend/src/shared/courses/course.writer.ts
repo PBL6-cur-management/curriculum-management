@@ -19,6 +19,7 @@ type Db = PrismaService | Prisma.TransactionClient;
 
 export interface Owners {
   ownerFacultyId: string;
+  ownerFacultyCode?: string;
   ownerGroupId: string | null;
   isForeign: boolean;
 }
@@ -55,6 +56,7 @@ export async function assertCourseOwners(
   }
   return {
     ownerFacultyId,
+    ownerFacultyCode: faculty!.unitCode,
     ownerGroupId,
     isForeign: faculty!.unitCode !== HOME_FACULTY_CODE,
   };

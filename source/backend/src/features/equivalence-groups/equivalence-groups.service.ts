@@ -3,6 +3,11 @@ import { CourseStatus, Prisma } from '../../generated/prisma/client.js';
 import type { AccessContext } from '../../shared/authz/access-context.js';
 import { assertSchoolWideDirect } from '../../shared/authz/edit-path.js';
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
+import {
+  AUTO_CODE_RETRY_ATTEMPTS,
+  isPrismaUniqueViolation,
+  nextSequentialCode,
+} from '../../shared/codes/auto-code.js';
 import { AppException } from '../../shared/exception/app.exception.js';
 import { toPage, toSkipTake, type Page } from '../../shared/pagination/page.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
@@ -67,28 +72,49 @@ export class EquivalenceGroupsService {
   ): Promise<EquivalenceGroupDto> {
     assertSchoolWideDirect(access, PERMISSIONS.COURSE_RELATION_EDIT);
     await this.assertJoinable(dto.courseIds);
-    try {
-      const row = await this.prisma.$transaction(async (tx) => {
-        const group = await tx.equivalentCourseGroup.create({
-          data: { groupCode: dto.groupCode, note: dto.note ?? null },
+    const manualCode = dto.groupCode?.trim().toUpperCase() || null;
+    const maxAttempts = manualCode ? 1 : AUTO_CODE_RETRY_ATTEMPTS;
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      const groupCode = manualCode ?? (await this.generateGroupCode());
+      try {
+        const row = await this.prisma.$transaction(async (tx) => {
+          const group = await tx.equivalentCourseGroup.create({
+            data: { groupCode, note: dto.note ?? null },
+          });
+          await this.attach(tx, group.id, dto.courseIds);
+          return tx.equivalentCourseGroup.findUniqueOrThrow({
+            where: { id: group.id },
+            include: GROUP_INCLUDE,
+          });
         });
-        await this.attach(tx, group.id, dto.courseIds);
-        return tx.equivalentCourseGroup.findUniqueOrThrow({
-          where: { id: group.id },
-          include: GROUP_INCLUDE,
-        });
-      });
-      this.logger.log(
-        `Equivalence group ${row.groupCode} created by ${access.userId}`,
-      );
-      return toEquivalenceGroupDto(row);
-    } catch (error) {
-      throw mapUniqueViolation(
-        error,
-        EQUIVALENCE_ERRORS.GROUP_CODE_TAKEN,
-        'groupCode',
-      );
+        this.logger.log(
+          `Equivalence group ${row.groupCode} created by ${access.userId}`,
+        );
+        return toEquivalenceGroupDto(row);
+      } catch (error) {
+        if (!manualCode && isPrismaUniqueViolation(error) && attempt < maxAttempts) {
+          continue;
+        }
+        throw mapUniqueViolation(
+          error,
+          EQUIVALENCE_ERRORS.GROUP_CODE_TAKEN,
+          'groupCode',
+        );
+      }
     }
+    throw new AppException(EQUIVALENCE_ERRORS.GROUP_CODE_TAKEN);
+  }
+
+  private async generateGroupCode(): Promise<string> {
+    const existing = await this.prisma.equivalentCourseGroup.findMany({
+      where: { groupCode: { startsWith: 'TD' } },
+      select: { groupCode: true },
+    });
+    return nextSequentialCode(
+      existing.map((item) => item.groupCode),
+      'TD',
+      2,
+    );
   }
 
   async update(

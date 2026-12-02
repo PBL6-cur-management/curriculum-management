@@ -20,7 +20,11 @@ import {
   CREDITS_PATTERN,
   toWireDecimal,
 } from '../../shared/decimal/decimal.js';
-import { emptyToNull, trimString } from '../../shared/dtos/transforms.js';
+import {
+  emptyToNull,
+  emptyToNullUpperCase,
+  trimString,
+} from '../../shared/dtos/transforms.js';
 
 export const TRACK_LIMITS = {
   CODE_MAX: 30,
@@ -47,11 +51,18 @@ export class ProgramTrackDto extends ProgramTrackRefDto {
 }
 
 export class CreateProgramTrackDto {
-  @ApiProperty({ maxLength: TRACK_LIMITS.CODE_MAX, example: 'CNPM' })
-  @Transform(trimString)
+  @ApiPropertyOptional({
+    maxLength: TRACK_LIMITS.CODE_MAX,
+    example: 'CNPM',
+    nullable: true,
+    type: String,
+    description: 'Để trống để hệ thống tự sinh mã theo tên định hướng.',
+  })
+  @Transform(emptyToNullUpperCase)
+  @IsOptional()
   @IsString()
   @Length(1, TRACK_LIMITS.CODE_MAX)
-  trackCode!: string;
+  trackCode?: string | null;
 
   @ApiProperty({ maxLength: TRACK_LIMITS.NAME_MAX, example: 'Công nghệ phần mềm' })
   @Transform(trimString)
