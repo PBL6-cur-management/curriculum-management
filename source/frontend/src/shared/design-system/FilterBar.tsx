@@ -29,7 +29,13 @@ export function FilterBar({ children, extra }: FilterBarProps) {
         padding: '10px 14px',
       }}
     >
-      <Flex wrap gap="small" align="center">
+      <Flex
+        className="list-filters"
+        wrap
+        gap="small"
+        align="center"
+        style={{ flex: 1, minWidth: 0 }}
+      >
         {children}
       </Flex>
       {extra}

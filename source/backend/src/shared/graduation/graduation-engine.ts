@@ -83,8 +83,15 @@ export function evaluateGraduation(
   for (const row of input.frame) {
     if (recognizedIds.has(row.id) || row.isElective) continue;
     const key = graduationClassKey(courses.get(row.course.id)!);
+    const replacementIds = new Set(
+      (input.replacements ?? [])
+        .filter((rel) => rel.sourceCourseId === row.course.id)
+        .map((rel) => rel.replacementCourseId),
+    );
     const relevant = facts.filter(
-      (fact) => graduationClassKey(courses.get(fact.courseId)!) === key,
+      (fact) =>
+        graduationClassKey(courses.get(fact.courseId)!) === key ||
+        replacementIds.has(fact.courseId),
     );
     const reason: CompletionReason = relevant.some(
       (fact) => fact.hasInProgressAttempt,
@@ -195,6 +202,28 @@ export function evaluateGraduation(
       earnedCredits: recognizedTotal,
       missingCredits: missingTotal,
       message: `Tổng tín chỉ được công nhận còn thiếu ${missingTotal} tín chỉ; chưa đủ điều kiện tốt nghiệp.`,
+    });
+  }
+  // Excess elective credits cannot mask a deficit in required compulsory credits.
+  const frameCompulsoryRequired = sum(
+    input.frame.filter((row) => !row.isElective).map((row) => row.credits),
+  );
+  const requiredCompulsory = Prisma.Decimal.min(
+    frameCompulsoryRequired,
+    new Prisma.Decimal(input.version.totalCredits),
+  );
+  const missingCompulsory = missing(
+    requiredCompulsory.toString(),
+    compulsory.toString(),
+  );
+  if (new Prisma.Decimal(missingCompulsory).gt(missingTotal)) {
+    shortfalls.push({
+      code: 'TOTAL_CREDITS_MISSING',
+      category: 'TOTAL_CREDITS',
+      requiredCredits: requiredCompulsory.toString(),
+      earnedCredits: compulsory.toString(),
+      missingCredits: missingCompulsory,
+      message: `Tín chỉ học phần bắt buộc được công nhận còn thiếu ${missingCompulsory} tín chỉ (tín chỉ tự chọn vượt mức không bù cho tín chỉ bắt buộc); chưa đủ điều kiện tốt nghiệp.`,
     });
   }
   const minGpa = new Prisma.Decimal(input.version.minGraduationGpa ?? '2.00');

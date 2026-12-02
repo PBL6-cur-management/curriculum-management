@@ -53,3 +53,9 @@ export function hasPermission(
 ): boolean {
   return me?.permissions.includes(code) ?? false;
 }
+
+export const DATA_INTEGRATION_PERMISSIONS = [
+  PERMISSIONS.syncConfigure,
+  PERMISSIONS.integrationClientManage,
+  PERMISSIONS.backupView,
+] as const;

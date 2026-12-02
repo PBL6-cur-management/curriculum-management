@@ -45,6 +45,8 @@
 
 ---
 
+> **Điều chỉnh kiểm tra lịch khung (30/11/2026):** Theo phản hồi vận hành, quan hệ học trước/tiên quyết được xếp cùng học kỳ dự kiến không sinh cảnh báo thứ tự. Chỉ cảnh báo khi nguồn ở học kỳ sau đích (EC-10). Đây là dung sai lập kế hoạch khung, không thay đổi yêu cầu học đạt trước khi đăng ký học phần và không tự chuyển quan hệ tiên quyết thành song hành. Nhóm tự chọn không đủ mức tối thiểu vẫn là lỗi dữ liệu cần đối chiếu nguồn.
+
 ## 1. GIỚI THIỆU
 
 ### 1.1. Mục đích tài liệu

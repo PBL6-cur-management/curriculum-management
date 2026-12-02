@@ -12,9 +12,11 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ROUTES } from '../../routes';
 import { prefetchRoute } from './prefetchRoute';
-import { PERMISSIONS, type PermissionCode } from '../auth/permissions';
-import { ComingSoonTag } from '../components/ComingSoon';
-import { isComingSoon, type ComingSoonFeature } from '../config/demoFlags';
+import {
+  DATA_INTEGRATION_PERMISSIONS,
+  PERMISSIONS,
+  type PermissionCode,
+} from '../auth/permissions';
 
 // A leaf has a `path`; a group has `children` and no path of its own.
 export interface AppMenuItem {
@@ -32,8 +34,6 @@ export interface AppMenuItem {
   defaultOpen?: boolean;
   // Top level only: one glyph per entry so the eye finds a group without reading.
   icon?: ReactNode;
-  // Tagged "Sắp có" (and its route shows a description page) when the demo build lists this key.
-  comingSoon?: ComingSoonFeature;
   children?: readonly AppMenuItem[];
 }
 
@@ -135,11 +135,6 @@ export const APP_MENU: readonly AppMenuItem[] = [
         permission: PERMISSIONS.reportBenchmark,
       },
       {
-        path: ROUTES.reportAccreditation,
-        label: 'Hồ sơ kiểm định',
-        permission: PERMISSIONS.reportExportAccreditation,
-      },
-      {
         path: ROUTES.reportStatistics,
         label: 'Thống kê đề xuất',
         permission: PERMISSIONS.changeRequestStatistics,
@@ -147,31 +142,10 @@ export const APP_MENU: readonly AppMenuItem[] = [
     ],
   },
   {
-    label: 'Dữ liệu và tích hợp',
+    path: ROUTES.dataIntegration,
+    label: 'Dữ liệu & Tích hợp',
     icon: <DatabaseOutlined />,
-    children: [
-      {
-        // Lịch sử nhập liệu là một tab của trang nhập liệu.
-        path: ROUTES.imports,
-        label: 'Nhập liệu Excel',
-        anyPermissions: [
-          PERMISSIONS.curriculumImportExportExcel,
-          PERMISSIONS.dataImportExcel,
-        ],
-      },
-      {
-        path: ROUTES.schoolSync,
-        label: 'Đồng bộ CSDL Trường',
-        comingSoon: 'school-sync',
-        permission: PERMISSIONS.syncConfigure,
-      },
-      {
-        path: ROUTES.integrationClients,
-        label: 'Bên tích hợp dDUT',
-        comingSoon: 'integration-clients',
-        permission: PERMISSIONS.integrationClientManage,
-      },
-    ],
+    anyPermissions: DATA_INTEGRATION_PERMISSIONS,
   },
   {
     label: 'Quản trị',
@@ -196,12 +170,6 @@ export const APP_MENU: readonly AppMenuItem[] = [
         path: ROUTES.subjectGroups,
         label: 'Nhóm chuyên môn',
         permission: PERMISSIONS.subjectGroupView,
-      },
-      {
-        path: ROUTES.backups,
-        label: 'Sao lưu và phục hồi',
-        comingSoon: 'backups',
-        permission: PERMISSIONS.backupView,
       },
       {
         path: ROUTES.health,
@@ -285,9 +253,6 @@ export function toMenuItems(
                 onFocus={() => item.path && prefetchRoute(item.path)}
               >
                 {item.label}
-                {item.comingSoon && isComingSoon(item.comingSoon) && (
-                  <ComingSoonTag />
-                )}
               </Link>
             ),
           },

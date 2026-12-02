@@ -1,4 +1,10 @@
 import {
+  DeleteOutlined,
+  EditOutlined,
+  MergeCellsOutlined,
+  PlusOutlined,
+} from '@ant-design/icons';
+import {
   App,
   Button,
   Card,
@@ -13,7 +19,11 @@ import type { TableColumnsType } from 'antd';
 import { useState } from 'react';
 import { Link, generatePath, useSearchParams } from 'react-router';
 import { ROUTES } from '../../../routes';
-import { PageHeader } from '../../../shared/design-system';
+import {
+  formatEmpty,
+  PageHeader,
+  RowActionMenu,
+} from '../../../shared/design-system';
 import { SectionNav } from '../../../shared/layout/SectionNav';
 import {
   DEFAULT_PAGE_SIZE,
@@ -37,7 +47,6 @@ import {
   useEquivalenceGroupList,
   useRemoveEquivalenceMember,
 } from '../hooks/useEquivalenceGroups';
-import { formatEmpty } from '../../../shared/design-system';
 
 export const DISSOLVE_CONFIRM_TEXT =
   'Các học phần trong nhóm sẽ không còn tương đương với nhau. Thao tác này không hoàn tác được.';
@@ -127,38 +136,42 @@ export function EquivalenceGroupsPage() {
       ? [
           {
             title: 'Thao tác',
+            key: 'actions',
+            width: 72,
+            align: 'center' as const,
+            fixed: 'right' as const,
             render: (_: unknown, group: EquivalenceGroup) => (
-              <Space size={0} wrap>
-                <Button
-                  type="link"
-                  size="small"
-                  onClick={() => setDialog({ kind: 'add', group })}
-                >
-                  Thêm học phần
-                </Button>
-                <Button
-                  type="link"
-                  size="small"
-                  onClick={() => setDialog({ kind: 'merge', group })}
-                >
-                  Gộp với nhóm…
-                </Button>
-                <Button
-                  type="link"
-                  size="small"
-                  onClick={() => setDialog({ kind: 'form', group })}
-                >
-                  Sửa
-                </Button>
-                <Button
-                  type="link"
-                  size="small"
-                  danger
-                  onClick={() => confirmDissolve(group)}
-                >
-                  Giải thể
-                </Button>
-              </Space>
+              <RowActionMenu
+                ariaLabel={`Thao tác nhóm ${group.groupCode}`}
+                items={[
+                  {
+                    key: 'add',
+                    icon: <PlusOutlined />,
+                    label: 'Thêm học phần',
+                    onClick: () => setDialog({ kind: 'add', group }),
+                  },
+                  {
+                    key: 'merge',
+                    icon: <MergeCellsOutlined />,
+                    label: 'Gộp với nhóm…',
+                    onClick: () => setDialog({ kind: 'merge', group }),
+                  },
+                  {
+                    key: 'edit',
+                    icon: <EditOutlined />,
+                    label: 'Sửa',
+                    onClick: () => setDialog({ kind: 'form', group }),
+                  },
+                  { type: 'divider' as const },
+                  {
+                    key: 'dissolve',
+                    icon: <DeleteOutlined />,
+                    label: 'Giải thể',
+                    danger: true,
+                    onClick: () => confirmDissolve(group),
+                  },
+                ]}
+              />
             ),
           },
         ]
@@ -198,6 +211,7 @@ export function EquivalenceGroupsPage() {
           loading={isFetching}
           columns={columns}
           dataSource={data?.items ?? []}
+          scroll={{ x: 'max-content' }}
           locale={{ emptyText: 'Chưa có nhóm tương đương' }}
           pagination={{
             current: query.page,

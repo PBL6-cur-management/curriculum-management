@@ -99,10 +99,12 @@ export function CourseListPage() {
       sorter: true,
       sortOrder: sortOrderOf(query, 'courseName'),
       render: (name: string, course) => (
-        <>
-          {name}
-          {course.isForeign && <Tag>{FOREIGN_COURSE_LABEL}</Tag>}
-        </>
+        <Flex align="center" gap={8} wrap>
+          <span>{name}</span>
+          {course.isForeign && (
+            <Tag style={{ marginInlineEnd: 0 }}>{FOREIGN_COURSE_LABEL}</Tag>
+          )}
+        </Flex>
       ),
     },
     {
@@ -156,6 +158,7 @@ export function CourseListPage() {
         columns={columns}
         dataSource={data?.items ?? []}
         loading={isFetching}
+        scroll={{ x: 'max-content' }}
         locale={{ emptyText: 'Chưa có học phần' }}
         pagination={{
           current: query.page,

@@ -250,8 +250,7 @@ function validResult(value: unknown): value is GraduationResult {
         recognizedClasses.has(classKey) ||
         studiedCourses.has(courseId) ||
         entry.viaEquivalence !==
-          (entry.studiedCourse.id !== entry.requiredCourse.id) ||
-        (entry.viaEquivalence && entry.equivalenceGroupId === null)
+          (entry.studiedCourse.id !== entry.requiredCourse.id)
       )
         return false;
       recognizedAttempts.add(attemptId);

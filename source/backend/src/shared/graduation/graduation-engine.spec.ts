@@ -4,6 +4,7 @@ import type {
   GraduationInputSnapshot,
 } from './graduation-input.types.js';
 import { evaluateGraduation } from './graduation-engine.js';
+import { encodeGraduationResult } from './graduation-result.codec.js';
 
 const NOW = '2026-10-30T00:00:00.000Z';
 
@@ -545,5 +546,82 @@ describe('evaluateGraduation', () => {
     input.attempts.reverse();
     input.blocks.reverse();
     expect(evaluateGraduation(input, NOW)).toEqual(expected);
+  });
+
+  it('supports QH5 REPLACEMENT end-to-end and round-trips through graduation result codec', () => {
+    const input = fixture();
+    input.version.totalCredits = '3';
+    addCourse(input, 'old-req', '3', true, null);
+    addCourse(input, 'new-rep', '3', false, null);
+    input.replacements = [
+      { sourceCourseId: 'old-req', replacementCourseId: 'new-rep' },
+    ];
+    attempt(input, 'new-rep', 'IN_PROGRESS', 'att-ip');
+    const inProgress = evaluateGraduation(input, NOW);
+    expect(inProgress.conclusion).toBe('NOT_ELIGIBLE');
+    expect(inProgress.shortfalls).toContainEqual(
+      expect.objectContaining({
+        code: 'MANDATORY_COURSE_MISSING',
+        reason: 'IN_PROGRESS',
+      }),
+    );
+
+    input.attempts = [];
+    attempt(input, 'new-rep', 'PASSED', 'att-pass');
+    const passed = evaluateGraduation(input, NOW);
+    expect(passed.conclusion).toBe('ELIGIBLE');
+    expect(passed.recognitions[0]).toMatchObject({
+      requiredCourse: { id: 'old-req' },
+      studiedCourse: { id: 'new-rep' },
+      viaEquivalence: true,
+      equivalenceGroupId: null,
+      recognizedCredits: '3',
+    });
+    expect(() => encodeGraduationResult(passed)).not.toThrow();
+  });
+
+  it('does not let excess elective credits mask a compulsory credit shortfall from lower-credit substitution', () => {
+    const input = fixture();
+    input.version.totalCredits = '6';
+    input.version.compulsoryCredits = '3';
+    input.version.electiveCredits = '3';
+    addCourse(input, 'comp-a', '3', true, null);
+    addCourse(input, 'rep-b', '2.5', false, null);
+    input.replacements = [
+      { sourceCourseId: 'comp-a', replacementCourseId: 'rep-b' },
+    ];
+    input.groups.push({
+      id: 'g-elec',
+      groupCode: 'TC',
+      groupName: 'Tự chọn',
+      minCredits: '3',
+      minCourses: null,
+    });
+    Object.assign(addCourse(input, 'elec-1', '3.5')!, {
+      isElective: true,
+      electiveGroupId: 'g-elec',
+    });
+    attempt(input, 'rep-b');
+    attempt(input, 'elec-1');
+
+    const result = evaluateGraduation(input, NOW);
+    expect(result.credits).toMatchObject({
+      requiredTotal: '6',
+      recognizedTotal: '6',
+      missingTotal: '0',
+      compulsory: '2.5',
+      elective: '3.5',
+    });
+    expect(result.conclusion).toBe('NOT_ELIGIBLE');
+    expect(result.shortfalls).toEqual([
+      expect.objectContaining({
+        code: 'TOTAL_CREDITS_MISSING',
+        category: 'TOTAL_CREDITS',
+        requiredCredits: '3',
+        earnedCredits: '2.5',
+        missingCredits: '0.5',
+      }),
+    ]);
+    expect(() => encodeGraduationResult(result)).not.toThrow();
   });
 });

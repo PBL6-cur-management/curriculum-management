@@ -8,6 +8,7 @@ import {
   encodeGraduationInput,
   graduationInputDigest,
 } from './graduation-input.codec.js';
+import { evaluateGraduation } from './graduation-engine.js';
 import { GraduationInputReader } from './graduation-input.reader.js';
 
 const START = '2026-09-01T00:00:00.000Z';
@@ -49,6 +50,7 @@ function fixture() {
       courseNameSnapshot: 'Tên khi ban hành' as string | null,
       isElective: false,
       electiveGroupId: null as string | null,
+      trackId: null as string | null,
       blockSymbol: 'UNKNOWN' as string | null,
       plannedSemester: 1,
       sortOrder: 0,
@@ -69,8 +71,10 @@ function fixture() {
     compulsoryCredits: new Prisma.Decimal('3.25'),
     electiveCredits: new Prisma.Decimal('0'),
     curriculumItems: frame,
+    tracks: [] as Array<{ id: string }>,
     electiveGroups: [] as Array<{
       id: string;
+      trackId?: string | null;
       groupCode: string;
       groupName: string;
       minCredits: Prisma.Decimal | null;
@@ -82,6 +86,7 @@ function fixture() {
     studentId: 'student',
     programId: 'program',
     appliedVersionId: 'stale-pin',
+    trackId: null as string | null,
     cohortId: 'enrollment-cohort',
     cohort: { cohortCode: 'SYN24' },
     student: {
@@ -135,6 +140,7 @@ function fixture() {
         .mockResolvedValueOnce(catalog),
     },
     knowledgeBlock: { findMany: vi.fn().mockResolvedValue([]) },
+    courseRelation: { findMany: vi.fn().mockResolvedValue([]) },
   };
   const capability: GraduationReaderCapability = {
     resolve: vi.fn().mockResolvedValue({
@@ -299,6 +305,85 @@ describe('GraduationInputReader', () => {
         id: 'duplicate',
       });
     await expect(data.read()).rejects.toBeInstanceOf(AppException);
+  });
+
+  it('strictly isolates elective groups to common core and the student selected track', async () => {
+    const data = fixture();
+    data.version.tracks = [{ id: 'track-a' }, { id: 'track-b' }];
+    data.enrollment.trackId = 'track-a';
+    data.version.electiveGroups = [
+      {
+        id: 'grp-common',
+        trackId: null,
+        groupCode: 'TC-CHUNG',
+        groupName: 'Tự chọn chung',
+        minCredits: new Prisma.Decimal('3'),
+        minCourses: null,
+      },
+      {
+        id: 'grp-a',
+        trackId: 'track-a',
+        groupCode: 'TC-A',
+        groupName: 'Tự chọn chuyên ngành A',
+        minCredits: new Prisma.Decimal('3'),
+        minCourses: null,
+      },
+      {
+        id: 'grp-b',
+        trackId: 'track-b',
+        groupCode: 'TC-B',
+        groupName: 'Tự chọn chuyên ngành B',
+        minCredits: new Prisma.Decimal('3'),
+        minCourses: null,
+      },
+    ];
+    // Even if a common-core item erroneously points to track-b's elective group,
+    // track-b's group must NOT be pulled into track-a's evaluation.
+    data.version.curriculumItems[0]!.isElective = true;
+    data.version.curriculumItems[0]!.electiveGroupId = 'grp-b';
+
+    const input = await data.read();
+    expect(input.groups.map((g) => g.id)).toEqual(['grp-a', 'grp-common']);
+    expect(input.frame[0]!.electiveGroupId).toBeNull();
+  });
+
+  it('allows empty filtered frame when tracks exist and student has not selected a track so engine returns TRACK_NOT_SELECTED', async () => {
+    const data = fixture();
+    data.version.tracks = [{ id: 'track-a' }, { id: 'track-b' }];
+    data.enrollment.trackId = null;
+    data.version.curriculumItems[0]!.trackId = 'track-a';
+    data.attempts.length = 0;
+    data.db.course.findMany
+      .mockReset()
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([]);
+
+    const input = await data.read();
+    expect(input.frame).toEqual([]);
+    expect(input.tracks).toEqual({ hasTracks: true, selectedTrackId: null });
+
+    const result = evaluateGraduation(input, '2026-09-01T00:00:00.000Z');
+    expect(result.conclusion).toBe('NOT_ELIGIBLE');
+    expect(result.shortfalls.some((s) => s.code === 'TRACK_NOT_SELECTED')).toBe(
+      true,
+    );
+  });
+
+  it('loads active QH5 REPLACEMENT relations for frame courses and canonicalizes them in digest', async () => {
+    const data = fixture();
+    data.db.courseRelation.findMany.mockResolvedValue([
+      { sourceCourseId: 'course-a', targetCourseId: 'course-rep-2' },
+      { sourceCourseId: 'course-a', targetCourseId: 'course-rep-1' },
+    ]);
+
+    const input = await data.read();
+    expect(input.replacements).toEqual([
+      { sourceCourseId: 'course-a', replacementCourseId: 'course-rep-1' },
+      { sourceCourseId: 'course-a', replacementCourseId: 'course-rep-2' },
+    ]);
+    const reversed = structuredClone(input);
+    reversed.replacements!.reverse();
+    expect(graduationInputDigest(reversed)).toBe(graduationInputDigest(input));
   });
 });
 

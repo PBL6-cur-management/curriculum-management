@@ -47,6 +47,7 @@ export function ImportPage() {
       )}
       {types.data && (
         <ImportUploadForm
+          key={initialType ?? ''}
           types={types.data}
           initialType={initialType}
           initialVersion={search.get(IMPORT_VERSION_PARAM) ?? undefined}

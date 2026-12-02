@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App } from 'antd';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
@@ -43,6 +43,27 @@ function renderPage(fetchMock: ReturnType<typeof vi.fn>) {
 }
 
 describe('UserListPage', () => {
+  it('filters page one by the full disabled status label', async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL) =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify(String(input).includes('org-units') ? [] : users),
+        ),
+      ),
+    );
+    renderPage(fetchMock);
+    const status = await screen.findByRole('combobox', { name: 'Trạng thái' });
+    fireEvent.mouseDown(status);
+    fireEvent.click(await screen.findByRole('option', { name: 'Vô hiệu hóa' }));
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('status=DISABLED'),
+        expect.any(Object),
+      ),
+    );
+    expect(status.closest('.ant-select')).toHaveTextContent('Vô hiệu hóa');
+  });
+
   it('renders rows and total from the account response', async () => {
     renderPage(
       vi.fn((input: RequestInfo | URL) =>

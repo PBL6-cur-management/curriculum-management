@@ -211,7 +211,7 @@
   }
 }
 
-/* ---- Scene 3: three approval levels ---- */
+/* ---- Scene 2: drafting and four approval levels ---- */
 
 .flow {
   width: 100%;
@@ -225,14 +225,14 @@
   position: relative;
   width: 100%;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 .flowLine {
   position: absolute;
   top: 21px;
-  left: 12.5%;
-  right: 12.5%;
+  left: 10%;
+  right: 10%;
   height: 3px;
   border-radius: 2px;
   background: color-mix(in oklab, var(--login-on-brand) 22%, transparent);
@@ -245,7 +245,7 @@
   background: var(--login-on-brand);
   transform-origin: left;
   transform: scaleX(0);
-  animation: grow 1650ms 0.3s linear forwards;
+  animation: grow linear forwards;
 }
 
 .flowNode {
@@ -254,8 +254,12 @@
   flex-direction: column;
   align-items: center;
   gap: 4px;
+  min-width: 0;
+  padding-inline: 4px;
   text-align: center;
   font-size: 12px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 .flowNode b {
@@ -276,7 +280,7 @@
   border-radius: 50%;
   background: var(--login-from);
   border: 2px solid color-mix(in oklab, var(--login-on-brand) 45%, transparent);
-  animation: approve 420ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: approve 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .flowDot svg,
@@ -329,14 +333,14 @@
   font-size: 14px;
   font-weight: 600;
   opacity: 0;
-  animation: rise 500ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: rise 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .flowDone svg {
   stroke: var(--block-core);
 }
 
-/* ---- Scene 4: released versions and cohorts ---- */
+/* ---- Scene 3: released versions and cohorts ---- */
 
 .versions {
   width: 100%;

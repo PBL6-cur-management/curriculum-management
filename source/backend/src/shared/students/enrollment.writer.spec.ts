@@ -30,6 +30,9 @@ function client() {
   return {
     $queryRaw: vi.fn().mockResolvedValue([]),
     programVersion: { findUnique: vi.fn().mockResolvedValue(version()) },
+    programTrack: {
+      findUnique: vi.fn().mockResolvedValue({ versionId: 'v2' }),
+    },
     semester: {
       findUnique: vi.fn().mockResolvedValue(semester('s-from', '2026-02-01')),
     },
@@ -58,6 +61,8 @@ const asTx = (db: ReturnType<typeof client>) =>
 const primary = (over: Record<string, unknown> = {}) => ({
   id: 'e1',
   programId: 'p1',
+  appliedVersionId: 'v1',
+  trackId: null,
   enrollmentType: 'PRIMARY',
   status: 'ACTIVE',
   updatedAt: new Date(ENROLLMENT_REVISION),
@@ -292,6 +297,90 @@ describe('applyEnrollmentCommand', () => {
     await expect(
       applyEnrollmentCommand(asTx(closed), 'st', transfer(), 'actor'),
     ).rejects.toMatchObject({ code: 'INVALID_ENROLLMENT_INTERVAL' });
+  });
+
+  it('rejects a duplicate no-op transfer to the exact same version and track', async () => {
+    const sameNoTrack = client();
+    sameNoTrack.programEnrollment.findMany.mockResolvedValue([
+      primary({ programId: 'p2', appliedVersionId: 'v2', trackId: null }),
+    ]);
+    await expect(
+      applyEnrollmentCommand(asTx(sameNoTrack), 'st', transfer(), 'actor'),
+    ).rejects.toMatchObject({ code: 'ALREADY_IN_TARGET_VERSION' });
+    expect(sameNoTrack.programEnrollment.update).not.toHaveBeenCalled();
+    expect(sameNoTrack.programEnrollment.create).not.toHaveBeenCalled();
+
+    const sameTrack = client();
+    sameTrack.programEnrollment.findMany.mockResolvedValue([
+      primary({ programId: 'p2', appliedVersionId: 'v2', trackId: 't1' }),
+    ]);
+    await expect(
+      applyEnrollmentCommand(
+        asTx(sameTrack),
+        'st',
+        { ...transfer(), trackId: 't1' },
+        'actor',
+      ),
+    ).rejects.toMatchObject({ code: 'ALREADY_IN_TARGET_VERSION' });
+  });
+
+  it('allows transferring to a different track in the same version and returning A -> B -> A', async () => {
+    const diffTrack = client();
+    diffTrack.programEnrollment.findMany.mockResolvedValue([
+      primary({ programId: 'p2', appliedVersionId: 'v2', trackId: 't1' }),
+    ]);
+    await applyEnrollmentCommand(
+      asTx(diffTrack),
+      'st',
+      { ...transfer(), trackId: 't2' },
+      'actor',
+    );
+    expect(diffTrack.programEnrollment.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          appliedVersionId: 'v2',
+          trackId: 't2',
+          previousEnrollmentId: 'e1',
+        }),
+      }),
+    );
+
+    // Returning A -> B -> A: closed A history does not block returning from active B to A
+    const returnBack = client();
+    returnBack.programVersion.findUnique.mockResolvedValue(version('v1', 'p1'));
+    returnBack.programEnrollment.findMany.mockResolvedValue([
+      primary({
+        id: 'e-old-a',
+        programId: 'p1',
+        appliedVersionId: 'v1',
+        status: 'TRANSFERRED',
+      }),
+      primary({
+        id: 'e1',
+        programId: 'p2',
+        appliedVersionId: 'v2',
+        status: 'ACTIVE',
+      }),
+    ]);
+    await applyEnrollmentCommand(
+      asTx(returnBack),
+      'st',
+      { ...transfer(), targetVersionId: 'v1' },
+      'actor',
+    );
+    expect(returnBack.programEnrollment.update).toHaveBeenCalledWith({
+      where: { id: 'e1' },
+      data: { status: 'TRANSFERRED', untilSemesterId: 's-from' },
+    });
+    expect(returnBack.programEnrollment.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          programId: 'p1',
+          appliedVersionId: 'v1',
+          previousEnrollmentId: 'e1',
+        }),
+      }),
+    );
   });
 });
 

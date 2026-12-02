@@ -1,0 +1,45 @@
+/* Shared list filters: wrap controls predictably without full-width orphan rows. */
+.list-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.list-filters > * {
+  flex: 0 1 240px;
+  min-width: 0 !important;
+  max-width: 100%;
+}
+.list-filters > .ant-input-search {
+  flex-basis: 300px;
+}
+.list-filters > .ant-btn,
+.list-filters > .ant-segmented {
+  flex: 0 1 auto;
+}
+.ant-select-dropdown {
+  max-width: calc(100vw - 24px);
+}
+.ant-select-dropdown .ant-select-item-option-content {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.program-list-table .ant-table-cell {
+  overflow-wrap: anywhere;
+}
+.list-filter-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: flex-start;
+}
+.list-filter-form > .ant-form-item {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+@media (max-width: 600px) {
+  .list-filters > * {
+    flex-basis: 100%;
+    width: 100% !important;
+  }
+}

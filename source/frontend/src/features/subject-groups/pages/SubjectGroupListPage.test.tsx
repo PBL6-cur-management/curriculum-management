@@ -91,7 +91,10 @@ describe('SubjectGroupListPage', () => {
       await screen.findByRole('button', { name: 'Thêm nhóm' }),
     ).toBeInTheDocument();
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Ngừng sử dụng' }),
+      await screen.findByRole('button', { name: 'Thao tác nhóm G1' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: /Ngừng sử dụng/ }),
     );
     expect(
       await screen.findByText('2 thành viên đang hiệu lực'),

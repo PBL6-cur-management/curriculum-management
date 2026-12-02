@@ -44,8 +44,11 @@ const FLOW = [
   { role: 'Giảng viên', step: 'Soạn đề xuất' },
   { role: 'Điều phối nhóm', step: 'Cấp 1' },
   { role: 'Giám đốc CTĐT', step: 'Cấp 2' },
-  { role: 'Phòng Đào tạo', step: 'Cấp 3' },
+  { role: 'Ban lãnh đạo khoa', step: 'Cấp 3' },
+  { role: 'Phòng Đào tạo', step: 'Cấp 4' },
 ];
+const FLOW_START = 0.3;
+const FLOW_STEP = 0.4;
 
 const VERSIONS = [
   { name: 'Phiên bản 2023', cohorts: ['K23'] },
@@ -137,15 +140,25 @@ function FrameScene() {
 }
 
 function FlowScene() {
+  const flowDuration = (FLOW.length - 1) * FLOW_STEP;
   return (
     <div className={styles.flow}>
       <div className={styles.flowTrack}>
         <span className={styles.flowLine}>
-          <span className={styles.flowLineFill} />
+          <span
+            className={styles.flowLineFill}
+            style={{
+              ...delay(FLOW_START),
+              animationDuration: `${flowDuration}s`,
+            }}
+          />
         </span>
         {FLOW.map((node, index) => (
           <div key={node.role} className={styles.flowNode}>
-            <span className={styles.flowDot} style={delay(0.3 + index * 0.55)}>
+            <span
+              className={styles.flowDot}
+              style={delay(FLOW_START + index * FLOW_STEP)}
+            >
               <svg viewBox="0 0 16 16" aria-hidden="true">
                 <path d="M3.5 8.5l3 3 6-7" />
               </svg>
@@ -155,7 +168,10 @@ function FlowScene() {
           </div>
         ))}
       </div>
-      <div className={styles.flowDone} style={delay(2.3)}>
+      <div
+        className={styles.flowDone}
+        style={delay(FLOW_START + flowDuration + FLOW_STEP)}
+      >
         <svg viewBox="0 0 16 16" aria-hidden="true">
           <path d="M3.5 8.5l3 3 6-7" />
         </svg>
@@ -205,7 +221,7 @@ function VersionScene() {
 
 const SCENES = [
   { title: 'Học phần tiên quyết qua các học kỳ', render: FrameScene },
-  { title: 'Đề xuất thay đổi qua ba cấp duyệt', render: FlowScene },
+  { title: 'Đề xuất thay đổi qua bốn cấp duyệt', render: FlowScene },
   { title: 'Phiên bản ban hành cho từng khóa', render: VersionScene },
 ];
 

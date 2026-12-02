@@ -23,21 +23,12 @@ const LOADERS: Record<string, () => Promise<unknown>> = {
     import('../../features/graduation/pages/GraduationBatchesPage'),
   [ROUTES.graduation]: () =>
     import('../../features/graduation/pages/GraduationReviewPage'),
-  [ROUTES.imports]: () => import('../../features/imports/pages/ImportPage'),
-  [ROUTES.importHistory]: () =>
-    import('../../features/imports/pages/ImportHistoryPage'),
   [ROUTES.reportComparison]: () =>
     import('../../features/reports/pages/ProgramComparisonPage'),
   [ROUTES.reportCredits]: () =>
     import('../../features/reports/pages/CreditDistributionPage'),
-  [ROUTES.reportAccreditation]: () =>
-    import('../../features/reports/pages/AccreditationExportPage'),
   [ROUTES.reportStatistics]: () =>
     import('../../features/reports/pages/ChangeRequestStatisticsPage'),
-  [ROUTES.integrationClients]: () =>
-    import('../../features/integration-clients/pages/IntegrationClientsPage'),
-  [ROUTES.schoolSync]: () =>
-    import('../../features/school-db-sync/pages/SchoolSyncSettingsPage'),
   [ROUTES.subjectGroups]: () =>
     import('../../features/subject-groups/pages/SubjectGroupListPage'),
   [ROUTES.orgUnits]: () =>

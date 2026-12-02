@@ -1,15 +1,15 @@
 import {
   Alert,
-  App,
-  Button,
   Card,
   Flex,
+  Select,
   Table,
   Tabs,
   Tag,
+  Typography,
   type TableColumnsType,
 } from 'antd';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import {
   EmptyState,
   FilterBar,
@@ -17,21 +17,14 @@ import {
   SummaryStrip,
 } from '../../../shared/design-system';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
-import {
-  downloadProgramComparison,
-  type ComparisonCourse,
-  type ProgramComparison,
-} from '../api/reports';
-import { VersionPicker } from '../components/VersionPicker';
+import { versionWithDecision } from '../../../shared/constants/versionLabels';
+import { useProgram } from '../../programs/hooks/usePrograms';
+import type { ComparisonCourse, ProgramComparison } from '../api/reports';
+import { ReportProgramSelect } from '../components/VersionPicker';
 import { DIFFERENCE_LABELS } from '../constants/reportLabels';
 import { useProgramComparison } from '../hooks/useReports';
 
 type Side = 'left' | 'right';
-interface Pick {
-  programId: string;
-  versionId: string;
-}
-const EMPTY: Pick = { programId: '', versionId: '' };
 
 function sideColumns(
   side: Side,
@@ -71,12 +64,12 @@ function exclusiveColumns(side: Side): TableColumnsType<ComparisonCourse> {
 }
 
 function ComparisonResult({ data }: { data: ProgramComparison }) {
-  const leftName = data.left.programCode;
-  const rightName = data.right.programCode;
+  const leftName = `PB ${data.left.versionNumber ?? '—'}`;
+  const rightName = `PB ${data.right.versionNumber ?? '—'}`;
   const sharedColumns: TableColumnsType<ComparisonCourse> = [
     ...COURSE_COLUMNS,
-    ...sideColumns('left', 'A'),
-    ...sideColumns('right', 'B'),
+    ...sideColumns('left', leftName),
+    ...sideColumns('right', rightName),
     {
       title: 'Khác nhau',
       key: 'differences',
@@ -173,59 +166,115 @@ function ComparisonResult({ data }: { data: ProgramComparison }) {
   );
 }
 
-// MH-60 — US-105: two programs side by side, same split as the Excel file.
 export default function ProgramComparisonPage() {
-  const { message } = App.useApp();
-  const [left, setLeft] = useState<Pick>(EMPTY);
-  const [right, setRight] = useState<Pick>(EMPTY);
-  const [downloading, setDownloading] = useState(false);
-  const comparison = useProgramComparison(left.versionId, right.versionId);
-  const ready = Boolean(left.versionId && right.versionId);
-
-  const download = async () => {
-    setDownloading(true);
-    try {
-      await downloadProgramComparison(left.versionId, right.versionId);
-    } catch (error) {
-      message.error(errorMessage(error, 'Không tải được file so sánh.'));
-    } finally {
-      setDownloading(false);
-    }
-  };
+  const selectId = useId();
+  const [programId, setProgramId] = useState('');
+  const [picks, setPicks] = useState<Partial<Record<Side, string>>>({});
+  const program = useProgram(programId);
+  const versions = (program.data?.releasedVersions ?? []).toSorted((a, b) =>
+    (b.versionNumber ?? '').localeCompare(a.versionNumber ?? '', 'vi', {
+      numeric: true,
+    }),
+  );
+  const left =
+    versions.find((version) => version.id === picks.left) ??
+    versions.find((version) => version.id !== picks.right);
+  const rightOptions = versions.filter((version) => version.id !== left?.id);
+  const right =
+    rightOptions.find((version) => version.id === picks.right) ??
+    rightOptions[0];
+  const comparison = useProgramComparison(left?.id ?? '', right?.id ?? '');
+  const options = versions.map((version) => ({
+    value: version.id,
+    label: `PB ${versionWithDecision(version)}`,
+  }));
 
   return (
     <Flex vertical gap="middle">
       <PageHeader
         title="So sánh chương trình"
-        subtitle="Đặt hai chương trình cạnh nhau để đối sánh học phần, tín chỉ và học kỳ."
-        actions={
-          <Button
-            disabled={!comparison.data}
-            loading={downloading}
-            onClick={() => void download()}
-          >
-            Xuất Excel
-          </Button>
-        }
+        subtitle="Đối chiếu học phần, tín chỉ và học kỳ giữa hai phiên bản đã ban hành của cùng một chương trình."
       />
       <FilterBar>
-        <VersionPicker label="Chương trình A" {...left} onChange={setLeft} />
-        <VersionPicker label="Chương trình B" {...right} onChange={setRight} />
+        <Flex vertical gap={4} style={{ flexBasis: 320 }}>
+          <Typography.Text>Chương trình đào tạo</Typography.Text>
+          <ReportProgramSelect
+            label="Chương trình đào tạo"
+            programId={programId}
+            onChange={(chosen) => {
+              if (chosen.id === programId) return;
+              setProgramId(chosen.id);
+              setPicks({});
+            }}
+          />
+        </Flex>
+        <Flex vertical gap={4} style={{ flexBasis: 220 }}>
+          <Typography.Text>Phiên bản A</Typography.Text>
+          <Select
+            id={`${selectId}-left`}
+            aria-label="Phiên bản A"
+            placeholder="Chọn phiên bản"
+            popupMatchSelectWidth={false}
+            style={{ minWidth: 'min(220px, 100%)' }}
+            loading={Boolean(programId) && program.isPending}
+            disabled={versions.length === 0}
+            value={left?.id}
+            options={options.map((option) => ({
+              ...option,
+              disabled: option.value === right?.id,
+            }))}
+            onChange={(id) => setPicks({ left: id, right: right?.id })}
+          />
+        </Flex>
+        <Flex vertical gap={4} style={{ flexBasis: 220 }}>
+          <Typography.Text>Phiên bản B</Typography.Text>
+          <Select
+            id={`${selectId}-right`}
+            aria-label="Phiên bản B"
+            placeholder="Chọn phiên bản"
+            popupMatchSelectWidth={false}
+            style={{ minWidth: 'min(220px, 100%)' }}
+            loading={Boolean(programId) && program.isPending}
+            disabled={versions.length < 2}
+            value={right?.id}
+            options={options.map((option) => ({
+              ...option,
+              disabled: option.value === left?.id,
+            }))}
+            onChange={(id) => setPicks({ left: left?.id, right: id })}
+          />
+        </Flex>
       </FilterBar>
-      {comparison.isError ? (
+      {program.isError && (
+        <Alert
+          type="error"
+          showIcon
+          title={errorMessage(program.error, 'Không tải được các phiên bản.')}
+        />
+      )}
+      {comparison.isError && (
         <Alert
           type="error"
           showIcon
           title={errorMessage(comparison.error, 'Không so sánh được.')}
         />
-      ) : null}
-      {!ready ? (
-        <EmptyState description="Chọn phiên bản của hai chương trình để so sánh." />
-      ) : comparison.data ? (
-        <ComparisonResult data={comparison.data} />
-      ) : comparison.isLoading ? (
-        <Card loading />
-      ) : null}
+      )}
+      {!programId && (
+        <EmptyState description="Chọn chương trình đào tạo để so sánh phiên bản." />
+      )}
+      {program.data && versions.length < 2 && (
+        <Alert
+          type="info"
+          showIcon
+          title={
+            versions.length === 1
+              ? 'Chương trình này hiện chỉ có 1 phiên bản đã ban hành, chưa thể so sánh.'
+              : 'Chương trình này chưa có phiên bản đã ban hành.'
+          }
+        />
+      )}
+      {comparison.isLoading && <Card loading />}
+      {comparison.data && <ComparisonResult data={comparison.data} />}
     </Flex>
   );
 }

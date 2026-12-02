@@ -1,5 +1,10 @@
-import { Suspense, useEffect } from 'react';
-import { DownOutlined, UserOutlined } from '@ant-design/icons';
+import { Suspense, useEffect, useState } from 'react';
+import {
+  DownOutlined,
+  UserOutlined,
+  MenuFoldOutlined,
+  MenuUnfoldOutlined,
+} from '@ant-design/icons';
 import {
   Button,
   Dropdown,
@@ -27,6 +32,7 @@ import {
 const HEADER_BACKGROUND = `linear-gradient(to right, ${palette.headerFrom}, ${palette.headerTo})`;
 
 export function AppLayout() {
+  const [collapsed, setCollapsed] = useState(false);
   const { pathname, search } = useLocation();
   // Back links return to the list as the user left it (filters, page).
   useEffect(() => rememberLocation(pathname, search), [pathname, search]);
@@ -61,43 +67,56 @@ export function AppLayout() {
           zIndex: 60,
         }}
       >
-        <Link to={ROUTES.home} aria-label="Trang chính">
-          <Flex align="center" gap={12}>
-            <Flex
-              align="center"
-              justify="center"
-              style={{
-                width: 44,
-                height: 44,
-                background: palette.white,
-                borderRadius: 6,
-                padding: 3,
-                flexShrink: 0,
-              }}
-            >
-              <img
-                src="/logo-dut.webp"
-                alt="Logo ĐHBK Đà Nẵng"
-                width={38}
-                height={38}
-                style={{ objectFit: 'contain', display: 'block' }}
-              />
-            </Flex>
-            <Flex vertical style={{ lineHeight: 1.25 }}>
-              <Typography.Text
-                style={{ color: palette.white, fontSize: 12, opacity: 0.85 }}
+        <Flex align="center" gap="small">
+          <Button
+            type="text"
+            icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+            aria-label={
+              collapsed ? 'Mở thanh điều hướng' : 'Thu gọn thanh điều hướng'
+            }
+            aria-expanded={!collapsed}
+            aria-controls="app-navigation"
+            onClick={() => setCollapsed(!collapsed)}
+            style={{ color: palette.white }}
+          />
+          <Link to={ROUTES.home} aria-label="Trang chính">
+            <Flex align="center" gap={12}>
+              <Flex
+                align="center"
+                justify="center"
+                style={{
+                  width: 44,
+                  height: 44,
+                  background: palette.white,
+                  borderRadius: 6,
+                  padding: 3,
+                  flexShrink: 0,
+                }}
               >
-                Trường Đại học Bách khoa · Khoa Công nghệ Thông tin
-              </Typography.Text>
-              <Typography.Text
-                strong
-                style={{ color: palette.white, fontSize: 16 }}
-              >
-                Quản lý Chương trình đào tạo
-              </Typography.Text>
+                <img
+                  src="/logo-dut.webp"
+                  alt="Logo ĐHBK Đà Nẵng"
+                  width={38}
+                  height={38}
+                  style={{ objectFit: 'contain', display: 'block' }}
+                />
+              </Flex>
+              <Flex vertical style={{ lineHeight: 1.25 }}>
+                <Typography.Text
+                  style={{ color: palette.white, fontSize: 12, opacity: 0.85 }}
+                >
+                  Trường Đại học Bách khoa · Khoa Công nghệ Thông tin
+                </Typography.Text>
+                <Typography.Text
+                  strong
+                  style={{ color: palette.white, fontSize: 16 }}
+                >
+                  Quản lý Chương trình đào tạo
+                </Typography.Text>
+              </Flex>
             </Flex>
-          </Flex>
-        </Link>
+          </Link>
+        </Flex>
         <Flex align="center" gap={4}>
           <NotificationBell />
           <Dropdown menu={{ items: userMenu }} trigger={['click']}>
@@ -111,6 +130,10 @@ export function AppLayout() {
       </Layout.Header>
       <Layout>
         <Layout.Sider
+          id="app-navigation"
+          collapsed={collapsed}
+          onCollapse={setCollapsed}
+          trigger={null}
           breakpoint="lg"
           collapsedWidth={0}
           width={236}

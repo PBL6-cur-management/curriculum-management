@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { PUBLICATION_QUERY_ROOT } from '../../../shared/publication/publicationQueryRoot';
 import {
   fetchCourseGraph,
   fetchPdfExport,
@@ -10,12 +11,13 @@ const PDF_POLL_MS = 1500;
 
 export const PUBLICATION_KEYS = {
   graph: (programId: string, versionId: string) =>
-    ['publication', 'graph', programId, versionId] as const,
+    [...PUBLICATION_QUERY_ROOT, 'graph', programId, versionId] as const,
   health: (programId: string, versionId: string) =>
-    ['publication', 'health', programId, versionId] as const,
+    [...PUBLICATION_QUERY_ROOT, 'health', programId, versionId] as const,
   timeline: (programId: string) =>
-    ['publication', 'timeline', programId] as const,
-  pdf: (exportId: string) => ['publication', 'pdf', exportId] as const,
+    [...PUBLICATION_QUERY_ROOT, 'timeline', programId] as const,
+  pdf: (exportId: string) =>
+    [...PUBLICATION_QUERY_ROOT, 'pdf', exportId] as const,
 };
 
 export function useCourseGraph(programId: string, versionId: string) {

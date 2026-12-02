@@ -115,8 +115,8 @@ function mockFetch(permissions: string[] = ['program.view']) {
                 pageSize: 100,
               })
             : url.startsWith('/api/programs')
-            ? json(page)
-            : json({}),
+              ? json(page)
+              : json({}),
     );
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -130,7 +130,7 @@ function programRequests(fetchMock: ReturnType<typeof mockFetch>): URL[] {
     .map((url) => new URL(url, 'http://localhost'));
 }
 
-function renderPage() {
+function renderPage(entry = '/') {
   render(
     <QueryClientProvider
       client={
@@ -138,7 +138,7 @@ function renderPage() {
       }
     >
       <App>
-        <MemoryRouter>
+        <MemoryRouter initialEntries={[entry]}>
           <ProgramListPage />
         </MemoryRouter>
       </App>
@@ -149,6 +149,30 @@ function renderPage() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('ProgramListPage', () => {
+  it('accepts the ALL link from majors without sending ALL to the enum API', async () => {
+    const fetchMock = mockFetch();
+    renderPage('/programs?status=ALL&majorId=m1');
+    await screen.findByText('Kỹ thuật máy tính');
+    const requests = programRequests(fetchMock);
+    expect(requests.length).toBeGreaterThan(0);
+    for (const request of requests) {
+      expect(request.searchParams.has('status')).toBe(false);
+      expect(request.searchParams.get('majorId')).toBe('m1');
+    }
+  });
+  it.each([
+    'degreeLevel=ALL&page=0',
+    'degreeLevel=INVALID&page=abc',
+    'degreeLevel=toString&page=-2',
+    'degreeLevel=INVALID&page=1.5',
+  ])('sends a valid API query for %s', async (search) => {
+    const fetchMock = mockFetch();
+    renderPage(`/programs?${search}`);
+    await screen.findByText('Kỹ thuật máy tính');
+    const [request] = programRequests(fetchMock);
+    expect(request.searchParams.has('degreeLevel')).toBe(false);
+    expect(request.searchParams.get('page')).toBe('1');
+  });
   it('lists programs with the Draft label, level and directors, active only by default', async () => {
     const fetchMock = mockFetch();
     renderPage();
@@ -238,7 +262,9 @@ describe('ProgramListPage', () => {
     const fetchMock = mockFetch();
     renderPage();
     await screen.findByText('Kỹ thuật máy tính');
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Ngành đào tạo' }));
+    fireEvent.mouseDown(
+      screen.getByRole('combobox', { name: 'Ngành đào tạo' }),
+    );
     fireEvent.click(await screen.findByTitle('7480201 — Công nghệ Thông tin'));
     await waitFor(() =>
       expect(

@@ -11,6 +11,52 @@ import { GraduationReviewPage } from './GraduationReviewPage';
 
 afterEach(() => vi.unstubAllGlobals());
 describe('single graduation review', () => {
+  it('searches the student roster by name beyond the first 100 without a pager', async () => {
+    const { fetchMock } = renderGraduationPage({
+      element: <GraduationReviewPage />,
+      readResponse: (path) => {
+        if (!path.includes('/graduation/student-options')) return;
+        const query = new URLSearchParams(path.split('?')[1]);
+        return jsonGraduation({
+          items: query.has('q')
+            ? [
+                {
+                  id: 'outside',
+                  studentCode: 'SYN101',
+                  fullName: 'Sinh viên ngoài trang',
+                },
+              ]
+            : [],
+          total: query.has('q') ? 1 : 101,
+          page: 1,
+          pageSize: 100,
+        });
+      },
+    });
+    const select = await screen.findByRole('combobox', { name: 'Sinh viên' });
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/graduation/student-options?programId=program&semesterId=semester&page=1&pageSize=100',
+        expect.any(Object),
+      ),
+    );
+    expect(
+      screen.queryByLabelText('Trang chọn sinh viên'),
+    ).not.toBeInTheDocument();
+    fireEvent.mouseDown(select);
+    fireEvent.change(select, { target: { value: 'Sinh viên ngoài trang' } });
+    fireEvent.click(
+      await screen.findByRole('option', {
+        name: 'SYN101 — Sinh viên ngoài trang',
+      }),
+    );
+    await waitFor(() =>
+      expect(select.closest('.ant-select')).toHaveTextContent(
+        'SYN101 — Sinh viên ngoài trang',
+      ),
+    );
+  });
+
   it('requires an explicit view action, preserves deep-link context and never saves on mount', async () => {
     const { writes, fetchMock } = renderGraduationPage({
       element: <GraduationReviewPage />,

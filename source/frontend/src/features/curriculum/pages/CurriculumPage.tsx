@@ -1,19 +1,13 @@
 import { UserSwitchOutlined } from '@ant-design/icons';
-import { Button, Alert, Flex, Result, Segmented, Skeleton, Space } from 'antd';
+import { Button, Alert, Flex, Result, Segmented, Skeleton } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import {
   generatePath,
-  Link,
   useNavigate,
   useParams,
   useSearchParams,
 } from 'react-router';
-import {
-  FOCUS_PARAM,
-  IMPORT_TYPE_PARAM,
-  IMPORT_VERSION_PARAM,
-  ROUTES,
-} from '../../../routes';
+import { FOCUS_PARAM, ROUTES } from '../../../routes';
 import { PERMISSIONS } from '../../../shared/auth/permissions';
 import { useCan } from '../../../shared/auth/useCan';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
@@ -40,7 +34,7 @@ import {
   CURRICULUM_VIEW_LABELS,
   type CurriculumView,
 } from '../constants/curriculumLabels';
-import { useCurriculum, useExportCurriculum } from '../hooks/useCurriculum';
+import { useCurriculum } from '../hooks/useCurriculum';
 import {
   EMPTY_CURRICULUM_FILTERS,
   useCurriculumFilters,
@@ -66,8 +60,6 @@ export function CurriculumPage() {
   const { programId = '', versionId = '' } = useParams();
   const curriculumQuery = useCurriculum(versionId);
   const { data: curriculum, isPending, error } = curriculumQuery;
-  const canImportExport = useCan(PERMISSIONS.curriculumImportExportExcel);
-  const exportExcel = useExportCurriculum(versionId);
   const [view, setView] = useState<CurriculumView>(CURRICULUM_VIEW.rows);
   const [searchParams, setSearchParams] = useSearchParams();
   const { filters, setFilters, visible, filtered } = useCurriculumFilters(
@@ -372,42 +364,13 @@ export function CurriculumPage() {
             </Button>
           )}
         </Flex>
-        <Space wrap size={8}>
-          {canImportExport && (
-            <>
-              <Button
-                loading={exportExcel.isPending}
-                onClick={() => exportExcel.mutate()}
-              >
-                Xuất Excel
-              </Button>
-              {version.status === 'DRAFT' && !version.sourceRequest && (
-                <Link
-                  to={`${ROUTES.imports}?${new URLSearchParams({ [IMPORT_TYPE_PARAM]: 'CURRICULUM', [IMPORT_VERSION_PARAM]: versionId })}`}
-                >
-                  <Button>Nhập từ Excel</Button>
-                </Link>
-              )}
-            </>
-          )}
-          {!studentMode && (
-            <CurriculumAddButton
-              curriculum={curriculum}
-              onAdd={() => setEditing('new')}
-            />
-          )}
-        </Space>
+        {!studentMode && (
+          <CurriculumAddButton
+            curriculum={curriculum}
+            onAdd={() => setEditing('new')}
+          />
+        )}
       </Flex>
-      {exportExcel.error && (
-        <Alert
-          type="error"
-          showIcon
-          title={errorMessage(
-            exportExcel.error,
-            'Không xuất được khung chương trình. Hãy thử lại.',
-          )}
-        />
-      )}
       <ProgramCreditsLine credits={curriculum.programCredits} />
       <CurriculumWarningsPanel warnings={curriculum.warnings} />
       {contextBar}

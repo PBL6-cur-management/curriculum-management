@@ -6,6 +6,47 @@ import {
   versionLabel,
 } from '../../../shared/constants/versionLabels';
 import { useProgram, useProgramList } from '../../programs/hooks/usePrograms';
+import type { ProgramSummary } from '../../programs/api/programs';
+
+interface ReportProgramSelectProps {
+  label: string;
+  programId: string;
+  onChange: (program: ProgramSummary) => void;
+}
+
+export function ReportProgramSelect({
+  label,
+  programId,
+  onChange,
+}: ReportProgramSelectProps) {
+  const [term, setTerm] = useState('');
+  const search = useDebouncedValue(term.trim(), 300);
+  const programs = useProgramList({
+    page: 1,
+    pageSize: 100,
+    q: search || undefined,
+  });
+  const items = programs.data?.items ?? [];
+  return (
+    <Select
+      aria-label={label}
+      showSearch={{ onSearch: setTerm, filterOption: false }}
+      popupMatchSelectWidth={false}
+      placeholder="Chọn chương trình"
+      style={{ minWidth: 'min(320px, 100%)' }}
+      loading={programs.isFetching}
+      value={programId || undefined}
+      onChange={(next: string) => {
+        const chosen = items.find((item) => item.id === next);
+        if (chosen) onChange(chosen);
+      }}
+      options={items.map((item) => ({
+        value: item.id,
+        label: `${item.programCode} — ${item.programName}`,
+      }))}
+    />
+  );
+}
 
 interface VersionPickerProps {
   label: string;
@@ -21,43 +62,25 @@ export function VersionPicker({
   versionId,
   onChange,
 }: VersionPickerProps) {
-  const [term, setTerm] = useState('');
-  const search = useDebouncedValue(term.trim(), 300);
-  const programs = useProgramList({
-    page: 1,
-    pageSize: 100,
-    q: search || undefined,
-  });
   const program = useProgram(programId);
   const versions = program.data?.versions ?? [];
   return (
     <Flex gap="small" wrap>
-      <Select
-        aria-label={`${label}: chương trình`}
-        showSearch
-        onSearch={setTerm}
-        filterOption={false}
-        placeholder={`${label}: chọn chương trình`}
-        style={{ minWidth: 280 }}
-        loading={programs.isFetching}
-        value={programId || undefined}
-        onChange={(next: string) => {
-          const summary = programs.data?.items.find((item) => item.id === next);
-          const current = summary?.currentVersion;
+      <ReportProgramSelect
+        label={`${label}: chương trình`}
+        programId={programId}
+        onChange={(chosen) =>
           onChange({
-            programId: next,
-            versionId: current?.id ?? '',
-          });
-        }}
-        options={(programs.data?.items ?? []).map((item) => ({
-          value: item.id,
-          label: `${item.programCode} — ${item.programName}`,
-        }))}
+            programId: chosen.id,
+            versionId: chosen.currentVersion?.id ?? '',
+          })
+        }
       />
       <Select
         aria-label={`${label}: phiên bản`}
+        popupMatchSelectWidth={false}
         placeholder="Phiên bản"
-        style={{ minWidth: 200 }}
+        style={{ minWidth: 'min(220px, 100%)' }}
         disabled={!programId}
         loading={program.isFetching}
         value={versionId || undefined}

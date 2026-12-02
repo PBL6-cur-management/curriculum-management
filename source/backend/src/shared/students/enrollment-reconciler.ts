@@ -24,6 +24,7 @@ export interface ReconciliationCounts {
 const TIP_INCLUDE = {
   fromSemester: true,
   cohortAssignment: { include: { fromSemester: true } },
+  track: { select: { trackCode: true } },
 } as const satisfies Prisma.ProgramEnrollmentInclude;
 type Tip = Prisma.ProgramEnrollmentGetPayload<{ include: typeof TIP_INCLUDE }>;
 
@@ -203,6 +204,7 @@ export class EnrollmentReconciler {
       id: tip.id,
       appliedVersionId: tip.appliedVersionId,
       fromStart: tip.fromSemester.startDate,
+      trackCode: tip.track?.trackCode ?? null,
     };
     let moved = false;
     for (const boundary of boundaries) {
@@ -222,6 +224,17 @@ export class EnrollmentReconciler {
       );
       if (!assignment || assignment.version.id === current.appliedVersionId)
         continue;
+      const nextTrack = current.trackCode
+        ? await tx.programTrack.findUnique({
+            where: {
+              versionId_trackCode: {
+                versionId: assignment.version.id,
+                trackCode: current.trackCode,
+              },
+            },
+            select: { id: true, trackCode: true },
+          })
+        : null;
       await tx.programEnrollment.update({
         where: { id: current.id },
         data: {
@@ -236,6 +249,7 @@ export class EnrollmentReconciler {
           cohortId: tip.cohortId,
           appliedVersionId: assignment.version.id,
           admissionVersionId: tip.admissionVersionId,
+          trackId: nextTrack?.id ?? null,
           cohortAssignmentId: assignment.id,
           fromSemesterId: boundary.id,
           previousEnrollmentId: current.id,
@@ -250,6 +264,7 @@ export class EnrollmentReconciler {
         id: created.id,
         appliedVersionId: assignment.version.id,
         fromStart: boundary.startDate,
+        trackCode: nextTrack?.trackCode ?? null,
       };
       moved = true;
     }

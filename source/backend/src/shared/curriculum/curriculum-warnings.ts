@@ -162,7 +162,8 @@ function emptySemesters(
   return found;
 }
 
-// A requisite in the same or a later semester is saved (EC-10) but flagged; one outside the curriculum is flagged too.
+// Only a requisite in a later planned semester is flagged (EC-10). Same-semester planning is allowed.
+// This check does not relax the registration eligibility engine's prerequisite requirements.
 // When tracks are present, only compare against rows in common core or the same track — never cross-check another track.
 function requisiteWarnings(items: readonly WarningItem[]): CurriculumWarning[] {
   const found: CurriculumWarning[] = [];
@@ -205,7 +206,7 @@ function requisiteWarnings(items: readonly WarningItem[]): CurriculumWarning[] {
       );
       if (
         ORDER_SENSITIVE_TYPES.includes(requisite.relationType) &&
-        source.plannedSemester >= item.plannedSemester
+        source.plannedSemester > item.plannedSemester
       ) {
         found.push(
           warning(
@@ -249,7 +250,10 @@ function duplicateCourses(items: readonly WarningItem[]): CurriculumWarning[] {
           ),
         );
       } else if (trackKey !== null && commonRows.length > 0) {
-        const semesters = [commonRows[0].plannedSemester, rows[0].plannedSemester];
+        const semesters = [
+          commonRows[0].plannedSemester,
+          rows[0].plannedSemester,
+        ];
         found.push(
           warning(
             CURRICULUM_WARNING.DUPLICATE_COURSE,

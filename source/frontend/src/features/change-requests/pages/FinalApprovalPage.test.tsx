@@ -1,6 +1,9 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { FinalApprovalPreview } from '../api/changeRequests';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type {
+  FinalApprovalPreview,
+  FinalApprovalProgram,
+} from '../api/changeRequests';
 import { COURSE_CHANGE_NOTICE } from '../constants/courseChangeNotice';
 import { renderRequestPage } from '../testRender';
 import { FinalApprovalPage } from './FinalApprovalPage';
@@ -13,6 +16,32 @@ const SEMESTER = {
   termInYear: 2,
   startDate: '2027-01-18',
   startDateEstimated: false,
+};
+const STARTED_SEMESTER = {
+  ...SEMESTER,
+  id: 'started',
+  semesterCode: '2026-2027-1',
+  termInYear: 1,
+  startDate: '2026-09-02',
+};
+const ANOTHER_STARTED_SEMESTER = {
+  ...STARTED_SEMESTER,
+  id: 'earlier',
+  semesterCode: '2025-2026-2',
+  academicYear: '2025-2026',
+  termInYear: 2,
+  startDate: '2026-01-19',
+};
+
+const PROGRAM: FinalApprovalProgram = {
+  programId: 'p1',
+  programCode: 'CT01',
+  baseVersionId: 'v1',
+  baseVersionNumber: '1.0',
+  nextVersionNumber: '1.1',
+  consistencyIssues: [],
+  syllabusIssues: [],
+  droppedCloLinks: 0,
 };
 
 const COHORT = {
@@ -49,7 +78,7 @@ function renderPage(
     element: <FinalApprovalPage />,
     reads: {
       ...(data ? { [PREVIEW_URL]: data } : {}),
-      '/api/semesters': [SEMESTER],
+      '/api/semesters': [SEMESTER, STARTED_SEMESTER, ANOTHER_STARTED_SEMESTER],
       '/api/cohorts': [COHORT],
     },
     writeResponse,
@@ -59,7 +88,11 @@ function renderPage(
   });
 }
 
-afterEach(() => vi.unstubAllGlobals());
+beforeEach(() => vi.setSystemTime(new Date('2026-12-01T00:00:00Z')));
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 describe('FinalApprovalPage', () => {
   it('warns that released versions keep their snapshot for a course relation request', async () => {
@@ -120,6 +153,97 @@ describe('FinalApprovalPage', () => {
       await screen.findByRole('button', { name: 'Phê duyệt cuối' }),
     ).toBeDisabled();
   });
+
+  it('starts unchecked and blocks approval on the semester start date in Vietnam', async () => {
+    vi.setSystemTime(new Date('2026-09-01T18:00:00Z'));
+    renderPage(
+      preview({
+        effectiveSemester: STARTED_SEMESTER,
+        canAllowPastSemester: true,
+      }),
+    );
+    expect(
+      await screen.findByText('Học kỳ đã chọn đã bắt đầu'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('checkbox')).not.toBeChecked();
+    expect(
+      screen.getByRole('button', { name: 'Phê duyệt cuối' }),
+    ).toBeDisabled();
+    fireEvent.click(screen.getByRole('checkbox'));
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Phê duyệt cuối' }),
+      ).toBeEnabled(),
+    );
+  });
+
+  it('requires a fresh confirmation when switching to a started semester', async () => {
+    vi.setSystemTime(new Date('2026-09-03T00:00:00Z'));
+    renderPage(
+      preview({ effectiveSemester: SEMESTER, canAllowPastSemester: true }),
+    );
+    const checkbox = await screen.findByRole('checkbox');
+    expect(
+      screen.queryByText('Học kỳ đã chọn đã bắt đầu'),
+    ).not.toBeInTheDocument();
+    fireEvent.mouseDown(screen.getByLabelText('Học kỳ hiệu lực'));
+    fireEvent.click(await screen.findByText('2026-2027-1 · 2026-09-02'));
+    await screen.findByText('Học kỳ đã chọn đã bắt đầu');
+    expect(checkbox).not.toBeChecked();
+    fireEvent.click(checkbox);
+    expect(checkbox).toBeChecked();
+    fireEvent.mouseDown(screen.getByLabelText('Học kỳ hiệu lực'));
+    fireEvent.click(await screen.findByText('2025-2026-2 · 2026-01-19'));
+    expect(checkbox).not.toBeChecked();
+    expect(screen.getByText('Học kỳ đã chọn đã bắt đầu')).toBeInTheDocument();
+  });
+
+  it.each([
+    {
+      consistencyIssues: [
+        {
+          code: 'REQUISITE_CYCLE',
+          severity: 'ERROR',
+          message: 'Có vòng lặp tiên quyết',
+          semester: null,
+          itemId: null,
+          groupId: null,
+        },
+      ],
+    },
+    {
+      syllabusIssues: [
+        {
+          courseId: 'c1',
+          courseCode: 'IT101',
+          code: 'MISSING_SYLLABUS',
+          details: [],
+        },
+      ],
+    },
+  ] satisfies Partial<FinalApprovalProgram>[])(
+    'blocks approval when any affected program has a release issue',
+    async (issues) => {
+      renderPage(
+        preview({
+          affectedPrograms: [
+            PROGRAM,
+            { ...PROGRAM, ...issues, programId: 'p2', programCode: 'CT02' },
+          ],
+        }),
+      );
+      expect(
+        await screen.findByText(/không chương trình nào được cập nhật/),
+      ).toBeInTheDocument();
+      expect(screen.getByText('CT01').closest('tr')).toHaveTextContent('Đạt');
+      expect(screen.getByText('CT02').closest('tr')).toHaveTextContent(
+        'Có lỗi chặn ban hành',
+      );
+      expect(
+        screen.getByRole('button', { name: 'Phê duyệt cuối' }),
+      ).toBeDisabled();
+    },
+  );
 
   it('prefills effectiveSemesterId and cohortIds from the request proposal', async () => {
     const { writes } = renderPage(

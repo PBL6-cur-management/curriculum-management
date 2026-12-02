@@ -1,6 +1,12 @@
-import { App, Button, Popconfirm, Space, Table, Tag, Tooltip, Typography } from 'antd';
+import {
+  AppstoreAddOutlined,
+  DeleteOutlined,
+  EditOutlined,
+} from '@ant-design/icons';
+import { App, Space, Table, Tag, Tooltip, Typography } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { compareDecimals } from '../../../shared/decimal/decimal';
+import { RowActionMenu } from '../../../shared/design-system';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import type { Curriculum, ElectiveGroup } from '../api/curriculum';
 import {
@@ -43,7 +49,7 @@ export function ElectiveGroupTable({
   onAssign,
   focusId,
 }: ElectiveGroupTableProps) {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const remove = useDeleteGroup(curriculum.version.id);
   const itemsById = new Map(curriculum.items.map((item) => [item.id, item]));
   const tracksById = new Map(
@@ -88,37 +94,52 @@ export function ElectiveGroupTable({
       ? [
           {
             title: 'Thao tác',
+            key: 'actions',
+            width: 72,
+            align: 'center' as const,
+            fixed: 'right' as const,
             render: (_value: unknown, group: ElectiveGroup) => (
-              <Space size={0} wrap>
-                <Button type="link" size="small" onClick={() => onEdit(group)}>
-                  Sửa
-                </Button>
-                <Button
-                  type="link"
-                  size="small"
-                  onClick={() => onAssign(group)}
-                >
-                  Chọn học phần
-                </Button>
-                <Popconfirm
-                  title={`Xóa nhóm ${group.groupCode}?`}
-                  description={GROUP_DELETE_CONFIRM}
-                  okText="Xóa"
-                  cancelText="Hủy"
-                  okButtonProps={{ danger: true }}
-                  onConfirm={() =>
-                    remove.mutateAsync(group.id).catch((reason: unknown) => {
-                      void message.error(
-                        errorMessage(reason, 'Không xóa được nhóm.'),
-                      );
-                    })
-                  }
-                >
-                  <Button type="link" danger size="small">
-                    Xóa
-                  </Button>
-                </Popconfirm>
-              </Space>
+              <RowActionMenu
+                ariaLabel={`Thao tác nhóm ${group.groupCode}`}
+                items={[
+                  {
+                    key: 'edit',
+                    icon: <EditOutlined />,
+                    label: 'Sửa',
+                    onClick: () => onEdit(group),
+                  },
+                  {
+                    key: 'assign',
+                    icon: <AppstoreAddOutlined />,
+                    label: 'Chọn học phần',
+                    onClick: () => onAssign(group),
+                  },
+                  { type: 'divider' as const },
+                  {
+                    key: 'delete',
+                    icon: <DeleteOutlined />,
+                    label: 'Xóa',
+                    danger: true,
+                    onClick: () => {
+                      modal.confirm({
+                        title: `Xóa nhóm ${group.groupCode}?`,
+                        content: GROUP_DELETE_CONFIRM,
+                        okText: 'Xóa',
+                        cancelText: 'Hủy',
+                        okButtonProps: { danger: true },
+                        onOk: () =>
+                          remove
+                            .mutateAsync(group.id)
+                            .catch((reason: unknown) => {
+                              void message.error(
+                                errorMessage(reason, 'Không xóa được nhóm.'),
+                              );
+                            }),
+                      });
+                    },
+                  },
+                ]}
+              />
             ),
           },
         ]
@@ -131,6 +152,7 @@ export function ElectiveGroupTable({
       pagination={false}
       columns={columns}
       dataSource={curriculum.electiveGroups}
+      scroll={{ x: 'max-content' }}
       locale={{ emptyText: 'Chưa có nhóm tự chọn' }}
       rowClassName={(group) =>
         group.id === focusId ? 'ant-table-row-selected' : ''

@@ -171,7 +171,10 @@ describe('StudentDetailPage', () => {
     expect(
       (await screen.findAllByText('AI — Trí tuệ nhân tạo')).length,
     ).toBeGreaterThanOrEqual(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Chọn định hướng' }));
+    fireEvent.click(screen.getByRole('button', { name: /Thao tác ghi danh/ }));
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: /Chọn định hướng/ }),
+    );
     const select = await screen.findByLabelText(
       'Định hướng / Chuyên ngành con',
     );

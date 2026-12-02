@@ -42,7 +42,7 @@ export function MajorKpiStrip({ stats }: MajorKpiStripProps) {
               {stats.releasedVersions}
             </Typography.Title>
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              Phiên bản chính thức đang hiệu lực
+              Gồm phiên bản mới nhất và phiên bản lịch sử
             </Typography.Text>
           </Flex>
         </Card>

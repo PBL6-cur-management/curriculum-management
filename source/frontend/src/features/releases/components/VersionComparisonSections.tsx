@@ -10,6 +10,7 @@ import {
 } from 'antd';
 import { Link } from 'react-router';
 import { ApiError } from '../../../shared/api/client';
+import { diffSectionLabel } from '../../../shared/diffs/diffSectionLabel';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import type { VersionComparison } from '../api/releases';
 import { COMPARISON_OPERATIONS } from '../constants/releaseLabels';
@@ -64,49 +65,52 @@ export function VersionComparisonSections({
   return (
     <Collapse
       defaultActiveKey={sections.map((section) => section.key)}
-      items={sections.map((section) => ({
-        key: section.key,
-        label: section.title,
-        children:
-          section.rows.length === 0 ? (
-            <Typography.Text>Không thay đổi</Typography.Text>
-          ) : (
-            <Flex vertical gap="middle">
-              {COMPARISON_OPERATIONS.map((operation) => {
-                const rows = section.rows.filter(
-                  (row) => row.change === operation.change,
-                );
-                return rows.length === 0 ? null : (
-                  <section
-                    key={operation.change}
-                    aria-label={`${section.title} — ${operation.label}`}
-                  >
-                    <Tag color={operation.color}>
-                      {operation.label} ({rows.length})
-                    </Tag>
-                    {rows.map((row) => (
-                      <Card key={row.itemKey} size="small" title={row.label}>
-                        <ComparisonFieldsTable fields={row.fields} />
-                        {row.syllabusComparison && (
-                          <Link
-                            to={comparisonPath(
-                              programId,
-                              beforeVersionId,
-                              afterVersionId,
-                              row.syllabusComparison.courseId,
-                            )}
-                          >
-                            Xem khác biệt đề cương
-                          </Link>
-                        )}
-                      </Card>
-                    ))}
-                  </section>
-                );
-              })}
-            </Flex>
-          ),
-      }))}
+      items={sections.map((section) => {
+        const title = diffSectionLabel(section.key, section.title);
+        return {
+          key: section.key,
+          label: title,
+          children:
+            section.rows.length === 0 ? (
+              <Typography.Text>Không thay đổi</Typography.Text>
+            ) : (
+              <Flex vertical gap="middle">
+                {COMPARISON_OPERATIONS.map((operation) => {
+                  const rows = section.rows.filter(
+                    (row) => row.change === operation.change,
+                  );
+                  return rows.length === 0 ? null : (
+                    <section
+                      key={operation.change}
+                      aria-label={`${title} — ${operation.label}`}
+                    >
+                      <Tag color={operation.color}>
+                        {operation.label} ({rows.length})
+                      </Tag>
+                      {rows.map((row) => (
+                        <Card key={row.itemKey} size="small" title={row.label}>
+                          <ComparisonFieldsTable fields={row.fields} />
+                          {row.syllabusComparison && (
+                            <Link
+                              to={comparisonPath(
+                                programId,
+                                beforeVersionId,
+                                afterVersionId,
+                                row.syllabusComparison.courseId,
+                              )}
+                            >
+                              Xem khác biệt đề cương
+                            </Link>
+                          )}
+                        </Card>
+                      ))}
+                    </section>
+                  );
+                })}
+              </Flex>
+            ),
+        };
+      })}
     />
   );
 }

@@ -200,4 +200,62 @@ describe('released version snapshot reader', () => {
       readReleasedVersionSnapshot(tx, 'p', 'v'),
     ).rejects.toMatchObject({ code: 'VERSION_SNAPSHOT_INCOMPLETE' });
   });
+
+  it('includes PROGRAM_TRACK entries and disambiguates same course across tracks', async () => {
+    const { tx, version, item } = setup();
+    Object.assign(version, {
+      tracks: [
+        {
+          id: 't1',
+          trackCode: 'AI',
+          trackName: 'Trí tuệ nhân tạo',
+          englishName: 'AI',
+          description: null,
+          sortOrder: 1,
+          compulsoryCredits: new Prisma.Decimal('15'),
+          electiveCredits: new Prisma.Decimal('6'),
+        },
+      ],
+      electiveGroups: [
+        {
+          id: 'group',
+          groupCode: 'G',
+          groupName: 'Group',
+          track: { trackCode: 'AI' },
+          minCredits: new Prisma.Decimal('3'),
+          minCourses: null,
+        },
+      ],
+      curriculumItems: [
+        { ...item, id: 'item-ai', track: { trackCode: 'AI' } },
+        { ...item, id: 'item-se', track: { trackCode: 'SE' } },
+      ],
+    });
+
+    const snapshot = await readReleasedVersionSnapshot(tx, 'p', 'v');
+    expect(
+      snapshot.entries.find((row) => row.entityType === 'PROGRAM_TRACK'),
+    ).toMatchObject({
+      itemKey: 'AI',
+      label: 'AI Trí tuệ nhân tạo',
+      value: expect.objectContaining({
+        trackName: 'Trí tuệ nhân tạo',
+        compulsoryCredits: '15',
+        electiveCredits: '6',
+      }),
+    });
+    expect(
+      snapshot.entries.find((row) => row.entityType === 'ELECTIVE_GROUP')?.value
+        .track,
+    ).toBe('AI');
+    const items = snapshot.entries.filter(
+      (row) => row.entityType === 'CURRICULUM_ITEM',
+    );
+    expect(items.map((row) => [row.itemKey, row.value.track])).toEqual([
+      ['C1@AI', 'AI'],
+      ['C1@SE', 'SE'],
+    ]);
+    expect(snapshot.pinsByCourseCode.has('C1@AI')).toBe(true);
+    expect(snapshot.pinsByCourseCode.has('C1@SE')).toBe(true);
+  });
 });

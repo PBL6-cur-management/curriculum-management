@@ -34,13 +34,20 @@ function renderPage() {
   });
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 
 describe('NotificationsPage', () => {
   it('lists every notification newest first from the server', async () => {
+    vi.stubEnv('VITE_COMING_SOON', 'email-reminders');
     renderPage();
     expect(await screen.findByText('Nội dung n1')).toBeInTheDocument();
     expect(screen.getByText('Nội dung n2')).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Gửi email nhắc việc|SMTP/),
+    ).not.toBeInTheDocument();
   });
 
   it('asks for the unread ones only', async () => {

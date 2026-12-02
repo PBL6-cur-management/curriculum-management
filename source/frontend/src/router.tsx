@@ -1,7 +1,7 @@
 import { lazy } from 'react';
 import { RequireStudentStaff } from './features/students/components/RequireStudentStaff';
 import { RequireGraduationStaff } from './features/graduation/components/RequireGraduationStaff';
-import { createBrowserRouter } from 'react-router';
+import { createBrowserRouter, Navigate } from 'react-router';
 import { LoginPage } from './features/auth/pages/LoginPage';
 import { ROUTES } from './routes';
 import { RequireAuth } from './shared/auth/RequireAuth';
@@ -13,7 +13,11 @@ import {
 } from './features/student-portal/components/HomeGate';
 import { RequireAnyPermission } from './shared/auth/RequireAnyPermission';
 import { RequirePermission } from './shared/auth/RequirePermission';
-import { PERMISSIONS } from './shared/auth/permissions';
+import {
+  DATA_INTEGRATION_PERMISSIONS,
+  PERMISSIONS,
+} from './shared/auth/permissions';
+import { ComingSoonPage } from './shared/components/ComingSoon';
 
 const GraduationReviewPage = lazy(() =>
   import('./features/graduation/pages/GraduationReviewPage').then((module) => ({
@@ -87,7 +91,6 @@ const EquivalenceGroupsPage = lazy(() =>
   ),
 );
 import { ProgramWorkspaceLayout } from './features/programs/components/ProgramWorkspaceLayout';
-import { ComingSoonGate } from './shared/components/ComingSoon';
 
 const MajorsPage = lazy(() =>
   import('./features/majors/pages/MajorsPage').then((module) => ({
@@ -273,22 +276,6 @@ const HealthPage = lazy(() =>
   })),
 );
 
-const ImportPage = lazy(() =>
-  import('./features/imports/pages/ImportPage').then((module) => ({
-    default: module.ImportPage,
-  })),
-);
-const ImportHistoryPage = lazy(() =>
-  import('./features/imports/pages/ImportHistoryPage').then((module) => ({
-    default: module.ImportHistoryPage,
-  })),
-);
-const ImportDetailPage = lazy(() =>
-  import('./features/imports/pages/ImportDetailPage').then((module) => ({
-    default: module.ImportDetailPage,
-  })),
-);
-
 const PortalHomePage = lazy(() =>
   import('./features/student-portal/pages/PortalHomePage').then((module) => ({
     default: module.PortalHomePage,
@@ -344,42 +331,8 @@ const ProgramComparisonPage = lazy(
 const CreditDistributionPage = lazy(
   () => import('./features/reports/pages/CreditDistributionPage'),
 );
-const AccreditationExportPage = lazy(
-  () => import('./features/reports/pages/AccreditationExportPage'),
-);
 const ChangeRequestStatisticsPage = lazy(
   () => import('./features/reports/pages/ChangeRequestStatisticsPage'),
-);
-const IntegrationClientsPage = lazy(() =>
-  import('./features/integration-clients/pages/IntegrationClientsPage').then(
-    (module) => ({ default: module.IntegrationClientsPage }),
-  ),
-);
-const SchoolSyncSettingsPage = lazy(() =>
-  import('./features/school-db-sync/pages/SchoolSyncSettingsPage').then(
-    (module) => ({
-      default: module.SchoolSyncSettingsPage,
-    }),
-  ),
-);
-const BackupsPage = lazy(() =>
-  import('./features/backups/pages/BackupsPage').then((module) => ({
-    default: module.BackupsPage,
-  })),
-);
-const SchoolSyncRunsPage = lazy(() =>
-  import('./features/school-db-sync/pages/SchoolSyncRunsPage').then(
-    (module) => ({
-      default: module.SchoolSyncRunsPage,
-    }),
-  ),
-);
-const SchoolSyncRunDetailPage = lazy(() =>
-  import('./features/school-db-sync/pages/SchoolSyncRunDetailPage').then(
-    (module) => ({
-      default: module.SchoolSyncRunDetailPage,
-    }),
-  ),
 );
 
 const StudentListPage = lazy(() =>
@@ -471,19 +424,6 @@ export const router = createBrowserRouter([
             ),
           },
           {
-            path: ROUTES.imports,
-            element: (
-              <RequireAnyPermission
-                codes={[
-                  PERMISSIONS.curriculumImportExportExcel,
-                  PERMISSIONS.dataImportExcel,
-                ]}
-              >
-                <ImportPage />
-              </RequireAnyPermission>
-            ),
-          },
-          {
             path: ROUTES.reportComparison,
             element: (
               <RequirePermission code={PERMISSIONS.reportBenchmark}>
@@ -500,14 +440,6 @@ export const router = createBrowserRouter([
             ),
           },
           {
-            path: ROUTES.reportAccreditation,
-            element: (
-              <RequirePermission code={PERMISSIONS.reportExportAccreditation}>
-                <AccreditationExportPage />
-              </RequirePermission>
-            ),
-          },
-          {
             path: ROUTES.reportStatistics,
             element: (
               <RequirePermission code={PERMISSIONS.changeRequestStatistics}>
@@ -516,81 +448,32 @@ export const router = createBrowserRouter([
             ),
           },
           {
-            path: ROUTES.integrationClients,
+            path: ROUTES.dataIntegration,
             element: (
-              <RequirePermission code={PERMISSIONS.integrationClientManage}>
-                <ComingSoonGate feature="integration-clients">
-                  <IntegrationClientsPage />
-                </ComingSoonGate>
-              </RequirePermission>
-            ),
-          },
-          {
-            path: ROUTES.schoolSync,
-            element: (
-              <RequirePermission code={PERMISSIONS.syncConfigure}>
-                <ComingSoonGate feature="school-sync">
-                  <SchoolSyncSettingsPage />
-                </ComingSoonGate>
-              </RequirePermission>
-            ),
-          },
-          {
-            path: ROUTES.backups,
-            element: (
-              <RequirePermission code={PERMISSIONS.backupView}>
-                <ComingSoonGate feature="backups">
-                  <BackupsPage />
-                </ComingSoonGate>
-              </RequirePermission>
-            ),
-          },
-          {
-            path: ROUTES.schoolSyncRuns,
-            element: (
-              <RequirePermission code={PERMISSIONS.syncConfigure}>
-                <ComingSoonGate feature="school-sync">
-                  <SchoolSyncRunsPage />
-                </ComingSoonGate>
-              </RequirePermission>
-            ),
-          },
-          {
-            path: ROUTES.schoolSyncRunDetail,
-            element: (
-              <RequirePermission code={PERMISSIONS.syncConfigure}>
-                <ComingSoonGate feature="school-sync">
-                  <SchoolSyncRunDetailPage />
-                </ComingSoonGate>
-              </RequirePermission>
-            ),
-          },
-          {
-            path: ROUTES.importHistory,
-            element: (
-              <RequireAnyPermission
-                codes={[
-                  PERMISSIONS.curriculumImportExportExcel,
-                  PERMISSIONS.dataImportExcel,
-                ]}
-              >
-                <ImportHistoryPage />
+              <RequireAnyPermission codes={DATA_INTEGRATION_PERMISSIONS}>
+                <ComingSoonPage />
               </RequireAnyPermission>
             ),
           },
-          {
-            path: ROUTES.importDetail,
-            element: (
-              <RequireAnyPermission
-                codes={[
-                  PERMISSIONS.curriculumImportExportExcel,
-                  PERMISSIONS.dataImportExcel,
-                ]}
-              >
-                <ImportDetailPage />
-              </RequireAnyPermission>
-            ),
-          },
+          ...[
+            ROUTES.schoolSync,
+            ROUTES.schoolSyncRuns,
+            ROUTES.schoolSyncRunDetail,
+            ROUTES.integrationClients,
+            ROUTES.backups,
+          ].map((path) => ({
+            path,
+            element: <Navigate to={ROUTES.dataIntegration} replace />,
+          })),
+          ...[
+            ROUTES.imports,
+            ROUTES.importHistory,
+            ROUTES.importDetail,
+            ROUTES.reportAccreditation,
+          ].map((path) => ({
+            path,
+            element: <Navigate to={ROUTES.home} replace />,
+          })),
           { path: ROUTES.account, element: <AccountPage /> },
           { path: ROUTES.health, element: <HealthPage /> },
           {
