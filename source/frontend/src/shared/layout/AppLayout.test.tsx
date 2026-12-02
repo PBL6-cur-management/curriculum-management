@@ -60,6 +60,9 @@ describe('AppLayout', () => {
     );
     expect(screen.queryByText('Quản lý')).not.toBeInTheDocument();
     expect(screen.queryByText('Chương trình đào tạo')).not.toBeInTheDocument();
+    expect(
+      document.querySelector('img[src="/logo-dut.webp"]'),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: accountName })).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Thông báo' }),

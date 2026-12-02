@@ -33,7 +33,7 @@ export function ReportProgramSelect({
       showSearch={{ onSearch: setTerm, filterOption: false }}
       popupMatchSelectWidth={false}
       placeholder="Chọn chương trình"
-      style={{ minWidth: 'min(320px, 100%)' }}
+      style={{ width: 340, maxWidth: '100%' }}
       loading={programs.isFetching}
       value={programId || undefined}
       onChange={(next: string) => {
@@ -65,7 +65,7 @@ export function VersionPicker({
   const program = useProgram(programId);
   const versions = program.data?.versions ?? [];
   return (
-    <Flex gap="small" wrap>
+    <Flex gap={10} wrap align="center" style={{ flex: '1 1 auto' }}>
       <ReportProgramSelect
         label={`${label}: chương trình`}
         programId={programId}
@@ -80,7 +80,7 @@ export function VersionPicker({
         aria-label={`${label}: phiên bản`}
         popupMatchSelectWidth={false}
         placeholder="Phiên bản"
-        style={{ minWidth: 'min(220px, 100%)' }}
+        style={{ width: 240, maxWidth: '100%' }}
         disabled={!programId}
         loading={program.isFetching}
         value={versionId || undefined}

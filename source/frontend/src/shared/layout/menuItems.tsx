@@ -176,16 +176,6 @@ export const APP_MENU: readonly AppMenuItem[] = [
         label: 'Nhóm chuyên môn',
         permission: PERMISSIONS.subjectGroupView,
       },
-      {
-        path: ROUTES.health,
-        label: 'Trạng thái hệ thống',
-        // Operators only; without a permission every signed-in role saw the whole Quản trị group.
-        anyPermissions: [
-          PERMISSIONS.userManage,
-          PERMISSIONS.permissionView,
-          PERMISSIONS.backupView,
-        ],
-      },
     ],
   },
 ];
