@@ -12,6 +12,12 @@ import {
 } from '../../shared/authz/edit-path.js';
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
 import {
+  AUTO_CODE_RETRY_ATTEMPTS,
+  facultyPrefix3,
+  isPrismaUniqueViolation,
+  nextSequentialCode,
+} from '../../shared/codes/auto-code.js';
+import {
   assertCourseOwners,
   type Owners,
 } from '../../shared/courses/course.writer.js';
@@ -93,28 +99,51 @@ export class CoursesService {
       courseTarget(owners),
       newObjectState(owners),
     );
-    try {
-      const row = await this.prisma.course.create({
-        data: {
-          courseCode: dto.courseCode,
-          courseName: dto.courseName,
-          englishName: dto.englishName ?? null,
-          credits: new Prisma.Decimal(dto.credits),
-          courseType: dto.courseType,
-          ownerFacultyId: owners.ownerFacultyId,
-          ownerGroupId: owners.ownerGroupId,
-        },
-        include: COURSE_INCLUDE,
-      });
-      this.logger.log(`Course ${row.courseCode} created by ${access.userId}`);
-      return await this.toDetail(row, access);
-    } catch (error) {
-      throw mapUniqueViolation(
-        error,
-        COURSE_ERRORS.COURSE_CODE_TAKEN,
-        'courseCode',
-      );
+    const manualCode = dto.courseCode?.trim().toUpperCase() || null;
+    const maxAttempts = manualCode ? 1 : AUTO_CODE_RETRY_ATTEMPTS;
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      const courseCode =
+        manualCode ?? (await this.generateCourseCode(owners.ownerFacultyCode));
+      try {
+        const row = await this.prisma.course.create({
+          data: {
+            courseCode,
+            courseName: dto.courseName,
+            englishName: dto.englishName ?? null,
+            credits: new Prisma.Decimal(dto.credits),
+            courseType: dto.courseType,
+            ownerFacultyId: owners.ownerFacultyId,
+            ownerGroupId: owners.ownerGroupId,
+          },
+          include: COURSE_INCLUDE,
+        });
+        this.logger.log(`Course ${row.courseCode} created by ${access.userId}`);
+        return await this.toDetail(row, access);
+      } catch (error) {
+        if (!manualCode && isPrismaUniqueViolation(error) && attempt < maxAttempts) {
+          continue;
+        }
+        throw mapUniqueViolation(
+          error,
+          COURSE_ERRORS.COURSE_CODE_TAKEN,
+          'courseCode',
+        );
+      }
     }
+    throw new AppException(COURSE_ERRORS.COURSE_CODE_TAKEN);
+  }
+
+  private async generateCourseCode(facultyUnitCode?: string): Promise<string> {
+    const prefix = facultyPrefix3(facultyUnitCode);
+    const existing = await this.prisma.course.findMany({
+      where: { courseCode: { startsWith: prefix } },
+      select: { courseCode: true },
+    });
+    return nextSequentialCode(
+      existing.map((item) => item.courseCode),
+      prefix,
+      4,
+    );
   }
 
   async update(

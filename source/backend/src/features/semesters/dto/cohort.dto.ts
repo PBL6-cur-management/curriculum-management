@@ -1,11 +1,18 @@
-import { ApiProperty, PartialType } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import { IsInt, IsNotEmpty, IsString, Length, Max, Min } from 'class-validator';
+import {
+  IsInt,
+  IsOptional,
+  IsString,
+  Length,
+  Max,
+  Min,
+} from 'class-validator';
 import {
   ChangeRequestStatus,
   ChangeRequestType,
 } from '../../../generated/prisma/client.js';
-import { trimString } from '../../../shared/dtos/transforms.js';
+import { emptyToNullUpperCase } from '../../../shared/dtos/transforms.js';
 
 export const COHORT_LIMITS = {
   CODE_MAX: 30,
@@ -14,12 +21,17 @@ export const COHORT_LIMITS = {
 } as const;
 
 export class CreateCohortDto {
-  @ApiProperty({ example: 'K2026' })
-  @Transform(trimString)
+  @ApiPropertyOptional({
+    example: 'K2026',
+    nullable: true,
+    type: String,
+    description: 'Để trống để hệ thống tự sinh theo năm tuyển sinh (vd: K2026).',
+  })
+  @Transform(emptyToNullUpperCase)
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
   @Length(1, COHORT_LIMITS.CODE_MAX)
-  cohortCode!: string;
+  cohortCode?: string | null;
 
   @ApiProperty({ example: 2026 })
   @Type(() => Number)

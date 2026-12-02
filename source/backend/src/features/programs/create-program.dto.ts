@@ -15,7 +15,10 @@ import {
   CREDITS_MESSAGE,
   CREDITS_PATTERN,
 } from '../../shared/decimal/decimal.js';
-import { trimString } from '../../shared/dtos/transforms.js';
+import {
+  emptyToNullUpperCase,
+  trimString,
+} from '../../shared/dtos/transforms.js';
 
 export const PROGRAM_LIMITS = {
   CODE_MAX: 20,
@@ -27,11 +30,18 @@ export const PROGRAM_LIMITS = {
 } as const;
 
 export class CreateProgramDto {
-  @ApiProperty({ maxLength: PROGRAM_LIMITS.CODE_MAX })
-  @Transform(trimString)
+  @ApiPropertyOptional({
+    maxLength: PROGRAM_LIMITS.CODE_MAX,
+    nullable: true,
+    type: String,
+    description:
+      'Để trống để hệ thống tự sinh mã chương trình theo khoa, bậc và tên CTĐT.',
+  })
+  @Transform(emptyToNullUpperCase)
+  @IsOptional()
   @IsString()
   @Length(1, PROGRAM_LIMITS.CODE_MAX)
-  programCode!: string;
+  programCode?: string | null;
 
   @ApiPropertyOptional({
     description: 'Khoa quản lý; mặc định là Khoa CNTT.',

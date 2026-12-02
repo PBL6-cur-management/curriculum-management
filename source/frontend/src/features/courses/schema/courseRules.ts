@@ -18,7 +18,6 @@ export const COURSE_NAME_MAX = 200;
 
 export const COURSE_RULES = {
   courseCode: [
-    { required: true, whitespace: true, message: 'Nhập mã học phần.' },
     {
       max: COURSE_CODE_MAX,
       message: `Mã học phần tối đa ${COURSE_CODE_MAX} ký tự.`,

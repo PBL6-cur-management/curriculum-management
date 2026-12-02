@@ -10,7 +10,10 @@ import {
   Length,
   MaxLength,
 } from 'class-validator';
-import { emptyToNull, trimUpperCase } from '../../shared/dtos/transforms.js';
+import {
+  emptyToNull,
+  emptyToNullUpperCase,
+} from '../../shared/dtos/transforms.js';
 
 export const EQUIVALENCE_LIMITS = {
   CODE_MAX: 20,
@@ -21,11 +24,17 @@ export const EQUIVALENCE_LIMITS = {
 } as const;
 
 export class CreateEquivalenceGroupDto {
-  @ApiProperty({ maxLength: EQUIVALENCE_LIMITS.CODE_MAX })
-  @Transform(trimUpperCase)
+  @ApiPropertyOptional({
+    maxLength: EQUIVALENCE_LIMITS.CODE_MAX,
+    nullable: true,
+    type: String,
+    description: 'Để trống để hệ thống tự sinh mã nhóm tương đương (TD01, TD02, ...).',
+  })
+  @Transform(emptyToNullUpperCase)
+  @IsOptional()
   @IsString()
   @Length(1, EQUIVALENCE_LIMITS.CODE_MAX)
-  groupCode!: string;
+  groupCode?: string | null;
 
   @ApiPropertyOptional({ nullable: true, type: String })
   @Transform(emptyToNull)

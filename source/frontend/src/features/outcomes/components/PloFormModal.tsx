@@ -19,7 +19,7 @@ interface PloFormModalProps {
 }
 
 interface PloFormValues {
-  ploCode: string;
+  ploCode?: string;
   description: string;
   englishDescription?: string | null;
   competencyGroup?: string | null;
@@ -32,8 +32,9 @@ export function PloFormModal({ versionId, plo, onClose }: PloFormModalProps) {
   const update = useUpdatePlo();
 
   const submit = (values: PloFormValues) => {
+    const manualCode = values.ploCode?.trim();
     const body = {
-      ploCode: values.ploCode.trim(),
+      ...(manualCode ? { ploCode: manualCode } : {}),
       description: values.description.trim(),
       englishDescription: values.englishDescription?.trim() || null,
       competencyGroup: values.competencyGroup?.trim() || null,
@@ -75,11 +76,20 @@ export function PloFormModal({ versionId, plo, onClose }: PloFormModalProps) {
           name="ploCode"
           label="Mã PLO"
           rules={[
-            { required: true, whitespace: true, message: PLO_CODE_REQUIRED },
+            ...(plo
+              ? [{ required: true, whitespace: true, message: PLO_CODE_REQUIRED }]
+              : []),
             { max: PLO_FORM_LIMITS.CODE_MAX },
           ]}
+          extra={
+            plo ? undefined : 'Để trống để hệ thống tự sinh (PLO1, PLO2, ...).'
+          }
         >
-          <Input />
+          <Input
+            placeholder={
+              plo ? undefined : 'Tự sinh (PLO1, PLO2...) nếu để trống'
+            }
+          />
         </Form.Item>
         <Form.Item
           name="description"

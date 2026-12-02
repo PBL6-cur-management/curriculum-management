@@ -3728,7 +3728,7 @@ export interface components {
             status: "ACTIVE" | "INACTIVE";
         };
         CreateOrgUnitDto: {
-            unitCode: string;
+            unitCode?: string | null;
             unitName: string;
             /** @enum {string} */
             unitType: "FACULTY" | "OFFICE";
@@ -3754,7 +3754,7 @@ export interface components {
             hasActiveCoordinator: boolean;
         };
         CreateSubjectGroupDto: {
-            groupCode: string;
+            groupCode?: string | null;
             groupName: string;
             facultyId: string;
         };
@@ -3882,7 +3882,7 @@ export interface components {
             pageSize: number;
         };
         CreateCourseDto: {
-            courseCode: string;
+            courseCode?: string | null;
             courseName: string;
             englishName?: string | null;
             /** @example 2.5 */
@@ -3980,7 +3980,7 @@ export interface components {
             pageSize: number;
         };
         CreateEquivalenceGroupDto: {
-            groupCode: string;
+            groupCode?: string | null;
             note?: string | null;
             courseIds: string[];
         };
@@ -4088,7 +4088,7 @@ export interface components {
             pageSize: number;
         };
         CreateProgramDto: {
-            programCode: string;
+            programCode?: string | null;
             /** @description Khoa quản lý; mặc định là Khoa CNTT. */
             facultyId?: string;
             /** @description Ngành đào tạo (Level 0). */
@@ -4168,7 +4168,7 @@ export interface components {
             electiveCredits?: string;
         };
         CloneProgramDto: {
-            programCode: string;
+            programCode?: string | null;
             programName: string;
             /** @description Phiên bản nguồn; mặc định là phiên bản hiện hành. */
             sourceVersionId?: string;
@@ -4402,7 +4402,7 @@ export interface components {
             itemIds: string[];
         };
         CreateElectiveGroupDto: {
-            groupCode: string;
+            groupCode?: string | null;
             groupName: string;
             /** @example 6 */
             minCredits?: string | null;
@@ -4447,7 +4447,7 @@ export interface components {
         };
         CreateProgramTrackDto: {
             /** @example CNPM */
-            trackCode: string;
+            trackCode?: string | null;
             /** @example Công nghệ phần mềm */
             trackName: string;
             englishName?: string | null;
@@ -4577,7 +4577,7 @@ export interface components {
              * @description Trimmed and upper-cased
              * @example PLO1
              */
-            ploCode: string;
+            ploCode?: string | null;
             description: string;
             englishDescription?: string | null;
             competencyGroup?: string | null;
@@ -4919,7 +4919,7 @@ export interface components {
              * @description Trimmed and upper-cased
              * @example CLO1
              */
-            cloCode: string;
+            cloCode?: string | null;
             description: string;
             englishDescription?: string | null;
             cognitiveLevel?: string | null;
@@ -5403,7 +5403,7 @@ export interface components {
         };
         CreateSemesterDto: {
             /** @example 2610 */
-            semesterCode: string;
+            semesterCode?: string | null;
             /** @example 2026-2027 */
             academicYear: string;
             termInYear: number;
@@ -5421,7 +5421,7 @@ export interface components {
         };
         CreateCohortDto: {
             /** @example K2026 */
-            cohortCode: string;
+            cohortCode?: string | null;
             /** @example 2026 */
             intakeYear: number;
         };

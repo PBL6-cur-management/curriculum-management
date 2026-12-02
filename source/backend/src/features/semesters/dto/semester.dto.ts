@@ -26,12 +26,18 @@ export const SEMESTER_LIMITS = {
 } as const;
 
 export class CreateSemesterDto {
-  @ApiProperty({ example: '2610' })
-  @Transform(trimString)
+  @ApiPropertyOptional({
+    example: '2610',
+    nullable: true,
+    type: String,
+    description:
+      'Để trống để hệ thống tự sinh theo chuẩn DUT (vd: 2026-2027 HK1 → 2610, HK Hè → 2621).',
+  })
+  @Transform(emptyToNull)
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
   @Length(1, SEMESTER_LIMITS.CODE_MAX)
-  semesterCode!: string;
+  semesterCode?: string | null;
 
   @ApiProperty({ example: '2026-2027' })
   @Transform(trimString)

@@ -166,7 +166,7 @@ describe('ProgramOverviewPage', () => {
       permissions: [...ME.permissions, 'version.assignCohort'],
     });
     await openTab('Phiên bản');
-    await openTab('Gán cho khóa');
+    await openTab('Lịch sử gán phiên bản');
     expect(await here()).toBe('/programs/p1/cohort-versions');
   });
   it('hides cohort assignment without permission', async () => {
@@ -174,7 +174,7 @@ describe('ProgramOverviewPage', () => {
     await openTab('Phiên bản');
     expect(await here()).toBe('/programs/p1/versions');
     expect(
-      screen.queryByRole('tab', { name: 'Gán cho khóa' }),
+      screen.queryByRole('tab', { name: 'Lịch sử gán phiên bản' }),
     ).not.toBeInTheDocument();
   });
   it('shows the Draft info, the status and the way to the later sections', async () => {

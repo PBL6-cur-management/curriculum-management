@@ -59,11 +59,10 @@ describe('SemestersPage (MH-10)', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /Thêm học kỳ/ }));
     const dialog = await screen.findByRole('dialog');
+    fireEvent.mouseDown(within(dialog).getByLabelText('Năm học'));
+    fireEvent.click(await screen.findByTitle('2027-2028'));
     fireEvent.change(within(dialog).getByLabelText('Mã học kỳ'), {
       target: { value: '2027-2028-1' },
-    });
-    fireEvent.change(within(dialog).getByLabelText('Năm học'), {
-      target: { value: '2027-2028' },
     });
     const date = within(dialog).getByLabelText('Ngày bắt đầu');
     fireEvent.mouseDown(date);
@@ -97,11 +96,10 @@ describe('SemestersPage (MH-10)', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /Thêm học kỳ/ }));
     const dialog = await screen.findByRole('dialog');
+    fireEvent.mouseDown(within(dialog).getByLabelText('Năm học'));
+    fireEvent.click(await screen.findByTitle('2027-2028'));
     fireEvent.change(within(dialog).getByLabelText('Mã học kỳ'), {
       target: { value: 'X' },
-    });
-    fireEvent.change(within(dialog).getByLabelText('Năm học'), {
-      target: { value: 'Y' },
     });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
 

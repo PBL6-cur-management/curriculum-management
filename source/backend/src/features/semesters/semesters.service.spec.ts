@@ -184,6 +184,25 @@ describe('SemestersService', () => {
     ).toEqual([false, false]);
   });
 
+  it('auto-generates DUT semesterCode (2710, 2721 for summer) and cohortCode (K2027) when omitted', async () => {
+    semester.findMany.mockResolvedValue([]);
+    const sem1 = await service.createSemester(
+      { academicYear: '2027-2028', termInYear: 1 },
+      R1,
+    );
+    expect(sem1.semesterCode).toBe('2710');
+
+    const semSummer = await service.createSemester(
+      { academicYear: '2027-2028', termInYear: 3 },
+      R1,
+    );
+    expect(semSummer.semesterCode).toBe('2721');
+
+    cohort.findMany.mockResolvedValue([]);
+    const coh = await service.createCohort({ intakeYear: 2027 }, R1);
+    expect(coh.cohortCode).toBe('K2027');
+  });
+
   it('maps a duplicate code or year-term to SEMESTER_EXISTS and a duplicate cohort to COHORT_EXISTS', async () => {
     semester.create.mockRejectedValue(unique());
     await expect(

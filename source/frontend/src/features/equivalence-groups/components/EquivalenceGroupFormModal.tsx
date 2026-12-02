@@ -19,7 +19,7 @@ interface EquivalenceGroupFormModalProps {
 }
 
 interface FormValues {
-  groupCode: string;
+  groupCode?: string;
   note?: string;
   courseIds?: string[];
 }
@@ -39,18 +39,22 @@ export function EquivalenceGroupFormModal({
   };
   const onFinish = (values: FormValues) => {
     setServerError(null);
+    const manualCode = values.groupCode?.trim();
     if (group)
       update.mutate(
         {
           groupId: group.id,
-          body: { groupCode: values.groupCode, note: values.note ?? null },
+          body: {
+            ...(manualCode ? { groupCode: manualCode } : {}),
+            note: values.note ?? null,
+          },
         },
         { onSuccess: onClose, onError: fail },
       );
     else
       create.mutate(
         {
-          groupCode: values.groupCode,
+          ...(manualCode ? { groupCode: manualCode } : {}),
           note: values.note ?? null,
           courseIds: values.courseIds ?? [],
         },
@@ -85,9 +89,23 @@ export function EquivalenceGroupFormModal({
         <Form.Item
           name="groupCode"
           label="Mã nhóm"
-          rules={EQUIVALENCE_GROUP_RULES.groupCode}
+          rules={[
+            ...(group
+              ? [{ required: true, whitespace: true, message: 'Nhập mã nhóm.' }]
+              : []),
+            ...EQUIVALENCE_GROUP_RULES.groupCode,
+          ]}
+          extra={
+            group
+              ? undefined
+              : 'Để trống để hệ thống tự sinh (TD01, TD02, ...).'
+          }
         >
-          <Input />
+          <Input
+            placeholder={
+              group ? undefined : 'Tự sinh (TD01, TD02...) nếu để trống'
+            }
+          />
         </Form.Item>
         <Form.Item
           name="note"

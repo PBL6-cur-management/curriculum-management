@@ -2,6 +2,12 @@ import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { AccessContext } from '../../shared/authz/access-context.js';
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
+import {
+  AUTO_CODE_RETRY_ATTEMPTS,
+  initialsCode,
+  isPrismaUniqueViolation,
+  uniqueCode,
+} from '../../shared/codes/auto-code.js';
 import { toWireDecimal } from '../../shared/decimal/decimal.js';
 import { AppException } from '../../shared/exception/app.exception.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
@@ -12,6 +18,7 @@ import { CurriculumReadService } from './curriculum-read.service.js';
 import {
   BulkAssignTrackMode,
   TRACK_INCLUDE,
+  TRACK_LIMITS,
   toProgramTrackDto,
   type BulkAssignTrackItemsDto,
   type BulkAssignTrackResultDto,
@@ -78,31 +85,58 @@ export class ProgramTracksService {
       version,
       programTarget(version.program),
     );
-    const created = await this.prisma.programTrack
-      .create({
-        data: {
-          versionId,
-          trackCode: dto.trackCode,
-          trackName: dto.trackName,
-          englishName: dto.englishName ?? null,
-          description: dto.description ?? null,
-          sortOrder: dto.sortOrder ?? 0,
-          compulsoryCredits: dto.compulsoryCredits ?? null,
-          electiveCredits: dto.electiveCredits ?? null,
-        },
-        include: TRACK_INCLUDE,
-      })
-      .catch((error: unknown) => {
+    const manualCode = dto.trackCode?.trim() || null;
+    const maxAttempts = manualCode ? 1 : AUTO_CODE_RETRY_ATTEMPTS;
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      const trackCode =
+        manualCode ?? (await this.generateTrackCode(versionId, dto.trackName));
+      try {
+        const created = await this.prisma.programTrack.create({
+          data: {
+            versionId,
+            trackCode,
+            trackName: dto.trackName,
+            englishName: dto.englishName ?? null,
+            description: dto.description ?? null,
+            sortOrder: dto.sortOrder ?? 0,
+            compulsoryCredits: dto.compulsoryCredits ?? null,
+            electiveCredits: dto.electiveCredits ?? null,
+          },
+          include: TRACK_INCLUDE,
+        });
+        this.logger.log(
+          `Track ${created.trackCode} created in version ${versionId} by ${access.userId}`,
+        );
+        return toProgramTrackDto(created);
+      } catch (error) {
+        if (!manualCode && isPrismaUniqueViolation(error) && attempt < maxAttempts) {
+          continue;
+        }
         throw mapUniqueViolation(
           error,
           TRACK_ERRORS.TRACK_CODE_TAKEN,
           'trackCode',
         );
-      });
-    this.logger.log(
-      `Track ${dto.trackCode} created in version ${versionId} by ${access.userId}`,
+      }
+    }
+    throw new AppException(TRACK_ERRORS.TRACK_CODE_TAKEN);
+  }
+
+  private async generateTrackCode(
+    versionId: string,
+    trackName: string,
+  ): Promise<string> {
+    const base = initialsCode(trackName, 10);
+    const existing = await this.prisma.programTrack.findMany({
+      where: { versionId },
+      select: { trackCode: true },
+    });
+    return uniqueCode(
+      base,
+      existing.map((item) => item.trackCode),
+      TRACK_LIMITS.CODE_MAX,
+      '_',
     );
-    return toProgramTrackDto(created);
   }
 
   async update(
@@ -125,7 +159,7 @@ export class ProgramTracksService {
       .update({
         where: { id: trackId },
         data: {
-          ...(dto.trackCode !== undefined && { trackCode: dto.trackCode }),
+          ...(dto.trackCode ? { trackCode: dto.trackCode } : {}),
           ...(dto.trackName !== undefined && { trackName: dto.trackName }),
           ...(dto.englishName !== undefined && { englishName: dto.englishName }),
           ...(dto.description !== undefined && { description: dto.description }),

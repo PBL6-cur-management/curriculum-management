@@ -16,19 +16,26 @@ import {
 } from '../../shared/decimal/decimal.js';
 import {
   emptyToNull,
+  emptyToNullUpperCase,
   trimString,
-  trimUpperCase,
 } from '../../shared/dtos/transforms.js';
 
 import { COURSE_FIELD_LIMITS } from '../../shared/courses/course-field-limits.js';
 export { COURSE_FIELD_LIMITS } from '../../shared/courses/course-field-limits.js';
 
 export class CreateCourseDto {
-  @ApiProperty({ maxLength: COURSE_FIELD_LIMITS.CODE_MAX })
-  @Transform(trimUpperCase)
+  @ApiPropertyOptional({
+    maxLength: COURSE_FIELD_LIMITS.CODE_MAX,
+    nullable: true,
+    type: String,
+    description:
+      'Để trống để hệ thống tự sinh mã học phần 7 chữ số theo khoa phụ trách (vd: 102xxxx).',
+  })
+  @Transform(emptyToNullUpperCase)
+  @IsOptional()
   @IsString()
   @Length(1, COURSE_FIELD_LIMITS.CODE_MAX)
-  courseCode!: string;
+  courseCode?: string | null;
 
   @ApiProperty({ maxLength: COURSE_FIELD_LIMITS.NAME_MAX })
   @Transform(trimString)
