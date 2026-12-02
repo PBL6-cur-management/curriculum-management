@@ -6,7 +6,7 @@ import {
 } from '@dnd-kit/sortable';
 import { Space, Table, Tag, Tooltip } from 'antd';
 import type { TableColumnsType } from 'antd';
-import { generatePath } from 'react-router';
+import { generatePath, Link } from 'react-router';
 import { ROUTES } from '../../../routes';
 import {
   DragHandle,
@@ -88,7 +88,13 @@ export function CurriculumTable({
     {
       title: 'Mã HP',
       width: 78,
-      render: (_value, item) => item.course.courseCode,
+      render: (_value, item) => (
+        <Link
+          to={generatePath(ROUTES.courseDetail, { courseId: item.course.id })}
+        >
+          {item.course.courseCode}
+        </Link>
+      ),
     },
     {
       title: 'Tên học phần',

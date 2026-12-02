@@ -35,11 +35,15 @@ describe('curriculum eligibility column', () => {
     );
     return onShowEligibility;
   }
-  it('does not add a status column to ordinary browsing', () => {
+  it('does not add a status column to ordinary browsing and links course codes to course detail', () => {
     show(false);
     expect(
       screen.queryByRole('columnheader', { name: 'Đăng ký được?' }),
     ).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'MAT101' })).toHaveAttribute(
+      'href',
+      '/courses/c-MAT101',
+    );
   });
   it('shows named reason actions and version-pinned syllabus links in student mode', async () => {
     const onShow = show(true);
