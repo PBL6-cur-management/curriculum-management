@@ -1,7 +1,7 @@
 import { PlusOutlined } from '@ant-design/icons';
-import { Button, Card, Flex, Result, Table } from 'antd';
+import { Button, Card, Flex, Result, Space, Table, Tooltip } from 'antd';
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { generatePath, Link } from 'react-router';
 import { ROUTES } from '../../../routes';
 import { PERMISSIONS } from '../../../shared/auth/permissions';
 import { useCan } from '../../../shared/auth/useCan';
@@ -60,7 +60,22 @@ export function SemestersPage() {
           dataSource={semesters.data ?? []}
           pagination={false}
           columns={[
-            { title: 'Mã học kỳ', dataIndex: 'semesterCode' },
+            {
+              title: 'Mã học kỳ',
+              dataIndex: 'semesterCode',
+              render: (_: unknown, semester) => (
+                <Tooltip title="Xem chi tiết học kỳ">
+                  <Link
+                    to={generatePath(ROUTES.semesterDetail, {
+                      semesterId: semester.id,
+                    })}
+                    style={{ fontWeight: 600 }}
+                  >
+                    {semester.semesterCode}
+                  </Link>
+                </Tooltip>
+              ),
+            },
             { title: 'Năm học', dataIndex: 'academicYear' },
             { title: 'Học kỳ trong năm', dataIndex: 'termInYear' },
             {
@@ -77,13 +92,27 @@ export function SemestersPage() {
               title: '',
               key: 'actions',
               render: (_: unknown, semester) => (
-                <Button
-                  type="link"
-                  aria-label={`Sửa học kỳ ${semester.semesterCode}`}
-                  onClick={() => setSemesterDialog({ semester })}
-                >
-                  Sửa
-                </Button>
+                <Space size={4}>
+                  <Link
+                    to={generatePath(ROUTES.semesterDetail, {
+                      semesterId: semester.id,
+                    })}
+                  >
+                    <Button
+                      type="link"
+                      aria-label={`Xem chi tiết học kỳ ${semester.semesterCode}`}
+                    >
+                      Xem chi tiết
+                    </Button>
+                  </Link>
+                  <Button
+                    type="link"
+                    aria-label={`Sửa học kỳ ${semester.semesterCode}`}
+                    onClick={() => setSemesterDialog({ semester })}
+                  >
+                    Sửa
+                  </Button>
+                </Space>
               ),
             },
           ]}

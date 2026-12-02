@@ -95,6 +95,11 @@ export const APP_MENU: readonly AppMenuItem[] = [
         permission: PERMISSIONS.changeRequestView,
       },
       {
+        path: ROUTES.approvalWorkflow,
+        label: 'Quy trình',
+        permission: PERMISSIONS.changeRequestView,
+      },
+      {
         path: ROUTES.approvalDelegations,
         label: 'Ủy quyền duyệt',
         permission: PERMISSIONS.delegationManage,

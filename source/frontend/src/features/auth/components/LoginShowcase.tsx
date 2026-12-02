@@ -8,12 +8,11 @@ import {
 } from 'react';
 import styles from './LoginShowcase.module.css';
 
-// Login brand panel: three short scenes of what a training program holds, rotating on their own.
-// Decorative except the scene buttons; under reduced motion it stays on one scene and never animates.
+// Login brand showcase: three interactive scenes of the curriculum management lifecycle.
+// Auto-rotates unless paused or prefers-reduced-motion is enabled; users can switch scenes manually via pill tabs.
 
-const SCENE_MS = 3500;
+const SCENE_MS = 4500;
 
-// A slice of the prerequisite graph: four semesters of real DUT courses; one chain lights up in turn.
 const SEMESTERS = [
   [
     ['3190111', 'Giải tích 1'],
@@ -36,30 +35,29 @@ const SEMESTERS = [
     ['3190141', 'Xác suất thống kê'],
   ],
 ] as const;
-// Row of the chain's course in each semester.
+
 const CHAIN_ROW = [1, 1, 0, 0];
-const STEP = 0.6; // seconds between two lit courses
+const STEP = 0.55;
 
 const FLOW = [
-  { role: 'Giảng viên', step: 'Soạn đề xuất' },
-  { role: 'Điều phối nhóm', step: 'Cấp 1' },
+  { role: 'Giảng viên', step: 'Soạn thảo' },
+  { role: 'Điều phối', step: 'Cấp 1' },
   { role: 'Giám đốc CTĐT', step: 'Cấp 2' },
   { role: 'Ban lãnh đạo khoa', step: 'Cấp 3' },
   { role: 'Phòng Đào tạo', step: 'Cấp 4' },
 ];
-const FLOW_START = 0.3;
-const FLOW_STEP = 0.4;
+const FLOW_START = 0.25;
+const FLOW_STEP = 0.36;
 
 const VERSIONS = [
-  { name: 'Phiên bản 2023', cohorts: ['K23'] },
-  { name: 'Phiên bản 2024', cohorts: ['K24'] },
-  { name: 'Phiên bản 2025', cohorts: ['K25', 'K26'] },
+  { name: 'Phiên bản 2023', cohorts: ['K23'], tag: 'Đã ban hành' },
+  { name: 'Phiên bản 2024', cohorts: ['K24'], tag: 'Đã ban hành' },
+  { name: 'Phiên bản 2025', cohorts: ['K25', 'K26'], tag: 'Mới nhất' },
 ];
 
 const delay = (seconds: number) =>
   ({ animationDelay: `${seconds}s` }) as CSSProperties;
 
-// Curves joining the lit courses, measured from the rendered cards so they follow the layout.
 function useChainLinks(graph: RefObject<HTMLDivElement | null>) {
   const [links, setLinks] = useState<string[]>([]);
   useLayoutEffect(() => {
@@ -99,17 +97,17 @@ function FrameScene() {
       <svg className={styles.links} aria-hidden="true">
         {links.map((d, index) => (
           <path
-            key={d}
+            key={index}
             d={d}
             pathLength={1}
             className={styles.link}
-            style={delay(0.6 + index * STEP + 0.15)}
+            style={delay(0.55 + index * STEP + 0.12)}
           />
         ))}
       </svg>
       {SEMESTERS.map((courses, column) => (
         <div key={column} className={styles.semester}>
-          <span className={styles.semesterHead}>Học kỳ {column + 1}</span>
+          <span className={styles.semesterHead}>HK {column + 1}</span>
           {courses.map(([code, name], row) => {
             const onChain = CHAIN_ROW[column] === row;
             const last = column === SEMESTERS.length - 1;
@@ -123,8 +121,8 @@ function FrameScene() {
                 data-chain={onChain ? column : undefined}
                 style={
                   {
-                    '--enter': `${0.04 * (column * 3 + row)}s`,
-                    '--lit': `${0.6 + column * STEP}s`,
+                    '--enter': `${0.035 * (column * 3 + row)}s`,
+                    '--lit': `${0.55 + column * STEP}s`,
                   } as CSSProperties
                 }
               >
@@ -175,7 +173,7 @@ function FlowScene() {
         <svg viewBox="0 0 16 16" aria-hidden="true">
           <path d="M3.5 8.5l3 3 6-7" />
         </svg>
-        Đề xuất có hiệu lực từ học kỳ sau
+        Ban hành phiên bản &amp; áp dụng từ học kỳ tiếp theo
       </div>
     </div>
   );
@@ -189,13 +187,11 @@ function VersionScene() {
         <div
           key={version.name}
           className={styles.version}
-          style={delay(index * 0.2)}
+          style={delay(index * 0.18)}
         >
           <div className={styles.versionHead}>
             <b>{version.name}</b>
-            <span>
-              {index === VERSIONS.length - 1 ? 'Mới nhất' : 'Đã ban hành'}
-            </span>
+            <span>{version.tag}</span>
           </div>
           <div className={styles.versionBody}>
             <span className={styles.versionLine} />
@@ -207,7 +203,7 @@ function VersionScene() {
               <span
                 key={cohort}
                 className={styles.cohort}
-                style={delay(0.9 + order++ * 0.18)}
+                style={delay(0.8 + order++ * 0.16)}
               >
                 Khóa {cohort}
               </span>
@@ -220,9 +216,21 @@ function VersionScene() {
 }
 
 const SCENES = [
-  { title: 'Học phần tiên quyết qua các học kỳ', render: FrameScene },
-  { title: 'Đề xuất thay đổi qua bốn cấp duyệt', render: FlowScene },
-  { title: 'Phiên bản ban hành cho từng khóa', render: VersionScene },
+  {
+    shortLabel: 'Tiên quyết',
+    title: 'Chuỗi học phần tiên quyết qua các học kỳ',
+    render: FrameScene,
+  },
+  {
+    shortLabel: 'Phê duyệt 4 cấp',
+    title: 'Luồng đề xuất & phê duyệt 4 cấp minh bạch',
+    render: FlowScene,
+  },
+  {
+    shortLabel: 'Đa phiên bản',
+    title: 'Quản lý phiên bản ban hành theo từng khóa tuyển sinh',
+    render: VersionScene,
+  },
 ];
 
 function prefersReducedMotion() {
@@ -253,35 +261,47 @@ export function LoginShowcase() {
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
-      <div className={styles.stage} aria-hidden="true">
-        {SCENES.map((scene, index) => (
-          <div
-            key={scene.title}
-            className={`${styles.scene} ${index === active ? styles.active : ''}`}
-          >
-            <scene.render />
-          </div>
-        ))}
-      </div>
-      <div className={styles.caption}>
-        <p className={styles.sceneTitle} aria-live="polite">
-          {SCENES[active].title}
-        </p>
-        <div className={styles.dots}>
+      <div className={styles.glassCard}>
+        <div className={styles.glassHeader}>
+          <p className={styles.sceneTitle} aria-live="polite">
+            {SCENES[active].title}
+          </p>
+          <span className={styles.sceneCounter}>
+            {active + 1} / {SCENES.length}
+          </span>
+        </div>
+
+        <div className={styles.stage} aria-hidden="true">
           {SCENES.map((scene, index) => (
+            <div
+              key={scene.shortLabel}
+              className={`${styles.scene} ${index === active ? styles.active : ''}`}
+            >
+              <scene.render />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className={styles.pills} role="tablist" aria-label="Tính năng nổi bật">
+        {SCENES.map((scene, index) => {
+          const isActive = index === active;
+          return (
             <button
-              key={scene.title}
+              key={scene.shortLabel}
               type="button"
-              className={`${styles.dot} ${index === active ? styles.dotActive : ''}`}
+              role="tab"
+              aria-selected={isActive}
               aria-label={scene.title}
-              aria-current={index === active}
+              className={`${styles.pill} ${isActive ? styles.pillActive : ''}`}
               onClick={() => setActive(index)}
               style={{ '--scene-ms': `${SCENE_MS}ms` } as CSSProperties}
             >
-              <span />
+              <span className={styles.pillLabel}>{scene.shortLabel}</span>
+              <span className={styles.pillProgress} aria-hidden="true" />
             </button>
-          ))}
-        </div>
+          );
+        })}
       </div>
     </div>
   );

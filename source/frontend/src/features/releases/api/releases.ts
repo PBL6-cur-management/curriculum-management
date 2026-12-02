@@ -1,5 +1,6 @@
 import { getJson, sendJson, withQuery } from '../../../shared/api/client';
 import type { components, operations } from '../../../shared/api/schema';
+import type { ChangeRequestStatus } from '../../../shared/change-requests/requestStatus';
 
 type Schemas = components['schemas'];
 
@@ -26,6 +27,61 @@ export type AssignmentProgramPage = Schemas['ProgramPageDto'];
 export type AssignmentProgramQuery = NonNullable<
   operations['ProgramsController_list']['parameters']['query']
 >;
+
+export interface SemesterDetailSummary {
+  id: string;
+  semesterCode: string;
+  academicYear: string;
+  term: number;
+  startDate: string | null;
+  startDateEstimated?: boolean;
+}
+
+export interface SemesterDetailCounts {
+  releasedVersions: number;
+  cohortAssignments: number;
+  changeRequests: number;
+  enrollmentsStarted: number;
+}
+
+export interface SemesterReleasedVersion {
+  versionId: string;
+  programId: string;
+  programCode: string;
+  programName: string;
+  versionNumber: string | null;
+  status: VersionRef['status'];
+  decisionNumber: string | null;
+}
+
+export interface SemesterCohortAssignment {
+  id: string;
+  cohortCode: string;
+  intakeYear: number;
+  programId: string;
+  programCode: string;
+  programName: string;
+  versionId: string;
+  versionNumber: string | null;
+  decisionNumber: string | null;
+}
+
+export interface SemesterChangeRequest {
+  id: string;
+  requestCode: string;
+  title: string;
+  requestType: string;
+  status: ChangeRequestStatus;
+  createdAt: string;
+}
+
+export interface SemesterDetail {
+  semester: SemesterDetailSummary;
+  counts: SemesterDetailCounts;
+  releasedVersions: SemesterReleasedVersion[];
+  cohortAssignments: SemesterCohortAssignment[];
+  changeRequests: SemesterChangeRequest[];
+}
 
 export const fetchAssignmentPrograms = (query: AssignmentProgramQuery) =>
   getJson<AssignmentProgramPage>(withQuery('/programs', { ...query }));
@@ -96,6 +152,8 @@ const correctionPath = (
 ) =>
   `${versionPath(programId, versionId)}/corrections/${encodeURIComponent(correctionId)}`;
 
+export const fetchSemesterDetail = (id: string) =>
+  getJson<SemesterDetail>(`/semesters/${encodeURIComponent(id)}/detail`);
 export const createSemester = (body: SemesterInput) =>
   sendJson<Schemas['SemesterDto']>('POST', '/semesters', body);
 export const updateSemester = (id: string, body: SemesterPatch) =>

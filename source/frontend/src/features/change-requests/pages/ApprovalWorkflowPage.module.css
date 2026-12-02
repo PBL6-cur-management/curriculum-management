@@ -1,0 +1,265 @@
+/* Interactive approval workflow diagram + side inspector */
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.95fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.diagramCard,
+.inspectorCard {
+  border-radius: 12px;
+}
+
+.inspectorCard {
+  position: sticky;
+  top: 84px;
+}
+
+.flowColumn {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.flowStepWrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.specialGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.nodeButton {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1.5px solid var(--wf-border);
+  background: var(--wf-surface);
+  color: var(--wf-ink);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 160ms cubic-bezier(0.4, 0, 0.2, 1),
+    background 160ms cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow 160ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.nodeButton:hover {
+  border-color: var(--wf-brand);
+  background: var(--wf-canvas);
+}
+
+.nodeButton:focus-visible {
+  outline: 2px solid var(--wf-brand);
+  outline-offset: 2px;
+}
+
+.nodeSelected {
+  border-color: var(--wf-brand);
+  background: var(--wf-brand-soft);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--wf-brand) 16%, transparent);
+}
+
+.nodeSelected:hover {
+  background: var(--wf-brand-soft);
+}
+
+.specialNode {
+  min-height: 136px;
+  justify-content: flex-start;
+}
+
+.nodeMainRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.nodeHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.nodeIcon,
+.inspectorIcon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  font-size: 17px;
+  flex: none;
+  background: var(--wf-brand-soft);
+  color: var(--wf-brand-strong);
+}
+
+.accent_brand .nodeIcon,
+.inspectorIcon.accent_brand {
+  background: var(--wf-brand-soft);
+  color: var(--wf-brand-strong);
+}
+
+.accent_info .nodeIcon,
+.inspectorIcon.accent_info {
+  background: var(--wf-info-soft);
+  color: var(--wf-info);
+}
+
+.accent_purple .nodeIcon,
+.inspectorIcon.accent_purple {
+  background: #f5f3ff;
+  color: #6d28d9;
+}
+
+.accent_pass .nodeIcon,
+.inspectorIcon.accent_pass {
+  background: var(--wf-pass-soft);
+  color: var(--wf-pass);
+}
+
+.accent_warn .nodeIcon,
+.inspectorIcon.accent_warn {
+  background: var(--wf-warn-soft);
+  color: var(--wf-warn);
+}
+
+.nodeContent {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nodeMetaRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.levelBadge {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--wf-brand-strong);
+}
+
+.nodeTitle {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--wf-ink);
+}
+
+.nodeSubtitle {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--wf-muted);
+}
+
+.branchRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--wf-border);
+}
+
+.branchChipReturn,
+.branchChipReject,
+.branchChipOverride {
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+.branchChipReturn {
+  background: var(--wf-warn-soft);
+  color: #92400e;
+}
+
+.branchChipReject {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.branchChipOverride {
+  background: #f5f3ff;
+  color: #6d28d9;
+}
+
+.connector {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2px 0;
+  color: var(--wf-muted);
+}
+
+.connectorLine {
+  width: 2px;
+  height: 10px;
+  background: var(--wf-border);
+}
+
+.connectorArrow {
+  font-size: 12px;
+  line-height: 1;
+}
+
+/* ---- Inspector ---- */
+
+.inspectorSection {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.inspectorLabel {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--wf-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.notesList {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--wf-ink);
+}
+
+@media (max-width: 1024px) {
+  .workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .inspectorCard {
+    position: static;
+  }
+}
+
+@media (max-width: 640px) {
+  .specialGrid {
+    grid-template-columns: 1fr;
+  }
+}

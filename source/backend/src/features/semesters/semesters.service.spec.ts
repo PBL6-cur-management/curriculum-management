@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  ChangeRequestStatus,
+  ChangeRequestType,
   Prisma,
+  ProgramVersionStatus,
   ScopeSource,
   ScopeType,
 } from '../../generated/prisma/client.js';
@@ -54,6 +57,14 @@ describe('SemestersService', () => {
     create: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
   };
+  let cohortVersion: {
+    count: ReturnType<typeof vi.fn>;
+    findMany: ReturnType<typeof vi.fn>;
+  };
+  let changeRequest: {
+    count: ReturnType<typeof vi.fn>;
+    findMany: ReturnType<typeof vi.fn>;
+  };
   let activate: ReturnType<typeof vi.fn>;
   let programEnrollment: { count: ReturnType<typeof vi.fn> };
   let queryRaw: ReturnType<typeof vi.fn>;
@@ -88,6 +99,14 @@ describe('SemestersService', () => {
       ),
       update: vi.fn(),
     };
+    cohortVersion = {
+      count: vi.fn().mockResolvedValue(0),
+      findMany: vi.fn().mockResolvedValue([]),
+    };
+    changeRequest = {
+      count: vi.fn().mockResolvedValue(0),
+      findMany: vi.fn().mockResolvedValue([]),
+    };
     activate = vi.fn().mockResolvedValue(true);
     programEnrollment = { count: vi.fn().mockResolvedValue(0) };
     queryRaw = vi.fn().mockResolvedValue([]);
@@ -96,6 +115,8 @@ describe('SemestersService', () => {
       programVersion,
       programEnrollment,
       cohort,
+      cohortVersion,
+      changeRequest,
       $queryRaw: queryRaw,
     };
     const prisma = {
@@ -262,6 +283,172 @@ describe('SemestersService', () => {
       await expect(service.updateSemester('x', {}, R1)).rejects.toMatchObject({
         code: 'SEMESTER_NOT_FOUND',
       });
+    });
+  });
+
+  describe('getSemesterDetail', () => {
+    it('returns semester summary, counts, and linked lists when found', async () => {
+      programVersion.count.mockResolvedValue(3);
+      cohortVersion.count.mockResolvedValue(2);
+      changeRequest.count.mockResolvedValue(1);
+      programEnrollment.count.mockResolvedValue(42);
+      programVersion.findMany.mockResolvedValue([
+        {
+          id: 'v1',
+          programId: 'p1',
+          programName: 'Công nghệ Thông tin',
+          versionNumber: '2026.1',
+          decisionNumber: '123/QĐ-ĐHBK',
+          status: ProgramVersionStatus.ACTIVE,
+          program: { programCode: 'CNTT' },
+        },
+      ]);
+      cohortVersion.findMany.mockResolvedValue([
+        {
+          id: 'cv1',
+          cohort: { cohortCode: 'K2026', intakeYear: 2026 },
+          programVersion: {
+            id: 'v1',
+            programId: 'p1',
+            programName: 'Công nghệ Thông tin',
+            versionNumber: '2026.1',
+            decisionNumber: '123/QĐ-ĐHBK',
+            program: { programCode: 'CNTT' },
+          },
+        },
+      ]);
+      changeRequest.findMany.mockResolvedValue([
+        {
+          id: 'cr1',
+          requestCode: 'DX-2026-001',
+          title: 'Cập nhật khung chương trình',
+          requestType: ChangeRequestType.CURRICULUM,
+          status: ChangeRequestStatus.APPROVED,
+          createdAt: new Date('2026-11-20T08:30:00.000Z'),
+        },
+      ]);
+
+      const detail = await service.getSemesterDetail('s1');
+
+      expect(detail).toEqual({
+        semester: {
+          id: 's1',
+          semesterCode: '2026-2027-2',
+          academicYear: '2026-2027',
+          term: 2,
+          startDate: '2027-01-18',
+        },
+        counts: {
+          releasedVersions: 3,
+          cohortAssignments: 2,
+          changeRequests: 1,
+          enrollmentsStarted: 42,
+        },
+        releasedVersions: [
+          {
+            versionId: 'v1',
+            programId: 'p1',
+            programCode: 'CNTT',
+            programName: 'Công nghệ Thông tin',
+            versionNumber: '2026.1',
+            decisionNumber: '123/QĐ-ĐHBK',
+            status: ProgramVersionStatus.ACTIVE,
+          },
+        ],
+        cohortAssignments: [
+          {
+            id: 'cv1',
+            cohortCode: 'K2026',
+            intakeYear: 2026,
+            programId: 'p1',
+            programCode: 'CNTT',
+            programName: 'Công nghệ Thông tin',
+            versionId: 'v1',
+            versionNumber: '2026.1',
+            decisionNumber: '123/QĐ-ĐHBK',
+          },
+        ],
+        changeRequests: [
+          {
+            id: 'cr1',
+            requestCode: 'DX-2026-001',
+            title: 'Cập nhật khung chương trình',
+            requestType: ChangeRequestType.CURRICULUM,
+            status: ChangeRequestStatus.APPROVED,
+            createdAt: '2026-11-20T08:30:00.000Z',
+          },
+        ],
+      });
+
+      expect(programVersion.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            effectiveSemesterId: 's1',
+            sourceRequestId: null,
+            status: {
+              in: [
+                ProgramVersionStatus.ACTIVE,
+                ProgramVersionStatus.PENDING,
+                ProgramVersionStatus.HISTORICAL,
+              ],
+            },
+          },
+          orderBy: [
+            { program: { programCode: 'asc' } },
+            { versionNumber: 'desc' },
+          ],
+          take: 200,
+        }),
+      );
+      expect(cohortVersion.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { fromSemesterId: 's1' },
+          orderBy: [
+            { cohort: { intakeYear: 'desc' } },
+            { programVersion: { program: { programCode: 'asc' } } },
+          ],
+          take: 200,
+        }),
+      );
+      expect(changeRequest.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { effectiveSemesterId: 's1' },
+          orderBy: { createdAt: 'desc' },
+          take: 100,
+        }),
+      );
+      expect(programEnrollment.count).toHaveBeenCalledWith({
+        where: { fromSemesterId: 's1' },
+      });
+    });
+
+    it('formats a null startDate as null', async () => {
+      semester.findUnique.mockResolvedValue({ ...current, startDate: null });
+
+      const detail = await service.getSemesterDetail('s1');
+
+      expect(detail.semester.startDate).toBeNull();
+      expect(detail.counts).toEqual({
+        releasedVersions: 0,
+        cohortAssignments: 0,
+        changeRequests: 0,
+        enrollmentsStarted: 0,
+      });
+      expect(detail.releasedVersions).toEqual([]);
+      expect(detail.cohortAssignments).toEqual([]);
+      expect(detail.changeRequests).toEqual([]);
+    });
+
+    it('throws SEMESTER_NOT_FOUND and skips linked queries when semester does not exist', async () => {
+      semester.findUnique.mockResolvedValue(null);
+
+      await expect(service.getSemesterDetail('missing')).rejects.toMatchObject({
+        code: 'SEMESTER_NOT_FOUND',
+      });
+      expect(programVersion.count).not.toHaveBeenCalled();
+      expect(cohortVersion.count).not.toHaveBeenCalled();
+      expect(changeRequest.count).not.toHaveBeenCalled();
+      expect(programEnrollment.count).not.toHaveBeenCalled();
     });
   });
 

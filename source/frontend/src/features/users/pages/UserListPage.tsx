@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Flex, Input, Result, Select, Tag } from 'antd';
+import { Button, Input, Result, Select, Tag } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { Link, generatePath } from 'react-router';
 import { DEFAULT_PAGE_SIZE } from '../../../shared/api/pagination';
@@ -82,10 +82,9 @@ export function UserListPage() {
           />
         }
         filters={
-          <Flex wrap gap="small" align="center" style={{ flex: '1 1 100%' }}>
+          <>
             <Input.Search
               placeholder="Tìm tài khoản"
-              style={{ width: 280, maxWidth: '100%' }}
               allowClear
               onSearch={(q) =>
                 setParams((current) => ({
@@ -105,7 +104,7 @@ export function UserListPage() {
             />
             <OrgUnitSelect
               popupMatchSelectWidth={false}
-              style={{ minWidth: 200, width: 220 }}
+              style={{ width: 220 }}
               onChange={(orgUnitId) =>
                 setParams((current) => ({
                   ...current,
@@ -117,7 +116,6 @@ export function UserListPage() {
             <Select
               aria-label="Trạng thái"
               popupMatchSelectWidth={false}
-              style={{ minWidth: 160 }}
               allowClear
               placeholder="Trạng thái"
               options={[
@@ -128,7 +126,7 @@ export function UserListPage() {
                 setParams((current) => ({ ...current, page: 1, status }))
               }
             />
-          </Flex>
+          </>
         }
         table={
           <DataTable<UserSummary>

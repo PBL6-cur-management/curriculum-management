@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
+import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import type { AccessContext } from '../../shared/authz/access-context.js';
 import { AnyAuthenticated } from '../../shared/authz/any-authenticated.decorator.js';
 import { CurrentAccess } from '../../shared/authz/current-access.decorator.js';
@@ -7,7 +7,11 @@ import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
 import { RequirePermission } from '../../shared/authz/require-permission.decorator.js';
 import { CohortDto, SemesterDto } from '../../shared/releases/semester.dto.js';
 import { CreateCohortDto, UpdateCohortDto } from './dto/cohort.dto.js';
-import { CreateSemesterDto, UpdateSemesterDto } from './dto/semester.dto.js';
+import {
+  CreateSemesterDto,
+  SemesterDetailDto,
+  UpdateSemesterDto,
+} from './dto/semester.dto.js';
 import { SemestersService } from './semesters.service.js';
 
 @ApiTags('semesters')
@@ -20,6 +24,13 @@ export class SemestersController {
   @AnyAuthenticated()
   listSemesters(): Promise<SemesterDto[]> {
     return this.semesters.listSemesters();
+  }
+
+  @Get('semesters/:id/detail')
+  @AnyAuthenticated()
+  @ApiOkResponse({ type: SemesterDetailDto })
+  getSemesterDetail(@Param('id') id: string): Promise<SemesterDetailDto> {
+    return this.semesters.getSemesterDetail(id);
   }
 
   @Post('semesters')

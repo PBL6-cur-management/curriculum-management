@@ -45,6 +45,7 @@ const page = {
           versionNumber: '1.0',
           status: 'HISTORICAL',
           releaseYear: 2020,
+          decisionNumber: '1412/QĐ-ĐHBK',
           cohorts: [{ id: 'c1', cohortCode: 'K2020', intakeYear: 2020 }],
         },
         {
@@ -52,6 +53,7 @@ const page = {
           versionNumber: '2.0',
           status: 'ACTIVE',
           releaseYear: null,
+          decisionNumber: null,
           cohorts: [
             { id: 'c2', cohortCode: 'ABC', intakeYear: 2022 },
             { id: 'c1', cohortCode: 'K2020', intakeYear: 2020 },
@@ -77,7 +79,10 @@ const ME = {
   permissions: ['program.view'],
 };
 
-function mockFetch(permissions: string[] = ['program.view']) {
+function mockFetch(
+  permissions: string[] = ['program.view'],
+  programPage: unknown = page,
+) {
   const fetchMock = vi.fn((input: RequestInfo | URL) => {
     const url = String(input);
     return Promise.resolve(
@@ -115,7 +120,7 @@ function mockFetch(permissions: string[] = ['program.view']) {
                 pageSize: 100,
               })
             : url.startsWith('/api/programs')
-              ? json(page)
+              ? json(programPage)
               : json({}),
     );
   });
@@ -199,15 +204,86 @@ describe('ProgramListPage', () => {
     expect(first).toHaveTextContent('Chưa ban hành');
     expect(first).toHaveTextContent('Chưa gán khóa');
     const second = screen.getByText('Công nghệ thông tin').closest('tr')!;
-    const old = within(second).getByRole('link', { name: '1.0 · 2020' });
+    expect(
+      screen.getByRole('columnheader', { name: 'Phiên bản' }),
+    ).toBeInTheDocument();
+    const old = within(second).getByRole('link', { name: '1.0' });
     expect(old).toHaveAttribute('href', '/programs/p2/versions/v2/curriculum');
     const current = within(second).getByRole('link', { name: '2.0' });
     expect(current).toHaveAttribute(
       'href',
       '/programs/p2/versions/v3/curriculum',
     );
-    expect(current.parentElement).toHaveTextContent('mới nhất');
-    expect(old.parentElement).not.toHaveTextContent('mới nhất');
+    expect(current.parentElement).toHaveTextContent('Mới nhất');
+    expect(old.parentElement).not.toHaveTextContent('Mới nhất');
+    expect(second).not.toHaveTextContent(/1412\/QĐ-ĐHBK|Năm ban hành/);
+    fireEvent.focus(old);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Số quyết định: 1412/QĐ-ĐHBK',
+    );
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Năm ban hành: 2020');
+  });
+
+  it('shows the two newest versions inline and every version in the overflow popover', async () => {
+    const program = page.items[1];
+    mockFetch(undefined, {
+      ...page,
+      items: [
+        {
+          ...program,
+          releasedVersions: [
+            program.releasedVersions[0],
+            {
+              id: 'v10',
+              versionNumber: '10.0',
+              status: 'PENDING',
+              releaseYear: 2026,
+              decisionNumber: '1010/QĐ-ĐHBK',
+              cohorts: [],
+            },
+            program.releasedVersions[1],
+            {
+              id: 'v9',
+              versionNumber: '9.0',
+              status: 'HISTORICAL',
+              releaseYear: 2025,
+              decisionNumber: '909/QĐ-ĐHBK',
+              cohorts: [],
+            },
+          ],
+        },
+      ],
+    });
+    renderPage();
+    const row = within(
+      (await screen.findByText(program.programName)).closest('tr')!,
+    );
+    expect(
+      row
+        .getAllByRole('link', { name: /^\d+\.0$/ })
+        .map((link) => link.textContent),
+    ).toEqual(['10.0', '9.0']);
+    const overflow = row.getByRole('button', { name: '+2 khác' });
+    expect(overflow).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(overflow);
+    expect(overflow).toHaveAttribute('aria-expanded', 'true');
+    const popover = within(
+      (await screen.findByText('Các phiên bản đã ban hành')).closest(
+        '.ant-popover',
+      ) as HTMLElement,
+    );
+    expect(
+      popover.getAllByRole('link').map((link) => link.textContent),
+    ).toEqual(['10.0', '9.0', '2.0', '1.0']);
+    expect(popover.getByRole('link', { name: '1.0' })).toHaveAttribute(
+      'href',
+      '/programs/p2/versions/v2/curriculum',
+    );
+    expect(
+      popover.getByText('Số quyết định: 1010/QĐ-ĐHBK'),
+    ).toBeInTheDocument();
+    expect(popover.getByText('Năm ban hành: 2026')).toBeInTheDocument();
+    expect(popover.getByText('Chờ hiệu lực')).toBeInTheDocument();
   });
 
   it('links each cohort to the newest version it follows', async () => {
@@ -250,7 +326,7 @@ describe('ProgramListPage', () => {
     renderPage();
     await screen.findByText('Kỹ thuật máy tính');
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Khoa quản lý' }));
-    fireEvent.click(await screen.findByTitle('Khoa CNTT'));
+    fireEvent.click(await screen.findByRole('option', { name: 'Khoa CNTT' }));
     await waitFor(() =>
       expect(
         programRequests(fetchMock).at(-1)?.searchParams.get('facultyId'),

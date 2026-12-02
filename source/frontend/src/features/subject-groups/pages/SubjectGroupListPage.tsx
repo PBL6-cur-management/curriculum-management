@@ -25,7 +25,11 @@ import {
   GROUP_STATUS_COLORS,
   GROUP_STATUS_LABELS,
 } from '../constants/subjectGroupLabels';
-import { PageHeader, RowActionMenu } from '../../../shared/design-system';
+import {
+  FilterBar,
+  PageHeader,
+  RowActionMenu,
+} from '../../../shared/design-system';
 
 export function SubjectGroupListPage() {
   const canManage = useCan(PERMISSIONS.orgUnitManage);
@@ -152,40 +156,33 @@ export function SubjectGroupListPage() {
           )
         }
       />
+      <FilterBar>
+        <OrgUnitSelect
+          popupMatchSelectWidth={false}
+          types={['FACULTY']}
+          style={{ width: 220 }}
+          value={params.facultyId}
+          onChange={(facultyId) =>
+            setParams((current) => ({
+              ...current,
+              facultyId: facultyId ?? undefined,
+            }))
+          }
+        />
+        <Select
+          allowClear
+          placeholder="Trạng thái"
+          popupMatchSelectWidth={false}
+          value={params.status}
+          onChange={(status) =>
+            setParams((current) => ({ ...current, status }))
+          }
+          options={Object.entries(GROUP_STATUS_LABELS).map(
+            ([value, label]) => ({ value, label }),
+          )}
+        />
+      </FilterBar>
       <Card>
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: 8,
-            marginBottom: 16,
-          }}
-        >
-          <OrgUnitSelect
-            types={['FACULTY']}
-            style={{ minWidth: 200, width: 220 }}
-            value={params.facultyId}
-            onChange={(facultyId) =>
-              setParams((current) => ({
-                ...current,
-                facultyId: facultyId ?? undefined,
-              }))
-            }
-          />
-          <Select
-            allowClear
-            placeholder="Trạng thái"
-            popupMatchSelectWidth={false}
-            style={{ minWidth: 160 }}
-            value={params.status}
-            onChange={(status) =>
-              setParams((current) => ({ ...current, status }))
-            }
-            options={Object.entries(GROUP_STATUS_LABELS).map(
-              ([value, label]) => ({ value, label }),
-            )}
-          />
-        </div>
         <Table
           rowKey="id"
           loading={isPending}

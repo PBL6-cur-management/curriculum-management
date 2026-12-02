@@ -1,5 +1,7 @@
-import { Card, Col, Flex, Row, Tag, Tooltip, Typography } from 'antd';
+import { Button, Card, Col, Flex, Row, Tag, Tooltip, Typography } from 'antd';
+import { useId, useState } from 'react';
 import { groupByLevel, mergeSameApprover } from '../utils/groupByLevel';
+import type { LevelGroup } from '../utils/groupByLevel';
 import { ScopeCodes } from './ScopeCodes';
 import type { ApprovalStep } from '../api/changeRequests';
 import { STEP_COLORS, STEP_KIND_LABELS } from '../constants/approvalLabels';
@@ -22,6 +24,7 @@ interface StepLineProps {
 }
 
 const NO_APPROVER_LABEL = 'Không có người duyệt';
+const VISIBLE_APPROVERS = 3;
 // One approver line; shared by the current round here and every round of the history.
 export function StepLine({ step, scopes }: StepLineProps) {
   const who =
@@ -93,20 +96,54 @@ export function StepProgress({ steps }: StepProgressProps) {
   const mdSpan = groups.length <= 2 ? 12 : groups.length === 3 ? 8 : 6;
   return (
     <Row gutter={[16, 16]}>
-      {groups.map(({ approvalLevel, levelName, rows }) => (
-        <Col key={approvalLevel} xs={24} md={mdSpan}>
-          <Card
-            size="small"
-            title={`Cấp ${approvalLevel} — ${levelName || APPROVAL_LEVEL_LABELS[approvalLevel as 1 | 2 | 3 | 4]}`}
-          >
-            <Flex vertical gap="small">
-              {mergeSameApprover(rows).map(({ step, scopes }) => (
-                <StepLine key={step.id} step={step} scopes={scopes} />
-              ))}
-            </Flex>
-          </Card>
+      {groups.map((group) => (
+        <Col key={group.approvalLevel} xs={24} md={mdSpan}>
+          <ApprovalLevelCard {...group} />
         </Col>
       ))}
     </Row>
+  );
+}
+
+function ApprovalLevelCard({ approvalLevel, levelName, rows }: LevelGroup) {
+  const [expanded, setExpanded] = useState(false);
+  const moreId = useId();
+  const entries = mergeSameApprover(rows);
+  const more = entries.slice(VISIBLE_APPROVERS);
+
+  return (
+    <Card
+      size="small"
+      title={`Cấp ${approvalLevel} — ${levelName || APPROVAL_LEVEL_LABELS[approvalLevel as 1 | 2 | 3 | 4]}`}
+    >
+      <Flex vertical gap="small">
+        {entries.slice(0, VISIBLE_APPROVERS).map(({ step, scopes }) => (
+          <StepLine key={step.id} step={step} scopes={scopes} />
+        ))}
+        {more.length > 0 && (
+          <>
+            <div id={moreId} hidden={!expanded}>
+              {expanded && (
+                <Flex vertical gap="small">
+                  {more.map(({ step, scopes }) => (
+                    <StepLine key={step.id} step={step} scopes={scopes} />
+                  ))}
+                </Flex>
+              )}
+            </div>
+            <Button
+              type="link"
+              size="small"
+              style={{ alignSelf: 'flex-start', paddingInline: 0 }}
+              aria-controls={moreId}
+              aria-expanded={expanded}
+              onClick={() => setExpanded((current) => !current)}
+            >
+              {expanded ? 'Thu gọn' : `Xem thêm (+${more.length})`}
+            </Button>
+          </>
+        )}
+      </Flex>
+    </Card>
   );
 }

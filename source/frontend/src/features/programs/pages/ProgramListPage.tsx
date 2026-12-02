@@ -25,7 +25,11 @@ import {
 } from '../constants/programLabels';
 import { ReleasedVersionLinks } from '../components/ReleasedVersionLinks';
 import { useMajorOptions, useProgramList } from '../hooks/usePrograms';
-import { DataTable, PageHeader } from '../../../shared/design-system';
+import {
+  DataTable,
+  FilterBar,
+  PageHeader,
+} from '../../../shared/design-system';
 
 export const PROGRAM_SEARCH_DEBOUNCE_MS = 300;
 const ALL_STATUSES = 'ALL';
@@ -105,10 +109,17 @@ export function ProgramListPage() {
       title: 'Chương trình',
       key: 'program',
       width: 240,
+      ellipsis: { showTitle: false },
       render: (_value, row) => (
         <Link to={generatePath(ROUTES.programDetail, { programId: row.id })}>
           <Flex vertical>
-            <Typography.Text strong>{row.programName}</Typography.Text>
+            <Typography.Text
+              strong
+              ellipsis={{ tooltip: true }}
+              style={{ color: 'inherit' }}
+            >
+              {row.programName}
+            </Typography.Text>
             <Typography.Text
               type="secondary"
               style={{ fontVariantNumeric: 'tabular-nums' }}
@@ -123,6 +134,7 @@ export function ProgramListPage() {
       title: PROGRAM_COLUMN_LABELS.MAJOR,
       dataIndex: 'majorName',
       width: 180,
+      ellipsis: true,
     },
     {
       title: PROGRAM_COLUMN_LABELS.MAJOR_CODE,
@@ -139,8 +151,8 @@ export function ProgramListPage() {
       render: (level: DegreeLevel) => DEGREE_LEVEL_LABELS[level],
     },
     {
-      title: PROGRAM_COLUMN_LABELS.VERSIONS,
-      width: 140,
+      title: 'Phiên bản',
+      width: 200,
       render: (_value, row) => (
         <ReleasedVersionLinks
           programId={row.id}
@@ -158,11 +170,13 @@ export function ProgramListPage() {
     {
       title: PROGRAM_COLUMN_LABELS.FACULTY,
       width: 160,
+      ellipsis: true,
       render: (_value, row) => row.faculty.unitName,
     },
     {
       title: 'Giám đốc CTĐT',
       width: 150,
+      ellipsis: true,
       render: (_value, row) =>
         row.directors.length ? (
           row.directors.map((user) => user.fullName).join(', ')
@@ -189,25 +203,23 @@ export function ProgramListPage() {
   return (
     <Flex vertical gap="middle">
       <PageHeader title="Chương trình đào tạo" />
-      <Flex className="list-filters" wrap gap="small">
+      <FilterBar>
         <Input.Search
           allowClear
           placeholder="Tìm theo mã hoặc tên chương trình"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          style={{ width: 280 }}
         />
-        <div style={{ minWidth: 200 }}>
-          <OrgUnitSelect
-            popupMatchSelectWidth={false}
-            types={FACULTY_UNIT_TYPES}
-            placeholder={PROGRAM_FILTER_LABELS.FACULTY}
-            value={filters.facultyId}
-            onChange={(facultyId) =>
-              applyFilters({ ...filters, facultyId: facultyId ?? undefined })
-            }
-          />
-        </div>
+        <OrgUnitSelect
+          popupMatchSelectWidth={false}
+          style={{ width: 220 }}
+          types={FACULTY_UNIT_TYPES}
+          placeholder={PROGRAM_FILTER_LABELS.FACULTY}
+          value={filters.facultyId}
+          onChange={(facultyId) =>
+            applyFilters({ ...filters, facultyId: facultyId ?? undefined })
+          }
+        />
         <Select
           popupMatchSelectWidth={false}
           allowClear
@@ -215,7 +227,6 @@ export function ProgramListPage() {
           optionFilterProp="label"
           aria-label={PROGRAM_FILTER_LABELS.MAJOR}
           placeholder={PROGRAM_FILTER_LABELS.MAJOR}
-          style={{ minWidth: 220 }}
           value={filters.majorId}
           options={majorOptions}
           onChange={(majorId?: string) => applyFilters({ ...filters, majorId })}
@@ -225,7 +236,6 @@ export function ProgramListPage() {
           allowClear
           aria-label={PROGRAM_FILTER_LABELS.DEGREE_LEVEL}
           placeholder={PROGRAM_FILTER_LABELS.DEGREE_LEVEL}
-          style={{ minWidth: 140 }}
           value={filters.degreeLevel}
           options={levelOptions}
           onChange={(degreeLevel?: DegreeLevel) =>
@@ -256,21 +266,21 @@ export function ProgramListPage() {
         />
         <Select
           popupMatchSelectWidth={false}
+          allowClear
           aria-label="Trạng thái"
-          style={{ minWidth: 160 }}
           value={filters.status ?? ALL_STATUSES}
           options={statusOptions}
-          onChange={(status: string) =>
+          onChange={(status?: ProgramStatus | typeof ALL_STATUSES) =>
             applyFilters({
               ...filters,
-              status:
-                status === ALL_STATUSES ? undefined : (status as ProgramStatus),
+              status: status === ALL_STATUSES ? undefined : status,
             })
           }
         />
-      </Flex>
+      </FilterBar>
       <DataTable<ProgramSummary>
         className="program-list-table"
+        tableLayout="fixed"
         scroll={{ x: 'max-content' }}
         rowKey="id"
         columns={columns}
