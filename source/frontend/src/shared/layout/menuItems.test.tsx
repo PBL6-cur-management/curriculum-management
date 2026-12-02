@@ -228,9 +228,9 @@ describe('app menu', () => {
       ADMIN,
     );
     expect(groups(['student.viewProgress'], ['R6'])).not.toContain(ADMIN);
-    expect(childKeys(toMenuItems(APP_MENU, ['backup.view']), ADMIN)).toContain(
-      ROUTES.health,
-    );
+    expect(
+      leafKeys(toMenuItems(APP_MENU, ['user.manage', 'backup.view'])),
+    ).not.toContain(ROUTES.health);
   });
 });
 

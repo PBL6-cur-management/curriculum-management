@@ -340,7 +340,8 @@ describe('ChangeRequestStatisticsPage (MH-44)', () => {
       levels: [
         { approvalLevel: 1, visitCount: 3, averageHours: 5.5 },
         { approvalLevel: 2, visitCount: 2, averageHours: 12 },
-        { approvalLevel: 3, visitCount: 0, averageHours: null },
+        { approvalLevel: 3, visitCount: 1, averageHours: 8 },
+        { approvalLevel: 4, visitCount: 0, averageHours: null },
       ],
       scoped: true,
     };
@@ -351,6 +352,8 @@ describe('ChangeRequestStatisticsPage (MH-44)', () => {
     );
     renderPage(<ChangeRequestStatisticsPage />);
     expect(await screen.findByText('5.5')).toBeInTheDocument();
+    expect(screen.getByText('Ban lãnh đạo khoa')).toBeInTheDocument();
+    expect(screen.getByText('Phòng Đào tạo')).toBeInTheDocument();
     expect(screen.getByText('Chưa có lượt')).toBeInTheDocument();
     expect(
       screen.getByText('Chỉ tính các đề xuất trong phạm vi được giao.'),

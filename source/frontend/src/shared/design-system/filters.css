@@ -24,6 +24,11 @@
   min-width: min(165px, 100%);
 }
 
+.list-filters > .ant-picker-range {
+  width: 268px;
+  min-width: min(268px, 100%);
+}
+
 .list-filters > .ant-form-item {
   align-self: flex-start;
   margin-bottom: 0;
