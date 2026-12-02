@@ -61,10 +61,13 @@ describe('ChangeRequestDetailPage', () => {
     expect(screen.queryByRole('button', { name: 'Tiếp tục soạn' })).toBeNull();
   });
 
-  it('shows "Tiếp tục soạn" for a draft the viewer can edit, without "Rút"', async () => {
+  it('shows "Tiếp tục soạn" and "Gửi duyệt" for a draft the viewer can edit and submit, without "Rút"', async () => {
     renderDetail(detail({ permissions: ACTIONS }));
     expect(
       await screen.findByRole('button', { name: 'Tiếp tục soạn' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Gửi duyệt' }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Rút đề xuất' })).toBeNull();
   });
