@@ -301,6 +301,49 @@ describe('ProgramListPage', () => {
     ).toHaveAttribute('href', '/programs/p2/versions/v3/curriculum');
   });
 
+  it('shows the three newest cohorts inline and collapses older ones into Xem thêm popover', async () => {
+    const program = page.items[1];
+    mockFetch(undefined, {
+      ...page,
+      items: [
+        {
+          ...program,
+          releasedVersions: [
+            {
+              ...program.releasedVersions[1],
+              cohorts: [
+                { id: 'c20', cohortCode: 'K2020', intakeYear: 2020 },
+                { id: 'c21', cohortCode: 'K2021', intakeYear: 2021 },
+                { id: 'c24', cohortCode: 'K2024', intakeYear: 2024 },
+                { id: 'c25', cohortCode: 'K2025', intakeYear: 2025 },
+                { id: 'c26', cohortCode: 'K2026', intakeYear: 2026 },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    renderPage();
+    const row = within(
+      (await screen.findByText(program.programName)).closest('tr')!,
+    );
+    expect(
+      row
+        .getAllByRole('link', { name: /^K\d{4}$/ })
+        .map((link) => link.textContent),
+    ).toEqual(['K2026', 'K2025', 'K2024']);
+    const more = row.getByRole('button', { name: 'Xem thêm' });
+    fireEvent.click(more);
+    const popover = within(
+      (await screen.findByText('Các khóa tuyển sinh áp dụng')).closest(
+        '.ant-popover',
+      ) as HTMLElement,
+    );
+    expect(
+      popover.getAllByRole('link').map((link) => link.textContent),
+    ).toEqual(['K2026', 'K2025', 'K2024', 'K2021', 'K2020']);
+  });
+
   it('writes the year filters to the query and resets the page', async () => {
     const fetchMock = mockFetch();
     renderPage();
