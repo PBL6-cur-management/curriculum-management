@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma, ProgramVersionStatus } from '../../generated/prisma/client.js';
 import type { AccessContext } from '../../shared/authz/access-context.js';
 import { AppException } from '../../shared/exception/app.exception.js';
+import { COMMON_ERRORS } from '../../shared/exception/error-codes.js';
 import { toPage, toSkipTake, type Page } from '../../shared/pagination/page.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
 import {
@@ -142,21 +143,36 @@ export class StudentsReadService {
     query: StudentDetailQueryDto,
   ): Promise<StudentDetailDto> {
     const scope = staffStudentScope(access);
-    if (!scope.all && !query.programId) {
-      throw new AppException(STUDENT_ERRORS.PROGRAM_CONTEXT_REQUIRED);
-    }
     return this.prisma.$transaction(async (tx) => {
       const semester = await requireSemesterStart(tx, query.semesterId);
+      let programId = query.programId;
+      if (!scope.all && !programId) {
+        const enrollment = await tx.programEnrollment.findFirst({
+          where: {
+            studentId,
+            programId: { in: [...scope.programIds] },
+            ...enrollmentCoversWhere(semester),
+          },
+          orderBy: [
+            { untilSemester: { startDate: { sort: 'desc', nulls: 'first' } } },
+            { fromSemester: { startDate: 'desc' } },
+            { id: 'desc' },
+          ],
+          select: { programId: true },
+        });
+        if (!enrollment) throw new AppException(COMMON_ERRORS.OUT_OF_SCOPE);
+        programId = enrollment.programId;
+      }
       const student = await tx.student.findFirst({
         where: {
           id: studentId,
-          ...this.listWhere(scope, semester, { programId: query.programId }),
+          ...this.listWhere(scope, semester, { programId }),
         },
         include: STUDENT_DETAIL_INCLUDE,
       });
       if (!student) throw new AppException(STUDENT_ERRORS.STUDENT_NOT_FOUND);
-      if (query.programId) {
-        assertStudentProgramRead(access, 'PROGRESS', student, query.programId);
+      if (programId) {
+        assertStudentProgramRead(access, 'PROGRESS', student, programId);
       }
       const enrollments = await tx.programEnrollment.findMany({
         where: {
@@ -177,7 +193,7 @@ export class StudentsReadService {
           tx,
           access,
           studentId,
-          query,
+          { semesterId: query.semesterId, programId },
           enrollments,
         ),
       });

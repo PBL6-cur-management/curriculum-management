@@ -2,8 +2,10 @@ import {
   ApprovalAction,
   ChangeRequestStatus,
   ChangeRequestType,
+  ScopeType,
 } from '../../generated/prisma/client.js';
 import { AccessContext } from '../../shared/authz/access-context.js';
+import { APPROVAL_LEVEL } from '../../shared/change-requests/approval.constants.js';
 import type { PrismaService } from '../../shared/prisma/prisma.service.js';
 import { ApprovalQueueReader } from './approval-queue.reader.js';
 
@@ -48,6 +50,7 @@ describe('ApprovalQueueReader', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    prisma.approvalDelegation.findMany.mockResolvedValue([]);
     stepsFindMany.mockResolvedValue([]);
     requestsFindMany.mockResolvedValue([]);
     roleFindFirst.mockResolvedValue(null);
@@ -94,6 +97,59 @@ describe('ApprovalQueueReader', () => {
       approvalLevel: 1,
       daysWaiting: 3,
     });
+  });
+
+  it('lists a current faculty pool request with delegation evidence for an outside delegate', async () => {
+    const delegator = { id: 'dean', fullName: 'Trần Văn A' };
+    const level = APPROVAL_LEVEL.FACULTY_LEADERSHIP;
+    const status = ChangeRequestStatus.PENDING_FACULTY_LEADERSHIP;
+    prisma.approvalDelegation.findMany.mockResolvedValue([
+      { id: 'grant', delegatorId: delegator.id, scopeLevel: level, delegator },
+    ]);
+    roleFindMany.mockImplementation(
+      ({ where }: { where: { userId: string } }) =>
+        Promise.resolve([
+          {
+            scopeType: ScopeType.UNIT,
+            scopeUnitId: where.userId === delegator.id ? 'f1' : 'f2',
+          },
+        ]),
+    );
+    const poolStep = {
+      approverId: null,
+      approvalLevel: level,
+      forSubjectGroup: null,
+      forFaculty: { id: 'f1', unitCode: 'CNTT' },
+    };
+    stepsFindMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        step(poolStep, { status }),
+        step(
+          { ...poolStep, submissionRound: 0 },
+          { status, id: 'prior-round' },
+        ),
+      ]);
+
+    await expect(reader.read({}, access)).resolves.toEqual([
+      expect.objectContaining({
+        requestId: 'r1',
+        status,
+        standsFor: 'CNTT',
+        approvalLevel: level,
+        delegatedFor: [{ delegationId: 'grant', delegator }],
+      }),
+    ]);
+    expect(stepsFindMany).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        where: expect.objectContaining({
+          forFacultyId: { in: ['f2', 'f1'] },
+          approvalLevel: level,
+          changeRequest: expect.objectContaining({ status }),
+        }),
+      }),
+    );
   });
 
   it('adds the level-3 requests for an academic-office holder, longest waiting first', async () => {

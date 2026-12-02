@@ -15,7 +15,7 @@ import {
 } from '../components/VersionComparisonSections';
 import { VersionStatusTag } from '../components/VersionStatusTag';
 import { useVersionComparison, useVersionHistory } from '../hooks/useReleases';
-import { comparisonPath } from '../utils/versionComparison';
+import { comparisonPath, isIssuedVersion } from '../utils/versionComparison';
 import { BackLink } from '../../../shared/design-system';
 import { formatDecisionNumber } from '../../../shared/releases/decisionNumber';
 
@@ -27,6 +27,10 @@ export function VersionComparisonPage() {
   const history = useVersionHistory(programId);
   const query = useVersionComparison(programId, before, after);
   const navigate = useNavigate();
+  const issuedVersions = (history.data?.versions ?? []).filter(isIssuedVersion);
+  const autoFill = !before && !after && issuedVersions.length >= 2;
+  const selectorBefore = autoFill ? issuedVersions[1].id : before;
+  const selectorAfter = autoFill ? issuedVersions[0].id : after;
   return (
     <DetailPageLayout>
       <BackLink to={generatePath(ROUTES.versionHistory, { programId })}>
@@ -43,8 +47,8 @@ export function VersionComparisonPage() {
       ) : (
         <VersionComparisonSelectors
           versions={history.data?.versions ?? []}
-          beforeVersionId={before}
-          afterVersionId={after}
+          beforeVersionId={selectorBefore}
+          afterVersionId={selectorAfter}
           onCompare={(left, right) =>
             void navigate(comparisonPath(programId, left, right))
           }

@@ -8,8 +8,7 @@ import {
   Select,
 } from 'antd';
 import type { FormInstance } from 'antd';
-import { useId, useRef } from 'react';
-import { hasPermission } from '../../../shared/auth/permissions';
+import { useEffect, useId, useRef } from 'react';
 import { useMe } from '../../../shared/auth/useMe';
 import { semesterLabel } from '../../../shared/releases/semesters';
 import {
@@ -37,7 +36,9 @@ import {
   type RequestHeaderValues,
 } from '../schema/requestRules';
 import {
-  EDIT_PERMISSIONS,
+  canCreateProgramRequest,
+  isRequestTypeAllowed,
+  isTargetKindAllowed,
   TYPE_TARGETS,
   UNSUPPORTED_TYPES,
 } from '../requestTypes';
@@ -69,21 +70,42 @@ export function RequestHeaderForm({
   const { data: me } = useMe();
   const { data: semesters = [], isPending: semestersPending } = useSemesters();
   const { data: cohorts = [], isPending: cohortsPending } = useCohorts();
-  const canCreateProgramRequest =
-    me?.roles.some(
-      (role) => role.roleCode === 'R1' || role.roleCode === 'R3',
-    ) ?? false;
+  const canCreateProgram = canCreateProgramRequest(me);
   const requestType = Form.useWatch('requestType', form);
   const targetType = Form.useWatch('targetType', form);
   const targetId = Form.useWatch('targetId', form);
   const origin = Form.useWatch('origin', form);
   const kinds = requestType ? TYPE_TARGETS[requestType] : [];
   const editing = mode === 'edit';
+  const showCohorts = requestType !== 'COURSE_RELATION';
   const readonlyTargetId = useId();
   const currentLabel = useTargetLabel(
     editing ? undefined : targetType,
     editing ? undefined : targetId || undefined,
   );
+
+  // [A2]: Once `me` resolves on create, drop any prefilled requestType or targetType the caller may not use.
+  useEffect(() => {
+    if (editing || !me || !requestType) return;
+    if (!isRequestTypeAllowed(me, requestType)) {
+      form.setFieldsValue({
+        requestType: undefined,
+        targetType: undefined,
+        targetId: undefined,
+      });
+      return;
+    }
+    if (targetType && !isTargetKindAllowed(me, requestType, targetType)) {
+      const allowedKinds = TYPE_TARGETS[requestType].filter((kind) =>
+        isTargetKindAllowed(me, requestType, kind),
+      );
+      const fallbackKind = allowedKinds[0];
+      form.setFieldsValue({
+        targetType: fallbackKind,
+        targetId: '',
+      });
+    }
+  }, [editing, form, me, requestType, targetType]);
 
   // Remember chosen target per kind so switching requestType/kind preserves prefill and selections
   const rememberedTargets = useRef<Partial<Record<ChangeTargetType, string>>>(
@@ -104,11 +126,7 @@ export function RequestHeaderForm({
   // Program-level CR types require R1 or R3 (Workflow B).
   const typeOptions = types.map((type) => {
     const unsupported = UNSUPPORTED_TYPES.includes(type);
-    const programBlocked = isProgramOnlyType(type) && !canCreateProgramRequest;
-    const allowed =
-      !unsupported &&
-      !programBlocked &&
-      EDIT_PERMISSIONS[type].some((code) => hasPermission(me, code));
+    const allowed = isRequestTypeAllowed(me, type);
     return {
       value: type,
       disabled: !allowed,
@@ -119,9 +137,11 @@ export function RequestHeaderForm({
   });
 
   const onTypeChange = (next: ChangeRequestType) => {
-    const supportedKinds = TYPE_TARGETS[next].filter(
-      (kind) =>
-        !(next === 'OUTCOME' && kind === 'PROGRAM' && !canCreateProgramRequest),
+    if (next === 'COURSE_RELATION') {
+      form.setFieldValue('cohortIds', []);
+    }
+    const supportedKinds = TYPE_TARGETS[next].filter((kind) =>
+      isTargetKindAllowed(me, next, kind),
     );
     const currentType = form.getFieldValue('targetType') as
       | ChangeTargetType
@@ -171,7 +191,7 @@ export function RequestHeaderForm({
         label="Loại đề xuất"
         rules={[{ required: true, message: 'Chọn loại đề xuất.' }]}
         extra={
-          !editing && !canCreateProgramRequest && hasProgramLevelType
+          !editing && !canCreateProgram && hasProgramLevelType
             ? PROGRAM_LEVEL_REQUEST_HINT
             : undefined
         }
@@ -194,9 +214,8 @@ export function RequestHeaderForm({
               value: kind,
               label: TARGET_TYPE_LABELS[kind],
               disabled:
-                requestType === 'OUTCOME' &&
-                kind === 'PROGRAM' &&
-                !canCreateProgramRequest,
+                Boolean(requestType) &&
+                !isTargetKindAllowed(me, requestType, kind),
             }))}
             onChange={(next) => {
               form.setFieldsValue({
@@ -224,6 +243,8 @@ export function RequestHeaderForm({
           <TargetSelect
             targetType={targetType ?? kinds[0] ?? 'COURSE'}
             selectedLabel={selectedLabel}
+            disabled={!requestType}
+            placeholder={!requestType ? 'Chọn loại đề xuất trước' : undefined}
           />
         </Form.Item>
       )}
@@ -263,23 +284,25 @@ export function RequestHeaderForm({
           }))}
         />
       </Form.Item>
-      <Form.Item name="cohortIds" label="Các khóa áp dụng dự kiến">
-        <Select
-          mode="multiple"
-          allowClear
-          showSearch
-          optionFilterProp="label"
-          loading={cohortsPending}
-          placeholder="Chọn các khóa áp dụng dự kiến"
-          options={cohorts.map((cohort) => ({
-            value: cohort.id,
-            label: `${cohort.cohortCode} (tuyển sinh ${cohort.intakeYear})`,
-          }))}
-        />
-      </Form.Item>
+      {showCohorts && (
+        <Form.Item name="cohortIds" label="Các khóa áp dụng dự kiến">
+          <Select
+            mode="multiple"
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            loading={cohortsPending}
+            placeholder="Chọn các khóa áp dụng dự kiến"
+            options={cohorts.map((cohort) => ({
+              value: cohort.id,
+              label: `${cohort.cohortCode} (tuyển sinh ${cohort.intakeYear})`,
+            }))}
+          />
+        </Form.Item>
+      )}
       <Flex gap="small">
         <Button type="primary" htmlType="submit" loading={submitting}>
-          {editing ? 'Lưu' : 'Tạo đề xuất'}
+          {editing ? 'Lưu' : 'Tạo nháp & soạn nội dung'}
         </Button>
         {onCancel && <Button onClick={onCancel}>Hủy</Button>}
       </Flex>

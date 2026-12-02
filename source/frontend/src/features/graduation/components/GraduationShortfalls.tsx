@@ -40,13 +40,16 @@ function shortfallDetail(
 export function GraduationShortfalls({
   shortfalls,
 }: GraduationShortfallsProps) {
+  const activeKeys = SECTIONS.filter((section) =>
+    shortfalls.some((item) => item.category === section.category),
+  ).map((section) => section.category);
   return (
     <>
       {!shortfalls.length && (
         <EmptyState description="Không còn thiếu hạng mục nào" />
       )}
       <Collapse
-        defaultActiveKey={SECTIONS.map((section) => section.category)}
+        defaultActiveKey={activeKeys}
         items={SECTIONS.map((section) => ({
           key: section.category,
           label: (

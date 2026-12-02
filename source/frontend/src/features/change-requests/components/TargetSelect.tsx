@@ -16,6 +16,8 @@ interface TargetSelectProps {
   value?: string;
   onChange?: (targetId: string | undefined) => void;
   selectedLabel?: { id: string; label: string };
+  disabled?: boolean;
+  placeholder?: string;
 }
 
 const optionLabel = (option: TargetOption) => `${option.code} — ${option.name}`;
@@ -27,7 +29,19 @@ export function TargetSelect({
   value,
   onChange,
   selectedLabel,
+  disabled = false,
+  placeholder,
 }: TargetSelectProps) {
+  if (disabled) {
+    return (
+      <Select
+        id={id}
+        disabled
+        value={undefined}
+        placeholder={placeholder ?? 'Chọn loại đề xuất trước'}
+      />
+    );
+  }
   const initialLabel =
     selectedLabel?.id === value ? selectedLabel?.label : undefined;
   if (targetType === 'COURSE')

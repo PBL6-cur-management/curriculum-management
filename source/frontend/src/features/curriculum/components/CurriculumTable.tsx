@@ -66,6 +66,7 @@ export function CurriculumTable({
           {
             title: ELIGIBILITY_COLUMN_TITLE,
             key: 'eligibility',
+            width: 124,
             render: (_value: unknown, item: CurriculumItem) => {
               const answer = eligibilityByItemId?.get(item.id);
               return answer ? (
@@ -140,14 +141,22 @@ export function CurriculumTable({
       key: 'da-conditions',
       children: [
         {
-          title: HT_DA_LABEL,
+          title: (
+            <Tooltip title="Học trước Đồ án tốt nghiệp">
+              <span>{HT_DA_LABEL}</span>
+            </Tooltip>
+          ),
           key: 'htDa',
           width: 54,
           align: 'center',
           render: (_value, item) => flag(item.htDa),
         },
         {
-          title: TQ_DA_LABEL,
+          title: (
+            <Tooltip title="Tiên quyết Đồ án tốt nghiệp">
+              <span>{TQ_DA_LABEL}</span>
+            </Tooltip>
+          ),
           key: 'tqDa',
           width: 54,
           align: 'center',
@@ -169,7 +178,7 @@ export function CurriculumTable({
         {
           title: 'Chuyển',
           key: 'minTransferScore',
-          width: 68,
+          width: 76,
           align: 'right',
           render: (_value, item) => item.minTransferScore,
         },
@@ -215,7 +224,7 @@ export function CurriculumTable({
           : undefined
       }
       dataSource={items}
-      scroll={{ x: 1020 }}
+      scroll={{ x: studentMode ? 1140 : 1020 }}
       components={sortable ? { body: { row: SortableRow } } : undefined}
       rowClassName={(item) =>
         item.id === focusId ? 'ant-table-row-selected' : ''

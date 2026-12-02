@@ -420,6 +420,31 @@ describe('SemestersService', () => {
       });
     });
 
+    it('includes up to 500 released versions and 1000 active cohort assignments', async () => {
+      const versions = Array.from({ length: 501 }, (_, index) => ({
+        id: `version-${index}`,
+        programId: `program-${index}`,
+        program: { programCode: `P${index}` },
+      }));
+      programVersion.findMany.mockResolvedValue(versions);
+      cohortVersion.findMany.mockResolvedValue(
+        Array.from({ length: 1001 }, (_, index) => ({
+          id: `assignment-${index}`,
+          cohortId: `cohort-${index}`,
+          cohort: { cohortCode: `K${index}`, intakeYear: 2026 },
+          programVersion: versions[0],
+        })),
+      );
+
+      const detail = await service.getSemesterDetail('s1');
+      expect(detail.releasedVersions).toHaveLength(500);
+      expect(detail.cohortAssignments).toHaveLength(1000);
+      expect(detail.counts).toMatchObject({
+        releasedVersions: 501,
+        cohortAssignments: 1001,
+      });
+    });
+
     it('formats a null startDate as null', async () => {
       semester.findUnique.mockResolvedValue({ ...current, startDate: null });
 

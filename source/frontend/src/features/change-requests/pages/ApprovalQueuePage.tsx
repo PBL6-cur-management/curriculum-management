@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { ScopeCodes } from '../components/ScopeCodes';
-import { Flex, Result, Select, Table, Tag } from 'antd';
+import { Flex, Input, Result, Select, Table, Tag } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { useUrlQuery } from '../../../shared/hooks/useUrlQuery';
 import { generatePath, Link } from 'react-router';
@@ -10,7 +11,10 @@ import type {
   ApprovalQueueQuery,
 } from '../api/changeRequests';
 import { NO_QUEUE } from '../constants/approvalLabels';
-import { REQUEST_TYPE_LABELS } from '../constants/changeRequestLabels';
+import {
+  APPROVAL_LEVEL_LABELS,
+  REQUEST_TYPE_LABELS,
+} from '../constants/changeRequestLabels';
 import { useApprovalQueue } from '../hooks/useApprovals';
 import { formatDateTime } from '../utils/format';
 import {
@@ -25,8 +29,11 @@ const COLUMNS: TableColumnsType<ApprovalQueueItem> = [
   {
     title: 'Mã',
     dataIndex: 'requestCode',
+    width: 128,
+    onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
     render: (code: string, item) => (
       <Link
+        style={{ whiteSpace: 'nowrap' }}
         to={generatePath(ROUTES.changeRequestDetail, {
           requestId: item.requestId,
         })}
@@ -50,7 +57,7 @@ const COLUMNS: TableColumnsType<ApprovalQueueItem> = [
     ),
   },
   {
-    title: 'Thay mặt',
+    title: 'Phạm vi duyệt',
     dataIndex: 'standsFor',
     // F-25: a row reached through a grant names whose level it is.
     render: (standsFor: string | null, item) => (
@@ -98,6 +105,11 @@ const TYPE_OPTIONS = Object.entries(REQUEST_TYPE_LABELS).map(
   ([value, label]) => ({ value, label }),
 );
 
+const LEVEL_OPTIONS = ([1, 2, 3, 4] as const).map((level) => ({
+  value: level,
+  label: `Cấp ${level} — ${APPROVAL_LEVEL_LABELS[level]}`,
+}));
+
 // How much waits, and at which level, before reading the rows.
 function QueueSummary({ items }: { items: ApprovalQueueItem[] }) {
   const byLevel = new Map<ApprovalQueueItem['status'], number>();
@@ -120,19 +132,43 @@ const NO_FILTERS: ApprovalQueueQuery = {};
 // MH-42: what waits for the caller, longest first (US-061).
 export function ApprovalQueuePage() {
   const [query, setQuery] = useUrlQuery<ApprovalQueueQuery>(NO_FILTERS);
+  const [searchText, setSearchText] = useState('');
+  const [levelFilter, setLevelFilter] = useState<number | undefined>();
   const { data, isLoading, isError } = useApprovalQueue(query);
   if (isError)
     return <Result status="error" title="Không thể tải hàng chờ duyệt" />;
+  const normalizedSearch = searchText.trim().toLowerCase();
+  const filtered = (data ?? []).filter((item) => {
+    if (levelFilter !== undefined && item.approvalLevel !== levelFilter) {
+      return false;
+    }
+    if (
+      normalizedSearch &&
+      !item.requestCode.toLowerCase().includes(normalizedSearch) &&
+      !item.title.toLowerCase().includes(normalizedSearch)
+    ) {
+      return false;
+    }
+    return true;
+  });
   return (
     <Flex vertical gap="middle">
       <PageHeader title="Chờ tôi duyệt" />
       {data && data.length > 0 && <QueueSummary items={data} />}
       <FilterBar>
+        <Input
+          allowClear
+          aria-label="Tìm theo mã hoặc tiêu đề"
+          placeholder="Tìm theo mã hoặc tiêu đề"
+          style={{ width: 260 }}
+          value={searchText}
+          onChange={(event) => setSearchText(event.target.value)}
+        />
         <Select
           allowClear
           aria-label="Loại đề xuất"
           placeholder="Loại đề xuất"
-          style={{ width: 280 }}
+          style={{ width: 260 }}
           value={query.requestType}
           options={TYPE_OPTIONS}
           onChange={(requestType) =>
@@ -142,12 +178,21 @@ export function ApprovalQueuePage() {
             }))
           }
         />
+        <Select
+          allowClear
+          aria-label="Cấp duyệt"
+          placeholder="Cấp duyệt"
+          style={{ width: 240 }}
+          value={levelFilter}
+          options={LEVEL_OPTIONS}
+          onChange={(value) => setLevelFilter(value)}
+        />
       </FilterBar>
       <Table<ApprovalQueueItem>
         rowKey="requestId"
         loading={isLoading}
         columns={COLUMNS}
-        dataSource={data ?? []}
+        dataSource={filtered}
         pagination={false}
         locale={{ emptyText: NO_QUEUE }}
       />

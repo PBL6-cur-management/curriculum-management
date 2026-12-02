@@ -32,7 +32,10 @@ export function RequestHeaderCard({ request }: RequestHeaderCardProps) {
         origin: values.origin,
         basisDocumentNumber: values.basisDocumentNumber ?? null,
         effectiveSemesterId: values.effectiveSemesterId ?? null,
-        cohortIds: values.cohortIds ?? [],
+        cohortIds:
+          request.requestType === 'COURSE_RELATION'
+            ? []
+            : (values.cohortIds ?? []),
       },
       {
         onSuccess: () => setEditing(false),

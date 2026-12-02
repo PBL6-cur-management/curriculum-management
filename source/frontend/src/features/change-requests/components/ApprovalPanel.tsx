@@ -12,6 +12,7 @@ import {
   DECISION_TITLES,
   FINAL_APPROVAL_BUTTON,
 } from '../constants/approvalLabels';
+import { APPROVAL_LEVEL_LABELS } from '../constants/changeRequestLabels';
 import {
   useApproveChangeRequest,
   useOverrideChangeRequest,
@@ -26,6 +27,15 @@ interface ApprovalPanelProps {
 }
 
 const STATE_CHANGED = 'REQUEST_STATE_CHANGED';
+
+const STATUS_TO_LEVEL: Partial<
+  Record<ChangeRequestDetail['status'], 1 | 2 | 3 | 4>
+> = {
+  PENDING_COORDINATOR: 1,
+  PENDING_DIRECTOR: 2,
+  PENDING_FACULTY_LEADERSHIP: 3,
+  PENDING_ACADEMIC_OFFICE: 4,
+};
 
 type OpenModal = 'RETURN' | 'REJECT' | 'OVERRIDE' | null;
 
@@ -73,8 +83,23 @@ export function ApprovalPanel({ request }: ApprovalPanelProps) {
     void message.success(text);
   };
 
+  const activePendingStep = request.steps.find(
+    (step) => step.action === 'PENDING' && !step.isSkipped,
+  );
+  const activeLevel =
+    (activePendingStep?.approvalLevel as 1 | 2 | 3 | 4 | undefined) ??
+    STATUS_TO_LEVEL[request.status];
+  const activeLevelLabel = activeLevel
+    ? `Cấp ${activeLevel} — ${activePendingStep?.levelName || APPROVAL_LEVEL_LABELS[activeLevel]}`
+    : null;
+
   return (
     <Card size="small" title="Xử lý đề xuất">
+      {activeLevelLabel && (
+        <Typography.Paragraph type="secondary" style={{ margin: '0 0 8px' }}>
+          Đang xử lý: <Typography.Text strong>{activeLevelLabel}</Typography.Text>
+        </Typography.Paragraph>
+      )}
       <Space wrap>
         {canApprove && (
           <Popconfirm

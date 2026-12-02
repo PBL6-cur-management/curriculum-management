@@ -30,6 +30,7 @@ import { FUNCTION_GROUP_LABELS, cellKeyOf } from '../constants/matrixLabels';
 import { MatrixCell, MatrixLegend } from '../components/MatrixCell';
 import { RoleEditorDrawer } from '../components/RoleEditorDrawer';
 import { RoleFormModal } from '../components/RoleFormModal';
+import './PermissionMatrixPage.css';
 
 type PermissionRow = PermissionMatrix['permissions'][number];
 
@@ -88,7 +89,7 @@ export function PermissionMatrixPage() {
       title: 'Quyền',
       key: 'permission',
       fixed: 'left',
-      width: 280,
+      width: 240,
       render: (_, item) => (
         <Flex vertical title={item.source ?? undefined}>
           <Typography.Text>{item.permissionName}</Typography.Text>
@@ -115,18 +116,22 @@ export function PermissionMatrixPage() {
                 type="link"
                 size="small"
                 icon={<EditOutlined />}
-                style={{ padding: 0, height: 'auto' }}
+                style={{ color: '#ffffff', padding: '1px 4px', height: 'auto' }}
                 onClick={() => setEditingRole(role.roleCode)}
               >
                 Sửa quyền
               </Button>
               {!role.isSystemRole && (
-                <Flex gap={8} wrap>
+                <Flex gap={6} wrap>
                   <Button
                     type="link"
                     size="small"
                     aria-label={`Sửa thông tin ${role.roleCode}`}
-                    style={{ padding: 0, height: 'auto' }}
+                    style={{
+                      color: '#ffffff',
+                      padding: '1px 4px',
+                      height: 'auto',
+                    }}
                     onClick={() => setRoleModal({ open: true, role })}
                   >
                     Sửa thông tin
@@ -160,7 +165,11 @@ export function PermissionMatrixPage() {
                       size="small"
                       danger
                       aria-label={`Xóa ${role.roleCode}`}
-                      style={{ padding: 0, height: 'auto' }}
+                      style={{
+                        color: '#fecaca',
+                        padding: '1px 4px',
+                        height: 'auto',
+                      }}
                     >
                       Xóa
                     </Button>
@@ -172,7 +181,7 @@ export function PermissionMatrixPage() {
         </Flex>
       ),
       key: role.roleCode,
-      width: 156,
+      width: 124,
       render: (_: unknown, permission: PermissionRow) => (
         <MatrixCell
           cellKey={cellKeyOf(
@@ -277,8 +286,9 @@ export function PermissionMatrixPage() {
               styles: { body: { padding: 0 } },
               children: (
                 <Table<PermissionRow>
+                  className="permission-matrix-table"
                   rowKey="permissionCode"
-                  size="middle"
+                  size="small"
                   columns={columns}
                   dataSource={rows}
                   pagination={false}

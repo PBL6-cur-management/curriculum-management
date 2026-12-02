@@ -34,9 +34,23 @@ export function WeeklyContentTable({ courseId, syllabus }: EditorTabProps) {
     syllabus.id,
     syllabus.weeklyContents,
   );
+  const formatWeekLabel = (week: WeeklyContent, index: number) => {
+    const label = week.weekLabel?.trim();
+    if (label) return label;
+    const weekNumber =
+      (week as WeeklyContent & { weekNumber?: number | null }).weekNumber ??
+      week.sortOrder ??
+      index + 1;
+    return `Tuần ${weekNumber}`;
+  };
   const columns: TableColumnsType<WeeklyContent> = [
     { key: 'drag', width: 40, render: () => <DragHandle /> },
-    { title: 'Tuần', dataIndex: 'weekLabel', width: 110 },
+    {
+      title: 'Tuần',
+      dataIndex: 'weekLabel',
+      width: 110,
+      render: (_value, week, index) => formatWeekLabel(week, index),
+    },
     {
       title: 'Nội dung',
       render: (_value, week) => (
@@ -59,13 +73,13 @@ export function WeeklyContentTable({ courseId, syllabus }: EditorTabProps) {
     {
       title: 'Thao tác',
       width: 130,
-      render: (_value, week) => (
+      render: (_value, week, index) => (
         <Flex gap={4}>
           <Button type="link" size="small" onClick={() => setEditing(week)}>
             Sửa
           </Button>
           <Popconfirm
-            title={`Xóa ${week.weekLabel}?`}
+            title={`Xóa ${formatWeekLabel(week, index)}?`}
             okText="Xóa"
             cancelText="Hủy"
             okButtonProps={{ danger: true }}

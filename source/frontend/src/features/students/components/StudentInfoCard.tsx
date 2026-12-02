@@ -31,7 +31,7 @@ export function StudentInfoCard({
           { key: 'code', label: 'Mã sinh viên', children: student.studentCode },
           { key: 'name', label: 'Họ tên', children: student.fullName },
           { key: 'cohort', label: 'Khóa', children: student.cohort.cohortCode },
-          { key: 'major', label: 'Mã ngành', children: student.major },
+          { key: 'major', label: 'Ngành đào tạo', children: student.major },
           ...(activeTracks.length > 0
             ? [
                 {

@@ -23,16 +23,17 @@ function FieldValue({ value }: { value: string | null }) {
     return <Typography.Text type="secondary">{EMPTY_VALUE}</Typography.Text>;
   // Long text (syllabus sections, weekly rows) keeps its line breaks and scrolls instead of widening the page.
   return value.length > LONG_TEXT_LENGTH || value.includes('\n') ? (
-    <pre
+    <div
       style={{
         margin: 0,
         maxHeight: 240,
         overflow: 'auto',
         whiteSpace: 'pre-wrap',
+        fontFamily: 'inherit',
       }}
     >
       {value}
-    </pre>
+    </div>
   ) : (
     <>{value}</>
   );

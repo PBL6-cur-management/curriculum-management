@@ -110,6 +110,7 @@ describe('ChangeRequestsService', () => {
       updateMany: vi.fn(),
       delete: vi.fn(),
     },
+    changeRequestCohort: { createMany: vi.fn(), deleteMany: vi.fn() },
     changeRequestDocument: { findMany: vi.fn(), deleteMany: vi.fn() },
   };
   const prisma = {
@@ -158,6 +159,20 @@ describe('ChangeRequestsService', () => {
   });
 
   describe('create', () => {
+    it('refuses cohort choices on a course relation request', async () => {
+      await expect(
+        service.create(
+          {
+            ...DTO,
+            requestType: ChangeRequestType.COURSE_RELATION,
+            cohortIds: ['cohort-1'],
+          },
+          MEMBER,
+        ),
+      ).rejects.toMatchObject({ code: 'COHORTS_NOT_ALLOWED' });
+      expect(tx.changeRequest.create).not.toHaveBeenCalled();
+    });
+
     it('refuses a target kind the type does not take', async () => {
       await expect(
         service.create(
@@ -378,6 +393,21 @@ describe('ChangeRequestsService', () => {
   });
 
   describe('update', () => {
+    it('refuses new cohort choices and clears old choices when a course relation draft is edited', async () => {
+      prisma.changeRequest.findFirst.mockResolvedValue({
+        ...OWN_DRAFT,
+        requestType: ChangeRequestType.COURSE_RELATION,
+      });
+      await expect(
+        service.update('cr1', { cohortIds: ['cohort-1'] }, MEMBER),
+      ).rejects.toMatchObject({ code: 'COHORTS_NOT_ALLOWED' });
+      await service.update('cr1', { title: 'Mới' }, MEMBER);
+      expect(tx.changeRequestCohort.deleteMany).toHaveBeenCalledWith({
+        where: { changeRequestId: 'cr1' },
+      });
+      expect(tx.changeRequestCohort.createMany).not.toHaveBeenCalled();
+    });
+
     it('re-checks the basis rule on the merged row', async () => {
       await expect(
         service.update('cr1', { origin: RequestOrigin.UNIVERSITY }, MEMBER),

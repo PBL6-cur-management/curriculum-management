@@ -89,7 +89,10 @@ export class FinalApprovalService {
         semester.startDate,
         today,
       );
-      let cohortIds = dto.cohortIds;
+      let cohortIds =
+        request.requestType === ChangeRequestType.COURSE_RELATION
+          ? []
+          : dto.cohortIds;
       if (cohortIds === undefined && tx.changeRequestCohort) {
         const proposed = await tx.changeRequestCohort.findMany({
           where: { changeRequestId: id },

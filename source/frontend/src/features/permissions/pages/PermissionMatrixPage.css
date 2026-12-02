@@ -1,0 +1,37 @@
+.permission-matrix-table .ant-table-thead th .ant-btn-link {
+  color: #ffffff;
+  padding: 1px 6px;
+  height: auto;
+  border-radius: 4px;
+  font-weight: 500;
+  font-size: 12px;
+  text-transform: none;
+  letter-spacing: normal;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.permission-matrix-table .ant-table-thead th .ant-btn-link:hover,
+.permission-matrix-table .ant-table-thead th .ant-btn-link:focus-visible {
+  color: #ffffff !important;
+  background: rgba(255, 255, 255, 0.16) !important;
+}
+
+.permission-matrix-table .ant-table-thead th .ant-btn-link.ant-btn-dangerous {
+  color: #fecaca;
+}
+
+.permission-matrix-table .ant-table-thead th .ant-btn-link.ant-btn-dangerous:hover,
+.permission-matrix-table .ant-table-thead th .ant-btn-link.ant-btn-dangerous:focus-visible {
+  color: #ffffff !important;
+  background: rgba(239, 68, 68, 0.35) !important;
+}
+
+.permission-matrix-table .ant-table-thead th .ant-tag {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.32);
+  color: #ffffff;
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 11px;
+  line-height: 18px;
+}

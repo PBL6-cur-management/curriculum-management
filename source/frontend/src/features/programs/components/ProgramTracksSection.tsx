@@ -18,6 +18,7 @@ import { getJson } from '../../../shared/api/client';
 import type { components } from '../../../shared/api/schema';
 import { PERMISSIONS } from '../../../shared/auth/permissions';
 import { useCan } from '../../../shared/auth/useCan';
+import { useMe } from '../../../shared/auth/useMe';
 import { requestFormLink } from '../../../shared/change-requests/requestFormLink';
 import { CURRICULUM_QUERY_ROOT } from '../../../shared/curriculum/curriculumQueryRoot';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
@@ -61,8 +62,14 @@ function formatTrackMetadata(track: ProgramTrackSummary): string[] {
 
 export function ProgramTracksSection({ program }: ProgramTracksSectionProps) {
   const { token } = theme.useToken();
+  const { data: me } = useMe();
   const canEditCurriculum = useCan(PERMISSIONS.curriculumEdit);
   const canCreateRequest = useCan(PERMISSIONS.changeRequestCreate);
+  const isProgramProposer = Boolean(
+    me?.roles?.some(
+      (role) => role.roleCode === 'R1' || role.roleCode === 'R3',
+    ),
+  );
   const version = pickRepresentativeVersion(program);
   const versionId = version?.id ?? '';
 
@@ -90,7 +97,9 @@ export function ProgramTracksSection({ program }: ProgramTracksSectionProps) {
 
   const isLockedActive = version?.status === 'ACTIVE';
   const canProposeChange =
-    isLockedActive && (canCreateRequest || canEditCurriculum);
+    isLockedActive &&
+    isProgramProposer &&
+    (canCreateRequest || canEditCurriculum);
 
   // The empty state carries its own proposal link; avoid a duplicate in the header.
   const hasTracks = (tracksQuery.data?.length ?? 0) > 0;

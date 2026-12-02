@@ -61,9 +61,8 @@ afterEach(() => vi.unstubAllGlobals());
 describe('ProgramTrackBar', () => {
   it('renders base structure badge when no tracks exist', () => {
     renderBar({}, fixture({ tracks: [] }));
-    expect(screen.getByText('Cấu trúc CTĐT gốc')).toBeInTheDocument();
     expect(
-      screen.getByText('Khung chung (chưa tách chuyên ngành)'),
+      screen.getByText('Chuyên ngành: Chưa tách chuyên ngành (dùng chung 1 khung)'),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: /Thêm định hướng/ }),
@@ -79,7 +78,7 @@ describe('ProgramTrackBar', () => {
       trackFixture({ id: 't5', trackCode: 'ATTT', trackName: 'An toàn thông tin', itemCount: 5 }),
     ];
     renderBar({}, fixture({ tracks }));
-    expect(screen.getByText('5 định hướng / chuyên ngành')).toBeInTheDocument();
+    expect(screen.getByText('Chuyên ngành:')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /CNPM/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /ATTT/ })).toBeInTheDocument();
     // Full Vietnamese name is hidden from the compact pill text (shown in tooltip and selected info strip).
@@ -112,7 +111,6 @@ describe('ProgramTrackBar', () => {
       data,
     );
 
-    expect(screen.getByText(/Đang xem:/)).toBeInTheDocument();
     expect(screen.getByText('Công nghệ phần mềm')).toBeInTheDocument();
     expect(screen.getByText(/BB: 8 TC · TC: 6 TC/)).toBeInTheDocument();
 

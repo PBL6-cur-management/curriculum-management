@@ -4,9 +4,11 @@ import {
 } from '../../generated/prisma/client.js';
 import type { AccessContext } from '../../shared/authz/access-context.js';
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
-import { delegatedVisibleWhere } from '../../shared/change-requests/delegation-authority.js';
+import {
+  delegatedVisibleWhere,
+  type DelegatedVisibilityDb,
+} from '../../shared/change-requests/delegation-authority.js';
 import { AppException } from '../../shared/exception/app.exception.js';
-import type { PrismaService } from '../../shared/prisma/prisma.service.js';
 import { todayDate } from '../../shared/time/today.js';
 import { CHANGE_REQUEST_ERRORS } from './change-request-feature.errors.js';
 
@@ -62,13 +64,15 @@ export function visibleWhere(
 }
 
 export async function visibleOrDelegatedWhere(
-  db: Pick<PrismaService, 'approvalDelegation'>,
+  db: DelegatedVisibilityDb,
+  id: string,
   access: AccessContext,
 ): Promise<Prisma.ChangeRequestWhereInput> {
   const delegated = await delegatedVisibleWhere(
-    db as PrismaService,
+    db,
     access.userId,
     todayDate(),
+    id,
   );
   return { OR: [visibleWhere(access), ...delegated] };
 }
@@ -96,12 +100,12 @@ export type RequestCore = Prisma.ChangeRequestGetPayload<{
 // A request outside the caller's visibility answers 404, not 403: another user's private draft does not exist for them.
 // A delegate also sees the requests a grant lets them decide (F-25), and nothing else of the delegator's scope.
 export async function findVisibleRequest(
-  db: Pick<PrismaService, 'changeRequest' | 'approvalDelegation'>,
+  db: DelegatedVisibilityDb,
   id: string,
   access: AccessContext,
 ): Promise<RequestCore> {
   const row = await db.changeRequest.findFirst({
-    where: { id, ...(await visibleOrDelegatedWhere(db, access)) },
+    where: { id, ...(await visibleOrDelegatedWhere(db, id, access)) },
     select: REQUEST_CORE_SELECT,
   });
   if (!row) {

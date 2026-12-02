@@ -34,7 +34,11 @@ import {
   COURSE_STATE_COLORS,
   COURSE_STATE_LABELS,
 } from '../constants/portalLabels';
-import { usePortalCurriculum, usePortalPlos } from '../hooks/usePortal';
+import {
+  usePortalCurriculum,
+  usePortalGraduation,
+  usePortalPlos,
+} from '../hooks/usePortal';
 
 type ViewMode = 'SEMESTER' | 'STRUCTURE';
 type StatusFilter = 'ALL' | 'PASSED' | 'IN_PROGRESS' | 'FAILED' | 'NOT_TAKEN';
@@ -211,6 +215,7 @@ interface CurriculumProps {
 
 function Curriculum({ context, search }: CurriculumProps) {
   const curriculum = usePortalCurriculum(context);
+  const graduation = usePortalGraduation(context);
   const plos = usePortalPlos(context);
 
   const contextKey = `${context.programId}:${context.semesterId}`;
@@ -253,6 +258,11 @@ function Curriculum({ context, search }: CurriculumProps) {
   );
 
   const passedCredits = useMemo(() => {
+    if (graduation.data?.status === 'REVIEWED') {
+      return formatCredits(
+        Number(graduation.data.result.credits.recognizedTotal),
+      );
+    }
     const seen = new Set<string>();
     let total = 0;
     for (const c of allCourses) {
@@ -262,7 +272,7 @@ function Curriculum({ context, search }: CurriculumProps) {
       total += Number(c.credits) || 0;
     }
     return formatCredits(total);
-  }, [allCourses]);
+  }, [allCourses, graduation.data]);
 
   const filteredCourses = useMemo(() => {
     const needle = queryText.trim().toLowerCase();

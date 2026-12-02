@@ -14,8 +14,23 @@ interface WeeklyContentViewProps {
   clos: Clo[];
 }
 
+const formatWeekLabel = (week: WeeklyContent, index: number) => {
+  const label = week.weekLabel?.trim();
+  if (label) return label;
+  const weekNumber =
+    (week as WeeklyContent & { weekNumber?: number | null }).weekNumber ??
+    week.sortOrder ??
+    index + 1;
+  return `Tuần ${weekNumber}`;
+};
+
 const columnsFor = (clos: Clo[]): TableColumnsType<WeeklyContent> => [
-  { title: 'Tuần', dataIndex: 'weekLabel', width: 110 },
+  {
+    title: 'Tuần',
+    dataIndex: 'weekLabel',
+    width: 110,
+    render: (_value, week, index) => formatWeekLabel(week, index),
+  },
   {
     title: 'Nội dung',
     render: (_value, week) => (

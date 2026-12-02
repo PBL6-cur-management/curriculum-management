@@ -1,8 +1,13 @@
-import { FileTextOutlined } from '@ant-design/icons';
-import { Button, Card, Flex, Result } from 'antd';
+import {
+  DownOutlined,
+  EditOutlined,
+  FileTextOutlined,
+} from '@ant-design/icons';
+import { Button, Card, Dropdown, Flex, Result } from 'antd';
+import type { MenuProps } from 'antd';
 import { generatePath, Link, useParams } from 'react-router';
 import { ROUTES } from '../../../routes';
-import { ApiError } from '../../../shared/api/client';
+import { ApiError, withQuery } from '../../../shared/api/client';
 import { PERMISSIONS } from '../../../shared/auth/permissions';
 import { useCan } from '../../../shared/auth/useCan';
 import { CourseEditButton } from '../components/CourseEditButton';
@@ -23,6 +28,8 @@ export function CourseDetailPage() {
   const { courseId = '' } = useParams();
   const { data: course, isPending, error } = useCourse(courseId);
   const canViewSyllabus = useCan(PERMISSIONS.syllabusView);
+  const canCreateRequest = useCan(PERMISSIONS.changeRequestCreate);
+  const canEditSyllabus = useCan(PERMISSIONS.syllabusEdit);
   if (isPending) return <PageSkeleton />;
   if (!course) {
     if (error instanceof ApiError && error.status === 403)
@@ -31,6 +38,40 @@ export function CourseDetailPage() {
       );
     return <Result status="404" title="Không tìm thấy học phần" />;
   }
+  const proposeMenuItems: MenuProps['items'] = [
+    ...(canEditSyllabus
+      ? [
+          {
+            key: 'syllabus',
+            label: (
+              <Link
+                to={withQuery(ROUTES.changeRequestNew, {
+                  type: 'SYLLABUS_CONTENT',
+                  targetType: 'COURSE',
+                  targetId: course.id,
+                })}
+              >
+                Đề xuất sửa đề cương
+              </Link>
+            ),
+          },
+        ]
+      : []),
+    {
+      key: 'course-relation',
+      label: (
+        <Link
+          to={withQuery(ROUTES.changeRequestNew, {
+            type: 'COURSE_RELATION',
+            targetType: 'COURSE',
+            targetId: course.id,
+          })}
+        >
+          Đề xuất sửa quan hệ học phần
+        </Link>
+      ),
+    },
+  ];
   return (
     <Flex vertical gap="middle">
       <BackLink to={ROUTES.courses}>Danh mục học phần</BackLink>
@@ -47,7 +88,17 @@ export function CourseDetailPage() {
                 <Button icon={<FileTextOutlined />}>{SYLLABUS_LINK}</Button>
               </Link>
             )}
-            <CourseEditButton course={course} />
+            {course.editPath === 'VIA_REQUEST' ? (
+              canCreateRequest && (
+                <Dropdown menu={{ items: proposeMenuItems }} trigger={['click']}>
+                  <Button icon={<EditOutlined />}>
+                    Đề xuất thay đổi <DownOutlined />
+                  </Button>
+                </Dropdown>
+              )
+            ) : (
+              <CourseEditButton course={course} />
+            )}
             {course.canChangeStatus && <CourseStatusActions course={course} />}
           </>
         }

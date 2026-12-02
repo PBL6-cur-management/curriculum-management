@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { Alert, Button, Select } from 'antd';
 import { SearchInput } from '../../../shared/design-system';
 import { semesterLabel } from '../../../shared/releases/semesters';
@@ -33,6 +34,10 @@ export function StudentFilters({
   const semesters = useStudentSemesters();
   const cohorts = useStudentCohorts();
   const programs = useStudentPrograms(params.semesterId);
+  const handleSearchCommit = useCallback(
+    (q: string | undefined) => onChange({ q }),
+    [onChange],
+  );
   const programOptions =
     enrolledPrograms && enrolledPrograms.length > 0
       ? enrolledPrograms.map((program) => ({
@@ -103,7 +108,7 @@ export function StudentFilters({
             placeholder="Mã sinh viên hoặc họ tên"
             value={params.q}
             delayMs={STUDENT_SEARCH_DEBOUNCE_MS}
-            onCommit={(q) => onChange({ q })}
+            onCommit={handleSearchCommit}
           />
         </>
       )}

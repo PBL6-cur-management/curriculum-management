@@ -144,7 +144,7 @@ export default function CourseGraphPage() {
             showSearch
             allowClear
             optionFilterProp="label"
-            placeholder="Chọn học phần (hoặc bấm vào đồ thị)"
+            placeholder="Chọn học phần (hoặc bấm vào cây chương trình)"
             style={{ maxWidth: 480 }}
             value={selected ?? undefined}
             onChange={(next: string | undefined) => setSelected(next ?? null)}
