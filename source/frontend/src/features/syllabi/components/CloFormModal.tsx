@@ -23,7 +23,7 @@ interface CloFormModalProps {
 }
 
 interface CloFormValues {
-  cloCode: string;
+  cloCode?: string;
   description: string;
   englishDescription?: string | null;
   cognitiveLevel?: string | null;
@@ -45,8 +45,9 @@ export function CloFormModal({
   const update = useUpdateClo(courseId);
 
   const submit = (values: CloFormValues) => {
+    const manualCode = values.cloCode?.trim();
     const body = {
-      cloCode: values.cloCode.trim(),
+      ...(manualCode ? { cloCode: manualCode } : {}),
       description: values.description.trim(),
       englishDescription: values.englishDescription?.trim() || null,
       cognitiveLevel: values.cognitiveLevel?.trim() || null,
@@ -88,11 +89,20 @@ export function CloFormModal({
           name="cloCode"
           label="Mã CLO"
           rules={[
-            { required: true, whitespace: true, message: CLO_CODE_REQUIRED },
+            ...(clo
+              ? [{ required: true, whitespace: true, message: CLO_CODE_REQUIRED }]
+              : []),
             { max: CLO_CODE_MAX },
           ]}
+          extra={
+            clo ? undefined : 'Để trống để hệ thống tự sinh (CLO1, CLO2, ...).'
+          }
         >
-          <Input />
+          <Input
+            placeholder={
+              clo ? undefined : 'Tự sinh (CLO1, CLO2...) nếu để trống'
+            }
+          />
         </Form.Item>
         <Form.Item
           name="description"

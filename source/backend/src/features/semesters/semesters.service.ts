@@ -3,6 +3,13 @@ import { Prisma, ProgramVersionStatus } from '../../generated/prisma/client.js';
 import type { AccessContext } from '../../shared/authz/access-context.js';
 import { assertSchoolWideDirect } from '../../shared/authz/edit-path.js';
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
+import {
+  AUTO_CODE_RETRY_ATTEMPTS,
+  cohortCodeFor,
+  isPrismaUniqueViolation,
+  semesterCodeFor,
+  uniqueCode,
+} from '../../shared/codes/auto-code.js';
 import { AppException } from '../../shared/exception/app.exception.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
 import { mapUniqueViolation } from '../../shared/prisma/unique-violation.js';
@@ -16,12 +23,14 @@ import {
 import { VersionActivator } from '../../shared/releases/version.activator.js';
 import { fromIsoDay, toIsoDay, todayDate } from '../../shared/time/today.js';
 import {
+  COHORT_LIMITS,
   CohortDetailDto,
   CreateCohortDto,
   UpdateCohortDto,
 } from './dto/cohort.dto.js';
 import {
   CreateSemesterDto,
+  SEMESTER_LIMITS,
   SemesterDetailDto,
   UpdateSemesterDto,
 } from './dto/semester.dto.js';
@@ -270,27 +279,67 @@ export class SemestersService {
     access: AccessContext,
   ): Promise<SemesterDto> {
     assertSchoolWideDirect(access, PERMISSIONS.SEMESTER_MANAGE);
-    try {
-      const row = await this.prisma.semester.create({
-        data: {
-          semesterCode: dto.semesterCode,
-          academicYear: dto.academicYear,
-          termInYear: dto.termInYear,
-          startDate: dto.startDate ? fromIsoDay(dto.startDate) : null,
-          startDateEstimated: false,
-        },
-      });
-      this.logger.log(
-        `Semester ${row.semesterCode} created by ${access.userId}`,
-      );
-      return toSemesterDto(row);
-    } catch (error) {
-      throw mapUniqueViolation(
-        error,
-        SEMESTER_ERRORS.SEMESTER_EXISTS,
-        'semesterCode',
-      );
+    const manualCode = dto.semesterCode?.trim() || null;
+    const maxAttempts = manualCode ? 1 : AUTO_CODE_RETRY_ATTEMPTS;
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      const semesterCode =
+        manualCode ??
+        (await this.generateSemesterCode(dto.academicYear, dto.termInYear));
+      try {
+        const row = await this.prisma.semester.create({
+          data: {
+            semesterCode,
+            academicYear: dto.academicYear,
+            termInYear: dto.termInYear,
+            startDate: dto.startDate ? fromIsoDay(dto.startDate) : null,
+            startDateEstimated: false,
+          },
+        });
+        this.logger.log(
+          `Semester ${row.semesterCode} created by ${access.userId}`,
+        );
+        return toSemesterDto(row);
+      } catch (error) {
+        const rawTarget =
+          error instanceof Prisma.PrismaClientKnownRequestError
+            ? error.meta?.target
+            : undefined;
+        const target = Array.isArray(rawTarget)
+          ? rawTarget.join(',')
+          : typeof rawTarget === 'string'
+            ? rawTarget
+            : '';
+        const isCodeCollision =
+          isPrismaUniqueViolation(error) &&
+          (!target || target.includes('semesterCode'));
+        if (!manualCode && isCodeCollision && attempt < maxAttempts) {
+          continue;
+        }
+        throw mapUniqueViolation(
+          error,
+          SEMESTER_ERRORS.SEMESTER_EXISTS,
+          'semesterCode',
+        );
+      }
     }
+    throw new AppException(SEMESTER_ERRORS.SEMESTER_EXISTS);
+  }
+
+  private async generateSemesterCode(
+    academicYear: string,
+    termInYear: number,
+  ): Promise<string> {
+    const base = semesterCodeFor(academicYear, termInYear);
+    const existing = await this.prisma.semester.findMany({
+      where: { semesterCode: { startsWith: base } },
+      select: { semesterCode: true },
+    });
+    return uniqueCode(
+      base,
+      existing.map((item) => item.semesterCode),
+      SEMESTER_LIMITS.CODE_MAX,
+      '-',
+    );
   }
 
   // The semester row is locked, so a concurrent activation reads the date this update leaves behind.
@@ -489,15 +538,43 @@ export class SemestersService {
     access: AccessContext,
   ): Promise<CohortDto> {
     assertSchoolWideDirect(access, PERMISSIONS.SEMESTER_MANAGE);
-    try {
-      return toCohortDto(await this.prisma.cohort.create({ data: dto }));
-    } catch (error) {
-      throw mapUniqueViolation(
-        error,
-        SEMESTER_ERRORS.COHORT_EXISTS,
-        'cohortCode',
-      );
+    const manualCode = dto.cohortCode?.trim().toUpperCase() || null;
+    const maxAttempts = manualCode ? 1 : AUTO_CODE_RETRY_ATTEMPTS;
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      const cohortCode =
+        manualCode ?? (await this.generateCohortCode(dto.intakeYear));
+      try {
+        return toCohortDto(
+          await this.prisma.cohort.create({
+            data: { cohortCode, intakeYear: dto.intakeYear },
+          }),
+        );
+      } catch (error) {
+        if (!manualCode && isPrismaUniqueViolation(error) && attempt < maxAttempts) {
+          continue;
+        }
+        throw mapUniqueViolation(
+          error,
+          SEMESTER_ERRORS.COHORT_EXISTS,
+          'cohortCode',
+        );
+      }
     }
+    throw new AppException(SEMESTER_ERRORS.COHORT_EXISTS);
+  }
+
+  private async generateCohortCode(intakeYear: number): Promise<string> {
+    const base = cohortCodeFor(intakeYear);
+    const existing = await this.prisma.cohort.findMany({
+      where: { cohortCode: { startsWith: base } },
+      select: { cohortCode: true },
+    });
+    return uniqueCode(
+      base,
+      existing.map((item) => item.cohortCode),
+      COHORT_LIMITS.CODE_MAX,
+      '-',
+    );
   }
 
   async updateCohort(
@@ -507,8 +584,12 @@ export class SemestersService {
   ): Promise<CohortDto> {
     assertSchoolWideDirect(access, PERMISSIONS.SEMESTER_MANAGE);
     try {
+      const data: Prisma.CohortUpdateInput = {
+        ...(dto.cohortCode ? { cohortCode: dto.cohortCode } : {}),
+        ...(dto.intakeYear !== undefined ? { intakeYear: dto.intakeYear } : {}),
+      };
       return toCohortDto(
-        await this.prisma.cohort.update({ where: { id }, data: dto }),
+        await this.prisma.cohort.update({ where: { id }, data }),
       );
     } catch (error) {
       if (
@@ -550,7 +631,7 @@ function semesterData(
 ): Prisma.SemesterUpdateInput {
   return {
     startDateEstimated: dto.startDate === undefined ? undefined : false,
-    semesterCode: dto.semesterCode,
+    semesterCode: dto.semesterCode || undefined,
     academicYear: dto.academicYear,
     termInYear: dto.termInYear,
     startDate:

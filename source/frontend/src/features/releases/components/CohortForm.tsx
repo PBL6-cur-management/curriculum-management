@@ -13,7 +13,7 @@ interface CohortFormProps {
 }
 
 interface Values {
-  cohortCode: string;
+  cohortCode?: string;
   intakeYear: number;
 }
 
@@ -24,15 +24,29 @@ const CODE_MAX = 30;
 export function CohortForm({ cohort, onClose }: CohortFormProps) {
   const { message } = App.useApp();
   const [form] = Form.useForm<Values>();
+  const intakeYear = Form.useWatch('intakeYear', form);
   const create = useCreateCohort();
   const update = useUpdateCohort();
+  const editing = Boolean(cohort);
+  const codePreview =
+    typeof intakeYear === 'number' && Number.isFinite(intakeYear)
+      ? `K${intakeYear}`
+      : null;
 
   async function submit(values: Values) {
+    const manualCode = values.cohortCode?.trim().toUpperCase();
+    const body = {
+      ...(manualCode ? { cohortCode: manualCode } : {}),
+      intakeYear: values.intakeYear,
+    };
     try {
-      if (cohort) await update.mutateAsync({ id: cohort.id, body: values });
-      else await create.mutateAsync(values);
+      const saved = cohort
+        ? await update.mutateAsync({ id: cohort.id, body })
+        : await create.mutateAsync(body);
       void message.success(
-        cohort ? 'Đã lưu khóa tuyển sinh.' : 'Đã thêm khóa tuyển sinh.',
+        cohort
+          ? 'Đã lưu khóa tuyển sinh.'
+          : `Đã thêm khóa tuyển sinh ${saved.cohortCode}.`,
       );
       onClose();
     } catch (error) {
@@ -62,21 +76,45 @@ export function CohortForm({ cohort, onClose }: CohortFormProps) {
         initialValues={cohort}
       >
         <Form.Item
-          name="cohortCode"
-          label="Mã khóa"
-          rules={[
-            { required: true, whitespace: true, message: 'Nhập mã khóa.' },
-            { max: CODE_MAX },
-          ]}
-        >
-          <Input placeholder="K2026" />
-        </Form.Item>
-        <Form.Item
           name="intakeYear"
           label="Năm tuyển sinh"
           rules={[{ required: true, message: 'Nhập năm tuyển sinh.' }]}
         >
-          <InputNumber min={YEAR_MIN} max={YEAR_MAX} precision={0} />
+          <InputNumber
+            min={YEAR_MIN}
+            max={YEAR_MAX}
+            precision={0}
+            placeholder="2027"
+            style={{ width: '100%' }}
+          />
+        </Form.Item>
+        <Form.Item
+          name="cohortCode"
+          label="Mã khóa"
+          normalize={(value: string) => value?.toUpperCase() ?? ''}
+          rules={[
+            ...(editing
+              ? [{ required: true, whitespace: true, message: 'Nhập mã khóa.' }]
+              : []),
+            { max: CODE_MAX },
+          ]}
+          extra={
+            editing
+              ? undefined
+              : codePreview
+                ? `Để trống để tự sinh mã: ${codePreview}`
+                : 'Để trống để hệ thống tự sinh theo năm tuyển sinh (vd: K2027).'
+          }
+        >
+          <Input
+            placeholder={
+              editing
+                ? 'K2026'
+                : codePreview
+                  ? `Tự sinh (${codePreview}) nếu để trống`
+                  : 'Tự sinh (vd: K2027) nếu để trống'
+            }
+          />
         </Form.Item>
       </Form>
     </Modal>

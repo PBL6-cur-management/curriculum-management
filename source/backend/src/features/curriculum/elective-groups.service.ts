@@ -1,6 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { Prisma } from '../../generated/prisma/client.js';
 import type { AccessContext } from '../../shared/authz/access-context.js';
+import {
+  AUTO_CODE_RETRY_ATTEMPTS,
+  isPrismaUniqueViolation,
+  nextSequentialCode,
+} from '../../shared/codes/auto-code.js';
 import { AppException } from '../../shared/exception/app.exception.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
 import { mapUniqueViolation } from '../../shared/prisma/unique-violation.js';
@@ -56,29 +61,51 @@ export class ElectiveGroupsService {
       programTarget(version.program),
     );
     assertHasMinimum(dto.minCredits ?? null, dto.minCourses ?? null);
-    const group = await this.prisma.electiveGroup
-      .create({
-        data: {
-          versionId,
-          trackId: dto.trackId ?? null,
-          groupCode: dto.groupCode,
-          groupName: dto.groupName,
-          minCredits: dto.minCredits ?? null,
-          minCourses: dto.minCourses ?? null,
-        },
-        include: GROUP_INCLUDE,
-      })
-      .catch((error: unknown) => {
+    const manualCode = dto.groupCode?.trim() || null;
+    const maxAttempts = manualCode ? 1 : AUTO_CODE_RETRY_ATTEMPTS;
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      const groupCode =
+        manualCode ?? (await this.generateGroupCode(versionId));
+      try {
+        const group = await this.prisma.electiveGroup.create({
+          data: {
+            versionId,
+            trackId: dto.trackId ?? null,
+            groupCode,
+            groupName: dto.groupName,
+            minCredits: dto.minCredits ?? null,
+            minCourses: dto.minCourses ?? null,
+          },
+          include: GROUP_INCLUDE,
+        });
+        this.logger.log(
+          `Elective group ${group.groupCode} created in version ${versionId} by ${access.userId}`,
+        );
+        return toElectiveGroupDto(group);
+      } catch (error) {
+        if (!manualCode && isPrismaUniqueViolation(error) && attempt < maxAttempts) {
+          continue;
+        }
         throw mapUniqueViolation(
           error,
           CURRICULUM_ERRORS.GROUP_CODE_TAKEN,
           'groupCode',
         );
-      });
-    this.logger.log(
-      `Elective group ${dto.groupCode} created in version ${versionId} by ${access.userId}`,
+      }
+    }
+    throw new AppException(CURRICULUM_ERRORS.GROUP_CODE_TAKEN);
+  }
+
+  private async generateGroupCode(versionId: string): Promise<string> {
+    const existing = await this.prisma.electiveGroup.findMany({
+      where: { versionId },
+      select: { groupCode: true },
+    });
+    return nextSequentialCode(
+      existing.map((item) => item.groupCode),
+      'TC',
+      0,
     );
-    return toElectiveGroupDto(group);
   }
 
   async update(
@@ -96,7 +123,7 @@ export class ElectiveGroupsService {
       .update({
         where: { id: groupId },
         data: {
-          groupCode: dto.groupCode,
+          groupCode: dto.groupCode || undefined,
           groupName: dto.groupName,
           trackId: dto.trackId,
           minCredits: dto.minCredits,

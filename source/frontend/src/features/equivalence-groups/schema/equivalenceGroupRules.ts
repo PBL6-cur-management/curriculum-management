@@ -9,7 +9,6 @@ export const GROUP_MEMBERS_MIN_MESSAGE = `Chọn ít nhất ${GROUP_MEMBERS_MIN}
 
 export const EQUIVALENCE_GROUP_RULES = {
   groupCode: [
-    { required: true, whitespace: true, message: 'Nhập mã nhóm.' },
     {
       max: GROUP_CODE_MAX,
       message: `Mã nhóm tối đa ${GROUP_CODE_MAX} ký tự.`,

@@ -47,12 +47,14 @@ export function SubjectGroupFormModal({
           groupId: initial.id,
           body: { groupName: values.groupName, facultyId: values.facultyId },
         });
-      else
+      else {
+        const manualCode = values.groupCode?.trim().toUpperCase();
         await create.mutateAsync({
-          groupCode: values.groupCode ?? '',
+          ...(manualCode ? { groupCode: manualCode } : {}),
           groupName: values.groupName,
           facultyId: values.facultyId,
         });
+      }
       onClose();
     } catch (error) {
       if (error instanceof ApiError && error.code === 'GROUP_CODE_TAKEN')
@@ -79,8 +81,13 @@ export function SubjectGroupFormModal({
             <Input value={initial.groupCode} disabled />
           </Form.Item>
         ) : (
-          <Form.Item name="groupCode" label="Mã nhóm" rules={GROUP_CODE_RULES}>
-            <Input />
+          <Form.Item
+            name="groupCode"
+            label="Mã nhóm"
+            rules={GROUP_CODE_RULES}
+            extra="Để trống để hệ thống tự sinh theo khoa và tên nhóm."
+          >
+            <Input placeholder="Tự sinh nếu để trống" />
           </Form.Item>
         )}
         <Form.Item name="groupName" label="Tên nhóm" rules={GROUP_NAME_RULES}>

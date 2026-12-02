@@ -47,6 +47,7 @@ describe('course writer', () => {
     it('accepts an active faculty and an active group of that faculty, and says whether the faculty is foreign', async () => {
       expect(await assertCourseOwners(tx, 'f1', 'g1')).toEqual({
         ownerFacultyId: 'f1',
+        ownerFacultyCode: 'KHOA_CNTT',
         ownerGroupId: 'g1',
         isForeign: false,
       });

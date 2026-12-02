@@ -12,11 +12,20 @@ import type {
   ScopeTarget,
 } from '../../shared/authz/access-context.js';
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
+import {
+  AUTO_CODE_RETRY_ATTEMPTS,
+  initialsCode,
+  isPrismaUniqueViolation,
+  uniqueCode,
+} from '../../shared/codes/auto-code.js';
 import { AppException } from '../../shared/exception/app.exception.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
 import { mapUniqueViolation } from '../../shared/prisma/unique-violation.js';
 import { todayDate } from '../../shared/time/today.js';
-import { CreateSubjectGroupDto } from './create-subject-group.dto.js';
+import {
+  CreateSubjectGroupDto,
+  SUBJECT_GROUP_FIELD_LIMITS,
+} from './create-subject-group.dto.js';
 import { SubjectGroupQueryDto } from './subject-group-query.dto.js';
 import { UpdateSubjectGroupDto } from './update-subject-group.dto.js';
 import {
@@ -78,25 +87,62 @@ export class SubjectGroupsService {
     dto: CreateSubjectGroupDto,
     actorId: string,
   ): Promise<SubjectGroupSummaryDto> {
-    await this.assertFaculty(dto.facultyId);
-    try {
-      const row = await this.prisma.subjectGroup.create({
-        data: {
-          groupCode: dto.groupCode,
-          groupName: dto.groupName,
-          facultyId: dto.facultyId,
-        },
-        include: summaryInclude(todayDate()),
-      });
-      this.logger.log(`Subject group ${row.groupCode} created by ${actorId}`);
-      return toSubjectGroupSummaryDto(row);
-    } catch (error) {
-      throw mapUniqueViolation(
-        error,
-        SUBJECT_GROUP_ERRORS.GROUP_CODE_TAKEN,
-        'groupCode',
-      );
+    const faculty = await this.assertFaculty(dto.facultyId);
+    const manualCode = dto.groupCode?.trim().toUpperCase() || null;
+    const maxAttempts = manualCode ? 1 : AUTO_CODE_RETRY_ATTEMPTS;
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      const groupCode =
+        manualCode ??
+        (await this.generateGroupCode(faculty.unitCode, dto.groupName));
+      try {
+        const row = await this.prisma.subjectGroup.create({
+          data: {
+            groupCode,
+            groupName: dto.groupName,
+            facultyId: dto.facultyId,
+          },
+          include: summaryInclude(todayDate()),
+        });
+        this.logger.log(`Subject group ${row.groupCode} created by ${actorId}`);
+        return toSubjectGroupSummaryDto(row);
+      } catch (error) {
+        if (!manualCode && isPrismaUniqueViolation(error) && attempt < maxAttempts) {
+          continue;
+        }
+        throw mapUniqueViolation(
+          error,
+          SUBJECT_GROUP_ERRORS.GROUP_CODE_TAKEN,
+          'groupCode',
+        );
+      }
     }
+    throw new AppException(SUBJECT_GROUP_ERRORS.GROUP_CODE_TAKEN);
+  }
+
+  private async generateGroupCode(
+    facultyUnitCode: string | null | undefined,
+    groupName: string,
+  ): Promise<string> {
+    const facultyShort = facultyUnitCode
+      ? facultyUnitCode
+          .replace(/^KHOA_/i, '')
+          .replace(/[^A-Z0-9]+/gi, '_')
+          .replace(/^_|_$/g, '')
+          .toUpperCase()
+          .slice(0, 10)
+      : 'NCM';
+    const stripped = groupName.replace(/^(?:Nhóm|Bộ môn)\s+/iu, '');
+    const base = `${facultyShort}_${initialsCode(stripped || groupName, 10)}`;
+    const existing = await this.prisma.subjectGroup.findMany({
+      where: { groupCode: { startsWith: `${facultyShort}_` } },
+      select: { groupCode: true },
+    });
+    return uniqueCode(
+      base,
+      existing.map((item) => item.groupCode),
+      SUBJECT_GROUP_FIELD_LIMITS.CODE_MAX,
+      '_',
+    );
   }
 
   async update(
@@ -149,7 +195,9 @@ export class SubjectGroupsService {
     return this.setStatus(groupId, SubjectGroupStatus.ACTIVE, actorId);
   }
 
-  private async assertFaculty(facultyId: string): Promise<void> {
+  private async assertFaculty(
+    facultyId: string,
+  ): Promise<{ id: string; unitCode?: string }> {
     const unit = await this.prisma.orgUnit.findUnique({
       where: { id: facultyId },
     });
@@ -159,6 +207,7 @@ export class SubjectGroupsService {
       unit.status !== OrgUnitStatus.ACTIVE
     )
       throw new AppException(SUBJECT_GROUP_ERRORS.FACULTY_INVALID);
+    return { id: unit.id, unitCode: unit.unitCode };
   }
 
   private async findOrThrow(groupId: string, today: Date = todayDate()) {

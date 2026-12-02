@@ -17,16 +17,26 @@ import {
   CREDITS_PATTERN,
   toWireDecimal,
 } from '../../shared/decimal/decimal.js';
-import { emptyToNull, trimString } from '../../shared/dtos/transforms.js';
+import {
+  emptyToNull,
+  emptyToNullUpperCase,
+  trimString,
+} from '../../shared/dtos/transforms.js';
 import { rowCredits } from '../../shared/curriculum/row-course.js';
 import { CURRICULUM_LIMITS } from './create-curriculum-item.dto.js';
 
 export class CreateElectiveGroupDto {
-  @ApiProperty({ maxLength: CURRICULUM_LIMITS.GROUP_CODE_MAX })
-  @Transform(trimString)
+  @ApiPropertyOptional({
+    maxLength: CURRICULUM_LIMITS.GROUP_CODE_MAX,
+    nullable: true,
+    type: String,
+    description: 'Để trống để hệ thống tự sinh mã nhóm tự chọn (TC1, TC2, ...).',
+  })
+  @Transform(emptyToNullUpperCase)
+  @IsOptional()
   @IsString()
   @Length(1, CURRICULUM_LIMITS.GROUP_CODE_MAX)
-  groupCode!: string;
+  groupCode?: string | null;
 
   @ApiProperty({ maxLength: CURRICULUM_LIMITS.GROUP_NAME_MAX })
   @Transform(trimString)

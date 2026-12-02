@@ -13,17 +13,23 @@ import {
 import type { Prisma } from '../../generated/prisma/client.js';
 import {
   emptyToNull,
+  emptyToNullUpperCase,
   trimString,
-  trimUpperCase,
 } from '../../shared/dtos/transforms.js';
 import { SYLLABUS_LIMITS } from './syllabus.errors.js';
 
 export class CreateCloDto {
-  @ApiProperty({ example: 'CLO1', description: 'Trimmed and upper-cased' })
-  @Transform(trimUpperCase)
+  @ApiPropertyOptional({
+    example: 'CLO1',
+    nullable: true,
+    type: String,
+    description: 'Để trống để hệ thống tự sinh (CLO1, CLO2, ...).',
+  })
+  @Transform(emptyToNullUpperCase)
+  @IsOptional()
   @IsString()
   @Length(1, SYLLABUS_LIMITS.CLO_CODE_MAX)
-  cloCode!: string;
+  cloCode?: string | null;
 
   @ApiProperty()
   @Transform(trimString)

@@ -12,8 +12,8 @@ import {
 } from 'class-validator';
 import {
   emptyToNull,
+  emptyToNullUpperCase,
   trimString,
-  trimUpperCase,
 } from '../../shared/dtos/transforms.js';
 import { OUTCOME_LIMITS } from './outcome.errors.js';
 import { EditAccessDto, OutcomeVersionDto } from './outcome-version.dto.js';
@@ -21,11 +21,17 @@ import { EditAccessDto, OutcomeVersionDto } from './outcome-version.dto.js';
 export const PLO_FIELD = { CODE: 'ploCode' } as const;
 
 export class CreatePloDto {
-  @ApiProperty({ example: 'PLO1', description: 'Trimmed and upper-cased' })
-  @Transform(trimUpperCase)
+  @ApiPropertyOptional({
+    example: 'PLO1',
+    nullable: true,
+    type: String,
+    description: 'Để trống để hệ thống tự sinh (PLO1, PLO2, ...).',
+  })
+  @Transform(emptyToNullUpperCase)
+  @IsOptional()
   @IsString()
   @Length(1, OUTCOME_LIMITS.PLO_CODE_MAX)
-  ploCode!: string;
+  ploCode?: string | null;
 
   @ApiProperty()
   @Transform(trimString)

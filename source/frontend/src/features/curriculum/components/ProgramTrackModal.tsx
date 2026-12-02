@@ -21,7 +21,7 @@ interface ProgramTrackModalProps {
 }
 
 interface TrackFormValues {
-  trackCode: string;
+  trackCode?: string;
   trackName: string;
   englishName?: string | null;
   compulsoryCredits?: string | null;
@@ -47,8 +47,9 @@ export function ProgramTrackModal({
   const pending = create.isPending || update.isPending;
 
   const submit = (values: TrackFormValues) => {
+    const manualCode = values.trackCode?.trim();
     const body = {
-      trackCode: values.trackCode.trim(),
+      ...(manualCode ? { trackCode: manualCode } : {}),
       trackName: values.trackName.trim(),
       englishName: blankToNull(values.englishName),
       compulsoryCredits: blankToNull(values.compulsoryCredits),
@@ -110,9 +111,23 @@ export function ProgramTrackModal({
             <Form.Item
               name="trackCode"
               label="Mã định hướng"
-              rules={TRACK_CODE_RULES}
+              rules={[
+                ...(track
+                  ? [
+                      {
+                        required: true,
+                        whitespace: true,
+                        message: 'Nhập mã định hướng (ví dụ: CNPM).',
+                      },
+                    ]
+                  : []),
+                ...TRACK_CODE_RULES,
+              ]}
+              extra={track ? undefined : 'Để trống để tự sinh theo tên.'}
             >
-              <Input placeholder="Ví dụ: CNPM" />
+              <Input
+                placeholder={track ? 'Ví dụ: CNPM' : 'Tự sinh nếu để trống'}
+              />
             </Form.Item>
           </Col>
           <Col xs={24} md={16}>

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../../generated/prisma/client.js';
 import type { AccessContext } from '../../shared/authz/access-context.js';
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
+import { nextSequentialCode } from '../../shared/codes/auto-code.js';
 import { AppException } from '../../shared/exception/app.exception.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
 import { mapUniqueViolation } from '../../shared/prisma/unique-violation.js';
@@ -50,11 +51,24 @@ export class ClosService {
       if (count >= SYLLABUS_LIMITS.CLOS_MAX) {
         throw new AppException(SYLLABUS_ERRORS.CLOS_LIMIT);
       }
+      const manualCode = dto.cloCode?.trim().toUpperCase() || null;
+      let cloCode = manualCode;
+      if (!cloCode) {
+        const existing = await tx.cLO.findMany({
+          where: { syllabusId },
+          select: { cloCode: true },
+        });
+        cloCode = nextSequentialCode(
+          existing.map((item) => item.cloCode),
+          'CLO',
+          0,
+        );
+      }
       try {
         const created = await tx.cLO.create({
           data: {
             syllabusId,
-            cloCode: dto.cloCode,
+            cloCode,
             description: dto.description,
             sortOrder: count + 1,
             englishDescription: dto.englishDescription ?? null,
@@ -92,7 +106,7 @@ export class ClosService {
         const updated = await tx.cLO.update({
           where: { id: cloId },
           data: {
-            ...(dto.cloCode !== undefined && { cloCode: dto.cloCode }),
+            ...(dto.cloCode ? { cloCode: dto.cloCode } : {}),
             ...(dto.description !== undefined && {
               description: dto.description,
             }),
