@@ -107,7 +107,7 @@ export function MajorFormModal({
       >
         <Form.Item
           name="majorCode"
-          label="Mã ngành quốc gia"
+          label="Mã ngành"
           rules={MAJOR_CODE_RULES}
         >
           <Input disabled={Boolean(editing)} placeholder="Ví dụ: 7480201" />

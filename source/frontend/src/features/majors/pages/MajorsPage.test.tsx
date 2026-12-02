@@ -170,7 +170,7 @@ describe('MajorsPage', () => {
   it('creates a new major when permitted', async () => {
     const { writes } = renderPage();
     fireEvent.click(await screen.findByRole('button', { name: /Thêm ngành/ }));
-    fireEvent.change(await screen.findByLabelText('Mã ngành quốc gia'), {
+    fireEvent.change(await screen.findByLabelText('Mã ngành'), {
       target: { value: '7480106' },
     });
     fireEvent.change(screen.getByLabelText('Tên ngành (tiếng Việt)'), {

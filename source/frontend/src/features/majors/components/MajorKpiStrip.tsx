@@ -74,7 +74,7 @@ export function MajorKpiStrip({ stats }: MajorKpiStripProps) {
               {stats.totalCourses} HP
             </Typography.Title>
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {stats.publishedSyllabi} ĐCCT ban hành
+              {stats.publishedSyllabi} đề cương đã ban hành
             </Typography.Text>
           </Flex>
         </Card>
