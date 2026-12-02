@@ -52,8 +52,9 @@ export class SemestersService {
       throw new AppException(SEMESTER_ERRORS.SEMESTER_NOT_FOUND);
     }
 
+    const hasStart = row.startDate !== null;
+    const academicStartYear = Number.parseInt(row.academicYear.slice(0, 4), 10);
     const releasedWhere: Prisma.ProgramVersionWhereInput = {
-      effectiveSemesterId: id,
       sourceRequestId: null,
       status: {
         in: [
@@ -62,34 +63,49 @@ export class SemestersService {
           ProgramVersionStatus.HISTORICAL,
         ],
       },
+      ...(hasStart
+        ? { effectiveSemester: { startDate: { lte: row.startDate! } } }
+        : { effectiveSemesterId: id }),
     };
-    const cohortAssignmentWhere: Prisma.CohortVersionWhereInput = {
-      fromSemesterId: id,
-    };
+    const cohortAssignmentWhere: Prisma.CohortVersionWhereInput = hasStart
+      ? {
+          fromSemester: { startDate: { lte: row.startDate! } },
+          ...(Number.isFinite(academicStartYear)
+            ? { cohort: { intakeYear: { lte: academicStartYear } } }
+            : {}),
+        }
+      : { fromSemesterId: id };
     const changeRequestWhere: Prisma.ChangeRequestWhereInput = {
       effectiveSemesterId: id,
     };
 
     const [
-      releasedVersionsCount,
-      cohortAssignmentsCount,
       changeRequestsCount,
       enrollmentsStarted,
+      classSectionsCount,
+      activeStudentRows,
       releasedVersionRows,
       cohortAssignmentRows,
       changeRequestRows,
     ] = await Promise.all([
-      this.prisma.programVersion.count({ where: releasedWhere }),
-      this.prisma.cohortVersion.count({ where: cohortAssignmentWhere }),
       this.prisma.changeRequest.count({ where: changeRequestWhere }),
       this.prisma.programEnrollment.count({ where: { fromSemesterId: id } }),
+      this.prisma.schoolClassMirror?.count
+        ? this.prisma.schoolClassMirror.count({ where: { semesterId: id } })
+        : Promise.resolve(0),
+      this.prisma.academicResult?.groupBy
+        ? this.prisma.academicResult.groupBy({
+            by: ['studentId'],
+            where: { semesterId: id },
+          })
+        : Promise.resolve([]),
       this.prisma.programVersion.findMany({
         where: releasedWhere,
         orderBy: [
           { program: { programCode: 'asc' } },
+          { effectiveSemester: { startDate: 'desc' } },
           { versionNumber: 'desc' },
         ],
-        take: DETAIL_LIMITS.RELEASED_VERSIONS,
         select: {
           id: true,
           programId: true,
@@ -97,6 +113,7 @@ export class SemestersService {
           versionNumber: true,
           decisionNumber: true,
           status: true,
+          effectiveSemesterId: true,
           program: { select: { programCode: true } },
         },
       }),
@@ -105,10 +122,11 @@ export class SemestersService {
         orderBy: [
           { cohort: { intakeYear: 'desc' } },
           { programVersion: { program: { programCode: 'asc' } } },
+          { fromSemester: { startDate: 'desc' } },
         ],
-        take: DETAIL_LIMITS.COHORT_ASSIGNMENTS,
         select: {
           id: true,
+          cohortId: true,
           cohort: { select: { cohortCode: true, intakeYear: true } },
           programVersion: {
             select: {
@@ -137,6 +155,37 @@ export class SemestersService {
       }),
     ]);
 
+    // Deduplicate to the single latest effective version per program as of this semester.
+    const latestVersionByProgram = new Map<
+      string,
+      (typeof releasedVersionRows)[number]
+    >();
+    for (const version of releasedVersionRows) {
+      if (!latestVersionByProgram.has(version.programId)) {
+        latestVersionByProgram.set(version.programId, version);
+      }
+    }
+    const activeVersions = [...latestVersionByProgram.values()].slice(
+      0,
+      DETAIL_LIMITS.RELEASED_VERSIONS,
+    );
+
+    // Deduplicate to the latest cohort-version assignment per (cohort, program) as of this semester.
+    const latestAssignmentByKey = new Map<
+      string,
+      (typeof cohortAssignmentRows)[number]
+    >();
+    for (const assignment of cohortAssignmentRows) {
+      const key = `${assignment.cohortId ?? assignment.cohort.cohortCode}:${assignment.programVersion.programId}`;
+      if (!latestAssignmentByKey.has(key)) {
+        latestAssignmentByKey.set(key, assignment);
+      }
+    }
+    const activeAssignments = [...latestAssignmentByKey.values()].slice(
+      0,
+      DETAIL_LIMITS.COHORT_ASSIGNMENTS,
+    );
+
     return {
       semester: {
         id: row.id,
@@ -146,12 +195,14 @@ export class SemestersService {
         startDate: dayOrNull(row.startDate),
       },
       counts: {
-        releasedVersions: releasedVersionsCount,
-        cohortAssignments: cohortAssignmentsCount,
+        releasedVersions: latestVersionByProgram.size,
+        cohortAssignments: latestAssignmentByKey.size,
         changeRequests: changeRequestsCount,
         enrollmentsStarted,
+        classSections: classSectionsCount,
+        activeStudents: activeStudentRows.length,
       },
-      releasedVersions: releasedVersionRows.map((version) => ({
+      releasedVersions: activeVersions.map((version) => ({
         versionId: version.id,
         programId: version.programId,
         programCode: version.program.programCode,
@@ -159,8 +210,9 @@ export class SemestersService {
         versionNumber: version.versionNumber,
         decisionNumber: version.decisionNumber,
         status: version.status,
+        issuedInThisSemester: version.effectiveSemesterId === id,
       })),
-      cohortAssignments: cohortAssignmentRows.map((assignment) => ({
+      cohortAssignments: activeAssignments.map((assignment) => ({
         id: assignment.id,
         cohortCode: assignment.cohort.cohortCode,
         intakeYear: assignment.cohort.intakeYear,

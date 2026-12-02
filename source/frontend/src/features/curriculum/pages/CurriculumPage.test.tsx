@@ -199,7 +199,9 @@ describe('CurriculumPage', () => {
     renderPage();
     await screen.findByText('MAT101');
     const table = screen.getAllByRole('table')[0];
-    const rows = within(table).getAllByRole('row').slice(1);
+    const rows = within(table)
+      .getAllByRole('row')
+      .filter((row) => row.querySelector('td'));
     expect(rows).toHaveLength(3);
     expect(rows[0]).toHaveTextContent('MAT101');
     expect(rows[1]).toHaveTextContent('PHY101');
@@ -211,8 +213,8 @@ describe('CurriculumPage', () => {
       'Mã HP',
       'HT ĐA',
       'TQ ĐA',
-      'Điểm học',
-      'Điểm chuyển',
+      'Học',
+      'Chuyển',
     ])
       expect(
         within(table).getByRole('columnheader', { name: header }),
@@ -551,18 +553,71 @@ describe('CurriculumPage', () => {
     });
   });
 
-  it('shows the track bar with a proposal shortcut on an ACTIVE version without tracks', async () => {
+  it('evaluates a tracked student against common + enrolled track items without stale-frame error', async () => {
+    const cnpm = trackFixture();
+    const httt = trackFixture({
+      id: 't-httt',
+      trackCode: 'HTTT',
+      trackName: 'Hệ thống thông tin',
+    });
+    const commonItem = item('MAT101', 'Giải tích 1', { track: null });
+    const cnpmItem = item('IT301', 'Công nghệ phần mềm', {
+      track: {
+        id: 't-cnpm',
+        trackCode: 'CNPM',
+        trackName: 'Công nghệ phần mềm',
+      },
+    });
+    const htttItem = item('PHY101', 'Hệ quản trị CSDL', {
+      track: {
+        id: 't-httt',
+        trackCode: 'HTTT',
+        trackName: 'Hệ thống thông tin',
+      },
+    });
+    const data = fixture({
+      tracks: [cnpm, httt],
+      items: [commonItem, cnpmItem, htttItem],
+    });
+    renderPage(
+      data,
+      200,
+      '?studentId=s1&semesterId=sem1',
+      ['student.viewRegistrationEligibility'],
+      ['R1'],
+      eligibilityAnswerFixture({
+        // Backend returns only common-core + student's CNPM track (excluding HTTT).
+        items: [
+          conditionalItemFixture(commonItem.id),
+          conditionalItemFixture(cnpmItem.id),
+        ],
+      }),
+    );
+    await screen.findByRole('columnheader', { name: 'Đăng ký được?' });
+    expect(
+      screen.queryByText(/Khung chương trình đã thay đổi/),
+    ).not.toBeInTheDocument();
+    expect(courseCodes()).toEqual(['MAT101', 'IT301']);
+    expect(screen.getByText(/Chuyên ngành CNPM/)).toBeInTheDocument();
+  });
+
+  it('keeps the single Tạo đề xuất button without a duplicate track-bar proposal box on an ACTIVE version without tracks', async () => {
     const base = fixture();
     renderPage(
       fixture({
+        canAddItems: false,
         canEditStructure: false,
+        editPath: 'VIA_REQUEST',
         tracks: [],
         version: { ...base.version, status: 'ACTIVE' },
       }),
     );
     expect(
-      await screen.findByText('Tạo đề xuất thêm chuyên ngành'),
+      await screen.findByRole('button', { name: 'Tạo đề xuất' }),
     ).toBeInTheDocument();
+    expect(
+      screen.queryByText('Tạo đề xuất thêm chuyên ngành'),
+    ).not.toBeInTheDocument();
   });
 
   it('pre-filters the table by the ?track= URL param', async () => {

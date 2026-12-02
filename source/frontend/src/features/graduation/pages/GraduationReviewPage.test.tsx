@@ -203,20 +203,64 @@ describe('single graduation review', () => {
     ).not.toBeInTheDocument();
     expect(screen.queryByText('Lịch sử các lần xét')).not.toBeInTheDocument();
   });
-  it('requires explicit program and semester before enabling the student directory', async () => {
-    const { fetchMock } = renderGraduationPage({
+  it('enables student-first search and auto-fills semester and program when a student is chosen', async () => {
+    renderGraduationPage({
       element: <GraduationReviewPage />,
       entry: ROUTES.graduation,
+      readResponse: (path) => {
+        if (path.startsWith('/api/students?')) {
+          return jsonGraduation({
+            items: [
+              {
+                id: 'student',
+                studentCode: 'SYN001',
+                fullName: 'Sinh viên tổng hợp',
+                cohort: { id: 'c1', cohortCode: 'K2022', intakeYear: 2022 },
+                major: 'CNTT',
+                status: 'STUDYING',
+                dataSource: 'SCHOOL_DB',
+              },
+            ],
+            total: 1,
+            page: 1,
+            pageSize: 30,
+          });
+        }
+        if (path.startsWith('/api/students/student?')) {
+          return jsonGraduation({
+            id: 'student',
+            studentCode: 'SYN001',
+            fullName: 'Sinh viên tổng hợp',
+            enrollments: [
+              {
+                id: 'e1',
+                program: {
+                  id: 'program',
+                  programCode: 'CNTT',
+                  programName: 'Công nghệ thông tin',
+                },
+                untilSemester: null,
+              },
+            ],
+          });
+        }
+        return undefined;
+      },
     });
-    expect(screen.getByRole('combobox', { name: 'Sinh viên' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Xem kết quả' }));
-    expect(
-      await screen.findByText('Chọn học kỳ cần xét tốt nghiệp.'),
-    ).toBeInTheDocument();
-    expect(
-      fetchMock.mock.calls.some(([path]) =>
-        String(path).includes('/graduation/student-options'),
-      ),
-    ).toBe(false);
+    const studentSelect = await screen.findByRole('combobox', {
+      name: 'Sinh viên',
+    });
+    expect(studentSelect).not.toBeDisabled();
+    fireEvent.mouseDown(studentSelect);
+    fireEvent.click(
+      await screen.findByRole('option', {
+        name: /SYN001 — Sinh viên tổng hợp/,
+      }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole('combobox', { name: 'Chương trình' }).closest('.ant-select'),
+      ).toHaveTextContent(/CNTT|Công nghệ thông tin|SYN/),
+    );
   });
 });

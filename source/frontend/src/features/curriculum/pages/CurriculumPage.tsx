@@ -14,6 +14,7 @@ import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import { ApiError } from '../../../shared/api/client';
 import { RequestDraftBanner } from '../../../shared/change-requests/RequestDraftBanner';
 import { versionLabel } from '../../../shared/constants/versionLabels';
+import { palette, radius } from '../../../shared/design-system/tokens';
 import type { CurriculumItem, ProgramTrack } from '../api/curriculum';
 import { BulkAssignTrackModal } from '../components/BulkAssignTrackModal';
 import { CurriculumAddButton } from '../components/CurriculumAddButton';
@@ -127,12 +128,21 @@ export function CurriculumPage() {
     curriculum?.version.id === versionId &&
     curriculum.version.programId === programId,
   );
+  const curriculumItemIds = new Set(curriculum?.items.map((item) => item.id));
   const itemIds = new Set(answer?.items.map((item) => item.itemId));
+  // On tracked programs, backend evaluates only the student's applicable frame (common-core + their track),
+  // which is a valid subset of the full base curriculum. Every evaluated item must exist in the curriculum
+  // and every common-core item must be covered; untracked programs still match 1-to-1.
   const itemSetMatches = Boolean(
     versionMatches &&
-    answer?.items.length === itemIds.size &&
-    curriculum?.items.length === itemIds.size &&
-    curriculum.items.every((item) => itemIds.has(item.id)),
+    answer &&
+    curriculum &&
+    answer.items.length === itemIds.size &&
+    answer.items.every((item) => curriculumItemIds.has(item.itemId)) &&
+    curriculum.items
+      .filter((item) => item.track === null)
+      .every((item) => itemIds.has(item.id)) &&
+    (curriculum.tracks.length > 0 || curriculum.items.length === itemIds.size),
   );
   useEffect(() => {
     if (sameProgram) return;
@@ -334,12 +344,40 @@ export function CurriculumPage() {
   const { version } = curriculum;
   const canSelect = !studentMode && curriculum.canEditStructure;
   const includeCommon = filters.trackIncludeCommon ?? true;
+  // In student mode, display only courses that belong to the student's applicable frame (common + enrolled track).
+  const displayItems =
+    studentMode && eligibilityByItemId
+      ? visible.filter((row) => eligibilityByItemId.has(row.id))
+      : visible;
+  const studentTrack =
+    studentMode && eligibilityByItemId
+      ? curriculum.items.find(
+          (row) => row.track !== null && eligibilityByItemId.has(row.id),
+        )?.track ?? null
+      : null;
+  const showTrackSection =
+    !studentMode && (curriculum.tracks.length > 0 || curriculum.canEditStructure);
   return (
-    <Flex vertical gap={12}>
+    <Flex vertical gap={10}>
       <RequestDraftBanner request={version.sourceRequest} />
-      <Flex wrap align="center" justify="space-between" gap={8}>
+
+      {/* Band 1: Unified credit summary + view toggle + primary action */}
+      <Flex
+        wrap
+        align="center"
+        justify="space-between"
+        gap={10}
+        style={{
+          background: palette.white,
+          border: `1px solid ${palette.slate200}`,
+          borderRadius: radius.md,
+          padding: '8px 14px',
+        }}
+      >
+        <ProgramCreditsLine credits={curriculum.programCredits} inline />
         <Flex wrap align="center" gap={8}>
           <Segmented<CurriculumView>
+            size="small"
             options={VIEW_OPTIONS}
             value={view}
             onChange={setView}
@@ -363,15 +401,15 @@ export function CurriculumPage() {
               Kiểm tra ĐK SV
             </Button>
           )}
+          {!studentMode && (
+            <CurriculumAddButton
+              curriculum={curriculum}
+              onAdd={() => setEditing('new')}
+            />
+          )}
         </Flex>
-        {!studentMode && (
-          <CurriculumAddButton
-            curriculum={curriculum}
-            onAdd={() => setEditing('new')}
-          />
-        )}
       </Flex>
-      <ProgramCreditsLine credits={curriculum.programCredits} />
+
       <CurriculumWarningsPanel warnings={curriculum.warnings} />
       {contextBar}
       {studentMode && answer && (
@@ -379,7 +417,7 @@ export function CurriculumPage() {
           <Alert
             type="info"
             showIcon
-            title={`Học kỳ xét: ${evaluationSemester ? semesterLabel(evaluationSemester) : semesterId} · ${answer.context.source === 'COHORT' ? 'Theo khóa' : 'Ngoại lệ'} · ${versionLabel(version)} · Tính lúc ${answer.evaluatedAt}`}
+            title={`Học kỳ xét: ${evaluationSemester ? semesterLabel(evaluationSemester) : semesterId} · ${answer.context.source === 'COHORT' ? 'Theo khóa' : 'Ngoại lệ'} · ${versionLabel(version)}${studentTrack ? ` · Chuyên ngành ${studentTrack.trackCode}` : ''} · ${displayItems.length} học phần áp dụng`}
           />
           {answer.warnings.length > 0 && (
             <Alert
@@ -399,47 +437,52 @@ export function CurriculumPage() {
           )}
         </>
       )}
-      {!studentMode && (
-        <ProgramTrackBar
+
+      {/* Band 2: Unified track pills (when present) + search & filters inside one clean card */}
+      <Flex
+        vertical
+        gap={10}
+        style={{
+          background: palette.white,
+          border: `1px solid ${palette.slate200}`,
+          borderRadius: radius.md,
+          padding: '10px 14px',
+        }}
+      >
+        {showTrackSection && (
+          <div
+            style={{
+              paddingBottom: 10,
+              borderBottom: `1px solid ${palette.slate100}`,
+            }}
+          >
+            <ProgramTrackBar
+              embedded
+              curriculum={curriculum}
+              value={filters.trackFilter ?? 'ALL'}
+              includeCommon={includeCommon}
+              onToggleIncludeCommon={(next) =>
+                setFilters({ ...filters, trackIncludeCommon: next })
+              }
+              canEdit={curriculum.canEditStructure}
+              onChange={(trackFilter) =>
+                setFilters({ ...filters, trackFilter })
+              }
+              onAdd={() => setEditingTrack('new')}
+              onEdit={(track) => setEditingTrack(track)}
+              onBulkAssign={() => setBulkAssignOpen(true)}
+            />
+          </div>
+        )}
+        <CurriculumFiltersBar
+          embedded
           curriculum={curriculum}
-          value={filters.trackFilter ?? 'ALL'}
-          includeCommon={includeCommon}
-          onToggleIncludeCommon={(next) =>
-            setFilters({ ...filters, trackIncludeCommon: next })
-          }
-          canEdit={curriculum.canEditStructure}
-          programId={programId}
-          canProposeChange={version.status === 'ACTIVE'}
-          onChange={(trackFilter) =>
-            setFilters({ ...filters, trackFilter })
-          }
-          onAdd={() => setEditingTrack('new')}
-          onEdit={(track) => setEditingTrack(track)}
-          onBulkAssign={() => setBulkAssignOpen(true)}
+          filters={filters}
+          filtered={filtered}
+          onChange={setFilters}
         />
-      )}
-      {studentMode && curriculum.tracks.length > 0 && (
-        <ProgramTrackBar
-          curriculum={curriculum}
-          value={filters.trackFilter ?? 'ALL'}
-          includeCommon={includeCommon}
-          onToggleIncludeCommon={(next) =>
-            setFilters({ ...filters, trackIncludeCommon: next })
-          }
-          canEdit={false}
-          onChange={(trackFilter) =>
-            setFilters({ ...filters, trackFilter })
-          }
-          onAdd={() => setEditingTrack('new')}
-          onEdit={(track) => setEditingTrack(track)}
-        />
-      )}
-      <CurriculumFiltersBar
-        curriculum={curriculum}
-        filters={filters}
-        filtered={filtered}
-        onChange={setFilters}
-      />
+      </Flex>
+
       {canSelect && selectedItemIds.length > 0 && (
         <Flex align="center" gap="small" wrap>
           <span>Đã chọn {selectedItemIds.length} học phần</span>
@@ -456,7 +499,7 @@ export function CurriculumPage() {
           selectedItemIds={canSelect ? selectedItemIds : undefined}
           onSelectItems={canSelect ? setSelectedItemIds : undefined}
           curriculum={curriculum}
-          items={visible}
+          items={displayItems}
           sortable={!studentMode && !filtered && curriculum.canEditStructure}
           studentMode={studentMode}
           eligibilityByItemId={eligibilityByItemId}
@@ -468,7 +511,7 @@ export function CurriculumPage() {
       ) : (
         <SemesterBoard
           curriculum={curriculum}
-          items={visible}
+          items={displayItems}
           studentMode={studentMode}
           eligibilityByItemId={eligibilityByItemId}
           onShowEligibility={(itemId) => setShownReason({ contextKey, itemId })}

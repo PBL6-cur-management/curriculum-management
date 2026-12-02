@@ -14,6 +14,7 @@ interface CurriculumFiltersBarProps {
   curriculum: Curriculum;
   filters: CurriculumFilters;
   filtered: boolean;
+  embedded?: boolean;
   onChange: (filters: CurriculumFilters) => void;
 }
 
@@ -30,6 +31,7 @@ export function CurriculumFiltersBar({
   curriculum,
   filters,
   filtered,
+  embedded = false,
   onChange,
 }: CurriculumFiltersBarProps) {
   const patch = (next: Partial<CurriculumFilters>) =>
@@ -39,19 +41,24 @@ export function CurriculumFiltersBar({
       ? undefined
       : (filters.blockSymbol ?? NO_BLOCK_VALUE);
   return (
-    <Flex className="list-filters" wrap gap="small" align="center">
+    <Flex
+      className={embedded ? undefined : 'list-filters'}
+      wrap
+      gap={8}
+      align="center"
+    >
       <Input.Search
         allowClear
         placeholder="Tìm theo mã hoặc tên học phần"
         value={filters.search}
         onChange={(event) => patch({ search: event.target.value })}
-        style={{ width: 280 }}
+        style={{ width: 260 }}
       />
       <Select
         popupMatchSelectWidth={false}
         allowClear
         placeholder="Học kỳ"
-        style={{ minWidth: 120 }}
+        style={{ width: 126 }}
         value={filters.semester ?? undefined}
         options={curriculum.semesters.map((semester) => ({
           value: semester.semester,
@@ -63,7 +70,7 @@ export function CurriculumFiltersBar({
         popupMatchSelectWidth={false}
         allowClear
         placeholder="Khối kiến thức"
-        style={{ minWidth: 180 }}
+        style={{ width: 165 }}
         value={blockValue}
         options={curriculum.blocks.map((block) => ({
           value: block.symbol ?? NO_BLOCK_VALUE,
@@ -86,7 +93,7 @@ export function CurriculumFiltersBar({
         onChange={(kind) => patch({ kind })}
       />
       {filtered && (
-        <Button onClick={() => onChange(EMPTY_CURRICULUM_FILTERS)}>
+        <Button size="small" onClick={() => onChange(EMPTY_CURRICULUM_FILTERS)}>
           Xóa lọc
         </Button>
       )}
