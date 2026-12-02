@@ -30,7 +30,7 @@ import { useMajorOverview, useSetMajorStatus } from '../hooks/useMajors';
 export function MajorDetailPage() {
   const { majorId = '' } = useParams();
   const { message } = App.useApp();
-  const canManage = useCan(PERMISSIONS.programEditInfo);
+  const canManage = useCan(PERMISSIONS.majorManage);
   const [editOpen, setEditOpen] = useState(false);
 
   const overviewQuery = useMajorOverview(majorId);

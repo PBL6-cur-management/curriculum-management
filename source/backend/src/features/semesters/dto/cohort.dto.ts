@@ -1,6 +1,10 @@
 import { ApiProperty, PartialType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import { IsInt, IsNotEmpty, IsString, Length, Max, Min } from 'class-validator';
+import {
+  ChangeRequestStatus,
+  ChangeRequestType,
+} from '../../../generated/prisma/client.js';
 import { trimString } from '../../../shared/dtos/transforms.js';
 
 export const COHORT_LIMITS = {
@@ -26,3 +30,64 @@ export class CreateCohortDto {
 }
 
 export class UpdateCohortDto extends PartialType(CreateCohortDto) {}
+
+export class CohortDetailSummaryDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() cohortCode!: string;
+  @ApiProperty() intakeYear!: number;
+}
+
+export class CohortDetailCountsDto {
+  @ApiProperty() programs!: number;
+  @ApiProperty() students!: number;
+  @ApiProperty() semesters!: number;
+  @ApiProperty() changeRequests!: number;
+}
+
+export class CohortProgramVersionDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() programId!: string;
+  @ApiProperty() programCode!: string;
+  @ApiProperty() programName!: string;
+  @ApiProperty() versionId!: string;
+  @ApiProperty({ type: String, nullable: true }) versionNumber!: string | null;
+  @ApiProperty({ type: String, nullable: true }) decisionNumber!: string | null;
+  @ApiProperty() fromSemesterId!: string;
+  @ApiProperty() fromSemesterCode!: string;
+  @ApiProperty() fromAcademicYear!: string;
+  @ApiProperty() studentCount!: number;
+}
+
+export class CohortSemesterItemDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() semesterCode!: string;
+  @ApiProperty() academicYear!: string;
+  @ApiProperty() termInYear!: number;
+  @ApiProperty({ type: String, nullable: true }) startDate!: string | null;
+}
+
+export class CohortChangeRequestDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() requestCode!: string;
+  @ApiProperty() title!: string;
+  @ApiProperty({ enum: ChangeRequestType }) requestType!: ChangeRequestType;
+  @ApiProperty({ enum: ChangeRequestStatus }) status!: ChangeRequestStatus;
+  @ApiProperty({ format: 'date-time' }) createdAt!: string;
+}
+
+export class CohortDetailDto {
+  @ApiProperty({ type: CohortDetailSummaryDto })
+  cohort!: CohortDetailSummaryDto;
+
+  @ApiProperty({ type: CohortDetailCountsDto })
+  counts!: CohortDetailCountsDto;
+
+  @ApiProperty({ type: [CohortProgramVersionDto] })
+  programVersions!: CohortProgramVersionDto[];
+
+  @ApiProperty({ type: [CohortSemesterItemDto] })
+  semesters!: CohortSemesterItemDto[];
+
+  @ApiProperty({ type: [CohortChangeRequestDto] })
+  changeRequests!: CohortChangeRequestDto[];
+}

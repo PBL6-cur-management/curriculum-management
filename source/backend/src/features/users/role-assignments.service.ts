@@ -1,10 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import {
-  OrgUnitType,
-  ScopeSource,
-  ScopeType,
-} from '../../generated/prisma/client.js';
-import { FACULTY_LEADERSHIP_ROLE_CODE } from '../../shared/change-requests/faculty-leadership.js';
+import { ScopeSource, ScopeType } from '../../generated/prisma/client.js';
 import { AppException } from '../../shared/exception/app.exception.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
 import { todayDate } from '../../shared/time/today.js';
@@ -60,7 +55,11 @@ export class RoleAssignmentsService {
     const role = await this.prisma.role.findUnique({
       where: { id: dto.roleId },
     });
-    if (!role || role.scopeSource !== ScopeSource.NONE) {
+    const isDirectlyAssignable =
+      Boolean(role) &&
+      (role!.roleCode === 'R5' ||
+        (!role!.isSystemRole && role!.scopeSource === ScopeSource.NONE));
+    if (!role || !isDirectlyAssignable) {
       throw new AppException(USER_ERRORS.ROLE_NOT_ASSIGNABLE);
     }
     const scopeUnitId =
@@ -68,12 +67,6 @@ export class RoleAssignmentsService {
     const scopeUnit = scopeUnitId
       ? await this.prisma.orgUnit.findUnique({ where: { id: scopeUnitId } })
       : null;
-    if (
-      role.roleCode === FACULTY_LEADERSHIP_ROLE_CODE &&
-      scopeUnit?.unitType !== OrgUnitType.FACULTY
-    ) {
-      throw new AppException(USER_ERRORS.FACULTY_SCOPE_REQUIRED);
-    }
     if (dto.scopeType === ScopeType.UNIT && !scopeUnit) {
       throw new AppException(USER_ERRORS.SCOPE_INVALID);
     }

@@ -82,9 +82,6 @@ export function UserInfoCard({ user }: UserInfoCardProps) {
             {USER_STATUS_LABELS[user.status]}
           </Tag>
         </Descriptions.Item>
-        <Descriptions.Item label="Mật khẩu">
-          {user.mustChangePassword ? 'Cần đổi khi đăng nhập' : 'Đã thiết lập'}
-        </Descriptions.Item>
       </Descriptions>
       <UserFormModal
         open={editing}

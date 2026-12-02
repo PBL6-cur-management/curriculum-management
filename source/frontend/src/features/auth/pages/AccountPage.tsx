@@ -37,13 +37,6 @@ export function AccountPage() {
   return (
     <Flex vertical gap="large">
       <PageHeader title="Tài khoản của tôi" />
-      {me.mustChangePassword && (
-        <Alert
-          type="warning"
-          showIcon
-          title="Bạn cần đổi mật khẩu trước khi tiếp tục sử dụng hệ thống."
-        />
-      )}
       <Card title="Thông tin tài khoản">
         <Descriptions
           bordered

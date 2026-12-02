@@ -131,7 +131,7 @@ const SAMPLE_OVERVIEW: MajorOverview = {
 
 function renderDetailPage(
   overview: MajorOverview = SAMPLE_OVERVIEW,
-  permissions: string[] = ['program.view', 'program.editInfo'],
+  permissions: string[] = ['program.view', 'major.manage'],
 ) {
   const writes: { method: string; url: string; body: unknown }[] = [];
 

@@ -6,7 +6,6 @@ import { AppException } from '../exception/app.exception.js';
 import { COMMON_ERRORS } from '../exception/error-codes.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { AuthenticatedGuard } from './authenticated.guard.js';
-import { ALLOW_PENDING_PASSWORD_CHANGE_KEY } from './allow-pending-password-change.decorator.js';
 import { IS_PASSIVE_REQUEST_KEY } from '../session/passive-request.decorator.js';
 import { IS_PUBLIC_KEY } from './public.decorator.js';
 
@@ -82,21 +81,13 @@ describe('AuthenticatedGuard', () => {
     },
   );
 
-  it('requires a password change unless route opts in', async () => {
-    const { context } = makeContext('user-id', undefined, {
+  it('allows users even when mustChangePassword is true', async () => {
+    const { context, request } = makeContext('user-id', undefined, {
       ...active,
       mustChangePassword: true,
     });
-    await expect(guard.canActivate(context)).rejects.toMatchObject({
-      code: COMMON_ERRORS.PASSWORD_CHANGE_REQUIRED.code,
-    });
-    const allowed = makeContext(
-      'user-id',
-      { key: ALLOW_PENDING_PASSWORD_CHANGE_KEY, value: true },
-      { ...active, mustChangePassword: true },
-    );
-    await expect(guard.canActivate(allowed.context)).resolves.toBe(true);
-    expect(allowed.request.user).toMatchObject({ id: 'id' });
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+    expect(request.user).toMatchObject({ id: 'id' });
   });
 
   it('accepts an active user and attaches it to request', async () => {

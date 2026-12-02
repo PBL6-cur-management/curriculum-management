@@ -14,7 +14,6 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { IS_PASSIVE_REQUEST_KEY } from '../session/passive-request.decorator.js';
 import { endSession } from '../session/session-lifecycle.js';
 import { MS_PER_MINUTE } from '../session/session.constants.js';
-import { ALLOW_PENDING_PASSWORD_CHANGE_KEY } from './allow-pending-password-change.decorator.js';
 import { AUTHENTICATED_USER_SELECT } from './authenticated-user.js';
 import { IS_PUBLIC_KEY } from './public.decorator.js';
 
@@ -50,12 +49,6 @@ export class AuthenticatedGuard implements CanActivate {
     if (!user || user.status !== UserStatus.ACTIVE) {
       await endSession(request.session);
       throw new AppException(COMMON_ERRORS.SESSION_REQUIRED);
-    }
-    if (
-      user.mustChangePassword &&
-      !this.isMarked(ALLOW_PENDING_PASSWORD_CHANGE_KEY, context)
-    ) {
-      throw new AppException(COMMON_ERRORS.PASSWORD_CHANGE_REQUIRED);
     }
     request.user = user;
     if (!this.isMarked(IS_PASSIVE_REQUEST_KEY, context)) {

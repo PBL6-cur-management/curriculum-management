@@ -86,6 +86,49 @@ export interface SemesterDetail {
   changeRequests: SemesterChangeRequest[];
 }
 
+export interface CohortDetailSummary {
+  id: string;
+  cohortCode: string;
+  intakeYear: number;
+}
+
+export interface CohortDetailCounts {
+  programs: number;
+  students: number;
+  semesters: number;
+  changeRequests: number;
+}
+
+export interface CohortProgramVersion {
+  id: string;
+  programId: string;
+  programCode: string;
+  programName: string;
+  versionId: string;
+  versionNumber: string | null;
+  decisionNumber: string | null;
+  fromSemesterId: string;
+  fromSemesterCode: string;
+  fromAcademicYear: string;
+  studentCount: number;
+}
+
+export interface CohortSemesterItem {
+  id: string;
+  semesterCode: string;
+  academicYear: string;
+  termInYear: number;
+  startDate: string | null;
+}
+
+export interface CohortDetail {
+  cohort: CohortDetailSummary;
+  counts: CohortDetailCounts;
+  programVersions: CohortProgramVersion[];
+  semesters: CohortSemesterItem[];
+  changeRequests: SemesterChangeRequest[];
+}
+
 export const fetchAssignmentPrograms = (query: AssignmentProgramQuery) =>
   getJson<AssignmentProgramPage>(withQuery('/programs', { ...query }));
 export const fetchVersionComparison = (
@@ -157,6 +200,8 @@ const correctionPath = (
 
 export const fetchSemesterDetail = (id: string) =>
   getJson<SemesterDetail>(`/semesters/${encodeURIComponent(id)}/detail`);
+export const fetchCohortDetail = (id: string) =>
+  getJson<CohortDetail>(`/cohorts/${encodeURIComponent(id)}/detail`);
 export const createSemester = (body: SemesterInput) =>
   sendJson<Schemas['SemesterDto']>('POST', '/semesters', body);
 export const updateSemester = (id: string, body: SemesterPatch) =>

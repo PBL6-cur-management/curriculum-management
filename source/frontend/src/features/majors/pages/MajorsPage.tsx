@@ -47,7 +47,7 @@ import { useMajors, useSetMajorStatus } from '../hooks/useMajors';
 
 export function MajorsPage() {
   const { message } = App.useApp();
-  const canManage = useCan(PERMISSIONS.programEditInfo);
+  const canManage = useCan(PERMISSIONS.majorManage);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [q, setQ] = useState('');

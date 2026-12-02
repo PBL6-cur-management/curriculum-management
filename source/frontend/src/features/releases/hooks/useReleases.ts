@@ -19,6 +19,7 @@ import {
   type UpdateCohortVersionInput,
   createSemester,
   discardCorrection,
+  fetchCohortDetail,
   fetchReleaseCheck,
   fetchSemesterDetail,
   fetchVersionDetail,
@@ -74,6 +75,8 @@ export const RELEASE_QUERY_KEYS = {
     [...RELEASE_QUERY_ROOT, 'detail', programId, versionId] as const,
   semesterDetail: (semesterId: string) =>
     [...RELEASE_QUERY_ROOT, 'semester-detail', semesterId] as const,
+  cohortDetail: (cohortId: string) =>
+    [...RELEASE_QUERY_ROOT, 'cohort-detail', cohortId] as const,
 };
 
 // A release changes what several screens show: program and version lists, the curriculum, syllabi pinned per version
@@ -191,6 +194,14 @@ export function useSemesterDetail(semesterId: string) {
     queryKey: RELEASE_QUERY_KEYS.semesterDetail(semesterId),
     queryFn: () => fetchSemesterDetail(semesterId),
     enabled: Boolean(semesterId),
+  });
+}
+
+export function useCohortDetail(cohortId: string) {
+  return useQuery({
+    queryKey: RELEASE_QUERY_KEYS.cohortDetail(cohortId),
+    queryFn: () => fetchCohortDetail(cohortId),
+    enabled: Boolean(cohortId),
   });
 }
 

@@ -57,8 +57,9 @@ describe('RoleAssignmentsService', () => {
     assignmentUpdate = vi.fn();
     roleFindUnique = vi.fn().mockResolvedValue({
       id: 'role-1',
-      roleCode: 'R2',
-      scopeSource: ScopeSource.NONE,
+      roleCode: 'R5',
+      isSystemRole: true,
+      scopeSource: ScopeSource.SUBJECT_GROUP_MEMBER,
     });
     orgUnitFindUnique = vi
       .fn()
@@ -126,49 +127,38 @@ describe('RoleAssignmentsService', () => {
     ).rejects.toMatchObject({ code: COMMON_ERRORS.VALIDITY_INVALID.code });
   });
 
-  it('requires a faculty UNIT scope for an R2 assignment', async () => {
-    await expect(
-      service.assign('target', dto(), 'actor'),
-    ).rejects.toMatchObject({
-      code: 'SCOPE_INVALID',
-      message: expect.stringContaining('Vai trò Ban lãnh đạo khoa (R2)'),
-    });
-    const scoped = dto({ scopeType: ScopeType.UNIT, scopeUnitId: 'unit-1' });
-    orgUnitFindUnique.mockResolvedValueOnce({
-      id: 'unit-1',
-      unitType: OrgUnitType.OFFICE,
-    });
-    await expect(
-      service.assign('target', scoped, 'actor'),
-    ).rejects.toMatchObject({ code: 'SCOPE_INVALID' });
+  it('rejects R1, R2 and derived non-R5 system roles, while allowing R5 and custom roles', async () => {
+    for (const blocked of [
+      { id: 'r1', roleCode: 'R1', isSystemRole: true, scopeSource: ScopeSource.NONE },
+      { id: 'r2', roleCode: 'R2', isSystemRole: true, scopeSource: ScopeSource.NONE },
+      { id: 'r3', roleCode: 'R3', isSystemRole: true, scopeSource: ScopeSource.PROGRAM_DIRECTOR },
+    ]) {
+      roleFindUnique.mockResolvedValueOnce(blocked);
+      await expect(
+        service.assign('target', dto(), 'actor'),
+      ).rejects.toMatchObject({ code: 'ROLE_NOT_ASSIGNABLE' });
+    }
     expect(assignmentCreate).not.toHaveBeenCalled();
 
-    const scopeUnit = { id: 'unit-1', unitCode: 'CNTT', unitName: 'Khoa CNTT' };
-    assignmentCreate.mockResolvedValue({
+    roleFindUnique.mockResolvedValueOnce({
+      id: 'cvht',
+      roleCode: 'CVHT',
+      isSystemRole: false,
+      scopeSource: ScopeSource.NONE,
+    });
+    assignmentCreate.mockResolvedValueOnce({
       id: 'assignment',
-      role: { roleCode: 'R2' },
-      scopeType: ScopeType.UNIT,
-      scopeUnit,
+      role: { roleCode: 'CVHT' },
+      scopeType: ScopeType.SYSTEM,
+      scopeUnit: null,
       validFrom: DATE,
       validTo: null,
       createdAt: DATE,
       revokedAt: null,
     });
-    await expect(
-      service.assign('target', scoped, 'actor'),
-    ).resolves.toMatchObject({
-      role: { roleCode: 'R2' },
-      scopeType: ScopeType.UNIT,
-      scopeUnit,
+    await expect(service.assign('target', dto(), 'actor')).resolves.toMatchObject({
+      role: { roleCode: 'CVHT' },
     });
-    expect(assignmentCreate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          scopeType: ScopeType.UNIT,
-          scopeUnitId: 'unit-1',
-        }),
-      }),
-    );
   });
 
   it('checks overlap for the same unit scope but ignores revoked assignments', async () => {

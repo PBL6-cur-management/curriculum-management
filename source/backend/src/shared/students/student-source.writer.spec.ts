@@ -102,7 +102,7 @@ describe('writeStudentSource', () => {
       expect.objectContaining({
         data: expect.objectContaining({
           userCode: 'SV001',
-          mustChangePassword: true,
+          mustChangePassword: false,
           roleAssignments: {
             create: expect.objectContaining({
               roleId: 'role-r6',

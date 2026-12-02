@@ -1,11 +1,15 @@
 import { Result } from 'antd';
 import { useParams } from 'react-router';
+import { ROUTES } from '../../../routes';
 import { useUser } from '../hooks/useUsers';
 import { UserInfoCard } from '../components/UserInfoCard';
 import { RoleAssignmentsCard } from '../components/RoleAssignmentsCard';
 import { UserSubjectGroupsCard } from '../components/UserSubjectGroupsCard';
-import { DetailPageLayout } from '../../../shared/design-system/index';
-import { PageSkeleton } from '../../../shared/design-system';
+import {
+  BackLink,
+  DetailPageLayout,
+  PageSkeleton,
+} from '../../../shared/design-system';
 
 export function UserDetailPage() {
   const { userId = '' } = useParams();
@@ -15,6 +19,7 @@ export function UserDetailPage() {
     return <Result status="404" title="Không tìm thấy tài khoản" />;
   return (
     <DetailPageLayout>
+      <BackLink to={ROUTES.users}>Tài khoản</BackLink>
       <UserInfoCard user={user} />
       <RoleAssignmentsCard userId={userId} />
       <UserSubjectGroupsCard userId={userId} />

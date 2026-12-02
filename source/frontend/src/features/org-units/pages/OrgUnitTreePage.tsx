@@ -15,6 +15,7 @@ import {
 } from '../constants/orgUnitLabels';
 import { OrgUnitDetailPanel } from '../components/OrgUnitDetailPanel';
 import { OrgUnitFormModal } from '../components/OrgUnitFormModal';
+import { OrgUnitPersonnelSection } from '../components/OrgUnitPersonnelSection';
 import { PageHeader, PageSkeleton } from '../../../shared/design-system';
 
 type Editor = { mode: 'create' | 'edit'; parent?: OrgUnit; unit?: OrgUnit };
@@ -133,8 +134,8 @@ export function OrgUnitTreePage() {
           </Flex>
         }
       />
-      <Row gutter={16}>
-        <Col span={12}>
+      <Row gutter={[16, 16]}>
+        <Col xs={24} lg={10}>
           <Card>
             <Tree
               expandedKeys={expandedKeys}
@@ -158,15 +159,18 @@ export function OrgUnitTreePage() {
             />
           </Card>
         </Col>
-        <Col span={12}>
+        <Col xs={24} lg={14}>
           {currentSelected ? (
-            <OrgUnitDetailPanel
-              unit={currentSelected}
-              onEdit={(unit) => setEditor({ mode: 'edit', unit })}
-              onAddChild={(parent) => setEditor({ mode: 'create', parent })}
-            />
+            <Flex vertical gap="middle">
+              <OrgUnitDetailPanel
+                unit={currentSelected}
+                onEdit={(unit) => setEditor({ mode: 'edit', unit })}
+                onAddChild={(parent) => setEditor({ mode: 'create', parent })}
+              />
+              <OrgUnitPersonnelSection unit={currentSelected} />
+            </Flex>
           ) : (
-            <Card>Chọn một đơn vị</Card>
+            <Card>Chọn một đơn vị để xem thông tin, lãnh đạo và danh sách giảng viên.</Card>
           )}
         </Col>
       </Row>
