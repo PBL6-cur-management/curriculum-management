@@ -182,7 +182,7 @@ export class ProgramsService {
     if (!draft) {
       throw new AppException(COMMON_ERRORS.CHANGE_REQUEST_REQUIRED);
     }
-    const { degreeLevel, ...fields } = dto;
+    const { degreeLevel, majorId, ...fields } = dto;
     await assertSemestersCoverCurriculum(
       this.curriculumFacts,
       draft.id,
@@ -195,16 +195,20 @@ export class ProgramsService {
       electiveCredits:
         fields.electiveCredits ?? draft.electiveCredits.toString(),
     });
+    const programUpdateData = {
+      ...(degreeLevel ? { degreeLevel } : {}),
+      ...(majorId !== undefined ? { majorId: majorId || null } : {}),
+    };
     await this.prisma.$transaction([
       this.prisma.programVersion.update({
         where: { id: draft.id },
         data: versionData(fields),
       }),
-      ...(degreeLevel
+      ...(Object.keys(programUpdateData).length > 0
         ? [
             this.prisma.program.update({
               where: { id: row.id },
-              data: { degreeLevel },
+              data: programUpdateData,
             }),
           ]
         : []),

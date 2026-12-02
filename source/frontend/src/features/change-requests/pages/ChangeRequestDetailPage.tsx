@@ -9,6 +9,7 @@ import {
   Tag,
   App,
 } from 'antd';
+import { useState } from 'react';
 import { generatePath, Link, useParams } from 'react-router';
 import { ROUTES } from '../../../routes';
 import { ApiError } from '../../../shared/api/client';
@@ -24,6 +25,7 @@ import { DocumentsCard } from '../components/DocumentsCard';
 import { ReleaseCard } from '../components/ReleaseCard';
 import { RequestDiff } from '../components/RequestDiff';
 import { StepProgress } from '../components/StepProgress';
+import { SubmitConfirmModal } from '../components/SubmitConfirmModal';
 import {
   ORIGIN_LABELS,
   REQUEST_TYPE_LABELS,
@@ -61,6 +63,7 @@ export function ChangeRequestDetailPage() {
   const { message } = App.useApp();
   const { data: request, isPending, error } = useChangeRequest(requestId);
   const withdraw = useWithdrawChangeRequest(requestId);
+  const [confirmingSubmit, setConfirmingSubmit] = useState(false);
   if (isPending) return <PageSkeleton />;
   if (!request) {
     if (error instanceof ApiError && error.status === 403)
@@ -84,8 +87,17 @@ export function ChangeRequestDetailPage() {
           <>
             {request.permissions.canEdit && (
               <Link to={generatePath(ROUTES.changeRequestEdit, { requestId })}>
-                <Button type="primary">Tiếp tục soạn</Button>
+                <Button
+                  type={request.permissions.canSubmit ? 'default' : 'primary'}
+                >
+                  Tiếp tục soạn
+                </Button>
               </Link>
+            )}
+            {request.permissions.canSubmit && (
+              <Button type="primary" onClick={() => setConfirmingSubmit(true)}>
+                Gửi duyệt
+              </Button>
             )}
             {request.permissions.canWithdraw && (
               <Popconfirm
@@ -195,6 +207,12 @@ export function ChangeRequestDetailPage() {
         requestId={requestId}
         canComment={request.permissions.canComment}
       />
+      {confirmingSubmit && (
+        <SubmitConfirmModal
+          requestId={requestId}
+          onClose={() => setConfirmingSubmit(false)}
+        />
+      )}
     </Flex>
   );
 }

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
+  ChangeRequestType,
   ProgramVersionStatus,
   type ChangeRequest,
   type Prisma,
@@ -104,7 +105,7 @@ export class FinalApprovalApplier {
     await assertNotBeforeBase(tx, base, context.semester);
     await this.consistency.assertPasses(copy.id, tx);
     await assertNoSyllabusIssues(tx, copy.id);
-    return this.promote(
+    const promoted = await this.promote(
       tx,
       request,
       copy.id,
@@ -112,6 +113,23 @@ export class FinalApprovalApplier {
       bumpForRequest(request),
       context,
     );
+    if (
+      request.requestType === ChangeRequestType.PROGRAM_INFO &&
+      copy.majorCode &&
+      tx.major?.findUnique
+    ) {
+      const matchedMajor = await tx.major.findUnique({
+        where: { majorCode: copy.majorCode },
+        select: { id: true },
+      });
+      if (matchedMajor && tx.program?.update) {
+        await tx.program.update({
+          where: { id: copy.programId },
+          data: { majorId: matchedMajor.id },
+        });
+      }
+    }
+    return promoted;
   }
 
   // SYLLABUS_CONTENT, GRADING_FORMULA and course-level OUTCOME: the copy is published as the next revision FIRST,
