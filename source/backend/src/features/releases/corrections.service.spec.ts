@@ -58,6 +58,11 @@ describe('CorrectionsService', () => {
   let calls: string[];
   let programVersion: Record<string, ReturnType<typeof vi.fn>>;
   let cohortVersion: { updateMany: ReturnType<typeof vi.fn> };
+  let programEnrollment: {
+    count: ReturnType<typeof vi.fn>;
+    updateMany: ReturnType<typeof vi.fn>;
+  };
+  let programTrack: { findMany: ReturnType<typeof vi.fn> };
   let copier: { copy: ReturnType<typeof vi.fn> };
   let publisher: { promote: ReturnType<typeof vi.fn> };
   let activator: { activate: ReturnType<typeof vi.fn> };
@@ -100,6 +105,11 @@ describe('CorrectionsService', () => {
       delete: vi.fn().mockResolvedValue({}),
     };
     cohortVersion = { updateMany: vi.fn().mockResolvedValue({ count: 2 }) };
+    programEnrollment = {
+      count: vi.fn().mockResolvedValue(0),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+    };
+    programTrack = { findMany: vi.fn().mockResolvedValue([]) };
     copier = { copy: vi.fn().mockResolvedValue(undefined) };
     publisher = {
       promote: vi.fn(() => {
@@ -113,6 +123,8 @@ describe('CorrectionsService', () => {
     const db = {
       programVersion,
       cohortVersion,
+      programEnrollment,
+      programTrack,
       curriculumItem: { findMany: vi.fn().mockResolvedValue([]) },
       syllabus: { findMany: vi.fn().mockResolvedValue([]) },
       semester: {
@@ -239,6 +251,43 @@ describe('CorrectionsService', () => {
         R1,
       );
       expect(cohortVersion.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('moves open historical enrollments to the matching tracks on the corrected version', async () => {
+      programVersion.findFirst
+        .mockResolvedValueOnce({ ...original, status: 'HISTORICAL' })
+        .mockResolvedValueOnce({ id: 'd1', status: 'DRAFT' })
+        .mockResolvedValueOnce({ id: 'newer-active' });
+      publisher.promote.mockResolvedValue({ id: 'd1', status: 'HISTORICAL' });
+      programEnrollment.count.mockResolvedValue(3);
+      programTrack.findMany
+        .mockResolvedValueOnce([
+          { id: 'old-track', trackCode: 'CNPM' },
+          { id: 'deleted-track', trackCode: 'HTTT' },
+        ])
+        .mockResolvedValueOnce([{ id: 'new-track', trackCode: 'CNPM' }]);
+
+      await service.issue('p1', 'v1', 'd1', { reason: 'x' }, R1);
+
+      const open = { appliedVersionId: 'v1', untilSemesterId: null };
+      expect(programTrack.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { versionId: 'd1' },
+        }),
+      );
+      expect(
+        programEnrollment.updateMany.mock.calls.map(([args]) => args),
+      ).toEqual([
+        {
+          where: { ...open, trackId: 'old-track' },
+          data: { appliedVersionId: 'd1', trackId: 'new-track' },
+        },
+        {
+          where: { ...open, trackId: 'deleted-track' },
+          data: { appliedVersionId: 'd1', trackId: null },
+        },
+        { where: { ...open, trackId: null }, data: { appliedVersionId: 'd1' } },
+      ]);
     });
 
     it('keeps a Pending correction Pending and activates it at once only if its semester has begun', async () => {

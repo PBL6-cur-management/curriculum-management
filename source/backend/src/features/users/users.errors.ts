@@ -37,6 +37,12 @@ export const USER_ERRORS = {
     code: 'SCOPE_INVALID',
     message: 'Phạm vi không hợp lệ cho vai trò đã chọn.',
   },
+  FACULTY_SCOPE_REQUIRED: {
+    status: HttpStatus.BAD_REQUEST,
+    code: 'SCOPE_INVALID',
+    message:
+      'Vai trò Ban lãnh đạo khoa (R2) chỉ được gán trong phạm vi Đơn vị (Khoa). Vui lòng chọn một khoa hợp lệ.',
+  },
   ASSIGNMENT_OVERLAP: {
     status: HttpStatus.CONFLICT,
     code: 'ASSIGNMENT_OVERLAP',

@@ -68,7 +68,10 @@ export class ChangeRequestDetailReader {
     access: AccessContext,
   ): Promise<ChangeRequestDetailDto> {
     const row = await this.prisma.changeRequest.findFirst({
-      where: { id, ...(await visibleOrDelegatedWhere(this.prisma, access)) },
+      where: {
+        id,
+        ...(await visibleOrDelegatedWhere(this.prisma, id, access)),
+      },
       select: {
         ...REQUEST_SUMMARY_SELECT,
         documents: {

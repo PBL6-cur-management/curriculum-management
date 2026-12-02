@@ -1,5 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ScopeSource, ScopeType } from '../../generated/prisma/client.js';
+import {
+  OrgUnitType,
+  ScopeSource,
+  ScopeType,
+} from '../../generated/prisma/client.js';
+import { FACULTY_LEADERSHIP_ROLE_CODE } from '../../shared/change-requests/faculty-leadership.js';
 import { AppException } from '../../shared/exception/app.exception.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
 import { todayDate } from '../../shared/time/today.js';
@@ -60,13 +65,16 @@ export class RoleAssignmentsService {
     }
     const scopeUnitId =
       dto.scopeType === ScopeType.UNIT ? dto.scopeUnitId : null;
-    if (dto.scopeType === ScopeType.UNIT && !scopeUnitId) {
-      throw new AppException(USER_ERRORS.SCOPE_INVALID);
-    }
+    const scopeUnit = scopeUnitId
+      ? await this.prisma.orgUnit.findUnique({ where: { id: scopeUnitId } })
+      : null;
     if (
-      scopeUnitId &&
-      !(await this.prisma.orgUnit.findUnique({ where: { id: scopeUnitId } }))
+      role.roleCode === FACULTY_LEADERSHIP_ROLE_CODE &&
+      scopeUnit?.unitType !== OrgUnitType.FACULTY
     ) {
+      throw new AppException(USER_ERRORS.FACULTY_SCOPE_REQUIRED);
+    }
+    if (dto.scopeType === ScopeType.UNIT && !scopeUnit) {
       throw new AppException(USER_ERRORS.SCOPE_INVALID);
     }
     const period = parsePeriod(dto.validFrom, dto.validTo);

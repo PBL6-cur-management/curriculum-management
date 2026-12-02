@@ -21,6 +21,7 @@ import { FileStorageService } from '../../shared/files/file-storage.service.js';
 import { HOME_FACULTY_CODE } from '../../shared/org-units/home-faculty.js';
 import { toPage, toSkipTake, type Page } from '../../shared/pagination/page.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
+import { RELEASE_ERRORS } from '../../shared/releases/release.errors.js';
 import { assertCohortsExist } from '../../shared/releases/semester-start.js';
 import { waitingBefore } from '../../shared/time/days-since.js';
 import { todayDate } from '../../shared/time/today.js';
@@ -110,6 +111,12 @@ export class ChangeRequestsService {
     }
     // The permission first, so a caller who may not create this kind of request learns that before the target is looked up.
     assertMayCreate(access, dto.requestType);
+    if (
+      dto.requestType === ChangeRequestType.COURSE_RELATION &&
+      dto.cohortIds?.length
+    ) {
+      throw new AppException(RELEASE_ERRORS.COHORTS_NOT_ALLOWED);
+    }
     const target = await this.targets.resolve(dto.targetType, dto.targetId);
     await assertCanCreate(
       this.prisma,
@@ -176,6 +183,13 @@ export class ChangeRequestsService {
     access: AccessContext,
   ): Promise<ChangeRequestDetailDto> {
     const row = await this.findOwnDraft(id, access);
+    const isCourseRelation =
+      row.requestType === ChangeRequestType.COURSE_RELATION;
+    if (isCourseRelation && dto.cohortIds?.length) {
+      throw new AppException(RELEASE_ERRORS.COHORTS_NOT_ALLOWED);
+    }
+    // Clear cohort choices left on older drafts when they are edited.
+    const cohortIds = isCourseRelation ? [] : dto.cohortIds;
     const origin = dto.origin ?? row.origin;
     const basis =
       dto.basisDocumentNumber !== undefined
@@ -193,10 +207,10 @@ export class ChangeRequestsService {
         effectiveSemesterId: dto.effectiveSemesterId ?? null,
       }),
     };
-    if (dto.cohortIds !== undefined) {
+    if (cohortIds !== undefined) {
       await this.prisma.$transaction(async (tx) => {
-        if (dto.cohortIds!.length > 0) {
-          await assertCohortsExist(tx, dto.cohortIds!);
+        if (cohortIds.length > 0) {
+          await assertCohortsExist(tx, cohortIds);
         }
         const { count } = await tx.changeRequest.updateMany({
           where: { id, status: ChangeRequestStatus.DRAFT },
@@ -208,9 +222,9 @@ export class ChangeRequestsService {
         await tx.changeRequestCohort.deleteMany({
           where: { changeRequestId: id },
         });
-        if (dto.cohortIds!.length > 0) {
+        if (cohortIds.length > 0) {
           await tx.changeRequestCohort.createMany({
-            data: dto.cohortIds!.map((cohortId) => ({
+            data: cohortIds.map((cohortId) => ({
               changeRequestId: id,
               cohortId,
             })),

@@ -37,10 +37,10 @@ describe('eligibility context bar', () => {
       </QueryClientProvider>,
     );
     expect(
-      screen.getByRole('combobox', { name: 'Học kỳ xét điều kiện' }),
+      screen.getByRole('combobox', { name: 'Học kỳ xét:' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('combobox', { name: 'Xem theo sinh viên' }),
+      screen.getByRole('combobox', { name: 'Sinh viên:' }),
     ).toBeInTheDocument();
     expect(screen.getByText('Sinh viên đã chọn')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Tính lại' }));

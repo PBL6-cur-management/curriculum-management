@@ -31,6 +31,7 @@ import {
 } from '../../../shared/api/pagination';
 import { PERMISSIONS } from '../../../shared/auth/permissions';
 import { useCanEditSchoolWide } from '../../../shared/auth/useCan';
+import { useMe } from '../../../shared/auth/useMe';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import type {
   EquivalenceGroup,
@@ -65,7 +66,12 @@ export function EquivalenceGroupsPage() {
   });
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const { data, isFetching, error } = useEquivalenceGroupList(query);
-  const canEdit = useCanEditSchoolWide(PERMISSIONS.courseRelationEdit);
+  const { data: me } = useMe();
+  const hasEditPermission = useCanEditSchoolWide(PERMISSIONS.courseRelationEdit);
+  const hasRoles = Array.isArray(me?.roles) && me.roles.length > 0;
+  const canEdit =
+    hasEditPermission &&
+    (!hasRoles || me.roles.some((role) => role.roleCode === 'R1'));
   const { modal, message } = App.useApp();
   const removeMember = useRemoveEquivalenceMember();
   const dissolve = useDissolveEquivalenceGroup();

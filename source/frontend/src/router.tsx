@@ -1,7 +1,8 @@
 import { lazy } from 'react';
+import { Button, Result } from 'antd';
 import { RequireStudentStaff } from './features/students/components/RequireStudentStaff';
 import { RequireGraduationStaff } from './features/graduation/components/RequireGraduationStaff';
-import { createBrowserRouter, Navigate } from 'react-router';
+import { createBrowserRouter, Link, Navigate } from 'react-router';
 import { LoginPage } from './features/auth/pages/LoginPage';
 import { ROUTES } from './routes';
 import { RequireAuth } from './shared/auth/RequireAuth';
@@ -888,6 +889,21 @@ export const router = createBrowserRouter([
               <RequirePermission code={PERMISSIONS.programEditInfo}>
                 <ProgramFormPage />
               </RequirePermission>
+            ),
+          },
+          {
+            path: '*',
+            element: (
+              <Result
+                status="404"
+                title="Không tìm thấy trang"
+                subTitle="Đường dẫn bạn truy cập không tồn tại hoặc đã thay đổi."
+                extra={
+                  <Link to={ROUTES.home}>
+                    <Button type="primary">Về trang chính</Button>
+                  </Link>
+                }
+              />
             ),
           },
         ],

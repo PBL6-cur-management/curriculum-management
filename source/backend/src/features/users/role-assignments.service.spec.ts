@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ScopeSource, ScopeType } from '../../generated/prisma/client.js';
+import {
+  OrgUnitType,
+  ScopeSource,
+  ScopeType,
+} from '../../generated/prisma/client.js';
 import { ScopeService } from '../../shared/authz/scope.service.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
 import { CreateRoleAssignmentDto } from './create-role-assignment.dto.js';
@@ -56,7 +60,9 @@ describe('RoleAssignmentsService', () => {
       roleCode: 'R2',
       scopeSource: ScopeSource.NONE,
     });
-    orgUnitFindUnique = vi.fn().mockResolvedValue({ id: 'unit-1' });
+    orgUnitFindUnique = vi
+      .fn()
+      .mockResolvedValue({ id: 'unit-1', unitType: OrgUnitType.FACULTY });
     loadAccess = vi.fn().mockResolvedValue({ assignments: [] });
     const prisma = {
       roleAssignment: {
@@ -109,10 +115,60 @@ describe('RoleAssignmentsService', () => {
     await expect(
       service.assign(
         'target',
-        dto({ validFrom: '2026-10-19', validTo: '2026-10-18' }),
+        dto({
+          scopeType: ScopeType.UNIT,
+          scopeUnitId: 'unit-1',
+          validFrom: '2026-10-19',
+          validTo: '2026-10-18',
+        }),
         'actor',
       ),
     ).rejects.toMatchObject({ code: COMMON_ERRORS.VALIDITY_INVALID.code });
+  });
+
+  it('requires a faculty UNIT scope for an R2 assignment', async () => {
+    await expect(
+      service.assign('target', dto(), 'actor'),
+    ).rejects.toMatchObject({
+      code: 'SCOPE_INVALID',
+      message: expect.stringContaining('Vai trò Ban lãnh đạo khoa (R2)'),
+    });
+    const scoped = dto({ scopeType: ScopeType.UNIT, scopeUnitId: 'unit-1' });
+    orgUnitFindUnique.mockResolvedValueOnce({
+      id: 'unit-1',
+      unitType: OrgUnitType.OFFICE,
+    });
+    await expect(
+      service.assign('target', scoped, 'actor'),
+    ).rejects.toMatchObject({ code: 'SCOPE_INVALID' });
+    expect(assignmentCreate).not.toHaveBeenCalled();
+
+    const scopeUnit = { id: 'unit-1', unitCode: 'CNTT', unitName: 'Khoa CNTT' };
+    assignmentCreate.mockResolvedValue({
+      id: 'assignment',
+      role: { roleCode: 'R2' },
+      scopeType: ScopeType.UNIT,
+      scopeUnit,
+      validFrom: DATE,
+      validTo: null,
+      createdAt: DATE,
+      revokedAt: null,
+    });
+    await expect(
+      service.assign('target', scoped, 'actor'),
+    ).resolves.toMatchObject({
+      role: { roleCode: 'R2' },
+      scopeType: ScopeType.UNIT,
+      scopeUnit,
+    });
+    expect(assignmentCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          scopeType: ScopeType.UNIT,
+          scopeUnitId: 'unit-1',
+        }),
+      }),
+    );
   });
 
   it('checks overlap for the same unit scope but ignores revoked assignments', async () => {

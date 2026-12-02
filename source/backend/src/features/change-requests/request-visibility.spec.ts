@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
+  ApprovalAction,
+  ApprovalDelegationStatus,
+  ChangeRequestStatus,
   ScopeSource,
   ScopeType,
   type PermissionScope,
@@ -9,7 +12,9 @@ import {
   type ActiveAssignment,
 } from '../../shared/authz/access-context.js';
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
-import { visibleWhere } from './request-visibility.js';
+import { APPROVAL_LEVEL } from '../../shared/change-requests/approval.constants.js';
+import type { DelegatedVisibilityDb } from '../../shared/change-requests/delegation-authority.js';
+import { findVisibleRequest, visibleWhere } from './request-visibility.js';
 
 function viewer(
   scope: PermissionScope,
@@ -59,5 +64,86 @@ describe('visibleWhere', () => {
       '"ownerGroupId":{"in":["g1"]}',
     );
     expect(JSON.stringify(submitted.OR)).toContain('"id":{"in":["p1"]}');
+  });
+});
+
+describe('delegated request visibility', () => {
+  it('allows a Level 3 delegate outside the faculty to open a request with a current pending step there', async () => {
+    const status = ChangeRequestStatus.PENDING_FACULTY_LEADERSHIP;
+    const level = APPROVAL_LEVEL.FACULTY_LEADERSHIP;
+    const request = { id: 'request', status, submissionRound: 2 };
+    const db = {
+      approvalDelegation: {
+        findMany: vi
+          .fn()
+          .mockResolvedValue([
+            { id: 'grant', delegatorId: 'dean', scopeLevel: level },
+          ]),
+      },
+      roleAssignment: {
+        findMany: vi
+          .fn()
+          .mockResolvedValue([
+            { scopeType: ScopeType.UNIT, scopeUnitId: 'delegated-faculty' },
+          ]),
+      },
+      changeRequest: {
+        findUnique: vi
+          .fn()
+          .mockResolvedValue({ submissionRound: request.submissionRound }),
+        findFirst: vi.fn().mockResolvedValue(request),
+      },
+    };
+
+    await expect(
+      findVisibleRequest(
+        db as unknown as DelegatedVisibilityDb,
+        request.id,
+        viewer('SCOPED'),
+      ),
+    ).resolves.toEqual(request);
+    expect(db.approvalDelegation.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          delegateId: 'u1',
+          status: ApprovalDelegationStatus.ACTIVE,
+        }),
+      }),
+    );
+    expect(db.roleAssignment.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          userId: 'dean',
+          role: { roleCode: 'R2' },
+          revokedAt: null,
+        }),
+      }),
+    );
+    expect(db.changeRequest.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: request.id, status },
+      }),
+    );
+    expect(db.changeRequest.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          id: request.id,
+          OR: expect.arrayContaining([
+            {
+              status,
+              submissionRound: 2,
+              steps: {
+                some: {
+                  forFacultyId: { in: ['delegated-faculty'] },
+                  action: ApprovalAction.PENDING,
+                  submissionRound: 2,
+                  approvalLevel: level,
+                },
+              },
+            },
+          ]),
+        },
+      }),
+    );
   });
 });

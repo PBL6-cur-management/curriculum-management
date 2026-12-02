@@ -21,14 +21,34 @@ import { UserFormModal } from '../components/UserFormModal';
 import { TemporaryPasswordModal } from '../components/TemporaryPasswordModal';
 import { formatEmpty } from '../../../shared/design-system';
 
+const ROLE_LABELS: Record<string, string> = {
+  R1: 'R1 — Phòng Đào tạo',
+  R2: 'R2 — Ban lãnh đạo khoa',
+  R3: 'R3 — Giám đốc CTĐT',
+  R4: 'R4 — Điều phối nhóm chuyên môn',
+  R5: 'R5 — Giảng viên',
+  R6: 'R6 — Sinh viên',
+};
+
+const ROLE_OPTIONS = Object.entries(ROLE_LABELS).map(([value, label]) => ({
+  value,
+  label,
+}));
+
 export function UserListPage() {
   const [params, setParams] = useState<UserListParams>({
     page: 1,
     pageSize: DEFAULT_PAGE_SIZE,
   });
+  const [roleFilter, setRoleFilter] = useState<string | undefined>();
   const { data, isPending, isError } = useUserList(params);
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<CreatedUser | null>(null);
+  const visibleItems = roleFilter
+    ? (data?.items ?? []).filter((user) =>
+        user.activeRoleCodes.includes(roleFilter),
+      )
+    : (data?.items ?? []);
 
   const columns: TableColumnsType<UserSummary> = [
     { title: 'Mã người dùng', dataIndex: 'userCode' },
@@ -50,7 +70,9 @@ export function UserListPage() {
       title: 'Vai trò',
       dataIndex: 'activeRoleCodes',
       render: (roles: string[]) =>
-        roles.map((role) => <Tag key={role}>{role}</Tag>),
+        roles.map((role) => (
+          <Tag key={role}>{ROLE_LABELS[role] ?? role}</Tag>
+        )),
     },
     {
       title: 'Trạng thái',
@@ -114,6 +136,15 @@ export function UserListPage() {
               }
             />
             <Select
+              aria-label="Vai trò"
+              popupMatchSelectWidth={false}
+              allowClear
+              placeholder="Vai trò"
+              value={roleFilter}
+              options={ROLE_OPTIONS}
+              onChange={(value) => setRoleFilter(value)}
+            />
+            <Select
               aria-label="Trạng thái"
               popupMatchSelectWidth={false}
               allowClear
@@ -132,9 +163,9 @@ export function UserListPage() {
           <DataTable<UserSummary>
             rowKey="id"
             columns={columns}
-            dataSource={data?.items ?? []}
+            dataSource={visibleItems}
             loading={isPending}
-            total={data?.total ?? 0}
+            total={roleFilter ? visibleItems.length : (data?.total ?? 0)}
             page={params.page}
             pageSize={params.pageSize}
             emptyText="Chưa có tài khoản"

@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Alert, App, DatePicker, Form, Modal, Radio, Select } from 'antd';
 import dayjs from 'dayjs';
 import { ApiError } from '../../../shared/api/client';
@@ -20,7 +21,16 @@ export function AssignRoleModal({
   const { message } = App.useApp();
   const { data: roles = [] } = useRoles();
   const assign = useAssignRole(userId);
+  const roleId = Form.useWatch<string | undefined>('roleId', form);
   const scopeType = Form.useWatch('scopeType', form);
+  const selectedRole = roles.find((role) => role.id === roleId);
+  const isR2 = selectedRole?.roleCode === 'R2';
+
+  useEffect(() => {
+    if (isR2 && scopeType !== 'UNIT') {
+      form.setFieldValue('scopeType', 'UNIT');
+    }
+  }, [isR2, scopeType, form]);
   async function submit(values: {
     roleId: string;
     scopeType: 'SYSTEM' | 'UNIT';
@@ -85,7 +95,7 @@ export function AssignRoleModal({
         <Form.Item name="scopeType" label="Phạm vi">
           <Radio.Group
             options={[
-              { value: 'SYSTEM', label: 'Toàn hệ thống' },
+              { value: 'SYSTEM', label: 'Toàn hệ thống', disabled: isR2 },
               { value: 'UNIT', label: 'Đơn vị' },
             ]}
           />
@@ -93,10 +103,18 @@ export function AssignRoleModal({
         {scopeType === 'UNIT' && (
           <Form.Item
             name="scopeUnitId"
-            label="Đơn vị"
-            rules={[{ required: true, message: 'Chọn đơn vị' }]}
+            label={isR2 ? 'Khoa' : 'Đơn vị'}
+            rules={[
+              {
+                required: true,
+                message: isR2 ? 'Chọn khoa phụ trách' : 'Chọn đơn vị',
+              },
+            ]}
           >
-            <OrgUnitSelect />
+            <OrgUnitSelect
+              types={isR2 ? ['FACULTY'] : undefined}
+              placeholder={isR2 ? 'Chọn khoa' : 'Chọn đơn vị'}
+            />
           </Form.Item>
         )}
         <Form.Item

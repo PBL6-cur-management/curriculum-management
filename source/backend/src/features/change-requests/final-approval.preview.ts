@@ -47,7 +47,7 @@ export class FinalApprovalPreviewReader {
             where: { id: request.effectiveSemesterId },
           })
         : Promise.resolve(null),
-      this.prisma.changeRequestCohort
+      workspace && this.prisma.changeRequestCohort
         ? this.prisma.changeRequestCohort.findMany({
             where: { changeRequestId: request.id },
             include: { cohort: true },

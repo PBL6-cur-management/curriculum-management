@@ -43,7 +43,10 @@ import {
 import { itemElementId } from '../components/CurriculumWarningsPanel';
 import { useMe } from '../../../shared/auth/useMe';
 import { useSemesters } from '../../../shared/releases/useReleaseOptions';
-import { semesterLabel } from '../../../shared/releases/semesters';
+import {
+  semesterLabel,
+  type Semester,
+} from '../../../shared/releases/semesters';
 import { EligibilityReasons } from '../../../shared/registration-eligibility/EligibilityReasons';
 import { EligibilityContextBar } from '../components/EligibilityContextBar';
 import { useRegistrationEligibility } from '../hooks/useRegistrationEligibility';
@@ -56,6 +59,20 @@ import {
 const VIEW_OPTIONS = (
   Object.keys(CURRICULUM_VIEW_LABELS) as CurriculumView[]
 ).map((value) => ({ value, label: CURRICULUM_VIEW_LABELS[value] }));
+
+function currentSemester(semesters?: Semester[]): Semester | undefined {
+  if (!Array.isArray(semesters) || semesters.length === 0) return undefined;
+  const dated = semesters.filter(
+    (s): s is Semester & { startDate: string } => s.startDate !== null,
+  );
+  if (dated.length === 0) return undefined;
+  const today = new Date().toISOString().slice(0, 10);
+  const started = dated
+    .filter((s) => s.startDate <= today)
+    .sort((a, b) => b.startDate.localeCompare(a.startDate));
+  if (started.length > 0) return started[0];
+  return [...dated].sort((a, b) => a.startDate.localeCompare(b.startDate))[0];
+}
 
 export function CurriculumPage() {
   const { programId = '', versionId = '' } = useParams();
@@ -394,7 +411,14 @@ export function CurriculumPage() {
                   changeContext(undefined);
                   setEligibilityBarOpen(false);
                 } else {
-                  setEligibilityBarOpen((open) => !open);
+                  const nextOpen = !eligibilityBarOpen;
+                  setEligibilityBarOpen(nextOpen);
+                  if (nextOpen && !knownSemester) {
+                    const active = currentSemester(semesters.data);
+                    if (active) {
+                      changeContext(undefined, active.id);
+                    }
+                  }
                 }
               }}
             >

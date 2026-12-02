@@ -24,8 +24,8 @@ import {
 import { SEMESTER_ERRORS } from './semesters.errors.js';
 
 const DETAIL_LIMITS = {
-  RELEASED_VERSIONS: 200,
-  COHORT_ASSIGNMENTS: 200,
+  RELEASED_VERSIONS: 500,
+  COHORT_ASSIGNMENTS: 1000,
   CHANGE_REQUESTS: 100,
 } as const;
 

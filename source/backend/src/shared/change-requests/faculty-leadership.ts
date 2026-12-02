@@ -11,6 +11,28 @@ export const FACULTY_LEADERSHIP_ROLE_CODE = 'R2';
 
 type Db = PrismaService | Prisma.TransactionClient;
 
+export interface FacultyLeadershipScope {
+  all: boolean;
+  facultyIds: readonly string[];
+}
+
+export function coversFaculty(
+  scope: FacultyLeadershipScope,
+  facultyId: string | null,
+): boolean {
+  return (
+    scope.all || (facultyId !== null && scope.facultyIds.includes(facultyId))
+  );
+}
+
+export function facultyLeadershipStepScope(
+  scopes: readonly FacultyLeadershipScope[],
+): Prisma.ApprovalStepWhereInput | null {
+  if (scopes.some((scope) => scope.all)) return {};
+  const facultyIds = [...new Set(scopes.flatMap((scope) => scope.facultyIds))];
+  return facultyIds.length ? { forFacultyId: { in: facultyIds } } : null;
+}
+
 export function activeFacultyLeadershipRoleWhere(today: Date) {
   return {
     revokedAt: null,
@@ -44,10 +66,10 @@ export async function isFacultyLeadershipHolder(
 }
 
 export async function facultyLeadershipScope(
-  db: Db,
+  db: Pick<PrismaService, 'roleAssignment'>,
   userId: string,
   today: Date,
-): Promise<{ all: boolean; facultyIds: string[] }> {
+): Promise<FacultyLeadershipScope> {
   const rows = await db.roleAssignment.findMany({
     where: { userId, ...activeFacultyLeadershipRoleWhere(today) },
     select: { scopeType: true, scopeUnitId: true },

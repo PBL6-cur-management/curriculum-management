@@ -6,13 +6,19 @@ import {
 } from '../../generated/prisma/client.js';
 import type { AccessContext } from '../../shared/authz/access-context.js';
 import { isAcademicOfficeHolder } from '../../shared/change-requests/academic-office.js';
-import { facultyLeadershipScope } from '../../shared/change-requests/faculty-leadership.js';
+import {
+  coversFaculty,
+  facultyLeadershipScope,
+  facultyLeadershipStepScope,
+} from '../../shared/change-requests/faculty-leadership.js';
 import { isActionable } from '../../shared/change-requests/approval-rules.js';
 import { APPROVAL_LEVEL } from '../../shared/change-requests/approval.constants.js';
 import { maySelfApprove } from '../../shared/change-requests/self-approval.js';
 import {
+  facultyLeadershipGrants,
   grantFor,
   usableGrants,
+  type UsableGrant,
 } from '../../shared/change-requests/delegation-authority.js';
 import { groupBy } from '../../shared/collections/group-by.js';
 import { USER_REF_SELECT } from '../../shared/dtos/ref.dto.js';
@@ -37,7 +43,6 @@ const QUEUE_REQUEST_FIELDS = {
 
 const QUEUE_STEP_SELECT = {
   approverId: true,
-  approver: { select: USER_REF_SELECT },
   submissionRound: true,
   approvalLevel: true,
   action: true,
@@ -51,7 +56,7 @@ type QueueStepRow = Prisma.ApprovalStepGetPayload<{
   select: typeof QUEUE_STEP_SELECT;
 }>;
 // A row in the queue, with the grant behind it when the caller decides it for someone else (F-25).
-type QueueStep = QueueStepRow & { delegationId: string | null };
+type QueueStep = QueueStepRow & { grant: UsableGrant | null };
 
 const QUEUE_FINAL_SELECT = {
   ...QUEUE_REQUEST_FIELDS,
@@ -64,7 +69,7 @@ const QUEUE_FINAL_SELECT = {
 type QueueRequest = QueueStep['changeRequest'];
 
 // "Chờ tôi duyệt" (US-061): the caller's PENDING rows of the current round at the request's current level,
-// plus every level-3 request for the academic office. A Return leaves the other rows dead, so they match nothing here.
+// plus requests in the faculty and academic-office pools. A Return leaves the previous round's rows inactive.
 @Injectable()
 export class ApprovalQueueReader {
   constructor(private readonly prisma: PrismaService) {}
@@ -104,37 +109,44 @@ export class ApprovalQueueReader {
     });
     const rows = named.flatMap((step): QueueStep[] => {
       if (!isActionable(step, step.changeRequest)) return [];
-      if (step.approverId === access.userId)
-        return [{ ...step, delegationId: null }];
+      if (step.approverId === access.userId) return [{ ...step, grant: null }];
       const grant = grantFor(grants, step.approverId, step.approvalLevel);
-      return grant ? [{ ...step, delegationId: grant.id }] : [];
+      return grant ? [{ ...step, grant }] : [];
     });
-    const facultyScope = await facultyLeadershipScope(
-      this.prisma,
-      access.userId,
-      today,
-    );
-    const facultySteps =
-      facultyScope.all || facultyScope.facultyIds.length > 0
-        ? await this.prisma.approvalStep.findMany({
-            where: {
-              approvalLevel: APPROVAL_LEVEL.FACULTY_LEADERSHIP,
-              action: ApprovalAction.PENDING,
-              ...(!facultyScope.all && {
-                forFacultyId: { in: facultyScope.facultyIds },
-              }),
-              changeRequest: {
-                status: ChangeRequestStatus.PENDING_FACULTY_LEADERSHIP,
-                ...notMine,
-                ...typeFilter,
-              },
+    const [ownFacultyScope, facultyGrants] = await Promise.all([
+      facultyLeadershipScope(this.prisma, access.userId, today),
+      facultyLeadershipGrants(this.prisma, grants, today),
+    ]);
+    const facultyScope = facultyLeadershipStepScope([
+      ownFacultyScope,
+      ...facultyGrants.map(({ scope }) => scope),
+    ]);
+    const facultySteps = facultyScope
+      ? await this.prisma.approvalStep.findMany({
+          where: {
+            ...facultyScope,
+            approvalLevel: APPROVAL_LEVEL.FACULTY_LEADERSHIP,
+            action: ApprovalAction.PENDING,
+            changeRequest: {
+              status: ChangeRequestStatus.PENDING_FACULTY_LEADERSHIP,
+              ...notMine,
+              ...typeFilter,
             },
-            select: QUEUE_STEP_SELECT,
-          })
-        : [];
-    const facultyRows: QueueStep[] = facultySteps
-      .filter((step) => isActionable(step, step.changeRequest))
-      .map((step) => ({ ...step, delegationId: null }));
+          },
+          select: QUEUE_STEP_SELECT,
+        })
+      : [];
+    const facultyRows = facultySteps.flatMap((step): QueueStep[] => {
+      if (!isActionable(step, step.changeRequest)) return [];
+      const facultyId = step.forFaculty?.id ?? null;
+      if (coversFaculty(ownFacultyScope, facultyId)) {
+        return [{ ...step, grant: null }];
+      }
+      const match = facultyGrants.find(({ scope }) =>
+        coversFaculty(scope, facultyId),
+      );
+      return match ? [{ ...step, grant: match.grant }] : [];
+    });
     const finals = (await isAcademicOfficeHolder(
       this.prisma,
       access.userId,
@@ -196,12 +208,12 @@ function toQueueItem(group: QueueStep[], today: Date): ApprovalQueueItemDto {
     submittedAt: first.createdAt.toISOString(),
     delegatedFor: [
       ...new Map(
-        group.flatMap((step) =>
-          step.delegationId && step.approver
+        group.flatMap(({ grant }) =>
+          grant
             ? [
                 [
-                  step.delegationId,
-                  { delegationId: step.delegationId, delegator: step.approver },
+                  grant.id,
+                  { delegationId: grant.id, delegator: grant.delegator },
                 ] as const,
               ]
             : [],

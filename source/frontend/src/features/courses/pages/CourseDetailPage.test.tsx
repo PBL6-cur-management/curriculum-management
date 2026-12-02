@@ -126,11 +126,25 @@ describe('CourseDetailPage', () => {
   });
 
   it('links to the request form with the course chosen when the edit path is via request', async () => {
-    renderPage(() =>
-      json({ ...course, editPath: 'VIA_REQUEST', canChangeStatus: false }),
+    renderPage(
+      () => json({ ...course, editPath: 'VIA_REQUEST', canChangeStatus: false }),
+      { permissions: [...ME.permissions, 'syllabus.edit'] },
     );
-    const button = await screen.findByRole('button', { name: 'Tạo đề xuất' });
-    expect(button.closest('a')).toHaveAttribute(
+    const trigger = await screen.findByRole('button', {
+      name: /Đề xuất thay đổi/,
+    });
+    fireEvent.click(trigger);
+    const syllabusLink = await screen.findByRole('link', {
+      name: 'Đề xuất sửa đề cương',
+    });
+    expect(syllabusLink).toHaveAttribute(
+      'href',
+      '/change-requests/new?type=SYLLABUS_CONTENT&targetType=COURSE&targetId=c1',
+    );
+    const relationLink = await screen.findByRole('link', {
+      name: 'Đề xuất sửa quan hệ học phần',
+    });
+    expect(relationLink).toHaveAttribute(
       'href',
       '/change-requests/new?type=COURSE_RELATION&targetType=COURSE&targetId=c1',
     );

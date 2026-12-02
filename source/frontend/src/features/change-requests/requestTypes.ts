@@ -1,5 +1,6 @@
 import type { PermissionCode } from '../../shared/auth/permissions';
-import { PERMISSIONS } from '../../shared/auth/permissions';
+import { hasPermission, PERMISSIONS } from '../../shared/auth/permissions';
+import type { Me } from '../../shared/auth/me';
 import type { ChangeRequestType, ChangeTargetType } from './api/changeRequests';
 
 // Mirrors the backend TYPE_TARGETS: which kinds of target a type takes.
@@ -45,3 +46,61 @@ export const EDIT_PERMISSIONS: Record<
   PROGRAM_INFO: [PERMISSIONS.programEditInfo],
   ORGANIZATION: [PERMISSIONS.changeRequestCreateOrganizational],
 };
+
+export function canCreateProgramRequest(me: Me | null | undefined): boolean {
+  return (
+    me?.roles.some(
+      (role) => role.roleCode === 'R1' || role.roleCode === 'R3',
+    ) ?? false
+  );
+}
+
+export function canCreateProgramOrgRequest(
+  me: Me | null | undefined,
+): boolean {
+  return (
+    me?.roles.some(
+      (role) =>
+        role.roleCode === 'R1' ||
+        role.roleCode === 'R2' ||
+        role.roleCode === 'R3',
+    ) ?? false
+  );
+}
+
+export function isRequestTypeAllowed(
+  me: Me | null | undefined,
+  type: ChangeRequestType,
+): boolean {
+  if (UNSUPPORTED_TYPES.includes(type)) return false;
+  if (
+    (type === 'CURRICULUM' || type === 'PROGRAM_INFO') &&
+    !canCreateProgramRequest(me)
+  ) {
+    return false;
+  }
+  return EDIT_PERMISSIONS[type].some((code) => hasPermission(me, code));
+}
+
+export function isTargetKindAllowed(
+  me: Me | null | undefined,
+  type: ChangeRequestType,
+  targetType: ChangeTargetType,
+): boolean {
+  if (!TYPE_TARGETS[type].includes(targetType)) return false;
+  if (
+    type === 'OUTCOME' &&
+    targetType === 'PROGRAM' &&
+    !canCreateProgramRequest(me)
+  ) {
+    return false;
+  }
+  if (
+    type === 'ORGANIZATION' &&
+    targetType === 'PROGRAM' &&
+    !canCreateProgramOrgRequest(me)
+  ) {
+    return false;
+  }
+  return true;
+}

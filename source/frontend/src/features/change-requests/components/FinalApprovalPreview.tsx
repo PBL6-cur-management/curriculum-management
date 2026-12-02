@@ -1,4 +1,4 @@
-import { Alert, Flex, List, Table, Tag } from 'antd';
+import { Alert, Flex, List, Table, Tag, Typography } from 'antd';
 import type {
   FinalApprovalProgram,
   FinalApprovalPreview as Preview,
@@ -38,6 +38,12 @@ function syllabusIssueText(
 
 // MH-43 preview: what the approval will do, program by program. Advisory; the approval recomputes it all.
 export function FinalApprovalPreview({ preview }: FinalApprovalPreviewProps) {
+  const totalPrograms = preview.affectedPrograms.length;
+  const passedPrograms = preview.affectedPrograms.filter(
+    (program) =>
+      !program.consistencyIssues.some((issue) => issue.severity === 'ERROR') &&
+      program.syllabusIssues.length === 0,
+  ).length;
   return (
     <Flex vertical gap="middle">
       <Alert type="info" showIcon title={FINAL_KIND_LABELS[preview.kind]} />
@@ -52,8 +58,13 @@ export function FinalApprovalPreview({ preview }: FinalApprovalPreviewProps) {
             .join('; ')}
         />
       )}
-      {preview.affectedPrograms.length > 0 && (
-        <Table<FinalApprovalProgram>
+      {totalPrograms > 0 && (
+        <Flex vertical gap="small">
+          <Typography.Text strong>
+            {totalPrograms} CTĐT bị ảnh hưởng · {passedPrograms}/{totalPrograms}{' '}
+            đạt kiểm tra nhất quán
+          </Typography.Text>
+          <Table<FinalApprovalProgram>
           rowKey="programId"
           size="small"
           pagination={false}
@@ -96,6 +107,7 @@ export function FinalApprovalPreview({ preview }: FinalApprovalPreviewProps) {
             },
           ]}
         />
+        </Flex>
       )}
       {preview.authoredLabels.length > 0 && (
         <List

@@ -288,7 +288,7 @@ export function MajorsPage() {
     <Flex vertical gap="middle">
       <PageHeader
         title="Danh mục ngành đào tạo"
-        subtitle="Cấp 0 (Level 0) — quản lý mã ngành quốc gia (Đại học, Thạc sĩ, Tiến sĩ) liên kết với các chương trình đào tạo."
+        subtitle="Quản lý mã ngành đào tạo quốc gia (Đại học, Thạc sĩ, Tiến sĩ) liên kết với các chương trình đào tạo."
         actions={
           canManage ? (
             <Button

@@ -1,4 +1,4 @@
-import { Flex, Result, Typography } from 'antd';
+import { Alert, Flex, Result, Typography } from 'antd';
 import { useState } from 'react';
 import { generatePath, Navigate, useParams } from 'react-router';
 import { ROUTES } from '../../../routes';
@@ -12,6 +12,8 @@ import { RequestDraftActions } from '../components/RequestDraftActions';
 import { RequestHeaderCard } from '../components/RequestHeaderCard';
 import { SubmitConfirmModal } from '../components/SubmitConfirmModal';
 import { WorkspaceCard } from '../components/WorkspaceCard';
+import { APPROVAL_LEVEL_LABELS } from '../constants/changeRequestLabels';
+import { useApprovalHistory } from '../hooks/useApprovals';
 import { useChangeRequest } from '../hooks/useChangeRequests';
 import {
   BackLink,
@@ -23,6 +25,10 @@ import {
 export function ChangeRequestEditPage() {
   const { requestId = '' } = useParams();
   const { data: request, isPending, isError } = useChangeRequest(requestId);
+  const history = useApprovalHistory(
+    requestId,
+    Boolean(request && request.submissionRound > 0),
+  );
   const [confirming, setConfirming] = useState(false);
   if (isPending) return <PageSkeleton />;
   if (isError || !request)
@@ -34,6 +40,17 @@ export function ChangeRequestEditPage() {
         replace
       />
     );
+  const latestReturnStep = history.data?.rounds
+    .flatMap((round) => round.steps)
+    .find((step) => step.action === 'RETURN');
+  const returnedBy = latestReturnStep
+    ? (latestReturnStep.performedBy?.fullName ??
+      latestReturnStep.approver?.fullName ??
+      APPROVAL_LEVEL_LABELS[
+        latestReturnStep.approvalLevel as 1 | 2 | 3 | 4
+      ] ??
+      'Người duyệt')
+    : null;
   return (
     <Flex vertical gap="middle">
       <BackLink
@@ -58,6 +75,17 @@ export function ChangeRequestEditPage() {
           onSubmit={() => setConfirming(true)}
         />
       </Flex>
+      {latestReturnStep && (
+        <Alert
+          type="warning"
+          showIcon
+          title={`Đề xuất bị trả lại bởi ${returnedBy}`}
+          description={
+            latestReturnStep.remark ||
+            'Vui lòng xem lại nội dung và chỉnh sửa theo yêu cầu.'
+          }
+        />
+      )}
       <ConflictAlert conflicts={request.conflicts} />
       <RequestHeaderCard request={request} />
       {request.workspace && <WorkspaceCard request={request} />}
