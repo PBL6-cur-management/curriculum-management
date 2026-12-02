@@ -72,8 +72,14 @@ export function SemesterBoard({
                     >
                       <Space direction="vertical" size={2}>
                         <span>
-                          {item.course.courseCode} — {item.course.courseName} (
-                          {item.course.credits} TC){' '}
+                          <Link
+                            to={generatePath(ROUTES.courseDetail, {
+                              courseId: item.course.id,
+                            })}
+                          >
+                            {item.course.courseCode}
+                          </Link>{' '}
+                          — {item.course.courseName} ({item.course.credits} TC){' '}
                           {item.isElective && (
                             <Tag>{ELECTIVE_KIND_LABELS.elective}</Tag>
                           )}
