@@ -5,6 +5,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { CHANGE_REQUEST_QUERY_ROOT } from '../../../shared/change-requests/changeRequestQueryRoot';
+import { CURRICULUM_QUERY_ROOT } from '../../../shared/curriculum/curriculumQueryRoot';
 import {
   assignDirector,
   changeProgramStatus,
@@ -147,9 +148,10 @@ export function useUpdateVersionInfo(versionId: string) {
       updateVersionInfo(versionId, body),
     onSuccess: (info) => {
       queryClient.setQueryData(PROGRAM_QUERY_KEYS.versionInfo(versionId), info);
-      return queryClient.invalidateQueries({
-        queryKey: CHANGE_REQUEST_QUERY_ROOT,
-      });
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: CHANGE_REQUEST_QUERY_ROOT }),
+        queryClient.invalidateQueries({ queryKey: CURRICULUM_QUERY_ROOT }),
+      ]);
     },
   });
 }

@@ -5,6 +5,7 @@ import {
 } from '@ant-design/icons';
 import { Card, Col, Flex, Row, Table, Tag, Tooltip, Typography } from 'antd';
 import type { TableColumnsType } from 'antd';
+import type { ReactNode } from 'react';
 import { palette, radius } from '../../../shared/design-system/tokens';
 import type { BlockTotal, Curriculum, SemesterTotal } from '../api/curriculum';
 import { NO_BLOCK_LABEL } from '../constants/curriculumLabels';
@@ -25,9 +26,13 @@ const SEMESTER_COLUMNS: TableColumnsType<SemesterTotal> = [
 
 export function ProgramCreditsLine({
   credits,
+  semesterCount,
+  action,
   inline = false,
 }: {
   credits: Curriculum['programCredits'];
+  semesterCount?: number;
+  action?: ReactNode;
   inline?: boolean;
 }) {
   const { computed, declared, mismatch } = credits;
@@ -66,6 +71,21 @@ export function ProgramCreditsLine({
             {computed.elective} / {declared.elective}
           </Typography.Text>
         </Typography.Text>
+        {semesterCount !== undefined && (
+          <>
+            <Typography.Text
+              type="secondary"
+              aria-hidden="true"
+              style={{ fontSize: 12 }}
+            >
+              ·
+            </Typography.Text>
+            <Typography.Text style={{ fontSize: 13 }}>
+              <Typography.Text type="secondary">Số HK: </Typography.Text>
+              <Typography.Text strong>{semesterCount}</Typography.Text>
+            </Typography.Text>
+          </>
+        )}
       </Flex>
       <Flex align="center" gap={6}>
         {mismatch ? (
@@ -91,6 +111,7 @@ export function ProgramCreditsLine({
             style={{ color: palette.slate400, fontSize: 13, cursor: 'help' }}
           />
         </Tooltip>
+        {action}
       </Flex>
     </Flex>
   );

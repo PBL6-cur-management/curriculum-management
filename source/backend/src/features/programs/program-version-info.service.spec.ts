@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ChangeRequestStatus,
+  ChangeRequestType,
   DegreeLevel,
   Prisma,
   ProgramVersionStatus,
@@ -51,6 +52,11 @@ const DIRECTOR = access('creator', [
   [PERMISSIONS.PROGRAM_EDIT_INFO, 'DIRECT'],
 ]);
 
+const CURRICULUM_EDITOR = access('creator', [
+  [PERMISSIONS.PROGRAM_VIEW, 'DIRECT'],
+  [PERMISSIONS.CURRICULUM_EDIT, 'DIRECT'],
+]);
+
 const copyRow = (patch: object = {}) => ({
   id: 'v-copy',
   versionNumber: null,
@@ -75,6 +81,7 @@ const copyRow = (patch: object = {}) => ({
     requestCode: 'DX-2026-0001',
     status: ChangeRequestStatus.DRAFT,
     createdById: 'creator',
+    requestType: ChangeRequestType.PROGRAM_INFO,
   },
   ...patch,
 });
@@ -160,15 +167,59 @@ describe('ProgramVersionInfoService', () => {
     expect(prisma.programVersion.updateMany).not.toHaveBeenCalled();
   });
 
-  it('keeps the credit sum and semester coverage rules of the program form', async () => {
+  it('rejects credits and semesterCount edits on a PROGRAM_INFO request copy', async () => {
     await expect(
-      service.update('v-copy', { electiveCredits: '12' }, DIRECTOR),
+      service.update('v-copy', { semesterCount: 8 }, DIRECTOR),
+    ).rejects.toMatchObject({ code: 'REQUEST_COPY_WRONG_TYPE' });
+    await expect(
+      service.update('v-copy', { totalCredits: '140' }, DIRECTOR),
+    ).rejects.toMatchObject({ code: 'REQUEST_COPY_WRONG_TYPE' });
+    expect(prisma.programVersion.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('edits credits and semesterCount on a CURRICULUM request copy and enforces sum and semester coverage rules', async () => {
+    prisma.programVersion.findUnique.mockResolvedValue(
+      copyRow({
+        sourceRequest: {
+          id: 'cr2',
+          requestCode: 'DX-2026-0002',
+          status: ChangeRequestStatus.DRAFT,
+          createdById: 'creator',
+          requestType: ChangeRequestType.CURRICULUM,
+        },
+      }),
+    );
+    await expect(
+      service.update('v-copy', { programName: 'Đổi tên' }, CURRICULUM_EDITOR),
+    ).rejects.toMatchObject({ code: 'REQUEST_COPY_WRONG_TYPE' });
+    await expect(
+      service.update('v-copy', { electiveCredits: '12' }, CURRICULUM_EDITOR),
     ).rejects.toMatchObject({ code: 'CREDITS_MISMATCH' });
     facts.maxPlannedSemester.mockResolvedValue(8);
     await expect(
-      service.update('v-copy', { semesterCount: 7 }, DIRECTOR),
+      service.update('v-copy', { semesterCount: 7 }, CURRICULUM_EDITOR),
     ).rejects.toMatchObject({ code: 'SEMESTERS_BELOW_CURRICULUM' });
     expect(prisma.programVersion.updateMany).not.toHaveBeenCalled();
+
+    await service.update(
+      'v-copy',
+      {
+        semesterCount: 8,
+        totalCredits: '130',
+        compulsoryCredits: '122',
+        electiveCredits: '8',
+      },
+      CURRICULUM_EDITOR,
+    );
+    expect(prisma.programVersion.updateMany).toHaveBeenCalledWith({
+      where: { id: 'v-copy', status: ProgramVersionStatus.DRAFT },
+      data: expect.objectContaining({
+        semesterCount: 8,
+        totalCredits: '130',
+        compulsoryCredits: '122',
+        electiveCredits: '8',
+      }),
+    });
   });
 
   it('answers 404 for an unknown version', async () => {

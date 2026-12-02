@@ -27,7 +27,7 @@ export class ProgramVersionInfoController {
   }
 
   @Patch()
-  @RequirePermission(PERMISSIONS.PROGRAM_EDIT_INFO)
+  @RequirePermission(PERMISSIONS.PROGRAM_EDIT_INFO, PERMISSIONS.CURRICULUM_EDIT)
   @ApiOkResponse({ type: VersionInfoEditDto })
   update(
     @Param('versionId') versionId: string,

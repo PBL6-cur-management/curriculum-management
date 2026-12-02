@@ -1,4 +1,4 @@
-import { UserSwitchOutlined } from '@ant-design/icons';
+import { EditOutlined, UserSwitchOutlined } from '@ant-design/icons';
 import { Button, Alert, Flex, Result, Segmented, Skeleton } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -20,6 +20,7 @@ import { BulkAssignTrackModal } from '../components/BulkAssignTrackModal';
 import { CurriculumAddButton } from '../components/CurriculumAddButton';
 import { CurriculumFiltersBar } from '../components/CurriculumFiltersBar';
 import { CurriculumItemModal } from '../components/CurriculumItemModal';
+import { CurriculumStructureModal } from '../components/CurriculumStructureModal';
 import { ProgramTrackBar } from '../components/ProgramTrackBar';
 import { ProgramTrackModal } from '../components/ProgramTrackModal';
 import { CurriculumTable } from '../components/CurriculumTable';
@@ -86,6 +87,7 @@ export function CurriculumPage() {
   );
   const [selectedItemIds, setSelectedItemIds] = useState<string[]>([]);
   const [bulkAssignOpen, setBulkAssignOpen] = useState(false);
+  const [editingStructure, setEditingStructure] = useState(false);
   const [editing, setEditing] = useState<CurriculumItem | 'new' | null>(null);
   const [editingTrack, setEditingTrack] = useState<ProgramTrack | 'new' | null>(
     null,
@@ -391,7 +393,22 @@ export function CurriculumPage() {
           padding: '8px 14px',
         }}
       >
-        <ProgramCreditsLine credits={curriculum.programCredits} inline />
+        <ProgramCreditsLine
+          credits={curriculum.programCredits}
+          semesterCount={version.semesterCount}
+          action={
+            !studentMode && curriculum.canEditStructure ? (
+              <Button
+                size="small"
+                icon={<EditOutlined />}
+                onClick={() => setEditingStructure(true)}
+              >
+                Sửa TC & HK
+              </Button>
+            ) : undefined
+          }
+          inline
+        />
         <Flex wrap align="center" gap={8}>
           <Segmented<CurriculumView>
             size="small"
@@ -584,6 +601,12 @@ export function CurriculumPage() {
           }
           onClose={() => setBulkAssignOpen(false)}
           onSuccess={() => setSelectedItemIds([])}
+        />
+      )}
+      {!studentMode && editingStructure && (
+        <CurriculumStructureModal
+          curriculum={curriculum}
+          onClose={() => setEditingStructure(false)}
         />
       )}
       {!studentMode && requisitesOf && (

@@ -38,8 +38,19 @@ describe('VersionInfoEditPage', () => {
     expect(screen.queryByRole('button', { name: 'Lưu' })).toBeNull();
   });
 
-  it('shows the credit gap while typing', async () => {
+  it('hides credits and semesterCount fields inside a PROGRAM_INFO change request', async () => {
     renderInfo(INFO);
+    expect(await screen.findByLabelText('Tên chương trình')).toBeInTheDocument();
+    expect(screen.getByLabelText('Mã ngành')).toBeInTheDocument();
+    expect(screen.getByLabelText('Tên ngành')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Số học kỳ')).toBeNull();
+    expect(screen.queryByLabelText('Tổng số tín chỉ')).toBeNull();
+    expect(screen.queryByLabelText('Tín chỉ bắt buộc')).toBeNull();
+    expect(screen.queryByLabelText('Tín chỉ tự chọn')).toBeNull();
+  });
+
+  it('shows the credit gap while typing on a non-request draft', async () => {
+    renderInfo({ ...INFO, sourceRequest: null });
     const elective = await screen.findByLabelText('Tín chỉ tự chọn');
     fireEvent.change(elective, { target: { value: '25' } });
     expect(

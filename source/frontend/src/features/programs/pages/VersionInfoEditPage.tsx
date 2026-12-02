@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import {
+  Alert,
   App,
   Button,
   Descriptions,
@@ -36,6 +37,8 @@ type Values = UpdateVersionInfoRequest;
 
 // The info of one version by id, for the working copy of a PROGRAM_INFO request (US-054). The program's code,
 // faculty and degree level live on the program, not on a version, so they are not here (D15).
+// In a PROGRAM_INFO request, only general identity & major fields are edited here;
+// credits and semesterCount belong to CURRICULUM change requests.
 export function VersionInfoEditPage() {
   const { programId = '', versionId = '' } = useParams();
   const { message } = App.useApp();
@@ -44,6 +47,7 @@ export function VersionInfoEditPage() {
   const { data: info, isPending } = useVersionInfo(versionId);
   const { data: majorsData } = useMajors({ status: 'ACTIVE', pageSize: 200 });
   const update = useUpdateVersionInfo(versionId);
+  const isProgramInfoRequest = Boolean(info?.sourceRequest);
   const total = Form.useWatch('totalCredits', form);
   const compulsory = Form.useWatch('compulsoryCredits', form);
   const elective = Form.useWatch('electiveCredits', form);
@@ -74,16 +78,24 @@ export function VersionInfoEditPage() {
     }
   };
   useEffect(() => {
-    if (info)
+    if (!info) return;
+    if (info.sourceRequest) {
       form.setFieldsValue({
         programName: info.programName,
         majorCode: info.majorCode,
         majorName: info.majorName,
-        semesterCount: info.semesterCount,
-        totalCredits: info.totalCredits,
-        compulsoryCredits: info.compulsoryCredits,
-        electiveCredits: info.electiveCredits,
       });
+      return;
+    }
+    form.setFieldsValue({
+      programName: info.programName,
+      majorCode: info.majorCode,
+      majorName: info.majorName,
+      semesterCount: info.semesterCount,
+      totalCredits: info.totalCredits,
+      compulsoryCredits: info.compulsoryCredits,
+      electiveCredits: info.electiveCredits,
+    });
   }, [info, form]);
   if (isPending) return <Skeleton active />;
   if (!info) return <Result status="404" title="Không tìm thấy phiên bản" />;
@@ -92,14 +104,22 @@ export function VersionInfoEditPage() {
         requestId: info.sourceRequest.id,
       })
     : generatePath(ROUTES.programDetail, { programId });
-  const onFinish = (values: Values) =>
-    update.mutate(values, {
+  const onFinish = (values: Values) => {
+    const payload: Values = isProgramInfoRequest
+      ? {
+          programName: values.programName,
+          majorCode: values.majorCode,
+          majorName: values.majorName,
+        }
+      : values;
+    update.mutate(payload, {
       onSuccess: () => void navigate(back),
       onError: (error) => {
         if (!applyFieldErrors(form, error))
           void message.error(errorMessage(error, 'Không lưu được thông tin.'));
       },
     });
+  };
   return (
     <Flex vertical gap="middle">
       <Flex justify="space-between" align="center" wrap gap="small">
@@ -118,9 +138,17 @@ export function VersionInfoEditPage() {
           onFinish={onFinish}
           style={{ maxWidth: 800 }}
         >
+          {isProgramInfoRequest && (
+            <Alert
+              type="info"
+              showIcon
+              style={{ marginBottom: 16 }}
+              title="Số học kỳ và định mức tín chỉ (tổng, bắt buộc, tự chọn) được chỉnh sửa trong đề xuất Khung chương trình."
+            />
+          )}
           <Typography.Title level={5}>Định danh</Typography.Title>
           <Row gutter={16}>
-            <Col xs={24} md={16}>
+            <Col xs={24} md={isProgramInfoRequest ? 24 : 16}>
               <Form.Item
                 name="programName"
                 label="Tên chương trình"
@@ -129,19 +157,21 @@ export function VersionInfoEditPage() {
                 <Input />
               </Form.Item>
             </Col>
-            <Col xs={24} md={8}>
-              <Form.Item
-                name="semesterCount"
-                label="Số học kỳ"
-                rules={PROGRAM_RULES.semesterCount}
-              >
-                <InputNumber
-                  min={SEMESTERS_MIN}
-                  max={SEMESTERS_MAX}
-                  precision={0}
-                />
-              </Form.Item>
-            </Col>
+            {!isProgramInfoRequest && (
+              <Col xs={24} md={8}>
+                <Form.Item
+                  name="semesterCount"
+                  label="Số học kỳ"
+                  rules={PROGRAM_RULES.semesterCount}
+                >
+                  <InputNumber
+                    min={SEMESTERS_MIN}
+                    max={SEMESTERS_MAX}
+                    precision={0}
+                  />
+                </Form.Item>
+              </Col>
+            )}
           </Row>
           <Typography.Title level={5}>Ngành</Typography.Title>
           <Row gutter={16}>
@@ -177,43 +207,47 @@ export function VersionInfoEditPage() {
               </Form.Item>
             </Col>
           </Row>
-          <Typography.Title level={5}>Tín chỉ</Typography.Title>
-          <Row gutter={16}>
-            <Col xs={24} md={8}>
-              <Form.Item
-                name="totalCredits"
-                label="Tổng số tín chỉ"
-                rules={PROGRAM_RULES.totalCredits}
-              >
-                <Input inputMode="decimal" />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={8}>
-              <Form.Item
-                name="compulsoryCredits"
-                label="Tín chỉ bắt buộc"
-                rules={PROGRAM_RULES.compulsoryCredits}
-              >
-                <Input inputMode="decimal" />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={8}>
-              <Form.Item
-                name="electiveCredits"
-                label="Tín chỉ tự chọn"
-                rules={PROGRAM_RULES.electiveCredits}
-                extra={
-                  <CreditsGapHint
-                    total={total}
-                    compulsory={compulsory}
-                    elective={elective}
-                  />
-                }
-              >
-                <Input inputMode="decimal" />
-              </Form.Item>
-            </Col>
-          </Row>
+          {!isProgramInfoRequest && (
+            <>
+              <Typography.Title level={5}>Tín chỉ</Typography.Title>
+              <Row gutter={16}>
+                <Col xs={24} md={8}>
+                  <Form.Item
+                    name="totalCredits"
+                    label="Tổng số tín chỉ"
+                    rules={PROGRAM_RULES.totalCredits}
+                  >
+                    <Input inputMode="decimal" />
+                  </Form.Item>
+                </Col>
+                <Col xs={24} md={8}>
+                  <Form.Item
+                    name="compulsoryCredits"
+                    label="Tín chỉ bắt buộc"
+                    rules={PROGRAM_RULES.compulsoryCredits}
+                  >
+                    <Input inputMode="decimal" />
+                  </Form.Item>
+                </Col>
+                <Col xs={24} md={8}>
+                  <Form.Item
+                    name="electiveCredits"
+                    label="Tín chỉ tự chọn"
+                    rules={PROGRAM_RULES.electiveCredits}
+                    extra={
+                      <CreditsGapHint
+                        total={total}
+                        compulsory={compulsory}
+                        elective={elective}
+                      />
+                    }
+                  >
+                    <Input inputMode="decimal" />
+                  </Form.Item>
+                </Col>
+              </Row>
+            </>
+          )}
           <Space>
             <Button type="primary" htmlType="submit" loading={update.isPending}>
               Lưu
