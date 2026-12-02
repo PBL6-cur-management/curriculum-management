@@ -1,13 +1,12 @@
 import { SafetyCertificateOutlined } from '@ant-design/icons';
 import { useState } from 'react';
-import { Alert, App, Button, Flex, Skeleton, Tabs, Tooltip } from 'antd';
+import { Alert, Button, Flex, Skeleton, Tabs, Tooltip } from 'antd';
 import { generatePath, Link, useParams, useSearchParams } from 'react-router';
 import { ROUTES } from '../../../routes';
 import { useMe } from '../../../shared/auth/useMe';
 import {
   BackLink,
   DetailPageLayout,
-  FilterBar,
   PageHeader,
 } from '../../../shared/design-system';
 import type { EnrollmentCommand, StudentEnrollment } from '../api/students';
@@ -15,10 +14,8 @@ import { AcademicResultsTable } from '../components/AcademicResultsTable';
 import { EnrollmentCommandModal } from '../components/EnrollmentCommandModal';
 import { EnrollmentHistoryTable } from '../components/EnrollmentHistoryTable';
 import { EnrollmentTrackModal } from '../components/EnrollmentTrackModal';
-import { StudentFilters } from '../components/StudentFilters';
 import { StudentInfoCard } from '../components/StudentInfoCard';
 import {
-  useReconcileStudent,
   useStudent,
   useStudentAppliedVersion,
   useStudentSemesters,
@@ -38,9 +35,8 @@ function pickDefaultEnrollment(enrollments: StudentEnrollment[] | undefined) {
 
 export function StudentDetailPage() {
   const { studentId = '' } = useParams();
-  const [search, setSearch] = useSearchParams();
+  const [search] = useSearchParams();
   const { data: me } = useMe();
-  const { modal } = App.useApp();
   const semesters = useStudentSemesters();
   const urlSemesterId = search.get('semesterId') ?? '';
   const urlProgramId = search.get('programId') ?? '';
@@ -58,21 +54,7 @@ export function StudentDetailPage() {
     semesterId: effectiveSemesterId,
     programId: effectiveProgramId,
   };
-  const enrolledPrograms = (() => {
-    if (!student?.enrollments.length) return undefined;
-    const unique = new Map<
-      string,
-      { id: string; programCode: string; programName: string }
-    >();
-    for (const enrollment of student.enrollments) {
-      if (!unique.has(enrollment.program.id)) {
-        unique.set(enrollment.program.id, enrollment.program);
-      }
-    }
-    return [...unique.values()];
-  })();
   const applied = useStudentAppliedVersion(studentId, context);
-  const reconcile = useReconcileStudent(studentId);
   const [command, setCommand] = useState<{
     operation: EnrollmentCommand['operation'];
     source: StudentEnrollment | null;
@@ -88,16 +70,6 @@ export function StudentDetailPage() {
     student.status !== 'GRADUATED' &&
     me?.permissions.includes('version.assignCohort'),
   );
-  function change(values: Record<string, string | undefined>) {
-    const next = new URLSearchParams(search);
-    for (const [key, value] of Object.entries(values)) {
-      if (value) next.set(key, value);
-      else next.delete(key);
-    }
-    setCommand(null);
-    setTrackTarget(null);
-    setSearch(next);
-  }
   return (
     <DetailPageLayout>
       <BackLink to={`${ROUTES.students}?${search}`}>
@@ -140,14 +112,6 @@ export function StudentDetailPage() {
           </Flex>
         }
       />
-      <FilterBar>
-        <StudentFilters
-          params={context}
-          onChange={change}
-          contextOnly
-          enrolledPrograms={enrolledPrograms}
-        />
-      </FilterBar>
       {!context.semesterId ? (
         <Alert type="info" title="Chọn học kỳ để xem hồ sơ sinh viên" />
       ) : detail.isPending ? (
@@ -253,58 +217,16 @@ export function StudentDetailPage() {
               title="Không thể thay đổi ghi danh ở trạng thái hoặc phạm vi hiện tại."
             />
           )}
-          {canManage && (
+          {canManage && !student.enrollments.length && (
             <Flex gap="small" wrap>
-              {!student.enrollments.length && (
-                <Button
-                  onClick={() =>
-                    setCommand({ operation: 'ASSIGN_EXCEPTION', source: null })
-                  }
-                >
-                  Gán chương trình ngoại lệ
-                </Button>
-              )}
               <Button
                 onClick={() =>
-                  setCommand({ operation: 'ADD_SECOND_MAJOR', source: null })
+                  setCommand({ operation: 'ASSIGN_EXCEPTION', source: null })
                 }
               >
-                Thêm song ngành
-              </Button>
-              <Button
-                loading={reconcile.isPending}
-                disabled={reconcile.isPending}
-                onClick={() =>
-                  modal.confirm({
-                    title: 'Đồng bộ ghi danh theo khóa',
-                    content:
-                      'Chỉ áp dụng chuyển tiếp theo khóa đã đến hạn; không sửa lịch sử gán phiên bản.',
-                    okText: 'Đồng bộ ghi danh',
-                    cancelText: 'Hủy',
-                    onOk: () => reconcile.mutateAsync(student.updatedAt),
-                  })
-                }
-              >
-                Đồng bộ ghi danh theo khóa
+                Gán chương trình ngoại lệ
               </Button>
             </Flex>
-          )}
-          {reconcile.isError && (
-            <Alert
-              type="error"
-              title="Không đồng bộ được ghi danh. Tải lại hồ sơ và kiểm tra quyền trước khi xác nhận lại."
-              action={
-                <Button onClick={() => void detail.refetch()}>
-                  Tải lại hồ sơ
-                </Button>
-              }
-            />
-          )}
-          {reconcile.data && (
-            <Alert
-              type="success"
-              title={`Đã chuyển ${reconcile.data.transitioned}; giữ nguyên ${reconcile.data.unchanged}; cần đối soát ${reconcile.data.blocked} ghi danh.`}
-            />
           )}
           <Tabs
             items={[

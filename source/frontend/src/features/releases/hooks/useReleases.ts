@@ -13,12 +13,15 @@ import {
   fetchCohortVersions,
   fetchAppliedCohortVersion,
   assignCohortVersions,
+  bulkAssignCohortPrograms,
   updateCohortVersion,
   type AssignmentProgramQuery,
   type AssignCohortVersionsInput,
+  type BulkAssignCohortProgramsInput,
   type UpdateCohortVersionInput,
   createSemester,
   discardCorrection,
+  fetchCohortActivePrograms,
   fetchCohortDetail,
   fetchReleaseCheck,
   fetchSemesterDetail,
@@ -77,6 +80,8 @@ export const RELEASE_QUERY_KEYS = {
     [...RELEASE_QUERY_ROOT, 'semester-detail', semesterId] as const,
   cohortDetail: (cohortId: string) =>
     [...RELEASE_QUERY_ROOT, 'cohort-detail', cohortId] as const,
+  cohortActivePrograms: (cohortId: string) =>
+    [...RELEASE_QUERY_ROOT, 'cohort-active-programs', cohortId] as const,
 };
 
 // A release changes what several screens show: program and version lists, the curriculum, syllabi pinned per version
@@ -202,6 +207,30 @@ export function useCohortDetail(cohortId: string) {
     queryKey: RELEASE_QUERY_KEYS.cohortDetail(cohortId),
     queryFn: () => fetchCohortDetail(cohortId),
     enabled: Boolean(cohortId),
+  });
+}
+
+export function useCohortActivePrograms(cohortId: string, enabled = true) {
+  return useQuery({
+    queryKey: RELEASE_QUERY_KEYS.cohortActivePrograms(cohortId),
+    queryFn: () => fetchCohortActivePrograms(cohortId),
+    enabled: enabled && Boolean(cohortId),
+    staleTime: 0,
+  });
+}
+
+export function useBulkAssignCohortPrograms() {
+  const invalidate = useInvalidateReleased();
+  return useMutation({
+    mutationFn: ({
+      cohortId,
+      body,
+    }: {
+      cohortId: string;
+      body: BulkAssignCohortProgramsInput;
+    }) => bulkAssignCohortPrograms(cohortId, body),
+    onSuccess: invalidate,
+    retry: false,
   });
 }
 

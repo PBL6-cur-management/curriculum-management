@@ -82,6 +82,12 @@ describe('StudentDetailPage', () => {
     expect(
       screen.queryByRole('button', { name: /Sửa điểm/ }),
     ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Thêm song ngành' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Đồng bộ ghi danh theo khóa' }),
+    ).not.toBeInTheDocument();
   }, 15_000);
   it('keeps the director read-only without enrollment management controls', async () => {
     setup(['R3']);

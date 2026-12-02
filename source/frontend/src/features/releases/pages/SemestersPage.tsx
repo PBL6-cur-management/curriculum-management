@@ -1,4 +1,4 @@
-import { PlusOutlined } from '@ant-design/icons';
+import { PlusOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { Button, Card, Flex, Result, Space, Table, Tooltip } from 'antd';
 import { useState } from 'react';
 import { generatePath, Link } from 'react-router';
@@ -11,6 +11,7 @@ import {
   useCohorts,
   useSemesters,
 } from '../../../shared/releases/useReleaseOptions';
+import { BulkAssignCohortProgramsModal } from '../components/BulkAssignCohortProgramsModal';
 import { CohortForm } from '../components/CohortForm';
 import { SemesterForm } from '../components/SemesterForm';
 import { SemesterStartDate } from '../components/SemesterStartDate';
@@ -27,6 +28,7 @@ export function SemestersPage() {
   const cohorts = useCohorts();
   const [semesterDialog, setSemesterDialog] = useState<SemesterDialog>(null);
   const [cohortDialog, setCohortDialog] = useState<CohortDialog>(null);
+  const [bulkAssignOpen, setBulkAssignOpen] = useState(false);
   if (semesters.error instanceof ApiError && semesters.error.status === 403)
     return <Result status="403" title="Bạn không có quyền xem màn hình này" />;
   return (
@@ -35,9 +37,18 @@ export function SemestersPage() {
         title="Học kỳ và khóa tuyển sinh"
         actions={
           canAssign && (
-            <Link to={ROUTES.cohortVersionAssignmentStart}>
-              <Button type="primary">Gán phiên bản cho khóa</Button>
-            </Link>
+            <Space wrap size="small">
+              <Button
+                type="primary"
+                icon={<ThunderboltOutlined />}
+                onClick={() => setBulkAssignOpen(true)}
+              >
+                Áp dụng nhanh CTĐT cho khóa
+              </Button>
+              <Link to={ROUTES.cohortVersionAssignmentStart}>
+                <Button>Gán phiên bản cho khóa</Button>
+              </Link>
+            </Space>
           )
         }
       />
@@ -194,6 +205,12 @@ export function SemestersPage() {
         <CohortForm
           cohort={cohortDialog.cohort}
           onClose={() => setCohortDialog(null)}
+        />
+      )}
+      {bulkAssignOpen && (
+        <BulkAssignCohortProgramsModal
+          open
+          onClose={() => setBulkAssignOpen(false)}
         />
       )}
     </Flex>
