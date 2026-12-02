@@ -314,4 +314,68 @@ describe('allocateGraduationCredits', () => {
     allocateGraduationCredits(input);
     expect(input).toEqual(before);
   });
+
+  it('satisfies a required course via QH5 REPLACEMENT with actual credits and preserves one-attempt-one-allocation', () => {
+    const input = fixture();
+    course(input, 'req-a', '3', true, null);
+    course(input, 'rep-b', '2.5', false, null);
+    input.replacements = [
+      { sourceCourseId: 'req-a', replacementCourseId: 'rep-b' },
+    ];
+    pass(input, 'rep-b');
+
+    const allocation = allocateGraduationCredits(input);
+    expect(allocation.recognitions).toEqual([
+      expect.objectContaining({
+        curriculumItemId: 'row-req-a',
+        requiredCourse: expect.objectContaining({ id: 'req-a' }),
+        studiedCourse: expect.objectContaining({ id: 'rep-b' }),
+        attemptId: 'rep-b',
+        viaEquivalence: true,
+        equivalenceGroupId: null,
+        requiredCredits: '3',
+        recognizedCredits: '2.5',
+        creditBasis: 'CURRENT_CATALOG',
+      }),
+    ]);
+    expect(allocation.freeCredits).toEqual([]);
+    expect(allocation.warnings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'EQUIVALENT_CREDIT_GAP',
+          curriculumItemId: 'row-req-a',
+          creditGap: '0.5',
+        }),
+        expect.objectContaining({
+          code: 'CURRENT_CATALOG_CREDIT_BASIS',
+          curriculumItemId: 'row-req-a',
+          courseId: 'rep-b',
+        }),
+      ]),
+    );
+  });
+
+  it('prefers direct completion over a QH5 REPLACEMENT and keeps the unused replacement as free credit', () => {
+    const input = fixture();
+    course(input, 'req-a', '3', true, null);
+    course(input, 'rep-b', '3', false, null);
+    input.replacements = [
+      { sourceCourseId: 'req-a', replacementCourseId: 'rep-b' },
+    ];
+    pass(input, 'req-a');
+    pass(input, 'rep-b');
+
+    const allocation = allocateGraduationCredits(input);
+    expect(allocation.recognitions).toHaveLength(1);
+    expect(allocation.recognitions[0]).toMatchObject({
+      studiedCourse: { id: 'req-a' },
+      viaEquivalence: false,
+    });
+    expect(allocation.freeCredits).toEqual([
+      expect.objectContaining({
+        course: expect.objectContaining({ id: 'rep-b' }),
+        reason: 'OUTSIDE_FRAME',
+      }),
+    ]);
+  });
 });

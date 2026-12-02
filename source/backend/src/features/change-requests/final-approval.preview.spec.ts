@@ -1,0 +1,145 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  ChangeRequestType,
+  type ChangeRequest,
+} from '../../generated/prisma/client.js';
+import type { StaleChecker } from '../../shared/change-requests/stale-checker.js';
+import type { ConsistencyChecker } from '../../shared/curriculum/consistency-checker.js';
+import {
+  CURRICULUM_WARNING,
+  WARNING_SEVERITY,
+} from '../../shared/curriculum/curriculum-warnings.js';
+import type { PrismaService } from '../../shared/prisma/prisma.service.js';
+import { FinalApprovalPreviewReader } from './final-approval.preview.js';
+
+vi.mock('../../shared/releases/version.publisher.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  countDroppedLinks: vi.fn().mockResolvedValue(0),
+}));
+
+describe('FinalApprovalPreviewReader', () => {
+  let prisma: {
+    semester: { findUnique: ReturnType<typeof vi.fn> };
+    changeRequestCohort: { findMany: ReturnType<typeof vi.fn> };
+    syllabus: { findUniqueOrThrow: ReturnType<typeof vi.fn> };
+    programVersion: { findMany: ReturnType<typeof vi.fn> };
+    changeItem: { findMany: ReturnType<typeof vi.fn> };
+  };
+  let stale: { isStale: ReturnType<typeof vi.fn> };
+  let consistency: { check: ReturnType<typeof vi.fn> };
+  let reader: FinalApprovalPreviewReader;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    prisma = {
+      semester: { findUnique: vi.fn().mockResolvedValue(null) },
+      changeRequestCohort: { findMany: vi.fn().mockResolvedValue([]) },
+      syllabus: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue({
+          id: 'scopy',
+          courseId: 'c1',
+          status: 'DRAFT',
+          courseDescription: '<p>Desc</p>',
+          objectives: '<p>Obj</p>',
+          failingScore: null,
+          clos: [{ id: 'clo1', cloCode: 'CLO1' }],
+          assessmentComponents: [
+            {
+              id: 'comp1',
+              componentCode: 'CK',
+              componentName: 'Cuối kỳ',
+              weight: '100',
+              isConditional: false,
+              conditionThreshold: null,
+              failingScore: null,
+              mappings: [{ cloId: 'clo1', cloWeight: '100' }],
+            },
+          ],
+        }),
+      },
+      programVersion: { findMany: vi.fn().mockResolvedValue([]) },
+      changeItem: { findMany: vi.fn().mockResolvedValue([]) },
+    };
+    stale = { isStale: vi.fn().mockResolvedValue(false) };
+    consistency = {
+      check: vi.fn().mockResolvedValue({ issues: [] }),
+    };
+    reader = new FinalApprovalPreviewReader(
+      prisma as unknown as PrismaService,
+      stale as unknown as StaleChecker,
+      consistency as unknown as ConsistencyChecker,
+    );
+  });
+
+  it('runs consistency checks for every target program on a syllabus change request preview', async () => {
+    const cntt = {
+      id: 'v-cntt',
+      programId: 'p-cntt',
+      versionNumber: '1.0',
+      createdAt: new Date(),
+      program: { programCode: 'CNTT' },
+      effectiveSemester: { startDate: new Date('2026-01-01T00:00:00.000Z') },
+    };
+    const dtvt = {
+      id: 'v-dtvt',
+      programId: 'p-dtvt',
+      versionNumber: '2.0',
+      createdAt: new Date(),
+      program: { programCode: 'DTVT' },
+      effectiveSemester: { startDate: new Date('2026-01-01T00:00:00.000Z') },
+    };
+    prisma.programVersion.findMany.mockImplementation(
+      (args: { where: { sourceRequestId?: null; programId?: string } }) => {
+        if (args.where.sourceRequestId === null) {
+          return Promise.resolve([cntt, dtvt]);
+        }
+        return Promise.resolve([
+          { versionNumber: args.where.programId === 'p-cntt' ? '1.0' : '2.0' },
+        ]);
+      },
+    );
+    const dtvtIssue = {
+      code: CURRICULUM_WARNING.MISSING_SYLLABUS,
+      severity: WARNING_SEVERITY.ERROR,
+      message: 'Học phần EE101 chưa có đề cương.',
+      semester: 3,
+      itemId: 'item-1',
+      groupId: null,
+    };
+    consistency.check.mockImplementation((versionId: string) =>
+      Promise.resolve({
+        issues: versionId === 'v-dtvt' ? [dtvtIssue] : [],
+      }),
+    );
+
+    const request = {
+      id: 'r1',
+      requestCode: 'DX-2026-0009',
+      requestType: ChangeRequestType.SYLLABUS_CONTENT,
+      targetType: 'COURSE',
+      courseId: 'c1',
+      programId: null,
+      effectiveSemesterId: null,
+    } as ChangeRequest;
+
+    const preview = await reader.read(request);
+
+    expect(consistency.check).toHaveBeenCalledWith('v-cntt');
+    expect(consistency.check).toHaveBeenCalledWith('v-dtvt');
+    expect(preview.kind).toBe('SYLLABUS');
+    expect(preview.affectedPrograms).toEqual([
+      expect.objectContaining({
+        programId: 'p-cntt',
+        programCode: 'CNTT',
+        nextVersionNumber: '1.1',
+        consistencyIssues: [],
+      }),
+      expect.objectContaining({
+        programId: 'p-dtvt',
+        programCode: 'DTVT',
+        nextVersionNumber: '2.1',
+        consistencyIssues: [dtvtIssue],
+      }),
+    ]);
+  });
+});

@@ -219,6 +219,12 @@ export async function applyEnrollmentCommand(
     ) {
       throw invalidInterval();
     }
+    if (
+      closing.appliedVersionId === target.id &&
+      (closing.trackId ?? null) === (command.trackId ?? null)
+    ) {
+      throw new AppException(STUDENT_ERRORS.ALREADY_IN_TARGET_VERSION);
+    }
     type = closing.enrollmentType;
     previousEnrollmentId = closing.id;
     await tx.programEnrollment.update({

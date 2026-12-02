@@ -226,7 +226,10 @@ describe('EquivalenceGroupsPage', () => {
     });
     await screen.findByText('EQ1');
     fireEvent.click(
-      screen.getAllByRole('button', { name: 'Thêm học phần' })[0],
+      screen.getByRole('button', { name: 'Thao tác nhóm EQ1' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: /Thêm học phần/ }),
     );
     const dialog = await screen.findByRole('dialog');
     fireEvent.mouseDown(within(dialog).getByRole('combobox'));
@@ -256,7 +259,8 @@ describe('EquivalenceGroupsPage', () => {
           : undefined,
     });
     await screen.findByText('EQ1');
-    fireEvent.click(screen.getAllByRole('button', { name: 'Giải thể' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Thao tác nhóm EQ1' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Giải thể/ }));
     expect(
       await screen.findByText('Giải thể nhóm EQ1?', {
         selector: '.ant-modal-confirm-title',

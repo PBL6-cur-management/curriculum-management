@@ -1,3 +1,4 @@
+import { SafetyCertificateOutlined } from '@ant-design/icons';
 import { useState } from 'react';
 import { Alert, App, Button, Flex, Skeleton, Tabs, Tooltip } from 'antd';
 import { generatePath, Link, useParams, useSearchParams } from 'react-router';
@@ -123,12 +124,16 @@ export function StudentDetailPage() {
                 <Link
                   to={`${ROUTES.graduation}?${new URLSearchParams({ studentId, programId: context.programId, semesterId: context.semesterId })}`}
                 >
-                  Xét tốt nghiệp
+                  <Button icon={<SafetyCertificateOutlined />}>
+                    Xét tốt nghiệp
+                  </Button>
                 </Link>
               ) : (
                 <Tooltip title="Chọn học kỳ và chương trình có phiên bản áp dụng xác định để mở xét tốt nghiệp.">
                   <span>
-                    <Button disabled>Xét tốt nghiệp</Button>
+                    <Button disabled icon={<SafetyCertificateOutlined />}>
+                      Xét tốt nghiệp
+                    </Button>
                   </span>
                 </Tooltip>
               ))}

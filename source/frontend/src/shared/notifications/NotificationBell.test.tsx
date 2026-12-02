@@ -15,16 +15,19 @@ const NOTE = {
 const PAGE = { items: [NOTE], total: 1, page: 1, pageSize: 5 };
 
 function renderBell() {
-  return renderWithNotifications({
+  const reads = {
+    '/api/notifications/unread-count': { count: 3 },
+    '/api/notifications?page=1&pageSize=5': PAGE,
+  };
+  const rendered = renderWithNotifications({
     element: <NotificationBell />,
-    reads: {
-      '/api/notifications/unread-count': { count: 3 },
-      '/api/notifications?page=1&pageSize=5': PAGE,
-    },
+    reads,
     writes: {
       '/api/notifications/n1/read': { ...NOTE, readStatus: 'READ' },
+      '/api/notifications/read-all': { count: 0 },
     },
   });
+  return { ...rendered, reads };
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -65,6 +68,48 @@ describe('NotificationBell', () => {
   it('shows the unread count as a badge', async () => {
     renderBell();
     expect(await screen.findByText('3')).toBeInTheDocument();
+  });
+
+  it('marks all notifications read from the popover and leaves the full list link available', async () => {
+    const { calls, reads } = renderBell();
+    await screen.findByText('3');
+    fireEvent.click(screen.getByRole('button', { name: 'Thông báo' }));
+    const note = await screen.findByText(NOTE.content);
+    expect(note.tagName).toBe('STRONG');
+    expect(screen.getByRole('img', { name: 'Chưa đọc' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Xem tất cả' })).toHaveAttribute(
+      'href',
+      '/notifications',
+    );
+    const markAll = screen.getByRole('button', {
+      name: 'Đánh dấu tất cả đã đọc',
+    });
+    expect(markAll).toBeEnabled();
+    reads['/api/notifications/unread-count'] = { count: 0 };
+    reads['/api/notifications?page=1&pageSize=5'] = {
+      ...PAGE,
+      items: [{ ...NOTE, readStatus: 'READ' }],
+    };
+    fireEvent.click(markAll);
+    await waitFor(() => {
+      expect(markAll).toBeDisabled();
+      expect(
+        screen
+          .getByRole('button', { name: 'Thông báo' })
+          .closest('.ant-badge')
+          ?.querySelector('.ant-badge-count[data-show="true"]'),
+      ).toBeNull();
+      expect(
+        screen.queryByRole('img', { name: 'Chưa đọc' }),
+      ).not.toBeInTheDocument();
+    });
+    expect(screen.getByText(NOTE.content)).toHaveClass(
+      'ant-typography-secondary',
+    );
+    expect(calls).toContainEqual({
+      method: 'POST',
+      url: '/api/notifications/read-all',
+    });
   });
 
   it('does not load the preview until the popover opens', async () => {

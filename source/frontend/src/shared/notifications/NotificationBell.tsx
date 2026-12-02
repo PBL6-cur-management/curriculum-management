@@ -1,16 +1,22 @@
 import { BellOutlined } from '@ant-design/icons';
-import { Badge, Button, List, Popover } from 'antd';
+import { Badge, Button, Flex, List, Popover } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { ROUTES } from '../../routes';
 import { BELL_PREVIEW_SIZE } from './notificationConstants';
 import { NotificationItem } from './NotificationItem';
-import { useNotifications, useUnreadCount } from './useNotifications';
+import {
+  useMarkAllNotificationsRead,
+  useNotifications,
+  useUnreadCount,
+} from './useNotifications';
 
 // Unread count in the header; the count polls, the preview loads only while the popover is open.
 export function NotificationBell() {
   const { pathname } = useLocation();
   const { data, refetch } = useUnreadCount();
+  const markAll = useMarkAllNotificationsRead();
+  const count = data?.count ?? 0;
   const [open, setOpen] = useState(false);
   const preview = useNotifications(
     { page: 1, pageSize: BELL_PREVIEW_SIZE },
@@ -33,7 +39,7 @@ export function NotificationBell() {
       placement="bottomRight"
       content={
         <List
-          style={{ width: 360 }}
+          style={{ width: 360, maxWidth: 'calc(100vw - 48px)' }}
           loading={preview.isLoading}
           dataSource={preview.data?.items}
           locale={{ emptyText: 'Không có thông báo.' }}
@@ -44,14 +50,25 @@ export function NotificationBell() {
             />
           )}
           footer={
-            <Link to={ROUTES.notifications} onClick={() => setOpen(false)}>
-              Xem tất cả
-            </Link>
+            <Flex justify="space-between" align="center" gap="small" wrap>
+              <Link to={ROUTES.notifications} onClick={() => setOpen(false)}>
+                Xem tất cả
+              </Link>
+              <Button
+                size="small"
+                type="text"
+                disabled={count === 0}
+                loading={markAll.isPending}
+                onClick={() => markAll.mutate()}
+              >
+                Đánh dấu tất cả đã đọc
+              </Button>
+            </Flex>
           }
         />
       }
     >
-      <Badge count={data?.count ?? 0} size="small">
+      <Badge count={count} size="small">
         <Button
           type="text"
           icon={<BellOutlined />}

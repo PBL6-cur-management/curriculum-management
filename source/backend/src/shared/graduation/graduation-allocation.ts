@@ -117,6 +117,53 @@ export function allocateGraduationCredits(
       completion,
     ]);
   }
+  const allocatedRowIds = new Set<string>();
+  const remaining: Array<{
+    completion: Completion;
+    reason: 'SURPLUS_EQUIVALENT' | 'OUTSIDE_FRAME';
+  }> = [];
+  const pushRecognition = (
+    row: GraduationFrameFact,
+    completion: Completion,
+  ) => {
+    const viaEquivalence = row.course.id !== completion.course.course.id;
+    result.recognitions.push({
+      curriculumItemId: row.id,
+      requiredCourse: row.course,
+      studiedCourse: completion.course.course,
+      attemptId: completion.attempt.id,
+      attemptRevision: completion.attempt.revision,
+      completionStatus:
+        completion.attempt.status === 'EXEMPT' ? 'EXEMPT' : 'PASSED',
+      viaEquivalence,
+      equivalenceGroupId: completion.course.equivalenceGroupId,
+      requiredCredits: row.credits,
+      recognizedCredits: completion.course.credits,
+      creditBasis: completion.course.creditBasis,
+      category: category(row),
+      electiveGroupId: row.electiveGroupId,
+      blockSymbol: row.blockSymbol,
+    });
+    const gap = new Prisma.Decimal(row.credits).minus(
+      completion.course.credits,
+    );
+    if (viaEquivalence && gap.gt(0))
+      result.warnings.push({
+        code: 'EQUIVALENT_CREDIT_GAP',
+        curriculumItemId: row.id,
+        courseId: completion.course.course.id,
+        creditGap: gap.toString(),
+        message: `Học phần ${completion.course.course.courseCode} đã hoàn thành yêu cầu ${row.course.courseCode} nhưng ít hơn ${gap.toString()} tín chỉ; kiểm tra tổng tín chỉ và nhóm tự chọn.`,
+      });
+    if (completion.course.creditBasis === 'CURRENT_CATALOG')
+      result.warnings.push({
+        code: 'CURRENT_CATALOG_CREDIT_BASIS',
+        curriculumItemId: row.id,
+        courseId: completion.course.course.id,
+        creditGap: null,
+        message: `Tín chỉ học phần ${completion.course.course.courseCode} lấy từ danh mục hiện tại, không phải chứng nhận tín chỉ lịch sử; cần đối chiếu khi chứng nhận chính thức.`,
+      });
+  };
   for (const [key, completions] of [...completedByClass.entries()].sort(
     ([left], [right]) => compare(left, right),
   )) {
@@ -152,55 +199,119 @@ export function allocateGraduationCredits(
     );
     const chosen = candidates[0];
     if (chosen) {
-      const { row, completion } = chosen;
-      const viaEquivalence = row.course.id !== completion.course.course.id;
-      result.recognitions.push({
-        curriculumItemId: row.id,
-        requiredCourse: row.course,
-        studiedCourse: completion.course.course,
-        attemptId: completion.attempt.id,
-        attemptRevision: completion.attempt.revision,
-        completionStatus:
-          completion.attempt.status === 'EXEMPT' ? 'EXEMPT' : 'PASSED',
-        viaEquivalence,
-        equivalenceGroupId: completion.course.equivalenceGroupId,
-        requiredCredits: row.credits,
-        recognizedCredits: completion.course.credits,
-        creditBasis: completion.course.creditBasis,
-        category: category(row),
-        electiveGroupId: row.electiveGroupId,
-        blockSymbol: row.blockSymbol,
-      });
-      const gap = new Prisma.Decimal(row.credits).minus(
-        completion.course.credits,
-      );
-      if (viaEquivalence && gap.gt(0))
-        result.warnings.push({
-          code: 'EQUIVALENT_CREDIT_GAP',
-          curriculumItemId: row.id,
-          courseId: completion.course.course.id,
-          creditGap: gap.toString(),
-          message: `Học phần ${completion.course.course.courseCode} đã hoàn thành yêu cầu ${row.course.courseCode} nhưng ít hơn ${gap.toString()} tín chỉ; kiểm tra tổng tín chỉ và nhóm tự chọn.`,
-        });
+      allocatedRowIds.add(chosen.row.id);
+      pushRecognition(chosen.row, chosen.completion);
     }
     for (const completion of completions) {
       if (completion !== chosen?.completion) {
-        result.freeCredits.push({
-          course: completion.course.course,
-          attemptId: completion.attempt.id,
-          credits: completion.course.credits,
-          creditBasis: completion.course.creditBasis,
+        remaining.push({
+          completion,
           reason: chosen ? 'SURPLUS_EQUIVALENT' : 'OUTSIDE_FRAME',
         });
       }
-      if (completion.course.creditBasis === 'CURRENT_CATALOG')
+    }
+  }
+  // QH5 REPLACEMENT: satisfy remaining frame courses with an unallocated active replacement course.
+  if (input.replacements?.length) {
+    const replacementsBySource = new Map<string, Set<string>>();
+    for (const rel of input.replacements) {
+      const targets =
+        replacementsBySource.get(rel.sourceCourseId) ?? new Set<string>();
+      targets.add(rel.replacementCourseId);
+      replacementsBySource.set(rel.sourceCourseId, targets);
+    }
+    const availableByCourseId = new Map<string, Completion>();
+    for (const entry of remaining) {
+      availableByCourseId.set(
+        entry.completion.course.course.id,
+        entry.completion,
+      );
+    }
+    const unsatisfiedRows = input.frame
+      .filter((row) => !allocatedRowIds.has(row.id))
+      .sort(
+        (left, right) =>
+          compare(left.course.courseCode, right.course.courseCode) ||
+          compare(left.id, right.id),
+      );
+    const rowsByReplacementCourse = new Map<string, GraduationFrameFact[]>();
+    for (const row of unsatisfiedRows) {
+      for (const repId of replacementsBySource.get(row.course.id) ?? []) {
+        if (!availableByCourseId.has(repId)) continue;
+        rowsByReplacementCourse.set(repId, [
+          ...(rowsByReplacementCourse.get(repId) ?? []),
+          row,
+        ]);
+      }
+    }
+    for (const rows of rowsByReplacementCourse.values()) {
+      if (new Set(rows.map(destination)).size > 1) ambiguous();
+    }
+    const usedReplacementIds = new Set<string>();
+    for (const row of unsatisfiedRows) {
+      const targetIds = replacementsBySource.get(row.course.id);
+      if (!targetIds) continue;
+      const candidates: Completion[] = [];
+      for (const repId of targetIds) {
+        if (usedReplacementIds.has(repId)) continue;
+        const candidate = availableByCourseId.get(repId);
+        if (candidate) candidates.push(candidate);
+      }
+      if (candidates.length === 0) continue;
+      if (
+        new Set(
+          candidates.map((completion) =>
+            new Prisma.Decimal(completion.course.credits).toString(),
+          ),
+        ).size > 1
+      )
+        ambiguous();
+      candidates.sort(
+        (left, right) =>
+          compare(
+            left.course.course.courseCode,
+            right.course.course.courseCode,
+          ) || compare(left.course.course.id, right.course.course.id),
+      );
+      const chosen = candidates[0]!;
+      allocatedRowIds.add(row.id);
+      usedReplacementIds.add(chosen.course.course.id);
+      pushRecognition(row, chosen);
+    }
+    for (const entry of remaining) {
+      if (usedReplacementIds.has(entry.completion.course.course.id)) continue;
+      result.freeCredits.push({
+        course: entry.completion.course.course,
+        attemptId: entry.completion.attempt.id,
+        credits: entry.completion.course.credits,
+        creditBasis: entry.completion.course.creditBasis,
+        reason: entry.reason,
+      });
+      if (entry.completion.course.creditBasis === 'CURRENT_CATALOG')
         result.warnings.push({
           code: 'CURRENT_CATALOG_CREDIT_BASIS',
-          curriculumItemId:
-            completion === chosen?.completion ? chosen.row.id : null,
-          courseId: completion.course.course.id,
+          curriculumItemId: null,
+          courseId: entry.completion.course.course.id,
           creditGap: null,
-          message: `Tín chỉ học phần ${completion.course.course.courseCode} lấy từ danh mục hiện tại, không phải chứng nhận tín chỉ lịch sử; cần đối chiếu khi chứng nhận chính thức.`,
+          message: `Tín chỉ học phần ${entry.completion.course.course.courseCode} lấy từ danh mục hiện tại, không phải chứng nhận tín chỉ lịch sử; cần đối chiếu khi chứng nhận chính thức.`,
+        });
+    }
+  } else {
+    for (const entry of remaining) {
+      result.freeCredits.push({
+        course: entry.completion.course.course,
+        attemptId: entry.completion.attempt.id,
+        credits: entry.completion.course.credits,
+        creditBasis: entry.completion.course.creditBasis,
+        reason: entry.reason,
+      });
+      if (entry.completion.course.creditBasis === 'CURRENT_CATALOG')
+        result.warnings.push({
+          code: 'CURRENT_CATALOG_CREDIT_BASIS',
+          curriculumItemId: null,
+          courseId: entry.completion.course.course.id,
+          creditGap: null,
+          message: `Tín chỉ học phần ${entry.completion.course.course.courseCode} lấy từ danh mục hiện tại, không phải chứng nhận tín chỉ lịch sử; cần đối chiếu khi chứng nhận chính thức.`,
         });
     }
   }

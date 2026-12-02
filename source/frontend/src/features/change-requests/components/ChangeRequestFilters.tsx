@@ -28,8 +28,9 @@ export function ChangeRequestFilters({
   onChange,
 }: ChangeRequestFiltersProps) {
   return (
-    <Flex gap="small" wrap align="center">
+    <Flex className="list-filters" gap="small" wrap align="center">
       <Select<ChangeRequestStatus>
+        popupMatchSelectWidth={false}
         allowClear
         aria-label="Trạng thái"
         placeholder="Trạng thái"
@@ -39,6 +40,7 @@ export function ChangeRequestFilters({
         onChange={(status) => onChange({ status })}
       />
       <Select<ChangeRequestType>
+        popupMatchSelectWidth={false}
         allowClear
         aria-label="Loại đề xuất"
         placeholder="Loại đề xuất"
@@ -48,6 +50,7 @@ export function ChangeRequestFilters({
         onChange={(requestType) => onChange({ requestType })}
       />
       <Select<RequestOrigin>
+        popupMatchSelectWidth={false}
         allowClear
         aria-label="Nguồn"
         placeholder="Nguồn"

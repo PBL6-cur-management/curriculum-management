@@ -31,6 +31,7 @@ export const VERSION_COMPARE_FIELDS: Record<string, string> = {
 };
 export const VERSION_COMPARE_ENTITIES: Record<string, VersionCompareSection> = {
   VERSION_INFO: 'INFO',
+  PROGRAM_TRACK: 'CURRICULUM',
   CURRICULUM_ITEM: 'CURRICULUM',
   CURRICULUM_REQUISITE: 'CURRICULUM',
   ELECTIVE_GROUP: 'ELECTIVE_GROUPS',
@@ -41,6 +42,7 @@ export const VERSION_COMPARE_ENTITIES: Record<string, VersionCompareSection> = {
 };
 export const VERSION_COMPARE_ENTITY_ORDER = [
   'VERSION_INFO',
+  'PROGRAM_TRACK',
   'CURRICULUM_ITEM',
   'CURRICULUM_REQUISITE',
   'ELECTIVE_GROUP',

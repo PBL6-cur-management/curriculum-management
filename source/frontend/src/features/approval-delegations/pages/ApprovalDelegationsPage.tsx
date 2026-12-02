@@ -22,7 +22,6 @@ import {
   useDelegations,
   useRevokeDelegation,
 } from '../hooks/useDelegations';
-import { EmailRemindersNotice } from '../../../shared/components/ComingSoon';
 
 const STATUS_LABELS: Record<DelegationStatus, string> = {
   ACTIVE: 'Đang hiệu lực',
@@ -135,7 +134,6 @@ export function ApprovalDelegationsPage() {
           )
         }
       />
-      <EmailRemindersNotice />
       <FilterBar>
         <Segmented
           options={[
@@ -157,6 +155,7 @@ export function ApprovalDelegationsPage() {
         />
         <Select
           aria-label="Trạng thái"
+          popupMatchSelectWidth={false}
           allowClear
           placeholder="Mọi trạng thái"
           style={{ minWidth: 180 }}

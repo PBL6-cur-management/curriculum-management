@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { eligibleGraduation, shortfallGraduation } from '../testRender';
 import { GraduationResultView } from './GraduationResultView';
@@ -16,6 +16,9 @@ describe('read-only graduation presentation without staff providers', () => {
       expect(screen.getByRole('heading', { name })).toBeInTheDocument();
     expect(screen.getByText(/còn thiếu 4 tín chỉ/)).toBeInTheDocument();
     expect(screen.getByText(/còn thiếu 2 học phần/)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Lưu ý đối chiếu dữ liệu/ }),
+    ).not.toBeInTheDocument();
     expect(
       screen.getByText(/Học phần điều kiện 0 tín chỉ/),
     ).toBeInTheDocument();
@@ -38,6 +41,13 @@ describe('read-only graduation presentation without staff providers', () => {
               creditGap: null,
               message: 'Dùng tín chỉ danh mục hiện tại.',
             },
+            {
+              code: 'CURRENT_CATALOG_CREDIT_BASIS',
+              curriculumItemId: null,
+              courseId: 'course2',
+              creditGap: null,
+              message: 'Tín chỉ của học phần thứ hai cũng lấy theo danh mục.',
+            },
           ],
         }}
       />,
@@ -49,6 +59,21 @@ describe('read-only graduation presentation without staff providers', () => {
     expect(screen.getByText('0.9 · Ngoại lệ')).toBeInTheDocument();
     expect(
       screen.getByText('Tham khảo, không phải điều kiện xét riêng'),
+    ).toBeInTheDocument();
+    const warnings = screen.getByRole('button', {
+      name: 'Lưu ý đối chiếu dữ liệu (2 ghi chú)',
+    });
+    expect(warnings).toHaveAttribute('aria-expanded', 'false');
+    expect(
+      screen.queryByText('Dùng tín chỉ danh mục hiện tại.'),
+    ).not.toBeInTheDocument();
+    fireEvent.click(warnings);
+    expect(warnings).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getAllByText('Tín chỉ theo danh mục hiện tại')).toHaveLength(
+      1,
+    );
+    expect(
+      screen.getByText('Tín chỉ của học phần thứ hai cũng lấy theo danh mục.'),
     ).toBeInTheDocument();
     expect(
       screen.getByText('Dùng tín chỉ danh mục hiện tại.'),
@@ -103,6 +128,9 @@ describe('read-only graduation presentation without staff providers', () => {
     );
     expect(screen.getByText('Tương đương · Đã đạt')).toBeInTheDocument();
     expect(screen.getByText('3 / 2')).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', { name: /Lưu ý đối chiếu dữ liệu/ }),
+    );
     expect(
       screen.getByText('Học phần tương đương thiếu một tín chỉ.'),
     ).toBeInTheDocument();

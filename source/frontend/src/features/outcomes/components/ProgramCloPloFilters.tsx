@@ -20,8 +20,9 @@ export function ProgramCloPloFilters({
   onChange,
 }: ProgramCloPloFiltersProps) {
   return (
-    <Flex gap="small" wrap>
+    <Flex className="list-filters" gap="small" wrap>
       <Select
+        popupMatchSelectWidth={false}
         allowClear
         placeholder="Học kỳ"
         aria-label="Lọc theo học kỳ"
@@ -36,6 +37,7 @@ export function ProgramCloPloFilters({
         }
       />
       <Select
+        popupMatchSelectWidth={false}
         allowClear
         placeholder="PLO"
         aria-label="Lọc theo PLO"

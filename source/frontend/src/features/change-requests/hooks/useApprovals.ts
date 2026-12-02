@@ -7,6 +7,7 @@ import {
 import { COURSE_QUERY_ROOT } from '../../../shared/courses/courseQueryKeys';
 import { CURRICULUM_QUERY_ROOT } from '../../../shared/curriculum/curriculumQueryRoot';
 import { OUTCOME_QUERY_ROOT } from '../../../shared/outcomes/outcomeQueryRoot';
+import { PUBLICATION_QUERY_ROOT } from '../../../shared/publication/publicationQueryRoot';
 import {
   approveChangeRequest,
   createComment,
@@ -51,28 +52,19 @@ export function useFinalApprovalPreview(id: string) {
 
 // Approving releases versions and may publish a revision: everything that shows them is read again.
 export function useFinalApprove(id: string) {
-  const queryClient = useQueryClient();
-  const approve = useRequestMutation((body: FinalApproveInput) =>
-    finalApproveChangeRequest(id, body),
+  return useRequestMutation(
+    (body: FinalApproveInput) => finalApproveChangeRequest(id, body),
+    [
+      ['programs'],
+      ['releases'],
+      ['syllabi'],
+      ['consistency'],
+      CURRICULUM_QUERY_ROOT,
+      OUTCOME_QUERY_ROOT,
+      COURSE_QUERY_ROOT,
+      PUBLICATION_QUERY_ROOT,
+    ],
   );
-  return {
-    ...approve,
-    mutateAsync: (body: FinalApproveInput) =>
-      approve.mutateAsync(body).then(async (detail) => {
-        await Promise.all(
-          [
-            ['programs'],
-            ['releases'],
-            ['syllabi'],
-            ['consistency'],
-            CURRICULUM_QUERY_ROOT,
-            OUTCOME_QUERY_ROOT,
-            COURSE_QUERY_ROOT,
-          ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
-        );
-        return detail;
-      }),
-  };
 }
 
 // Loaded when the history is opened: the current round is already on the page.

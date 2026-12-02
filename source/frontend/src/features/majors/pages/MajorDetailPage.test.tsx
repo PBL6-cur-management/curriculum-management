@@ -265,10 +265,13 @@ describe('MajorDetailPage', () => {
     fireEvent.click(
       screen.getByRole('tab', { name: /Sinh viên & Khóa tuyển sinh/ }),
     );
+    expect(screen.getAllByText('K22').length).toBeGreaterThanOrEqual(1);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Thao tác khóa K22' }),
+    );
     expect(
       await screen.findByRole('link', { name: 'Danh sách SV' }),
     ).toHaveAttribute('href', '/students?programId=p1');
-    expect(screen.getAllByText('K22').length).toBeGreaterThanOrEqual(1);
     expect(
       screen.getByRole('link', { name: 'Xét tốt nghiệp' }),
     ).toHaveAttribute('href', '/graduation');
@@ -284,6 +287,11 @@ describe('MajorDetailPage', () => {
     // Tab 5: Outcomes & Reports
     fireEvent.click(
       screen.getByRole('tab', { name: 'Chuẩn đầu ra & Báo cáo' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Thao tác chuẩn đầu ra CNTT-CLC',
+      }),
     );
     expect(
       await screen.findByRole('link', { name: 'Danh sách PLO' }),
@@ -301,7 +309,7 @@ describe('MajorDetailPage', () => {
     expect(
       screen.getByRole('link', { name: 'Mở báo cáo so sánh' }),
     ).toHaveAttribute('href', '/reports/program-comparison');
-  });
+  }, 15_000);
 
   it('shows empty state with link to students when cohortBreakdown is empty', async () => {
     renderDetailPage({ ...SAMPLE_OVERVIEW, cohortBreakdown: [] });

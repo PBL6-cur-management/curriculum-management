@@ -1,10 +1,20 @@
-import { DownOutlined } from '@ant-design/icons';
+import {
+  AimOutlined,
+  ApartmentOutlined,
+  BranchesOutlined,
+  EyeOutlined,
+  FileTextOutlined,
+  HistoryOutlined,
+  PieChartOutlined,
+  SafetyCertificateOutlined,
+  TableOutlined,
+  TeamOutlined,
+} from '@ant-design/icons';
 import {
   Button,
   Card,
   Col,
   Descriptions,
-  Dropdown,
   Empty,
   Flex,
   Input,
@@ -23,6 +33,7 @@ import { useMemo, useState } from 'react';
 import { Link, generatePath } from 'react-router';
 import { ROUTES } from '../../../routes';
 import { withQuery } from '../../../shared/api/client';
+import { RowActionMenu } from '../../../shared/design-system';
 import { ProgramStatusTag } from '../../programs/components/ProgramStatusTag';
 import type {
   MajorOverview,
@@ -100,10 +111,20 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
     [programs],
   );
 
-  const buildProgramShortcutItems = (
+  const buildProgramActionItems = (
     p: MajorOverviewProgram,
   ): MenuProps['items'] => {
-    const items: MenuProps['items'] = [];
+    const items: MenuProps['items'] = [
+      {
+        key: 'overview',
+        icon: <EyeOutlined />,
+        label: (
+          <Link to={generatePath(ROUTES.programDetail, { programId: p.id })}>
+            Tổng quan
+          </Link>
+        ),
+      },
+    ];
     if (p.latestVersionId) {
       const versionParams = {
         programId: p.id,
@@ -112,6 +133,7 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
       items.push(
         {
           key: 'curriculum',
+          icon: <TableOutlined />,
           label: (
             <Link to={generatePath(ROUTES.curriculum, versionParams)}>
               Khung CT
@@ -120,12 +142,14 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
         },
         {
           key: 'plos',
+          icon: <AimOutlined />,
           label: (
             <Link to={generatePath(ROUTES.plos, versionParams)}>PLO</Link>
           ),
         },
         {
           key: 'coursePloMatrix',
+          icon: <ApartmentOutlined />,
           label: (
             <Link to={generatePath(ROUTES.coursePloMatrix, versionParams)}>
               Ma trận HP–PLO
@@ -134,17 +158,19 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
         },
         {
           key: 'courseGraph',
+          icon: <BranchesOutlined />,
           label: (
             <Link to={generatePath(ROUTES.courseGraph, versionParams)}>
-              Sơ đồ tiên quyết
+              Cây chương trình đào tạo
             </Link>
           ),
         },
         {
           key: 'health',
+          icon: <SafetyCertificateOutlined />,
           label: (
             <Link to={generatePath(ROUTES.programHealth, versionParams)}>
-              Sức khỏe CT
+              Rà soát chất lượng CTĐT
             </Link>
           ),
         },
@@ -153,6 +179,7 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
     }
     items.push({
       key: 'versions',
+      icon: <HistoryOutlined />,
       label: (
         <Link to={generatePath(ROUTES.versionHistory, { programId: p.id })}>
           Lịch sử PB
@@ -288,24 +315,16 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
         ),
     },
     {
-      title: 'Truy cập nhanh',
+      title: 'Thao tác',
       key: 'quickAccess',
-      width: 180,
+      width: 72,
+      align: 'center',
       fixed: 'right',
       render: (_, row) => (
-        <Space size={4}>
-          <Link to={generatePath(ROUTES.programDetail, { programId: row.id })}>
-            <Button size="small">Tổng quan</Button>
-          </Link>
-          <Dropdown
-            menu={{ items: buildProgramShortcutItems(row) }}
-            trigger={['click']}
-          >
-            <Button size="small">
-              Lối tắt <DownOutlined />
-            </Button>
-          </Dropdown>
-        </Space>
+        <RowActionMenu
+          items={buildProgramActionItems(row)}
+          ariaLabel={`Thao tác CTĐT ${row.programCode}`}
+        />
       ),
     },
   ];
@@ -382,21 +401,37 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
       ),
     },
     {
-      title: 'Truy cập nhanh',
+      title: 'Thao tác',
       key: 'actions',
-      width: 180,
+      width: 72,
+      align: 'center',
       fixed: 'right',
       render: (_, row) => (
-        <Space size={4}>
-          <Link to={generatePath(ROUTES.courseDetail, { courseId: row.id })}>
-            <Button size="small">Chi tiết HP</Button>
-          </Link>
-          <Link to={generatePath(ROUTES.syllabus, { courseId: row.id })}>
-            <Button size="small" type="text">
-              Đề cương
-            </Button>
-          </Link>
-        </Space>
+        <RowActionMenu
+          ariaLabel={`Thao tác học phần ${row.courseCode}`}
+          items={[
+            {
+              key: 'detail',
+              icon: <EyeOutlined />,
+              label: (
+                <Link
+                  to={generatePath(ROUTES.courseDetail, { courseId: row.id })}
+                >
+                  Chi tiết HP
+                </Link>
+              ),
+            },
+            {
+              key: 'syllabus',
+              icon: <FileTextOutlined />,
+              label: (
+                <Link to={generatePath(ROUTES.syllabus, { courseId: row.id })}>
+                  Đề cương
+                </Link>
+              ),
+            },
+          ]}
+        />
       ),
     },
   ];
@@ -434,20 +469,33 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
       render: (count: number) => count.toLocaleString('vi-VN'),
     },
     {
-      title: 'Truy cập nhanh',
+      title: 'Thao tác',
       key: 'actions',
-      width: 240,
+      width: 72,
+      align: 'center',
+      fixed: 'right',
       render: (_, row) => (
-        <Space size="small">
-          <Link to={withQuery(ROUTES.students, { programId: row.programId })}>
-            <Button size="small">Danh sách SV</Button>
-          </Link>
-          <Link to={ROUTES.graduation}>
-            <Button size="small" type="text">
-              Xét tốt nghiệp
-            </Button>
-          </Link>
-        </Space>
+        <RowActionMenu
+          ariaLabel={`Thao tác khóa ${formatCohortCode(row.cohortCode)}`}
+          items={[
+            {
+              key: 'students',
+              icon: <TeamOutlined />,
+              label: (
+                <Link
+                  to={withQuery(ROUTES.students, { programId: row.programId })}
+                >
+                  Danh sách SV
+                </Link>
+              ),
+            },
+            {
+              key: 'graduation',
+              icon: <SafetyCertificateOutlined />,
+              label: <Link to={ROUTES.graduation}>Xét tốt nghiệp</Link>,
+            },
+          ]}
+        />
       ),
     },
   ];
@@ -499,13 +547,28 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
     {
       title: 'Thao tác',
       key: 'actions',
-      width: 130,
+      width: 72,
+      align: 'center',
+      fixed: 'right',
       render: (_, row) => (
-        <Link
-          to={generatePath(ROUTES.subjectGroupDetail, { groupId: row.id })}
-        >
-          <Button size="small">Xem chi tiết</Button>
-        </Link>
+        <RowActionMenu
+          ariaLabel={`Thao tác nhóm ${row.groupCode}`}
+          items={[
+            {
+              key: 'detail',
+              icon: <EyeOutlined />,
+              label: (
+                <Link
+                  to={generatePath(ROUTES.subjectGroupDetail, {
+                    groupId: row.id,
+                  })}
+                >
+                  Xem chi tiết
+                </Link>
+              ),
+            },
+          ]}
+        />
       ),
     },
   ];
@@ -543,9 +606,11 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
       align: 'right',
     },
     {
-      title: 'Truy cập chuẩn đầu ra',
+      title: 'Thao tác',
       key: 'outcomeLinks',
-      width: 440,
+      width: 72,
+      align: 'center',
+      fixed: 'right',
       render: (_, row) => {
         if (!row.latestVersionId) return null;
         const params = {
@@ -553,20 +618,47 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
           versionId: row.latestVersionId,
         };
         return (
-          <Space size="small" wrap>
-            <Link to={generatePath(ROUTES.plos, params)}>
-              <Button size="small">Danh sách PLO</Button>
-            </Link>
-            <Link to={generatePath(ROUTES.coursePloMatrix, params)}>
-              <Button size="small">Ma trận HP–PLO</Button>
-            </Link>
-            <Link to={generatePath(ROUTES.cloPloMatrix, params)}>
-              <Button size="small">Ma trận CLO–PLO</Button>
-            </Link>
-            <Link to={generatePath(ROUTES.outcomeCoverage, params)}>
-              <Button size="small">Độ phủ CĐR</Button>
-            </Link>
-          </Space>
+          <RowActionMenu
+            ariaLabel={`Thao tác chuẩn đầu ra ${row.programCode}`}
+            items={[
+              {
+                key: 'plos',
+                icon: <AimOutlined />,
+                label: (
+                  <Link to={generatePath(ROUTES.plos, params)}>
+                    Danh sách PLO
+                  </Link>
+                ),
+              },
+              {
+                key: 'coursePloMatrix',
+                icon: <ApartmentOutlined />,
+                label: (
+                  <Link to={generatePath(ROUTES.coursePloMatrix, params)}>
+                    Ma trận HP–PLO
+                  </Link>
+                ),
+              },
+              {
+                key: 'cloPloMatrix',
+                icon: <TableOutlined />,
+                label: (
+                  <Link to={generatePath(ROUTES.cloPloMatrix, params)}>
+                    Ma trận CLO–PLO
+                  </Link>
+                ),
+              },
+              {
+                key: 'outcomeCoverage',
+                icon: <PieChartOutlined />,
+                label: (
+                  <Link to={generatePath(ROUTES.outcomeCoverage, params)}>
+                    Độ phủ CĐR
+                  </Link>
+                ),
+              },
+            ]}
+          />
         );
       },
     },
@@ -766,15 +858,15 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
           />
           <Card size="small" title="Báo cáo & Đối sánh cấp trường">
             <Row gutter={[12, 12]}>
-              <Col xs={24} md={8}>
+              <Col xs={24} md={12}>
                 <Card size="small">
                   <Flex vertical gap={8}>
                     <Typography.Text strong>
                       So sánh chương trình đào tạo
                     </Typography.Text>
                     <Typography.Text type="secondary" style={{ fontSize: 13 }}>
-                      Đối chiếu cấu trúc tín chỉ, khối kiến thức và chuẩn đầu ra
-                      giữa các CTĐT.
+                      Đối chiếu học phần, tín chỉ và học kỳ giữa hai phiên bản
+                      của cùng một chương trình.
                     </Typography.Text>
                     <Link to={ROUTES.reportComparison}>
                       <Button size="small">Mở báo cáo so sánh</Button>
@@ -782,7 +874,7 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
                   </Flex>
                 </Card>
               </Col>
-              <Col xs={24} md={8}>
+              <Col xs={24} md={12}>
                 <Card size="small">
                   <Flex vertical gap={8}>
                     <Typography.Text strong>Phân bố tín chỉ</Typography.Text>
@@ -792,20 +884,6 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
                     </Typography.Text>
                     <Link to={ROUTES.reportCredits}>
                       <Button size="small">Xem phân bố tín chỉ</Button>
-                    </Link>
-                  </Flex>
-                </Card>
-              </Col>
-              <Col xs={24} md={8}>
-                <Card size="small">
-                  <Flex vertical gap={8}>
-                    <Typography.Text strong>Báo cáo kiểm định</Typography.Text>
-                    <Typography.Text type="secondary" style={{ fontSize: 13 }}>
-                      Xuất hồ sơ minh chứng PLO, ma trận HP–PLO và độ phủ chuẩn
-                      đầu ra.
-                    </Typography.Text>
-                    <Link to={ROUTES.reportAccreditation}>
-                      <Button size="small">Xuất báo cáo kiểm định</Button>
                     </Link>
                   </Flex>
                 </Card>

@@ -51,6 +51,9 @@ interface Values {
 }
 
 const API_DATE_FORMAT = 'YYYY-MM-DD';
+const VIETNAM_DATE_FORMATTER = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+});
 const DECISION_NUMBER_MAX = 100;
 const REMARK_MAX = 2000;
 
@@ -61,6 +64,11 @@ export function FinalApprovalPage() {
   const navigate = useNavigate();
   const { message } = App.useApp();
   const [form] = Form.useForm<Values>();
+  const effectiveSemesterId = Form.useWatch('effectiveSemesterId', form);
+  const allowPastSemester = Form.useWatch('allowPastSemester', form);
+  const [todayVN, setTodayVN] = useState(() =>
+    VIETNAM_DATE_FORMATTER.format(new Date()),
+  );
   const [confirming, setConfirming] = useState<Values | null>(null);
   const preview = useFinalApprovalPreview(requestId);
   const { data: semesters = [] } = useSemesters();
@@ -87,6 +95,23 @@ export function FinalApprovalPage() {
     );
   }
   const data = preview.data;
+  const selectedSemesterId = effectiveSemesterId ?? data.effectiveSemester?.id;
+  const selectedSemester =
+    semesters.find((semester) => semester.id === selectedSemesterId) ??
+    (data.effectiveSemester?.id === selectedSemesterId
+      ? data.effectiveSemester
+      : null);
+  const semesterStarted =
+    !!selectedSemester?.startDate && selectedSemester.startDate <= todayVN;
+  const hasBlockingProgramIssues = data.affectedPrograms.some(
+    (program) =>
+      program.consistencyIssues.some((issue) => issue.severity === 'ERROR') ||
+      program.syllabusIssues.length > 0,
+  );
+  const approvalBlocked =
+    data.stale ||
+    hasBlockingProgramIssues ||
+    (semesterStarted && (!data.canAllowPastSemester || !allowPastSemester));
 
   async function submit(values: Values) {
     try {
@@ -122,6 +147,14 @@ export function FinalApprovalPage() {
     <Flex vertical gap="middle">
       <BackLink to={back}>Đề xuất {data.requestCode}</BackLink>
       <PageHeader title={FINAL_APPROVAL_TITLE} />
+      {hasBlockingProgramIssues && (
+        <Alert
+          type="error"
+          showIcon
+          title="Chưa thể phê duyệt cuối"
+          description="Tất cả chương trình bị ảnh hưởng phải đạt kiểm tra nhất quán và đủ điều kiện về đề cương. Nếu bất kỳ chương trình nào còn lỗi, toàn bộ thao tác phê duyệt sẽ bị hoàn tác và không chương trình nào được cập nhật."
+        />
+      )}
       <FinalApprovalPreview preview={data} />
       {COURSE_CHANGE_TYPES.includes(data.requestType) && (
         <Alert type="warning" showIcon title={COURSE_CHANGE_NOTICE} />
@@ -133,28 +166,11 @@ export function FinalApprovalPage() {
         initialValues={{
           effectiveSemesterId: data.effectiveSemester?.id ?? undefined,
           cohortIds: data.targetCohorts.map((cohort) => cohort.id),
-          allowPastSemester:
-            data.canAllowPastSemester &&
-            Boolean(
-              data.effectiveSemester?.startDate &&
-                data.effectiveSemester.startDate <
-                  new Date().toISOString().slice(0, 10),
-            ),
+          allowPastSemester: false,
         }}
-        onValuesChange={(changed: Partial<Values>) => {
-          if (changed.effectiveSemesterId && data.canAllowPastSemester) {
-            const picked = semesters.find(
-              (semester) => semester.id === changed.effectiveSemesterId,
-            );
-            if (
-              picked?.startDate &&
-              picked.startDate < new Date().toISOString().slice(0, 10)
-            ) {
-              form.setFieldValue('allowPastSemester', true);
-            }
-          }
+        onFinish={(values) => {
+          if (!approvalBlocked) setConfirming(values);
         }}
-        onFinish={setConfirming}
       >
         <Form.Item
           name="decisionNumber"
@@ -182,7 +198,12 @@ export function FinalApprovalPage() {
           label="Học kỳ hiệu lực"
           rules={[{ required: true, message: 'Chọn học kỳ hiệu lực.' }]}
         >
-          <SemesterSelect />
+          <SemesterSelect
+            onChange={() => {
+              setTodayVN(VIETNAM_DATE_FORMATTER.format(new Date()));
+              form.setFieldValue('allowPastSemester', false);
+            }}
+          />
         </Form.Item>
         {data.canAssignCohorts && (
           <Form.Item name="cohortIds" label="Khóa áp dụng">
@@ -192,6 +213,19 @@ export function FinalApprovalPage() {
         <Form.Item name="remark" label="Ghi chú" rules={[{ max: REMARK_MAX }]}>
           <Input.TextArea rows={2} maxLength={REMARK_MAX} />
         </Form.Item>
+        {semesterStarted && (
+          <Alert
+            type="warning"
+            showIcon
+            title="Học kỳ đã chọn đã bắt đầu"
+            description={
+              data.canAllowPastSemester
+                ? 'Nếu vẫn muốn ban hành vào học kỳ này, hãy đánh dấu ô xác nhận bên dưới.'
+                : 'Chọn một học kỳ chưa bắt đầu để tiếp tục.'
+            }
+            style={{ marginBottom: 16 }}
+          />
+        )}
         {data.canAllowPastSemester && (
           <Form.Item name="allowPastSemester" valuePropName="checked">
             <Checkbox>Cho phép ban hành vào học kỳ đã bắt đầu</Checkbox>
@@ -200,7 +234,7 @@ export function FinalApprovalPage() {
         <Button
           type="primary"
           htmlType="submit"
-          disabled={data.stale}
+          disabled={approvalBlocked}
           loading={approve.isPending}
         >
           {FINAL_APPROVAL_BUTTON}
@@ -212,6 +246,7 @@ export function FinalApprovalPage() {
         okText="Phê duyệt cuối"
         cancelText="Hủy"
         confirmLoading={approve.isPending}
+        okButtonProps={{ disabled: approvalBlocked }}
         onOk={() => confirming && void submit(confirming)}
         onCancel={() => setConfirming(null)}
       >

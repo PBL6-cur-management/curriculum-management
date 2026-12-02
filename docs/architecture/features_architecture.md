@@ -347,7 +347,9 @@ Kế hoạch: `docs/implementation/f-13-change-requests-implementation-plan.md`;
 
 ---
 
-## 14. Duyệt ba cấp, thông báo (F-14)
+## 14. Duyệt bốn cấp / hai nhánh, thông báo (F-14)
+
+Theo DEC-04 ngày 28/11/2026 và `RoutingPlanner`: nhánh học phần/đề cương/công thức/CLO/quan hệ đi R4 → R3 song song → R2 Pool theo khoa → R1 Pool; nhánh CTĐT/khung/PLO/thông tin chương trình đi R2 → R1. Chỉ R3 được phân công hoặc R1 tạo nhánh CTĐT. Mô tả ba cấp trong các tài liệu cũ không còn là luồng chuẩn.
 
 Kế hoạch: `docs/implementation/f-14-three-level-approval-notifications-implementation-plan.md`; báo cáo dựng: `docs/implement-report/f-14-three-level-approval-notifications-implement-report.md`. Mã xong, chưa đi thử bằng trình duyệt.
 
@@ -463,7 +465,7 @@ Báo cáo giữ số dòng worksheet và tên cột. Severity trên wire là ERR
 - Sinh viên mới được chuẩn bị tài khoản trước transaction để không giữ khóa trong lúc hash mật khẩu; commit chỉ dùng tài khoản còn cần sau khi kiểm lại. `StudentCredentialsService.store` chỉ tạo bản bàn giao cho tài khoản thực sự mới, trong cùng transaction với hồ sơ. `STUDENT_LIST` được kiểm khóa mã hóa tại cả upload và commit, kể cả tệp chỉ cập nhật hồ sơ; `ACADEMIC_RESULT` không có bước kiểm khóa này.
 - Chủ phiên R1 dùng `GET /api/imports/:batchId/student-credentials` xem trạng thái và `POST /api/imports/:batchId/student-credentials/download` tải XLSX một lần. Chỉ nhận phiên `STUDENT_LIST` đã `COMMITTED`, đúng người thực hiện và còn quyền nhập; download dùng CSRF, `Cache-Control: no-store`, khóa hàng `FOR UPDATE`, giải mã rồi xóa payload trước khi trả tệp. Hết hạn sau 24 giờ; quét `imports-sweep` dọn payload hết hạn nhưng giữ số lượng và dấu thời gian.
 - Queue `student-enrollment` chạy job `reconcile-enrollments` lúc khởi động và mỗi ngày 00:10 `Asia/Ho_Chi_Minh`; đối soát chuỗi không ngoại lệ theo lịch gán khóa. Trường hợp hồi tố cần xử lý riêng có mã `RETROACTIVE_COHORT_RECONCILIATION_REQUIRED`, không âm thầm ghi lại lịch sử.
-- `ScopeSourceReader.OWN_ENROLLMENT` đã suy `studentIds` và `programIds` từ liên kết tài khoản, giữ cả chương trình trong lịch sử. Riêng `CourseUsageReader.hasStudyResults` vẫn trả `false`; không coi chặn sửa học phần theo kết quả học tập là đã được nối vào F-17.
+- `ScopeSourceReader.OWN_ENROLLMENT` suy `studentIds` và `programIds` từ liên kết tài khoản, giữ cả chương trình trong lịch sử. `CourseUsageReader.hasStudyResults` đã đọc `academicResult.count`; khóa học phần đang dùng xét cả kết quả học tập và khung không còn nháp (đối chiếu code 30/11/2026).
 
 ### Frontend — `src/features/students/`, `src/features/imports/`
 

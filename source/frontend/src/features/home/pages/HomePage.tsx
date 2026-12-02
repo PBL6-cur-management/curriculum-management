@@ -27,8 +27,7 @@ const SECTIONS: { title: string; paths: string[] }[] = [
       ROUTES.students,
       ROUTES.graduationBatches,
       ROUTES.graduation,
-      ROUTES.imports,
-      ROUTES.importHistory,
+      ROUTES.dataIntegration,
     ],
   },
   {

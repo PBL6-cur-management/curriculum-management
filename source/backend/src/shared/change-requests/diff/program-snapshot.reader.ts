@@ -24,11 +24,15 @@ export async function readProgramSnapshot(
   const version = await db.programVersion.findUniqueOrThrow({
     where: { id: versionId },
     include: {
-      electiveGroups: true,
+      tracks: { orderBy: [{ sortOrder: 'asc' }, { trackCode: 'asc' }] },
+      electiveGroups: {
+        include: { track: { select: { trackCode: true } } },
+      },
       curriculumItems: {
         include: {
           course: { select: { courseCode: true, courseName: true } },
           electiveGroup: { select: { groupCode: true } },
+          track: { select: { trackCode: true } },
           requisites: {
             include: { sourceCourse: { select: { courseCode: true } } },
           },
@@ -55,6 +59,24 @@ export async function readProgramSnapshot(
       ),
     );
   }
+  for (const track of version.tracks ?? []) {
+    entries.push(
+      entry(
+        SNAPSHOT_ENTITY.PROGRAM_TRACK,
+        track.trackCode,
+        `${track.trackCode} ${track.trackName}`,
+        track.id,
+        {
+          trackName: track.trackName,
+          englishName: track.englishName,
+          description: track.description,
+          sortOrder: scalar(track.sortOrder),
+          compulsoryCredits: scalar(track.compulsoryCredits),
+          electiveCredits: scalar(track.electiveCredits),
+        },
+      ),
+    );
+  }
   for (const group of version.electiveGroups) {
     entries.push(
       entry(
@@ -64,6 +86,7 @@ export async function readProgramSnapshot(
         group.id,
         {
           groupName: group.groupName,
+          track: group.track?.trackCode ?? null,
           minCredits: scalar(group.minCredits),
           minCourses: scalar(group.minCourses),
         },
@@ -72,33 +95,34 @@ export async function readProgramSnapshot(
   }
   for (const item of version.curriculumItems) {
     const code = item.course.courseCode;
+    const trackCode = item.track?.trackCode ?? null;
+    const itemKey = trackCode ? `${code}@${trackCode}` : code;
+    const codeDisplay = trackCode ? `${code} [${trackCode}]` : code;
+    const itemLabel = trackCode
+      ? `${code} ${item.course.courseName} [${trackCode}]`
+      : `${code} ${item.course.courseName}`;
     entries.push(
-      entry(
-        SNAPSHOT_ENTITY.CURRICULUM_ITEM,
-        code,
-        `${code} ${item.course.courseName}`,
-        item.id,
-        {
-          plannedSemester: scalar(item.plannedSemester),
-          sortOrder: scalar(item.sortOrder),
-          blockSymbol: item.blockSymbol,
-          isElective: scalar(item.isElective),
-          electiveGroup: item.electiveGroup?.groupCode ?? null,
-          htDa: scalar(item.htDa),
-          tqDa: scalar(item.tqDa),
-          minStudiedScore: scalar(item.minStudiedScore),
-          minTransferScore: scalar(item.minTransferScore),
-          note: item.note,
-        },
-      ),
+      entry(SNAPSHOT_ENTITY.CURRICULUM_ITEM, itemKey, itemLabel, item.id, {
+        plannedSemester: scalar(item.plannedSemester),
+        sortOrder: scalar(item.sortOrder),
+        blockSymbol: item.blockSymbol,
+        isElective: scalar(item.isElective),
+        electiveGroup: item.electiveGroup?.groupCode ?? null,
+        track: trackCode,
+        htDa: scalar(item.htDa),
+        tqDa: scalar(item.tqDa),
+        minStudiedScore: scalar(item.minStudiedScore),
+        minTransferScore: scalar(item.minTransferScore),
+        note: item.note,
+      }),
     );
     for (const requisite of item.requisites) {
       const source = requisite.sourceCourse.courseCode;
       entries.push(
         entry(
           SNAPSHOT_ENTITY.CURRICULUM_REQUISITE,
-          `${code}|${source}|${requisite.relationType}`,
-          `${code} ← ${source} (${RELATION_TYPE_LABELS[requisite.relationType]})`,
+          `${itemKey}|${source}|${requisite.relationType}`,
+          `${codeDisplay} ← ${source} (${RELATION_TYPE_LABELS[requisite.relationType]})`,
           requisite.id,
           { minScore: scalar(requisite.minScore) },
         ),
@@ -109,8 +133,8 @@ export async function readProgramSnapshot(
       entries.push(
         entry(
           SNAPSHOT_ENTITY.COURSE_PLO,
-          `${code}|${plo}`,
-          `${code} — ${plo}`,
+          `${itemKey}|${plo}`,
+          `${codeDisplay} — ${plo}`,
           mapping.id,
           { weight: scalar(mapping.weight) },
         ),
@@ -119,8 +143,8 @@ export async function readProgramSnapshot(
         entries.push(
           entry(
             SNAPSHOT_ENTITY.CLO_PLO,
-            `${code}|${link.clo.cloCode}|${plo}`,
-            `${code} — ${link.clo.cloCode} → ${plo}`,
+            `${itemKey}|${link.clo.cloCode}|${plo}`,
+            `${codeDisplay} — ${link.clo.cloCode} → ${plo}`,
             link.id,
             { linked: 'true' },
           ),

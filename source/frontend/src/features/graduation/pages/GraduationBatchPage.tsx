@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
   Alert,
-  Button,
   Card,
   Descriptions,
   Input,
@@ -24,7 +23,7 @@ import {
 } from '../../../shared/design-system';
 import type {
   GraduationBatchItem,
-  GraduationExportFilters,
+  GraduationItemQuery,
 } from '../schema/graduation';
 import {
   BATCH_COLORS,
@@ -36,7 +35,6 @@ import {
 } from '../constants/graduationLabels';
 import {
   useDebouncedGraduationSearch,
-  useDownloadGraduationBatch,
   useGraduationBatch,
   useGraduationCohorts,
   useGraduationItems,
@@ -55,18 +53,14 @@ export function GraduationBatchPage() {
   const [page, setPage] = useState({ page: 1, pageSize: DEFAULT_PAGE_SIZE });
   const [search, setSearch] = useState('');
   const committedSearch = useDebouncedGraduationSearch(search);
-  const [filters, setFilters] = useState<Omit<GraduationExportFilters, 'q'>>(
-    {},
-  );
+  const [filters, setFilters] = useState<
+    Pick<GraduationItemQuery, 'conclusion' | 'outcome'>
+  >({});
   const committed = {
     ...filters,
     ...(committedSearch ? { q: committedSearch } : {}),
   };
   const items = useGraduationItems(batchId, { ...committed, ...page });
-  const download = useDownloadGraduationBatch(batchId);
-  const canExport =
-    batch.data?.status === 'COMPLETED' ||
-    batch.data?.status === 'COMPLETED_WITH_ERRORS';
   const header = (
     <>
       <BackLink to={ROUTES.graduationBatches}>Danh sách đợt xét</BackLink>
@@ -214,22 +208,7 @@ export function GraduationBatchPage() {
         description="Tải lại trang để tiếp tục theo dõi đợt xét đã lưu. Lỗi dữ liệu không phải kết luận chưa đủ điều kiện."
       />
       <ListPageLayout
-        header={
-          <PageHeader
-            title="Kết quả từng lượt chương trình"
-            actions={
-              <Button
-                disabled={
-                  !canExport || search !== committedSearch || download.isPending
-                }
-                loading={download.isPending}
-                onClick={() => download.mutate(committed)}
-              >
-                Xuất Excel
-              </Button>
-            }
-          />
-        }
+        header={<PageHeader title="Kết quả từng lượt chương trình" />}
         filters={
           <>
             <Input.Search
@@ -243,6 +222,7 @@ export function GraduationBatchPage() {
               }}
             />
             <Select
+              popupMatchSelectWidth={false}
               aria-label="Kết luận"
               placeholder="Tất cả kết luận"
               allowClear
@@ -250,7 +230,7 @@ export function GraduationBatchPage() {
               options={Object.entries(CONCLUSION_LABELS).map(
                 ([value, label]) => ({ value, label }),
               )}
-              onChange={(conclusion: GraduationExportFilters['conclusion']) => {
+              onChange={(conclusion: GraduationItemQuery['conclusion']) => {
                 setFilters((current) => ({
                   ...current,
                   conclusion,
@@ -260,6 +240,7 @@ export function GraduationBatchPage() {
               }}
             />
             <Select
+              popupMatchSelectWidth={false}
               aria-label="Trạng thái lượt xét"
               placeholder="Tất cả lượt xét"
               allowClear
@@ -268,7 +249,7 @@ export function GraduationBatchPage() {
                 value,
                 label,
               }))}
-              onChange={(outcome: GraduationExportFilters['outcome']) => {
+              onChange={(outcome: GraduationItemQuery['outcome']) => {
                 setFilters((current) => ({
                   ...current,
                   outcome,
@@ -366,7 +347,6 @@ export function GraduationBatchPage() {
           )
         }
       />
-      {download.isError && <GraduationError error={download.error} />}
     </DetailPageLayout>
   );
 }

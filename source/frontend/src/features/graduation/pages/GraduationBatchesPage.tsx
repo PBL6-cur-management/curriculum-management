@@ -8,7 +8,6 @@ import { useMe } from '../../../shared/auth/useMe';
 import { DEFAULT_PAGE_SIZE } from '../../../shared/api/pagination';
 import {
   DataTable,
-  ListPageLayout,
   PageHeader,
   StatusTag,
 } from '../../../shared/design-system';
@@ -103,15 +102,11 @@ export function GraduationBatchesPage() {
     });
   }
   return (
-    <ListPageLayout
-      header={
-        <>
-          <PageHeader title="Xét tốt nghiệp hàng loạt" />
-          <SectionNav section="graduation" />
-        </>
-      }
-      filters={
-        <Card title="Phạm vi đợt xét">
+    <Flex vertical gap="middle">
+      <PageHeader title="Xét tốt nghiệp hàng loạt" />
+      <SectionNav section="graduation" />
+      <Card title="Phạm vi đợt xét">
+        <Flex vertical gap="middle">
           <GraduationBatchFilters
             onChange={change}
             requireProgram={requireProgram}
@@ -124,10 +119,9 @@ export function GraduationBatchesPage() {
                   ? 'Chọn học kỳ và chương trình phụ trách để xét hàng loạt.'
                   : 'Chọn học kỳ và ít nhất một chương trình hoặc khóa tuyển sinh.'
               }
-              style={{ marginBlock: 16 }}
             />
           )}
-          <Flex gap="small" wrap style={{ marginTop: validFilters ? 16 : 0 }}>
+          <Flex gap="small" wrap>
             <Button
               disabled={!validFilters || preview.isPending || create.isPending}
               loading={preview.isPending}
@@ -149,85 +143,73 @@ export function GraduationBatchesPage() {
               Xác nhận đợt xét
             </Button>
           </Flex>
-          {preview.isError && (
-            <div style={{ marginTop: 16 }}>
-              <GraduationError error={preview.error} />
-            </div>
-          )}
+          {preview.isError && <GraduationError error={preview.error} />}
           {preview.data && (
             <Alert
               type="info"
-              style={{ marginTop: 16 }}
               title={`${preview.data.studentCount} sinh viên · ${preview.data.enrollmentCount} lượt chương trình`}
               description="Sinh viên song ngành có thể có hai lượt xét. Danh sách sẽ được khóa tại lúc xác nhận; thay đổi phạm vi cần xem trước lại. Dữ liệu học tập được đọc khi xử lý từng lượt, không chụp nguyên khóa cùng lúc; lỗi một lượt không chặn các lượt còn lại."
             />
           )}
           {confirmationMessage && (
-            <Alert
-              type="warning"
-              showIcon
-              title={confirmationMessage}
-              style={{ marginTop: 16 }}
-            />
+            <Alert type="warning" showIcon title={confirmationMessage} />
           )}
           {create.isError && <GraduationError error={create.error} />}
-        </Card>
-      }
-      table={
-        list.isError ? (
-          <GraduationError
-            error={list.error}
-            onRetry={() => void list.refetch()}
-          />
-        ) : (
-          <DataTable<GraduationBatch>
-            rowKey="id"
-            dataSource={list.data?.items ?? []}
-            total={list.data?.total ?? 0}
-            page={page.page}
-            pageSize={page.pageSize}
-            onPageChange={(next, pageSize) => setPage({ page: next, pageSize })}
-            loading={list.isPending}
-            emptyText="Bạn chưa tạo đợt xét tốt nghiệp nào"
-            scroll={{ x: 'max-content' }}
-            columns={[
-              {
-                title: 'Tạo lúc',
-                render: (_, batch) => (
-                  <Link
-                    to={generatePath(ROUTES.graduationBatch, {
-                      batchId: batch.id,
-                    })}
-                  >
-                    {displayTime(batch.createdAt)}
-                  </Link>
-                ),
-              },
-              {
-                title: 'Trạng thái',
-                render: (_, batch) => (
-                  <StatusTag
-                    status={batch.status}
-                    labelMap={BATCH_LABELS}
-                    colorMap={BATCH_COLORS}
-                  />
-                ),
-              },
-              {
-                title: 'Sinh viên / lượt chương trình',
-                render: (_, batch) =>
-                  `${batch.studentCount} / ${batch.enrollmentCount}`,
-              },
-              { title: 'Đã xử lý', dataIndex: 'processedCount' },
-              {
-                title: 'Đủ / chưa đủ / lỗi',
-                render: (_, batch) =>
-                  `${batch.eligibleCount} / ${batch.notEligibleCount} / ${batch.errorCount}`,
-              },
-            ]}
-          />
-        )
-      }
-    />
+        </Flex>
+      </Card>
+      {list.isError ? (
+        <GraduationError
+          error={list.error}
+          onRetry={() => void list.refetch()}
+        />
+      ) : (
+        <DataTable<GraduationBatch>
+          rowKey="id"
+          dataSource={list.data?.items ?? []}
+          total={list.data?.total ?? 0}
+          page={page.page}
+          pageSize={page.pageSize}
+          onPageChange={(next, pageSize) => setPage({ page: next, pageSize })}
+          loading={list.isPending}
+          emptyText="Bạn chưa tạo đợt xét tốt nghiệp nào"
+          scroll={{ x: 'max-content' }}
+          columns={[
+            {
+              title: 'Tạo lúc',
+              render: (_, batch) => (
+                <Link
+                  to={generatePath(ROUTES.graduationBatch, {
+                    batchId: batch.id,
+                  })}
+                >
+                  {displayTime(batch.createdAt)}
+                </Link>
+              ),
+            },
+            {
+              title: 'Trạng thái',
+              render: (_, batch) => (
+                <StatusTag
+                  status={batch.status}
+                  labelMap={BATCH_LABELS}
+                  colorMap={BATCH_COLORS}
+                />
+              ),
+            },
+            {
+              title: 'Sinh viên / lượt chương trình',
+              render: (_, batch) =>
+                `${batch.studentCount} / ${batch.enrollmentCount}`,
+            },
+            { title: 'Đã xử lý', dataIndex: 'processedCount' },
+            {
+              title: 'Đủ / chưa đủ / lỗi',
+              render: (_, batch) =>
+                `${batch.eligibleCount} / ${batch.notEligibleCount} / ${batch.errorCount}`,
+            },
+          ]}
+        />
+      )}
+    </Flex>
   );
 }

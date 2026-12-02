@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Button, Flex } from 'antd';
+import { Alert, Button } from 'antd';
 import { generatePath, Link, useSearchParams } from 'react-router';
 import { ROUTES } from '../../../routes';
 import { useMe } from '../../../shared/auth/useMe';
@@ -13,7 +13,6 @@ import {
   PageHeader,
   StatusTag,
 } from '../../../shared/design-system';
-import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import { BulkTransferModal } from '../components/BulkTransferModal';
 import { StudentFilters } from '../components/StudentFilters';
 import type { StudentListParams, StudentSummary } from '../api/students';
@@ -23,7 +22,6 @@ import {
   STUDENT_STATUS_LABELS,
 } from '../constants/studentLabels';
 import {
-  useExportTransfers,
   useStudents,
   useStudentSemesters,
 } from '../hooks/useStudents';
@@ -34,15 +32,10 @@ export function StudentListPage() {
   const { data: me } = useMe();
   const [selectedRowKeys, setSelectedRowKeys] = useState<string[]>([]);
   const [bulkOpen, setBulkOpen] = useState(false);
-  const exportTransfers = useExportTransfers();
 
   const isR1 = Boolean(me?.roles.some((role) => role.roleCode === 'R1'));
-  const canImport = isR1 && Boolean(me?.permissions.includes('data.importExcel'));
   const canManageEnrollments =
     isR1 && Boolean(me?.permissions.includes('version.assignCohort'));
-  const canExportTransfers = Boolean(
-    me?.permissions.includes('student.viewProgress'),
-  );
 
   const rawPage = Number(search.get('page') ?? 1);
   const rawSize = Number(search.get('pageSize') ?? DEFAULT_PAGE_SIZE);
@@ -87,57 +80,23 @@ export function StudentListPage() {
           <PageHeader
             title="Sinh viên"
             actions={
-              canExportTransfers || canManageEnrollments || canImport ? (
-                <Flex gap={8} wrap align="center">
-                  {canExportTransfers && (
-                    <Button
-                      loading={exportTransfers.isPending}
-                      onClick={() =>
-                        exportTransfers.mutate({
-                          cohortId: params.cohortId,
-                          programId: params.programId,
-                          search: params.q,
-                        })
-                      }
-                    >
-                      Xuất Excel chuyển CTĐT
-                    </Button>
-                  )}
-                  {canManageEnrollments && (
-                    <Button
-                      type="primary"
-                      disabled={selectedRowKeys.length === 0}
-                      onClick={() => setBulkOpen(true)}
-                    >
-                      {selectedRowKeys.length > 0
-                        ? `Chuyển CTĐT hàng loạt (${selectedRowKeys.length})`
-                        : 'Chuyển CTĐT hàng loạt'}
-                    </Button>
-                  )}
-                  {canImport && (
-                    <Link to={`${ROUTES.imports}?type=STUDENT_LIST`}>
-                      Nhập từ Excel
-                    </Link>
-                  )}
-                </Flex>
-              ) : undefined
+              canManageEnrollments && (
+                <Button
+                  type="primary"
+                  disabled={selectedRowKeys.length === 0}
+                  onClick={() => setBulkOpen(true)}
+                >
+                  {selectedRowKeys.length > 0
+                    ? `Chuyển CTĐT hàng loạt (${selectedRowKeys.length})`
+                    : 'Chuyển CTĐT hàng loạt'}
+                </Button>
+              )
             }
           />
         }
         filters={<StudentFilters params={params} onChange={change} />}
         table={
           <>
-            {exportTransfers.error && (
-              <Alert
-                type="error"
-                showIcon
-                style={{ marginBottom: 16 }}
-                title={errorMessage(
-                  exportTransfers.error,
-                  'Không xuất được tệp Excel chuyển chương trình đào tạo.',
-                )}
-              />
-            )}
             {students.isError ? (
               <Alert
                 type="error"
@@ -156,7 +115,7 @@ export function StudentListPage() {
                 pageSize={params.pageSize}
                 loading={students.isPending || students.isFetching}
                 scroll={{ x: 900 }}
-                emptyText="Chưa có sinh viên khớp bộ lọc. Hãy đổi bộ lọc hoặc nhập danh sách sinh viên."
+                emptyText="Chưa có sinh viên khớp bộ lọc."
                 rowSelection={
                   canManageEnrollments
                     ? {

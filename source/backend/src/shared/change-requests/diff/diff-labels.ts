@@ -4,6 +4,7 @@ import { AUTHORED_ENTITY } from '../authored-item.types.js';
 // Sections of the diff in reading order: the program first, then the syllabus, then the authored items.
 export const DIFF_SECTION_ORDER: readonly string[] = [
   SNAPSHOT_ENTITY.VERSION_INFO,
+  SNAPSHOT_ENTITY.PROGRAM_TRACK,
   SNAPSHOT_ENTITY.ELECTIVE_GROUP,
   SNAPSHOT_ENTITY.CURRICULUM_ITEM,
   SNAPSHOT_ENTITY.CURRICULUM_REQUISITE,
@@ -24,6 +25,7 @@ export const DIFF_SECTION_ORDER: readonly string[] = [
 
 export const DIFF_SECTION_TITLES: Record<string, string> = {
   [SNAPSHOT_ENTITY.VERSION_INFO]: 'Thông tin chương trình',
+  [SNAPSHOT_ENTITY.PROGRAM_TRACK]: 'Chuyên ngành / Định hướng',
   [SNAPSHOT_ENTITY.ELECTIVE_GROUP]: 'Nhóm tự chọn',
   [SNAPSHOT_ENTITY.CURRICULUM_ITEM]: 'Học phần trong khung',
   [SNAPSHOT_ENTITY.CURRICULUM_REQUISITE]: 'Điều kiện học phần trong khung',
@@ -87,6 +89,11 @@ export const DIFF_FIELD_LABELS: Record<string, string> = {
   value: 'Giá trị',
   text: 'Nội dung',
   groupName: 'Tên nhóm',
+  track: 'Chuyên ngành / Định hướng',
+  trackName: 'Tên chuyên ngành / định hướng',
+  englishName: 'Tên tiếng Anh',
+  compulsoryCredits: 'Tín chỉ bắt buộc',
+  electiveCredits: 'Tín chỉ tự chọn',
   minCredits: 'Tín chỉ tối thiểu',
   minCourses: 'Số học phần tối thiểu',
   plannedSemester: 'Học kỳ',

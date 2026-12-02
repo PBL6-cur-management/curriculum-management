@@ -139,6 +139,7 @@ export class FinalApprovalPreviewReader {
     const targets = await newestVersionsContainingCourse(this.prisma, courseId);
     const affected: FinalApprovalProgramDto[] = [];
     for (const target of targets) {
+      const { issues } = await this.consistency.check(target.id);
       affected.push({
         programId: target.programId,
         programCode: target.program.programCode,
@@ -149,7 +150,7 @@ export class FinalApprovalPreviewReader {
           target.versionNumber,
           VERSION_BUMP.MINOR,
         ),
-        consistencyIssues: [],
+        consistencyIssues: issues,
         syllabusIssues: [],
         droppedCloLinks: await countDroppedLinks(
           this.prisma,

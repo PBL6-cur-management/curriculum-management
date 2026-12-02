@@ -4,6 +4,7 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryKey,
 } from '@tanstack/react-query';
 import { nextPageNumber } from '../../../shared/api/pagination';
 import { CHANGE_REQUEST_QUERY_ROOT } from '../../../shared/change-requests/changeRequestQueryRoot';
@@ -128,6 +129,7 @@ export const useSubjectGroupOptions = (enabled: boolean) =>
 // Every request mutation that returns the detail replaces the cached detail and refetches the rest of the root.
 export function useRequestMutation<TVariables>(
   mutationFn: (variables: TVariables) => Promise<ChangeRequestDetail>,
+  relatedQueryKeys: readonly QueryKey[] = [],
 ) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -137,11 +139,16 @@ export function useRequestMutation<TVariables>(
         CHANGE_REQUEST_QUERY_KEYS.detail(detail.id),
         detail,
       );
-      return queryClient.invalidateQueries({
-        queryKey: CHANGE_REQUEST_QUERY_ROOT,
-        predicate: (query) =>
-          !(query.queryKey[1] === 'detail' && query.queryKey[2] === detail.id),
-      });
+      return Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: CHANGE_REQUEST_QUERY_ROOT,
+          predicate: (query) =>
+            !(query.queryKey[1] === 'detail' && query.queryKey[2] === detail.id),
+        }),
+        ...relatedQueryKeys.map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
+      ]);
     },
   });
 }

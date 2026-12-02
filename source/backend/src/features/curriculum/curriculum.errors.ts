@@ -75,6 +75,11 @@ export const CURRICULUM_ERRORS = {
     code: 'ITEM_IN_OTHER_GROUP',
     message: 'Học phần đã thuộc nhóm tự chọn khác',
   },
+  ITEM_TRACK_MISMATCH: {
+    status: HttpStatus.CONFLICT,
+    code: 'ITEM_TRACK_MISMATCH',
+    message: 'Học phần không cùng chuyên ngành/định hướng với nhóm tự chọn',
+  },
   ITEM_NOT_IN_VERSION: {
     status: HttpStatus.BAD_REQUEST,
     code: 'ITEM_NOT_IN_VERSION',

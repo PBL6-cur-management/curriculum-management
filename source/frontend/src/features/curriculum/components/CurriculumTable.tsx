@@ -6,7 +6,7 @@ import {
 } from '@dnd-kit/sortable';
 import { Space, Table, Tag, Tooltip } from 'antd';
 import type { TableColumnsType } from 'antd';
-import { generatePath, Link } from 'react-router';
+import { generatePath } from 'react-router';
 import { ROUTES } from '../../../routes';
 import {
   DragHandle,
@@ -17,7 +17,6 @@ import {
   ELECTIVE_KIND_LABELS,
   HT_DA_LABEL,
   NO_SYLLABUS_TAG,
-  SYLLABUS_LINK,
   TQ_DA_LABEL,
 } from '../constants/curriculumLabels';
 import { useSemesterReorder } from '../hooks/useSemesterReorder';
@@ -155,22 +154,19 @@ export function CurriculumTable({
     { title: 'Ghi chú', dataIndex: 'note' },
     {
       title: 'Thao tác',
+      key: 'actions',
+      width: 72,
+      align: 'center',
+      fixed: 'right',
       render: (_value, item) => (
-        <Space size={0} wrap>
-          <Link
-            to={`${generatePath(ROUTES.syllabus, { courseId: item.course.id })}${studentMode ? `?${new URLSearchParams({ [VERSION_ID_PARAM]: curriculum.version.id })}` : ''}`}
-          >
-            {SYLLABUS_LINK}
-          </Link>
-          {!studentMode && (
-            <CurriculumItemActions
-              versionId={curriculum.version.id}
-              item={item}
-              onEdit={onEdit}
-              onRequisites={onRequisites}
-            />
-          )}
-        </Space>
+        <CurriculumItemActions
+          versionId={curriculum.version.id}
+          item={item}
+          syllabusTo={`${generatePath(ROUTES.syllabus, { courseId: item.course.id })}${studentMode ? `?${new URLSearchParams({ [VERSION_ID_PARAM]: curriculum.version.id })}` : ''}`}
+          studentMode={studentMode}
+          onEdit={onEdit}
+          onRequisites={onRequisites}
+        />
       ),
     },
   ];

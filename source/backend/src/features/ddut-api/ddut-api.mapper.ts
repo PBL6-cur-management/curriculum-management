@@ -1,3 +1,5 @@
+import { Prisma } from '../../generated/prisma/client.js';
+import { toWireDecimal } from '../../shared/decimal/decimal.js';
 import type { GraduationOutcome, GraduationShortfall } from '../../shared/graduation/graduation.types.js';
 import type { RegistrationEligibilityDto, EligibilityCourseRefDto } from '../registration-eligibility/dto/registration-eligibility.dto.js';
 import type { PortalSyllabusDto, PortalTermDto } from '../student-portal/dto/student-portal.dto.js';
@@ -39,25 +41,41 @@ export function toDdutSyllabusContent(
 
 export function toDdutProgressTerms(
   terms: PortalTermDto[],
+  studentTrackId: string | null = null,
 ): DdutProgressTermDto[] {
-  return terms.map((term) => ({
-    plannedSemester: term.plannedSemester,
-    credits: term.credits,
-    courses: term.courses.map((course) => ({
-      courseCode: course.courseCode,
-      courseName: course.courseName,
-      credits: course.credits,
-      isElective: course.isElective,
-      groupName: course.groupName,
-      blockSymbol: course.blockSymbol,
-      state: course.state,
-      attemptCount: course.attemptCount,
-      score10: course.score10,
-      score4: course.score4,
-      letterGrade: course.letterGrade,
-      hasSyllabus: course.hasSyllabus,
-    })),
-  }));
+  const result: DdutProgressTermDto[] = [];
+  for (const term of terms) {
+    const visible = term.courses.filter(
+      (course) =>
+        (course.trackId ?? null) === null || course.trackId === studentTrackId,
+    );
+    if (visible.length === 0) continue;
+    const compulsoryCredits = visible
+      .filter((course) => !course.isElective)
+      .reduce(
+        (sum, course) => sum.plus(course.credits),
+        new Prisma.Decimal(0),
+      );
+    result.push({
+      plannedSemester: term.plannedSemester,
+      credits: toWireDecimal(compulsoryCredits),
+      courses: visible.map((course) => ({
+        courseCode: course.courseCode,
+        courseName: course.courseName,
+        credits: course.credits,
+        isElective: course.isElective,
+        groupName: course.groupName,
+        blockSymbol: course.blockSymbol,
+        state: course.state,
+        attemptCount: course.attemptCount,
+        score10: course.score10,
+        score4: course.score4,
+        letterGrade: course.letterGrade,
+        hasSyllabus: course.hasSyllabus,
+      })),
+    });
+  }
+  return result;
 }
 
 function toEligibilityCourseRef(

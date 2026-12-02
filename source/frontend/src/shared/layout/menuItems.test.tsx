@@ -13,7 +13,6 @@ type Entry = ReturnType<typeof toMenuItems>[number];
 const PROGRAMS = 'group:Chương trình đào tạo';
 const APPROVALS = 'group:Đề xuất và phê duyệt';
 const STUDENTS = 'group:Sinh viên';
-const DATA = 'group:Dữ liệu và tích hợp';
 const ADMIN = 'group:Quản trị';
 
 function childKeys(menu: Entry[], group: string): unknown[] | undefined {
@@ -42,7 +41,7 @@ describe('app menu', () => {
         'graduation.view',
         'report.benchmark',
         'data.importExcel',
-        'syncConfigure' as never,
+        'sync.configure',
         'user.manage',
         'permission.view',
       ],
@@ -55,7 +54,12 @@ describe('app menu', () => {
       APPROVALS,
     ]);
     expect(everything).toEqual(
-      expect.arrayContaining([STUDENTS, 'group:Báo cáo', DATA, ADMIN]),
+      expect.arrayContaining([
+        STUDENTS,
+        'group:Báo cáo',
+        ROUTES.dataIntegration,
+        ADMIN,
+      ]),
     );
   });
 
@@ -103,14 +107,21 @@ describe('app menu', () => {
       ).not.toContain(ROUTES.students);
   });
 
-  it('keeps one import entry for data-only permission; its history is a tab', () => {
-    const keys = leafKeys(toMenuItems(APP_MENU, ['data.importExcel'], ['R1']));
-    expect(keys).toContain(ROUTES.imports);
-    expect(keys).not.toContain(ROUTES.importHistory);
-    expect(keys).not.toContain(ROUTES.students);
-    expect(selectedMenuPath(APP_MENU, '/imports/history/b1')).toBe(
-      ROUTES.imports,
+  it('hides legacy Excel and accreditation entries even with their permissions', () => {
+    const keys = leafKeys(
+      toMenuItems(
+        APP_MENU,
+        [
+          'data.importExcel',
+          'curriculum.importExportExcel',
+          'report.exportAccreditation',
+        ],
+        ['R1'],
+      ),
     );
+    expect(keys).not.toContain(ROUTES.imports);
+    expect(keys).not.toContain(ROUTES.importHistory);
+    expect(keys).not.toContain(ROUTES.reportAccreditation);
   });
 
   it('selects the courses entry on the equivalence groups tab', () => {
@@ -164,11 +175,26 @@ describe('app menu', () => {
     expect(keys(['course.view'])).not.toContain(ROUTES.semesters);
   });
 
-  it('shows the backup page only to someone granted backup.view', () => {
-    const keys = (permissions: string[]) =>
-      leafKeys(toMenuItems(APP_MENU, permissions as never));
-    expect(keys(['backup.view'])).toContain(ROUTES.backups);
-    expect(keys(['course.view'])).not.toContain(ROUTES.backups);
+  it.each([
+    'backup.view',
+    'sync.configure',
+    'integrationClient.manage',
+  ] as const)('shows one data integration entry with %s', (permission) => {
+    const menu = toMenuItems(APP_MENU, [permission]);
+    expect(
+      menu.filter((item) => item.key === ROUTES.dataIntegration),
+    ).toHaveLength(1);
+    const keys = leafKeys(menu);
+    for (const path of [
+      ROUTES.schoolSync,
+      ROUTES.integrationClients,
+      ROUTES.backups,
+    ]) {
+      expect(keys).not.toContain(path);
+    }
+    expect(leafKeys(toMenuItems(APP_MENU, ['course.view']))).not.toContain(
+      ROUTES.dataIntegration,
+    );
   });
 
   it('hides "Chờ tôi duyệt" from a lecturer who cannot approve but keeps the proposals list', () => {

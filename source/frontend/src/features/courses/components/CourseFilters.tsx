@@ -66,7 +66,7 @@ export function CourseFilters({ value, onChange }: CourseFiltersProps) {
         DISCONTINUED: COURSE_STATUS_LABELS.DISCONTINUED,
       };
   return (
-    <Flex wrap gap="small">
+    <Flex className="list-filters" wrap gap="small">
       <Input.Search
         allowClear
         placeholder="Tìm theo mã hoặc tên học phần"
@@ -75,7 +75,9 @@ export function CourseFilters({ value, onChange }: CourseFiltersProps) {
         style={{ width: 280 }}
       />
       <OrgUnitSelect
+        popupMatchSelectWidth={false}
         types={['FACULTY']}
+        style={{ minWidth: 200, width: 220 }}
         value={value.ownerFacultyId}
         onChange={(ownerFacultyId) =>
           onChange({
@@ -86,6 +88,7 @@ export function CourseFilters({ value, onChange }: CourseFiltersProps) {
       />
       {canViewGroups && (
         <Select
+          popupMatchSelectWidth={false}
           allowClear
           showSearch
           optionFilterProp="label"
@@ -100,6 +103,7 @@ export function CourseFilters({ value, onChange }: CourseFiltersProps) {
         />
       )}
       <Select
+        popupMatchSelectWidth={false}
         allowClear
         placeholder="Loại học phần"
         style={{ minWidth: 160 }}
@@ -108,6 +112,7 @@ export function CourseFilters({ value, onChange }: CourseFiltersProps) {
         onChange={(courseType?: CourseType) => onChange({ courseType })}
       />
       <Select
+        popupMatchSelectWidth={false}
         allowClear
         placeholder="Trạng thái"
         style={{ minWidth: 150 }}

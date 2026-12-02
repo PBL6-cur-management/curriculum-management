@@ -609,4 +609,184 @@ describe('DdutApiService & DdutCoursesService (natural codes, CUID-free)', () =>
       expect(gradRes.graduation.result.warnings[0]?.courseCode).toBe('IT1010');
     }
   });
+
+  it('filters progress terms and recomputes compulsory credits strictly for common core and student selected track', async () => {
+    enrollmentFindFirst.mockResolvedValueOnce({
+      programId: 'cuid_program_internal',
+      trackId: 'tr-cnpm',
+    });
+    curriculumFor.mockResolvedValueOnce({
+      programName: 'Kỹ sư Công nghệ Thông tin',
+      versionNumber: '1.0',
+      decisionNumber: '1234/QĐ-ĐHBK',
+      totalCredits: '150',
+      enrolledTrackId: 'tr-cnpm',
+      terms: [
+        {
+          plannedSemester: 6,
+          credits: '9', // inflated with Track B compulsory course
+          courses: [
+            {
+              itemId: 'item-common',
+              courseId: 'c-common',
+              courseCode: 'IT3010',
+              courseName: 'Học phần chung',
+              credits: '3',
+              isElective: false,
+              groupName: null,
+              blockSymbol: 'CS',
+              trackId: null,
+              trackCode: null,
+              trackName: null,
+              state: 'PASSED',
+              attemptCount: 1,
+              score10: '8.0',
+              score4: '3.0',
+              letterGrade: 'B',
+              hasSyllabus: true,
+            },
+            {
+              itemId: 'item-cnpm',
+              courseId: 'c-cnpm',
+              courseCode: 'IT4010',
+              courseName: 'Kiến trúc phần mềm',
+              credits: '3',
+              isElective: false,
+              groupName: null,
+              blockSymbol: 'CN',
+              trackId: 'tr-cnpm',
+              trackCode: 'CNPM',
+              trackName: 'Công nghệ phần mềm',
+              state: 'NOT_TAKEN',
+              attemptCount: 0,
+              score10: null,
+              score4: null,
+              letterGrade: null,
+              hasSyllabus: true,
+            },
+            {
+              itemId: 'item-httt',
+              courseId: 'c-httt',
+              courseCode: 'IT4020',
+              courseName: 'Kho dữ liệu (HTTT)',
+              credits: '3',
+              isElective: false,
+              groupName: null,
+              blockSymbol: 'CN',
+              trackId: 'tr-httt',
+              trackCode: 'HTTT',
+              trackName: 'Hệ thống thông tin',
+              state: 'NOT_TAKEN',
+              attemptCount: 0,
+              score10: null,
+              score4: null,
+              letterGrade: null,
+              hasSyllabus: true,
+            },
+          ],
+        },
+        {
+          plannedSemester: 7,
+          credits: '4',
+          courses: [
+            {
+              itemId: 'item-httt-only',
+              courseId: 'c-httt-only',
+              courseCode: 'IT4099',
+              courseName: 'Đồ án HTTT',
+              credits: '4',
+              isElective: false,
+              groupName: null,
+              blockSymbol: 'CN',
+              trackId: 'tr-httt',
+              trackCode: 'HTTT',
+              trackName: 'Hệ thống thông tin',
+              state: 'NOT_TAKEN',
+              attemptCount: 0,
+              score10: null,
+              score4: null,
+              letterGrade: null,
+              hasSyllabus: false,
+            },
+          ],
+        },
+      ],
+    });
+    graduationLive.mockResolvedValueOnce({
+      status: 'CANNOT_AUDIT',
+      result: null,
+      error: { code: 'GRADUATION_NO_RESULTS', message: 'Chưa có điểm' },
+    });
+
+    const progress = await service.progress('client-1', '102220001', '2610');
+    expect(progress.terms).toHaveLength(1);
+    expect(progress.terms[0]).toMatchObject({
+      plannedSemester: 6,
+      credits: '6',
+    });
+    expect(progress.terms[0]!.courses.map((c) => c.courseCode)).toEqual([
+      'IT3010',
+      'IT4010',
+    ]);
+  });
+
+  it('filters syllabus lookup by student track and prefers exact track match over common core', async () => {
+    enrollmentFindFirst.mockResolvedValueOnce({
+      programId: 'cuid_program_internal',
+      trackId: 'tr-cnpm',
+    });
+    syllabusProjection.mockResolvedValueOnce({
+      courseCode: 'IT4010',
+      courseName: 'Kiến trúc phần mềm',
+      credits: '3',
+      revisionNumber: 2,
+      publishedAt: '2026-09-01T00:00:00.000Z',
+      courseDescription: null,
+      objectives: null,
+      teachingMethods: null,
+      assessmentMethods: null,
+      references: null,
+      clos: [],
+      weeks: [],
+      assessments: [],
+      attachments: [],
+    });
+
+    await service.syllabus('client-1', 'IT4010', {
+      mssv: '102220001',
+      semester: '2610',
+    });
+    expect(curriculumItemFindFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          versionId: 'cuid_version_internal',
+          course: { courseCode: 'IT4010' },
+          OR: [{ trackId: null }, { trackId: 'tr-cnpm' }],
+        },
+        orderBy: { trackId: { sort: 'asc', nulls: 'last' } },
+      }),
+    );
+
+    // Student without a track can only fetch common-core courses (trackId: null)
+    enrollmentFindFirst.mockResolvedValueOnce({
+      programId: 'cuid_program_internal',
+      trackId: null,
+    });
+    curriculumItemFindFirst.mockResolvedValueOnce(null);
+    await expect(
+      service.syllabus('client-1', 'IT4020', {
+        mssv: '102220001',
+        semester: '2610',
+      }),
+    ).rejects.toMatchObject({ code: 'API_COURSE_NOT_IN_PROGRAM' });
+    expect(curriculumItemFindFirst).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: {
+          versionId: 'cuid_version_internal',
+          course: { courseCode: 'IT4020' },
+          trackId: null,
+        },
+      }),
+    );
+  });
 });

@@ -1,6 +1,12 @@
+import {
+  EditOutlined,
+  EyeOutlined,
+  PlayCircleOutlined,
+  StopOutlined,
+} from '@ant-design/icons';
 import { useState } from 'react';
 import { App, Button, Card, Result, Select, Table, Tag } from 'antd';
-import type { TableColumnsType } from 'antd';
+import type { MenuProps, TableColumnsType } from 'antd';
 import { Link, generatePath } from 'react-router';
 import { ROUTES } from '../../../routes';
 import { useCan } from '../../../shared/auth/useCan';
@@ -19,7 +25,7 @@ import {
   GROUP_STATUS_COLORS,
   GROUP_STATUS_LABELS,
 } from '../constants/subjectGroupLabels';
-import { PageHeader } from '../../../shared/design-system';
+import { PageHeader, RowActionMenu } from '../../../shared/design-system';
 
 export function SubjectGroupListPage() {
   const canManage = useCan(PERMISSIONS.orgUnitManage);
@@ -67,41 +73,64 @@ export function SubjectGroupListPage() {
         </Tag>
       ),
     },
-    ...(canManage
-      ? [
+    {
+      title: 'Thao tác',
+      key: 'actions',
+      width: 72,
+      align: 'center',
+      fixed: 'right',
+      render: (_: unknown, group: SubjectGroupSummary) => {
+        const items: MenuProps['items'] = [
           {
-            title: 'Thao tác',
-            render: (_: unknown, group: SubjectGroupSummary) => (
-              <>
-                {
-                  <Button
-                    type="link"
-                    onClick={() => {
-                      setEditing(group);
-                      setFormOpen(true);
-                    }}
-                  >
-                    Sửa
-                  </Button>
-                }
-                {group.status === 'ACTIVE' ? (
-                  <Button
-                    type="link"
-                    danger
-                    onClick={() => setDeactivating(group)}
-                  >
-                    Ngừng sử dụng
-                  </Button>
-                ) : (
-                  <Button type="link" onClick={() => void activateGroup(group)}>
-                    Kích hoạt lại
-                  </Button>
-                )}
-              </>
+            key: 'detail',
+            icon: <EyeOutlined />,
+            label: (
+              <Link
+                to={generatePath(ROUTES.subjectGroupDetail, {
+                  groupId: group.id,
+                })}
+              >
+                Chi tiết
+              </Link>
             ),
           },
-        ]
-      : []),
+          ...(canManage
+            ? [
+                {
+                  key: 'edit',
+                  icon: <EditOutlined />,
+                  label: 'Sửa',
+                  onClick: () => {
+                    setEditing(group);
+                    setFormOpen(true);
+                  },
+                },
+                { type: 'divider' as const },
+                group.status === 'ACTIVE'
+                  ? {
+                      key: 'deactivate',
+                      icon: <StopOutlined />,
+                      label: 'Ngừng sử dụng',
+                      danger: true,
+                      onClick: () => setDeactivating(group),
+                    }
+                  : {
+                      key: 'activate',
+                      icon: <PlayCircleOutlined />,
+                      label: 'Kích hoạt lại',
+                      onClick: () => void activateGroup(group),
+                    },
+              ]
+            : []),
+        ];
+        return (
+          <RowActionMenu
+            items={items}
+            ariaLabel={`Thao tác nhóm ${group.groupCode}`}
+          />
+        );
+      },
+    },
   ];
   if (isError)
     return <Result status="error" title="Không tải được nhóm chuyên môn" />;
@@ -124,9 +153,17 @@ export function SubjectGroupListPage() {
         }
       />
       <Card>
-        <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 8,
+            marginBottom: 16,
+          }}
+        >
           <OrgUnitSelect
             types={['FACULTY']}
+            style={{ minWidth: 200, width: 220 }}
             value={params.facultyId}
             onChange={(facultyId) =>
               setParams((current) => ({
@@ -138,6 +175,8 @@ export function SubjectGroupListPage() {
           <Select
             allowClear
             placeholder="Trạng thái"
+            popupMatchSelectWidth={false}
+            style={{ minWidth: 160 }}
             value={params.status}
             onChange={(status) =>
               setParams((current) => ({ ...current, status }))
@@ -152,6 +191,7 @@ export function SubjectGroupListPage() {
           loading={isPending}
           columns={columns}
           dataSource={data}
+          scroll={{ x: 'max-content' }}
           locale={{ emptyText: 'Chưa có nhóm chuyên môn' }}
         />
       </Card>

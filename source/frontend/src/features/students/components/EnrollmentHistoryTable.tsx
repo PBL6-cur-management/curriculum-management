@@ -1,7 +1,9 @@
-import { Button, Flex, Table } from 'antd';
+import { BranchesOutlined, SwapOutlined } from '@ant-design/icons';
+import { Table, Tooltip } from 'antd';
+import type { MenuProps } from 'antd';
 import { generatePath, Link } from 'react-router';
 import { ROUTES } from '../../../routes';
-import { StatusTag } from '../../../shared/design-system';
+import { RowActionMenu, StatusTag } from '../../../shared/design-system';
 import type { StudentEnrollment } from '../api/students';
 import {
   ENROLLMENT_STATUS_COLORS,
@@ -141,21 +143,49 @@ export function EnrollmentHistoryTable({
           ? [
               {
                 title: 'Thao tác',
-                render: (_: unknown, enrollment: StudentEnrollment) =>
-                  enrollment.status === 'ACTIVE' ? (
-                    <Flex gap={8} wrap>
-                      <Button onClick={() => onTransfer(enrollment)}>
-                        Chuyển chương trình
-                      </Button>
-                      {onSelectTrack && (
-                        <Button onClick={() => onSelectTrack(enrollment)}>
-                          Chọn định hướng
-                        </Button>
-                      )}
-                    </Flex>
-                  ) : (
-                    'Ghi danh đã đóng'
-                  ),
+                key: 'actions',
+                width: 72,
+                align: 'center' as const,
+                fixed: 'right' as const,
+                render: (_: unknown, enrollment: StudentEnrollment) => {
+                  if (enrollment.status !== 'ACTIVE') {
+                    return (
+                      <Tooltip title="Ghi danh đã đóng">
+                        <span>
+                          <RowActionMenu
+                            items={[]}
+                            disabled
+                            ariaLabel="Ghi danh đã đóng"
+                          />
+                        </span>
+                      </Tooltip>
+                    );
+                  }
+                  const items: MenuProps['items'] = [
+                    {
+                      key: 'transfer',
+                      icon: <SwapOutlined />,
+                      label: 'Chuyển chương trình',
+                      onClick: () => onTransfer(enrollment),
+                    },
+                    ...(onSelectTrack
+                      ? [
+                          {
+                            key: 'select-track',
+                            icon: <BranchesOutlined />,
+                            label: 'Chọn định hướng',
+                            onClick: () => onSelectTrack(enrollment),
+                          },
+                        ]
+                      : []),
+                  ];
+                  return (
+                    <RowActionMenu
+                      items={items}
+                      ariaLabel={`Thao tác ghi danh ${enrollment.program.programCode}`}
+                    />
+                  );
+                },
               },
             ]
           : []),

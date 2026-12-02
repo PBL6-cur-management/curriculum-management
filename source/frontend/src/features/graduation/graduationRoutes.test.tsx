@@ -114,7 +114,7 @@ describe('student-record route-only graduation entry', () => {
         },
       },
     });
-    const entry = await screen.findByRole('link', { name: 'Xét tốt nghiệp' });
+    const entry = await screen.findByRole('link', { name: /Xét tốt nghiệp/ });
     expect(entry).toHaveAttribute(
       'href',
       '/graduation?studentId=st1&programId=p1&semesterId=s1',
@@ -143,10 +143,10 @@ describe('student-record route-only graduation entry', () => {
       },
     });
     expect(
-      await screen.findByRole('button', { name: 'Xét tốt nghiệp' }),
+      await screen.findByRole('button', { name: /Xét tốt nghiệp/ }),
     ).toBeDisabled();
     expect(
-      screen.queryByRole('link', { name: 'Xét tốt nghiệp' }),
+      screen.queryByRole('link', { name: /Xét tốt nghiệp/ }),
     ).not.toBeInTheDocument();
   });
 });

@@ -88,3 +88,115 @@ Thầy và Cô chốt lại 2 luồng duyệt chuẩn (bổ sung cấp Lãnh đ�
 ## 4. Lịch họp tiếp theo
 
 - **Thời gian:** Thứ Năm tuần sau (yêu cầu nhóm hoàn thiện các góp ý trên và tham gia đầy đủ thành viên).
+
+---
+
+## 5. Góp ý bổ sung: Ngành, chuyên ngành và định hướng CTĐT
+
+### 5.1. Quản lý ngành
+
+- Bổ sung **cấp 0 (level 0): Ngành**.
+- **Đơn vị quản lý:** Phòng Đào tạo.
+
+### 5.2. Đề xuất phân nhánh trong từng phiên bản CTĐT
+
+- CTĐT có các phiên bản **1.0, 2.0, 3.0, …**.
+- Đề xuất bổ sung một cấp **định hướng / chuyên ngành** bên trong mỗi phiên bản. Ví dụ: phiên bản **1.0** có các định hướng **A, B, C** để sinh viên lựa chọn.
+- Khi sao chép (clone) sang phiên bản mới, sao chép cả các định hướng / chuyên ngành thuộc phiên bản đó.
+
+### 5.3. Nội dung cần làm rõ
+
+- Quan hệ giữa **Ngành → Chuyên ngành → CTĐT** và đề xuất **định hướng nằm trong từng phiên bản CTĐT** cần được trao đổi để thống nhất cấu trúc.
+- Sinh viên có phải học bắt buộc toàn bộ học phần của chuyên ngành đã chọn hay không? Câu hỏi này **chưa được trả lời trong đoạn trao đổi bên dưới**.
+
+## 6. Nội dung trao đổi ngày 28/11/2026
+
+Giữ lại nội dung trao đổi để đối chiếu với các góp ý ở mục 5. Thời gian bên dưới đều thuộc ngày **28/11/2026**.
+
+**10:02:24 — Thien Binh**
+
+E suy nghĩ thêm chỗ này nữa nhé
+
+**10:02:47 — Thien Binh**
+
+Tới năm 4 thì mấy em sẽ chọn 1 trong 3 chuyên ngành: HTTT, Mạng, KHDL
+
+**10:02:55 — Thien Binh**
+
+3 chuyên ngành này các môn khác nhau
+
+**10:03:05 — Thien Binh**
+
+Hệ thống mình xử lý chỗ này chưa
+
+**10:09:44 — Nguyễn Thanh Hiếu**
+
+Hiện tại hệ thống chưa hỗ trợ phân nhánh chuyên ngành ạ
+
+**10:11:15 — Thien Binh**
+
+Uhm mình cần suy nghĩ để làm chỗ này e
+
+**10:11:24 — Thien Binh**
+
+Data của trường hiện cũng đang bí chỗ này
+
+**10:12:49 — Thien Binh**
+
+Mình đang có quản lý ngành, chuyên ngành ko e hè?
+
+**10:12:56 — Nguyễn Thanh Hiếu**
+
+Cho e hỏi xíu, Trong mỗi chuyên ngành, sinh viên phải học bắt buộc toàn bộ môn của chuyên ngành đó ạ?
+
+**10:17:32 — Nguyễn Thanh Hiếu**
+
+Hệ thống cũng chưa có quản lý ngành và chuyên ngành nha thầy. Trong SRS tụi em chỉ quản lý những module sau
+
+- M1 — Tổ chức & Phân quyền: Đơn vị, nhóm chuyên môn, tài khoản, vai trò, quyền, ủy quyền.
+- M2 — Danh mục học phần: Học phần, quan hệ tiên quyết/học trước/song hành/thay thế, nhóm tương đương.
+- M3 — Chương trình đào tạo & Khung CTĐT: Thông tin CTĐT, khung theo học kỳ, nhóm tự chọn, nhập/xuất Excel & PDF.
+- M4 — Chuẩn đầu ra (PLO/CLO): PLO, CLO, ma trận Học phần–PLO và CLO–PLO.
+- M5 — Đề cương & Công thức điểm: Đề cương chi tiết, công thức điểm, ánh xạ Đánh giá–CLO.
+- M6 — Đề xuất & Phê duyệt 3 cấp: Đề xuất thay đổi, diff, duyệt 3 cấp, thông báo/email/nhắc hạn.
+- M7 — Quản lý phiên bản: Ban hành & chụp phiên bản CTĐT, so sánh phiên bản, gán phiên bản theo khóa.
+- M8 — Kiểm tra & Tính toán tự động: Kiểm tra nhất quán, đồ thị tiên quyết, điều kiện đăng ký học phần, xét tốt nghiệp.
+- M9 — Cổng sinh viên & API dDUT: Tra cứu tiến độ/điều kiện/tốt nghiệp cho sinh viên; REST API cho dDUT.
+
+**10:17:33 — Nguyễn Thanh Hiếu**
+
+- M10 — Tích hợp dữ liệu: Hồ sơ sinh viên, kết quả học tập, import Excel, đồng bộ CSDL Trường.
+
+- M11 — Báo cáo & Kiểm định: Xuất báo cáo ma trận chuẩn đầu ra và phục vụ kiểm định.
+
+**10:20:27 — Thien Binh**
+
+Chà, vậy là phải quản lý thêm Ngành và chuyên ngành rồi
+
+**10:20:51 — Thien Binh**
+
+Vì mỗi ngành, chuyên ngành nó sẽ có các CTDT tương ứng
+
+**10:21:26 — Nguyễn Thanh Hiếu**
+
+Trường mình có data này trên database chưa thầy
+
+**10:21:34 — Thien Binh**
+
+Có rồi em
+
+**10:21:40 — Thien Binh**
+
+Ngay trang tuyển sinh của trường
+
+**10:21:51 — Thien Binh**
+
+https://tuyensinh.dut.udn.vn/
+
+**10:22:07 — Thien Binh**
+
+https://tuyensinh.dut.udn.vn/nganh-va-chi-tieu-tuyen-sinh
+
+**10:42:11 — Thien Binh**
+
+Đê mình call em nói cho nhanh nhé

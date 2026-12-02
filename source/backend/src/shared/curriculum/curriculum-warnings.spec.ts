@@ -87,15 +87,15 @@ describe('curriculumWarnings', () => {
     expect(warnings[0].message).toContain('học kỳ 5');
   });
 
-  it('flags a requisite planned in the same semester', () => {
-    const rows = [
-      item('B', 3, [needs('A', CourseRelationType.PRIOR)]),
-      item('A', 3),
-    ];
-    expect(
-      only(CURRICULUM_WARNING.REQUISITE_NOT_EARLIER, run(3, rows)),
-    ).toHaveLength(1);
-  });
+  it.each([CourseRelationType.PRIOR, CourseRelationType.PREREQUISITE])(
+    'allows same-semester planning for %s without a warning',
+    (relationType) => {
+      const rows = [item('B', 3, [needs('A', relationType)]), item('A', 3)];
+      expect(
+        only(CURRICULUM_WARNING.REQUISITE_NOT_EARLIER, run(3, rows)),
+      ).toHaveLength(0);
+    },
+  );
 
   it('does not flag a prerequisite planned earlier or a corequisite planned later', () => {
     const rows = [

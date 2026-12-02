@@ -374,7 +374,7 @@ export class RoutingPlanner {
       ...new Set(
         items
           .filter((item) => COURSE_BEARING_ENTITIES.includes(item.entityType))
-          .map((item) => item.itemKey.split(KEY_SEPARATOR)[0]),
+          .map((item) => item.itemKey.split(KEY_SEPARATOR)[0]!.split('@')[0]!),
       ),
     ];
     if (codes.length === 0) return { courses: [], touchesCourses: false };

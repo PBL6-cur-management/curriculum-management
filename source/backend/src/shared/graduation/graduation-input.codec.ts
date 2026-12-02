@@ -102,7 +102,7 @@ export function decodeGraduationInput(
     'blocks',
     'courses',
     'attempts',
-    ...optionalKeys(value, ['tracks']),
+    ...optionalKeys(value, ['tracks', 'replacements']),
   ]);
   if (
     root.schemaVersion !== GRADUATION_SCHEMA_VERSION ||
@@ -151,6 +151,14 @@ export function decodeGraduationInput(
     const tracks = object(root.tracks, ['hasTracks', 'selectedTrackId']);
     if (tracks.hasTracks !== true) invalid();
     nullableText(tracks.selectedTrackId);
+  }
+  if (root.replacements !== undefined) {
+    array(root.replacements, (entry) => {
+      const rel = object(entry, ['sourceCourseId', 'replacementCourseId']);
+      text(rel.sourceCourseId);
+      text(rel.replacementCourseId);
+      if (rel.sourceCourseId === rel.replacementCourseId) invalid();
+    });
   }
   array(root.frame, (entry) => {
     const row = object(entry, [
@@ -248,7 +256,9 @@ export function decodeGraduationInput(
       invalid();
   });
   const input = root as unknown as GraduationInputSnapshot;
-  if (input.frame.length === 0)
+  const trackUnselected =
+    input.tracks?.hasTracks === true && input.tracks.selectedTrackId === null;
+  if (input.frame.length === 0 && !trackUnselected)
     throw new AppException(GRADUATION_ERRORS.SNAPSHOT_INCOMPLETE);
   unique(input.frame.map((row) => row.id));
   unique(input.frame.map((row) => row.course.id));
@@ -272,6 +282,16 @@ export function decodeGraduationInput(
       invalid();
   }
   const frameIds = new Set(input.frame.map((row) => row.course.id));
+  if (input.replacements !== undefined) {
+    unique(
+      input.replacements.map(
+        (rel) => `${rel.sourceCourseId}\u0000${rel.replacementCourseId}`,
+      ),
+    );
+    for (const rel of input.replacements) {
+      if (!frameIds.has(rel.sourceCourseId)) invalid();
+    }
+  }
   for (const fact of input.courses) {
     if (
       fact.creditBasis !==
@@ -313,7 +333,10 @@ function canonical(value: unknown): Prisma.InputJsonValue {
             record.id ??
               record.blockCode ??
               (record.course as { id: string } | undefined)?.id ??
-              '',
+              (record.sourceCourseId !== undefined &&
+              record.replacementCourseId !== undefined
+                ? `${String(record.sourceCourseId)}:${String(record.replacementCourseId)}`
+                : ''),
           );
         };
         const leftId = identity(left);

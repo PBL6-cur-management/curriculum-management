@@ -36,12 +36,16 @@ export async function readReleasedVersionSnapshot(
     where: { id: versionId, programId },
     include: {
       effectiveSemester: true,
-      electiveGroups: true,
+      tracks: { orderBy: [{ sortOrder: 'asc' }, { trackCode: 'asc' }] },
+      electiveGroups: {
+        include: { track: { select: { trackCode: true } } },
+      },
       plos: true,
       curriculumItems: {
         include: {
           course: { select: { courseCode: true } },
           electiveGroup: { select: { groupCode: true } },
+          track: { select: { trackCode: true } },
           syllabus: {
             select: {
               id: true,
@@ -86,6 +90,24 @@ export async function readReleasedVersionSnapshot(
       }),
     );
   }
+  for (const track of version.tracks ?? []) {
+    entries.push(
+      entry(
+        'PROGRAM_TRACK',
+        track.trackCode,
+        `${track.trackCode} ${track.trackName}`,
+        track.id,
+        {
+          trackName: track.trackName,
+          englishName: track.englishName,
+          description: track.description,
+          sortOrder: scalar(track.sortOrder),
+          compulsoryCredits: scalar(track.compulsoryCredits),
+          electiveCredits: scalar(track.electiveCredits),
+        },
+      ),
+    );
+  }
   for (const group of version.electiveGroups) {
     entries.push(
       entry(
@@ -95,6 +117,7 @@ export async function readReleasedVersionSnapshot(
         group.id,
         {
           groupName: group.groupName,
+          track: group.track?.trackCode ?? null,
           minCredits: scalar(group.minCredits),
           minCourses: scalar(group.minCourses),
         },
@@ -115,9 +138,14 @@ export async function readReleasedVersionSnapshot(
       throw new AppException(APPLIED_VERSION_ERRORS.SNAPSHOT_INCOMPLETE);
     }
     const code = item.course.courseCode;
-    const label = `${code} ${item.courseNameSnapshot}`;
+    const trackCode = item.track?.trackCode ?? null;
+    const itemKey = trackCode ? `${code}@${trackCode}` : code;
+    const codeDisplay = trackCode ? `${code} [${trackCode}]` : code;
+    const label = trackCode
+      ? `${code} ${item.courseNameSnapshot} [${trackCode}]`
+      : `${code} ${item.courseNameSnapshot}`;
     entries.push(
-      entry('CURRICULUM_ITEM', code, label, item.id, {
+      entry('CURRICULUM_ITEM', itemKey, label, item.id, {
         courseName: item.courseNameSnapshot,
         credits: scalar(item.creditsSnapshot),
         plannedSemester: scalar(item.plannedSemester),
@@ -125,6 +153,7 @@ export async function readReleasedVersionSnapshot(
         blockSymbol: item.blockSymbol,
         isElective: scalar(item.isElective),
         electiveGroup: item.electiveGroup?.groupCode ?? null,
+        track: trackCode,
         htDa: scalar(item.htDa),
         tqDa: scalar(item.tqDa),
         minStudiedScore: scalar(item.minStudiedScore),
@@ -133,12 +162,12 @@ export async function readReleasedVersionSnapshot(
       }),
     );
     entries.push(
-      entry(RELEASED_SNAPSHOT_ENTITY.PINNED_SYLLABUS, code, label, item.id, {
+      entry(RELEASED_SNAPSHOT_ENTITY.PINNED_SYLLABUS, itemKey, label, item.id, {
         syllabusId: syllabus.id,
         revisionNumber: scalar(syllabus.revisionNumber),
       }),
     );
-    pinsByCourseCode.set(code, {
+    pinsByCourseCode.set(itemKey, {
       courseId: item.courseId,
       syllabusId: syllabus.id,
       revisionNumber: syllabus.revisionNumber,
@@ -148,8 +177,8 @@ export async function readReleasedVersionSnapshot(
       entries.push(
         entry(
           'CURRICULUM_REQUISITE',
-          JSON.stringify([code, source, requisite.relationType]),
-          `${code} ← ${source} (${RELATION_TYPE_LABELS[requisite.relationType]})`,
+          JSON.stringify([itemKey, source, requisite.relationType]),
+          `${codeDisplay} ← ${source} (${RELATION_TYPE_LABELS[requisite.relationType]})`,
           requisite.id,
           { minScore: scalar(requisite.minScore) },
         ),
@@ -160,8 +189,8 @@ export async function readReleasedVersionSnapshot(
       entries.push(
         entry(
           'COURSE_PLO',
-          JSON.stringify([code, plo]),
-          `${code} — ${plo}`,
+          JSON.stringify([itemKey, plo]),
+          `${codeDisplay} — ${plo}`,
           mapping.id,
           { weight: scalar(mapping.weight) },
         ),
@@ -170,8 +199,8 @@ export async function readReleasedVersionSnapshot(
         entries.push(
           entry(
             'CLO_PLO',
-            JSON.stringify([code, link.clo.cloCode, plo]),
-            `${code} — ${link.clo.cloCode} → ${plo}`,
+            JSON.stringify([itemKey, link.clo.cloCode, plo]),
+            `${codeDisplay} — ${link.clo.cloCode} → ${plo}`,
             link.id,
             { linked: 'true' },
           ),
