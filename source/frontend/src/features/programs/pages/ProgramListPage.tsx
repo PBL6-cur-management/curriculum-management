@@ -131,28 +131,34 @@ export function ProgramListPage() {
       ),
     },
     {
-      title: PROGRAM_COLUMN_LABELS.MAJOR,
-      dataIndex: 'majorName',
-      width: 180,
-      ellipsis: true,
-    },
-    {
-      title: PROGRAM_COLUMN_LABELS.MAJOR_CODE,
-      dataIndex: 'majorCode',
-      width: 105,
-      render: (code: string) => (
-        <span style={{ fontVariantNumeric: 'tabular-nums' }}>{code}</span>
-      ),
-    },
-    {
-      title: PROGRAM_FILTER_LABELS.DEGREE_LEVEL,
-      dataIndex: 'degreeLevel',
-      width: 105,
-      render: (level: DegreeLevel) => DEGREE_LEVEL_LABELS[level],
+      title: 'Ngành đào tạo',
+      key: 'major-group',
+      children: [
+        {
+          title: PROGRAM_COLUMN_LABELS.MAJOR_CODE,
+          dataIndex: 'majorCode',
+          width: 96,
+          render: (code: string) => (
+            <span style={{ fontVariantNumeric: 'tabular-nums' }}>{code}</span>
+          ),
+        },
+        {
+          title: 'Tên ngành',
+          dataIndex: 'majorName',
+          width: 170,
+          ellipsis: true,
+        },
+        {
+          title: PROGRAM_FILTER_LABELS.DEGREE_LEVEL,
+          dataIndex: 'degreeLevel',
+          width: 96,
+          render: (level: DegreeLevel) => DEGREE_LEVEL_LABELS[level],
+        },
+      ],
     },
     {
       title: 'Phiên bản',
-      width: 200,
+      width: 160,
       render: (_value, row) => (
         <ReleasedVersionLinks
           programId={row.id}
@@ -168,21 +174,31 @@ export function ProgramListPage() {
       ),
     },
     {
-      title: PROGRAM_COLUMN_LABELS.FACULTY,
-      width: 160,
-      ellipsis: true,
-      render: (_value, row) => row.faculty.unitName,
-    },
-    {
-      title: 'Giám đốc CTĐT',
-      width: 150,
-      ellipsis: true,
-      render: (_value, row) =>
-        row.directors.length ? (
-          row.directors.map((user) => user.fullName).join(', ')
-        ) : (
-          <Typography.Text type="warning">{NO_DIRECTOR_LABEL}</Typography.Text>
-        ),
+      title: 'Quản lý',
+      key: 'management-group',
+      children: [
+        {
+          title: 'Khoa',
+          key: 'faculty',
+          width: 150,
+          ellipsis: true,
+          render: (_value, row) => row.faculty.unitName,
+        },
+        {
+          title: 'Giám đốc CTĐT',
+          key: 'directors',
+          width: 150,
+          ellipsis: true,
+          render: (_value, row) =>
+            row.directors.length ? (
+              row.directors.map((user) => user.fullName).join(', ')
+            ) : (
+              <Typography.Text type="warning">
+                {NO_DIRECTOR_LABEL}
+              </Typography.Text>
+            ),
+        },
+      ],
     },
     {
       title: 'Trạng thái',

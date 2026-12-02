@@ -38,7 +38,7 @@ export function AppLayout() {
       <Layout.Sider
         className={styles.sidebar}
         theme="light"
-        width={248}
+        width={256}
         collapsedWidth={68}
         collapsible
         collapsed={collapsed}
@@ -53,8 +53,22 @@ export function AppLayout() {
               to={ROUTES.home}
               aria-label="Trang chính"
             >
-              <img src="/logo-dut.webp" alt="" width={32} height={32} />
-              {!collapsed && <span>QL CTĐT</span>}
+              <span className={styles.logoFrame}>
+                <img
+                  src="/logo-dut.webp"
+                  alt=""
+                  width={collapsed ? 36 : 40}
+                  height={collapsed ? 36 : 40}
+                />
+              </span>
+              {!collapsed && (
+                <span className={styles.brandText}>
+                  <span className={styles.brandTitle}>Quản lý</span>
+                  <span className={styles.brandSubtitle}>
+                    Chương trình đào tạo
+                  </span>
+                </span>
+              )}
             </Link>
             <Tooltip title={toggleLabel} placement="right">
               <Button

@@ -128,24 +128,40 @@ export function CurriculumTable({
       ),
     },
     {
-      title: HT_DA_LABEL,
-      align: 'center',
-      render: (_value, item) => flag(item.htDa),
+      title: 'Điều kiện ĐA',
+      key: 'da-conditions',
+      children: [
+        {
+          title: HT_DA_LABEL,
+          key: 'htDa',
+          align: 'center',
+          render: (_value, item) => flag(item.htDa),
+        },
+        {
+          title: TQ_DA_LABEL,
+          key: 'tqDa',
+          align: 'center',
+          render: (_value, item) => flag(item.tqDa),
+        },
+      ],
     },
     {
-      title: TQ_DA_LABEL,
-      align: 'center',
-      render: (_value, item) => flag(item.tqDa),
-    },
-    {
-      title: 'Điểm học',
-      align: 'right',
-      render: (_value, item) => item.minStudiedScore,
-    },
-    {
-      title: 'Điểm chuyển',
-      align: 'right',
-      render: (_value, item) => item.minTransferScore,
+      title: 'Điểm tối thiểu',
+      key: 'min-scores',
+      children: [
+        {
+          title: 'Điểm học',
+          key: 'minStudiedScore',
+          align: 'right',
+          render: (_value, item) => item.minStudiedScore,
+        },
+        {
+          title: 'Điểm chuyển',
+          key: 'minTransferScore',
+          align: 'right',
+          render: (_value, item) => item.minTransferScore,
+        },
+      ],
     },
     {
       title: 'Điều kiện',
