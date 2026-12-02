@@ -5,7 +5,6 @@ import {
   EyeOutlined,
   FileTextOutlined,
   HistoryOutlined,
-  PieChartOutlined,
   SafetyCertificateOutlined,
   TableOutlined,
   TeamOutlined,
@@ -13,12 +12,10 @@ import {
 import {
   Button,
   Card,
-  Col,
   Descriptions,
   Empty,
   Flex,
   Input,
-  Row,
   Select,
   Space,
   Switch,
@@ -105,11 +102,6 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
       );
     });
   }, [courses, courseSearch, onlyUnpublishedSyllabus]);
-
-  const programsWithVersion = useMemo(
-    () => programs.filter((p) => Boolean(p.latestVersionId)),
-    [programs],
-  );
 
   const buildProgramActionItems = (
     p: MajorOverviewProgram,
@@ -573,97 +565,6 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
     },
   ];
 
-  const outcomeColumns: ColumnsType<MajorOverviewProgram> = [
-    {
-      title: 'CTĐT',
-      key: 'program',
-      render: (_, row) => (
-        <Flex vertical gap={2}>
-          <Link to={generatePath(ROUTES.programDetail, { programId: row.id })}>
-            <Typography.Text strong>{row.programCode}</Typography.Text> —{' '}
-            {row.programName}
-          </Link>
-          {row.latestVersionNumber && (
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              Phiên bản v{row.latestVersionNumber}
-            </Typography.Text>
-          )}
-        </Flex>
-      ),
-    },
-    {
-      title: 'Số PLO',
-      dataIndex: 'ploCount',
-      key: 'ploCount',
-      width: 95,
-      align: 'right',
-    },
-    {
-      title: 'Số HP',
-      dataIndex: 'courseCount',
-      key: 'courseCount',
-      width: 95,
-      align: 'right',
-    },
-    {
-      title: 'Thao tác',
-      key: 'outcomeLinks',
-      width: 72,
-      align: 'center',
-      fixed: 'right',
-      render: (_, row) => {
-        if (!row.latestVersionId) return null;
-        const params = {
-          programId: row.id,
-          versionId: row.latestVersionId,
-        };
-        return (
-          <RowActionMenu
-            ariaLabel={`Thao tác chuẩn đầu ra ${row.programCode}`}
-            items={[
-              {
-                key: 'plos',
-                icon: <AimOutlined />,
-                label: (
-                  <Link to={generatePath(ROUTES.plos, params)}>
-                    Danh sách PLO
-                  </Link>
-                ),
-              },
-              {
-                key: 'coursePloMatrix',
-                icon: <ApartmentOutlined />,
-                label: (
-                  <Link to={generatePath(ROUTES.coursePloMatrix, params)}>
-                    Ma trận HP–PLO
-                  </Link>
-                ),
-              },
-              {
-                key: 'cloPloMatrix',
-                icon: <TableOutlined />,
-                label: (
-                  <Link to={generatePath(ROUTES.cloPloMatrix, params)}>
-                    Ma trận CLO–PLO
-                  </Link>
-                ),
-              },
-              {
-                key: 'outcomeCoverage',
-                icon: <PieChartOutlined />,
-                label: (
-                  <Link to={generatePath(ROUTES.outcomeCoverage, params)}>
-                    Độ phủ CĐR
-                  </Link>
-                ),
-              },
-            ]}
-          />
-        );
-      },
-    },
-  ];
-
   const tabItems = [
     {
       key: 'programs',
@@ -722,7 +623,9 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
                 checked={onlyUnpublishedSyllabus}
                 onChange={setOnlyUnpublishedSyllabus}
               />
-              <Typography.Text>Chỉ HP chưa có ĐCCT ban hành</Typography.Text>
+              <Typography.Text>
+                Chỉ học phần chưa có đề cương đã ban hành
+              </Typography.Text>
             </Space>
           </Flex>
           <Table<MajorOverviewCourse>
@@ -833,63 +736,6 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
               ),
             }}
           />
-        </Flex>
-      ),
-    },
-    {
-      key: 'outcomes',
-      label: 'Chuẩn đầu ra & Báo cáo',
-      children: (
-        <Flex vertical gap="middle">
-          <Table<MajorOverviewProgram>
-            rowKey="id"
-            dataSource={programsWithVersion}
-            columns={outcomeColumns}
-            scroll={{ x: 'max-content' }}
-            pagination={{ pageSize: 10, hideOnSinglePage: true }}
-            locale={{
-              emptyText: (
-                <Empty
-                  image={Empty.PRESENTED_IMAGE_SIMPLE}
-                  description="Chưa có chương trình đào tạo nào có phiên bản để xem chuẩn đầu ra."
-                />
-              ),
-            }}
-          />
-          <Card size="small" title="Báo cáo & Đối sánh cấp trường">
-            <Row gutter={[12, 12]}>
-              <Col xs={24} md={12}>
-                <Card size="small">
-                  <Flex vertical gap={8}>
-                    <Typography.Text strong>
-                      So sánh chương trình đào tạo
-                    </Typography.Text>
-                    <Typography.Text type="secondary" style={{ fontSize: 13 }}>
-                      Đối chiếu học phần, tín chỉ và học kỳ giữa hai phiên bản
-                      của cùng một chương trình.
-                    </Typography.Text>
-                    <Link to={ROUTES.reportComparison}>
-                      <Button size="small">Mở báo cáo so sánh</Button>
-                    </Link>
-                  </Flex>
-                </Card>
-              </Col>
-              <Col xs={24} md={12}>
-                <Card size="small">
-                  <Flex vertical gap={8}>
-                    <Typography.Text strong>Phân bố tín chỉ</Typography.Text>
-                    <Typography.Text type="secondary" style={{ fontSize: 13 }}>
-                      Thống kê tỷ trọng học phần bắt buộc, tự chọn và phân bố
-                      theo học kỳ.
-                    </Typography.Text>
-                    <Link to={ROUTES.reportCredits}>
-                      <Button size="small">Xem phân bố tín chỉ</Button>
-                    </Link>
-                  </Flex>
-                </Card>
-              </Col>
-            </Row>
-          </Card>
         </Flex>
       ),
     },

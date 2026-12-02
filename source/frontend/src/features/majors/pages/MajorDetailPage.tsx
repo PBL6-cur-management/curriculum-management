@@ -122,32 +122,19 @@ export function MajorDetailPage() {
           </Space>
         }
         actions={
-          <Space wrap size="small">
-            <Link
-              to={withQuery(ROUTES.programs, {
-                majorId: major.id,
-                status: 'ALL',
-              })}
-            >
-              <Button>Xem DS CTĐT</Button>
-            </Link>
-            <Link to={ROUTES.reportComparison}>
-              <Button>So sánh CTĐT</Button>
-            </Link>
-            {canManage && (
-              <>
-                <Button type="primary" onClick={() => setEditOpen(true)}>
-                  Sửa ngành
-                </Button>
-                <Button
-                  loading={statusMutation.isPending}
-                  onClick={handleStatusToggle}
-                >
-                  {major.status === 'ACTIVE' ? 'Ngừng' : 'Mở lại'}
-                </Button>
-              </>
-            )}
-          </Space>
+          canManage ? (
+            <Space wrap size="small">
+              <Button type="primary" onClick={() => setEditOpen(true)}>
+                Sửa ngành
+              </Button>
+              <Button
+                loading={statusMutation.isPending}
+                onClick={handleStatusToggle}
+              >
+                {major.status === 'ACTIVE' ? 'Ngừng' : 'Mở lại'}
+              </Button>
+            </Space>
+          ) : undefined
         }
       />
 

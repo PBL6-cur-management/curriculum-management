@@ -284,31 +284,15 @@ describe('MajorDetailPage', () => {
       await screen.findByRole('link', { name: 'Nhóm Khoa học máy tính' }),
     ).toHaveAttribute('href', '/subject-groups/sg1');
 
-    // Tab 5: Outcomes & Reports
-    fireEvent.click(
-      screen.getByRole('tab', { name: 'Chuẩn đầu ra & Báo cáo' }),
-    );
-    fireEvent.click(
-      await screen.findByRole('button', {
-        name: 'Thao tác chuẩn đầu ra CNTT-CLC',
-      }),
-    );
     expect(
-      await screen.findByRole('link', { name: 'Danh sách PLO' }),
-    ).toHaveAttribute('href', '/programs/p1/versions/v1/plos');
+      screen.queryByRole('tab', { name: 'Chuẩn đầu ra & Báo cáo' }),
+    ).not.toBeInTheDocument();
     expect(
-      screen.getByRole('link', { name: 'Ma trận HP–PLO' }),
-    ).toHaveAttribute('href', '/programs/p1/versions/v1/course-plo-matrix');
+      screen.queryByRole('button', { name: 'Xem DS CTĐT' }),
+    ).not.toBeInTheDocument();
     expect(
-      screen.getByRole('link', { name: 'Ma trận CLO–PLO' }),
-    ).toHaveAttribute('href', '/programs/p1/versions/v1/clo-plo-matrix');
-    expect(screen.getByRole('link', { name: 'Độ phủ CĐR' })).toHaveAttribute(
-      'href',
-      '/programs/p1/versions/v1/outcome-coverage',
-    );
-    expect(
-      screen.getByRole('link', { name: 'Mở báo cáo so sánh' }),
-    ).toHaveAttribute('href', '/reports/program-comparison');
+      screen.queryByRole('button', { name: 'So sánh CTĐT' }),
+    ).not.toBeInTheDocument();
   }, 15_000);
 
   it('shows empty state with link to students when cohortBreakdown is empty', async () => {
