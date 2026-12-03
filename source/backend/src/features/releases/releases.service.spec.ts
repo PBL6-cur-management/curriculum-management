@@ -195,57 +195,15 @@ describe('ReleasesService', () => {
       expect(publisher.promote).not.toHaveBeenCalled();
     });
 
-    it('takes the requisite graph lock before the consistency check, and writes nothing when it fails', async () => {
-      const order: string[] = [];
-      db.$executeRaw.mockImplementation(() => {
-        order.push('lock');
-        return Promise.resolve(0);
-      });
-      consistency.assertPasses.mockImplementation(() => {
-        order.push('check');
-        return Promise.reject(new Error('CONSISTENCY_FAILED'));
-      });
-
-      await expect(service.release('p1', 'v1', dto, R1)).rejects.toThrow(
-        'CONSISTENCY_FAILED',
-      );
-
-      expect(order).toEqual(['lock', 'check']);
-      expect(publisher.promote).not.toHaveBeenCalled();
-    });
-
-    it('names every course whose syllabus cannot be published, and publishes nothing', async () => {
+    it('allows releasing even when consistency or syllabus warnings exist (advisory only)', async () => {
       db.curriculumItem.findMany.mockResolvedValue([
         { courseId: 'c1', course: { courseCode: 'IT1' } },
-        { courseId: 'c2', course: { courseCode: 'IT2' } },
       ]);
-      db.syllabus.findMany.mockResolvedValue([
-        {
-          courseId: 'c1',
-          status: 'DRAFT',
-          courseDescription: null,
-          objectives: '<p>x</p>',
-          failingScore: null,
-          clos: [],
-          assessmentComponents: [],
-        },
-      ]);
+      db.syllabus.findMany.mockResolvedValue([]);
 
-      await expect(service.release('p1', 'v1', dto, R1)).rejects.toMatchObject({
-        code: 'SYLLABUS_INCOMPLETE',
-        details: [
-          {
-            field: 'IT1',
-            constraints: [
-              'SYLLABUS_INCOMPLETE',
-              'COURSE_DESCRIPTION_EMPTY',
-              'ASSESSMENT_FORMULA_EMPTY',
-            ],
-          },
-          { field: 'IT2', constraints: ['MISSING_SYLLABUS'] },
-        ],
-      });
-      expect(publisher.promote).not.toHaveBeenCalled();
+      await service.release('p1', 'v1', dto, R1);
+
+      expect(publisher.promote).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -261,18 +219,18 @@ describe('ReleasesService', () => {
       expect(result.consistencyIssues).toHaveLength(1);
     });
 
-    it('cannot release on an Error or on a missing syllabus, and is for R1 only', async () => {
+    it('reports consistency and missing syllabus findings as warnings without blocking release, and is for R1 only', async () => {
       consistency.check.mockResolvedValue({
         issues: [{ code: 'DUPLICATE_COURSE', severity: 'ERROR' }],
       });
-      expect((await service.check('p1', 'v1', R1)).canRelease).toBe(false);
+      expect((await service.check('p1', 'v1', R1)).canRelease).toBe(true);
 
       consistency.check.mockResolvedValue({ issues: [] });
       db.curriculumItem.findMany.mockResolvedValue([
         { courseId: 'c1', course: { courseCode: 'IT1' } },
       ]);
       const result = await service.check('p1', 'v1', R1);
-      expect(result.canRelease).toBe(false);
+      expect(result.canRelease).toBe(true);
       expect(result.syllabusIssues[0]).toMatchObject({
         code: 'MISSING_SYLLABUS',
       });

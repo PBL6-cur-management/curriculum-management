@@ -172,7 +172,7 @@ export function InitialReleasePage() {
         <Button
           type="primary"
           htmlType="submit"
-          disabled={!check.data?.canRelease}
+          disabled={!check.data}
           loading={release.isPending}
         >
           Ban hành

@@ -131,21 +131,25 @@ export class VersionPublisher {
       tx,
       items.map((item) => item.courseId),
     );
-    const pinned = new Map<string, string>();
+    const pinned = new Map<string, string | null>();
     for (const item of items) {
-      let syllabusId = item.syllabusId ?? pinned.get(item.courseId);
+      let syllabusId: string | null = item.syllabusId;
       if (!syllabusId) {
-        syllabusId = await this.syllabi.publishDraftForFirstPin(
-          tx,
-          item.courseId,
-          now,
-        );
-        pinned.set(item.courseId, syllabusId);
+        if (pinned.has(item.courseId)) {
+          syllabusId = pinned.get(item.courseId) ?? null;
+        } else {
+          syllabusId = await this.syllabi.publishDraftForFirstPin(
+            tx,
+            item.courseId,
+            now,
+          );
+          pinned.set(item.courseId, syllabusId);
+        }
       }
       await tx.curriculumItem.update({
         where: { id: item.id },
         data: {
-          syllabusId,
+          ...(syllabusId ? { syllabusId } : {}),
           courseNameSnapshot: item.courseNameSnapshot ?? item.course.courseName,
           creditsSnapshot: item.creditsSnapshot ?? item.course.credits,
         },

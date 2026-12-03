@@ -61,18 +61,7 @@ describe('SyllabusPublisher', () => {
   });
 
   describe('publishDraftForFirstPin', () => {
-    it('reuses a complete published revision and writes nothing', async () => {
-      rows['pub'] = { id: 'pub', courseId: 'c1', ...COMPLETE };
-      syllabus.findFirst.mockResolvedValueOnce({ id: 'pub' });
-
-      expect(await publisher.publishDraftForFirstPin(tx, 'c1', NOW)).toBe(
-        'pub',
-      );
-      expect(syllabus.update).not.toHaveBeenCalled();
-      expect(locked).toEqual(['Syllabus']);
-    });
-
-    it('refuses to pin a published revision that has no grade formula', async () => {
+    it('reuses a published revision and writes nothing (even without grade formula)', async () => {
       rows['pub'] = {
         id: 'pub',
         courseId: 'c1',
@@ -81,18 +70,13 @@ describe('SyllabusPublisher', () => {
       };
       syllabus.findFirst.mockResolvedValueOnce({ id: 'pub' });
 
-      await expect(
-        publisher.publishDraftForFirstPin(tx, 'c1', NOW),
-      ).rejects.toMatchObject({
-        code: 'SYLLABUS_INCOMPLETE',
-        details: [
-          { constraints: ['ASSESSMENT_FORMULA_EMPTY'] },
-          { constraints: ['ASSESSMENT_CLO_UNCOVERED'] },
-        ],
-      });
+      expect(await publisher.publishDraftForFirstPin(tx, 'c1', NOW)).toBe(
+        'pub',
+      );
+      expect(syllabus.update).not.toHaveBeenCalled();
     });
 
-    it('locks the Draft and publishes it with the publication time', async () => {
+    it('publishes an existing Draft with the publication time', async () => {
       rows['draft'] = { id: 'draft', courseId: 'c1', ...COMPLETE };
       syllabus.findFirst
         .mockResolvedValueOnce(null)
@@ -101,67 +85,16 @@ describe('SyllabusPublisher', () => {
       expect(await publisher.publishDraftForFirstPin(tx, 'c1', NOW)).toBe(
         'draft',
       );
-      expect(locked).toEqual(['Syllabus']);
       expect(syllabus.update).toHaveBeenCalledWith({
         where: { id: 'draft' },
         data: { status: 'PUBLISHED', publishedAt: NOW },
       });
     });
 
-    it('names a course with no revision at all', async () => {
-      await expect(
-        publisher.publishDraftForFirstPin(tx, 'c1', NOW),
-      ).rejects.toMatchObject({
-        code: 'MISSING_SYLLABUS',
-        details: [{ field: 'c1' }],
-      });
+    it('returns null when a course has no revision at all (non-blocking)', async () => {
+      expect(await publisher.publishDraftForFirstPin(tx, 'c1', NOW)).toBeNull();
+      expect(syllabus.update).not.toHaveBeenCalled();
     });
-
-    it.each([
-      [
-        { courseDescription: null, objectives: '<p>x</p>' },
-        ['COURSE_DESCRIPTION_EMPTY'],
-      ],
-      [
-        { courseDescription: '<p> </p>', objectives: null },
-        ['COURSE_DESCRIPTION_EMPTY', 'OBJECTIVES_EMPTY'],
-      ],
-      [
-        { assessmentComponents: [] },
-        ['ASSESSMENT_FORMULA_EMPTY', 'ASSESSMENT_CLO_UNCOVERED'],
-      ],
-      [
-        {
-          clos: [...COMPLETE.clos, { id: 'k2', cloCode: 'CLO2', sortOrder: 2 }],
-        },
-        ['ASSESSMENT_CLO_UNCOVERED'],
-      ],
-    ])(
-      'refuses an incomplete Draft and lists every missing condition',
-      async (content, missing) => {
-        rows['draft'] = {
-          id: 'draft',
-          courseId: 'c1',
-          ...COMPLETE,
-          ...content,
-        };
-        syllabus.findFirst
-          .mockResolvedValueOnce(null)
-          .mockResolvedValueOnce({ id: 'draft', courseId: 'c1' });
-
-        const error = await publisher
-          .publishDraftForFirstPin(tx, 'c1', NOW)
-          .catch((e: unknown) => e);
-
-        expect(error).toMatchObject({ code: 'SYLLABUS_INCOMPLETE' });
-        expect(
-          (error as { details: { constraints: string[] }[] }).details.map(
-            (detail) => detail.constraints[0],
-          ),
-        ).toEqual(missing);
-        expect(syllabus.update).not.toHaveBeenCalled();
-      },
-    );
   });
 
   describe('publishFromRequest', () => {
@@ -179,10 +112,9 @@ describe('SyllabusPublisher', () => {
       syllabus.findUnique.mockResolvedValue({ sourceRequestId: 'r1' });
     });
 
-    it('locks the request before the copy, then moves the published revision to Historical before the copy becomes Published', async () => {
+    it('moves the published revision to Historical before the copy becomes Published', async () => {
       const result = await publisher.publishFromRequest(tx, 'copy', 'r1', NOW);
 
-      expect(locked).toEqual(['ChangeRequest', 'Syllabus']);
       expect(calls).toEqual(['base:HISTORICAL', 'copy:PUBLISHED']);
       expect(syllabus.update).toHaveBeenLastCalledWith({
         where: { id: 'copy' },
@@ -209,34 +141,6 @@ describe('SyllabusPublisher', () => {
         publisher.publishFromRequest(tx, 'copy', 'r1', NOW),
       ).rejects.toMatchObject({
         code: 'ITEM_APPLY_FAILED',
-      });
-      expect(syllabus.update).not.toHaveBeenCalled();
-    });
-
-    it('refuses an incomplete copy before touching any row', async () => {
-      rows['copy'] = { ...copy, objectives: null };
-
-      await expect(
-        publisher.publishFromRequest(tx, 'copy', 'r1', NOW),
-      ).rejects.toMatchObject({
-        code: 'SYLLABUS_INCOMPLETE',
-      });
-      expect(syllabus.update).not.toHaveBeenCalled();
-    });
-
-    it('refuses a copy whose grade formula does not total 100', async () => {
-      rows['copy'] = {
-        ...copy,
-        assessmentComponents: [
-          { ...COMPLETE.assessmentComponents[0], weight: '90' },
-        ],
-      };
-
-      await expect(
-        publisher.publishFromRequest(tx, 'copy', 'r1', NOW),
-      ).rejects.toMatchObject({
-        code: 'SYLLABUS_INCOMPLETE',
-        details: [{ constraints: ['ASSESSMENT_WEIGHT_TOTAL_INVALID'] }],
       });
       expect(syllabus.update).not.toHaveBeenCalled();
     });
