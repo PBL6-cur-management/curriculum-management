@@ -1,10 +1,13 @@
+import { HistoryOutlined } from '@ant-design/icons';
 import {
-  Collapse,
+  Button,
   Flex,
+  Modal,
   Result,
   Skeleton,
   Tag,
   Timeline,
+  Tooltip,
   Typography,
 } from 'antd';
 import { useState } from 'react';
@@ -30,49 +33,61 @@ export function ApprovalHistory({
   const { data, isLoading, error } = useApprovalHistory(requestId, open);
   if (submissionRound === 0) return null;
   return (
-    <Collapse
-      onChange={(keys) => setOpen(keys.length > 0)}
-      items={[
-        {
-          key: 'history',
-          label: 'Lịch sử phê duyệt',
-          children: error ? (
-            <Result
-              status="error"
-              title={errorMessage(error, 'Không tải được lịch sử.')}
-              subTitle={error instanceof ApiError ? error.code : undefined}
-            />
-          ) : isLoading || !data ? (
-            <Skeleton active />
-          ) : (
-            <Timeline
-              items={data.rounds.flatMap((round) => [
-                {
-                  color: 'gray',
-                  content: (
-                    <Typography.Text strong>
-                      Lần gửi {round.submissionRound} —{' '}
-                      {formatDateTime(round.submittedAt)}
-                    </Typography.Text>
-                  ),
-                },
-                ...mergeSameApprover(round.steps).map(({ step, scopes }) => ({
-                  color: STEP_COLORS[step.action],
-                  content: (
-                    <Flex gap="small" align="start" wrap>
-                      <StepLine step={step} scopes={scopes} />
-                      {round.submissionRound < submissionRound &&
-                        step.action === 'PENDING' && (
-                          <Tag>{DEAD_STEP_LABEL}</Tag>
-                        )}
-                    </Flex>
-                  ),
-                })),
-              ])}
-            />
-          ),
-        },
-      ]}
-    />
+    <>
+      <Tooltip title="Lịch sử phê duyệt">
+        <Button
+          type="text"
+          size="small"
+          icon={<HistoryOutlined />}
+          aria-label="Lịch sử phê duyệt"
+          onClick={() => setOpen(true)}
+        />
+      </Tooltip>
+      <Modal
+        open={open}
+        title="Lịch sử phê duyệt"
+        width={680}
+        footer={null}
+        onCancel={() => setOpen(false)}
+        destroyOnHidden
+      >
+        {error ? (
+          <Result
+            status="error"
+            title={errorMessage(error, 'Không tải được lịch sử.')}
+            subTitle={error instanceof ApiError ? error.code : undefined}
+          />
+        ) : isLoading || !data ? (
+          <Skeleton active />
+        ) : (
+          <Timeline
+            style={{ marginTop: 12 }}
+            items={data.rounds.flatMap((round) => [
+              {
+                color: 'gray',
+                content: (
+                  <Typography.Text strong>
+                    Lần gửi {round.submissionRound} —{' '}
+                    {formatDateTime(round.submittedAt)}
+                  </Typography.Text>
+                ),
+              },
+              ...mergeSameApprover(round.steps).map(({ step, scopes }) => ({
+                color: STEP_COLORS[step.action],
+                content: (
+                  <Flex gap="small" align="start" wrap>
+                    <StepLine step={step} scopes={scopes} />
+                    {round.submissionRound < submissionRound &&
+                      step.action === 'PENDING' && (
+                        <Tag>{DEAD_STEP_LABEL}</Tag>
+                      )}
+                  </Flex>
+                ),
+              })),
+            ])}
+          />
+        )}
+      </Modal>
+    </>
   );
 }

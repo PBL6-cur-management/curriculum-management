@@ -189,7 +189,15 @@ export function ChangeRequestDetailPage() {
       </Card>
       <ApprovalPanel request={request} />
       {request.steps.length > 0 && (
-        <Card title="Tiến độ phê duyệt">
+        <Card
+          title="Tiến độ phê duyệt"
+          extra={
+            <ApprovalHistory
+              requestId={requestId}
+              submissionRound={request.submissionRound}
+            />
+          }
+        >
           <StepProgress steps={request.steps} />
         </Card>
       )}
@@ -197,10 +205,6 @@ export function ChangeRequestDetailPage() {
         <RequestDiff requestId={requestId} />
       </Card>
       {request.release && <ReleaseCard release={request.release} />}
-      <ApprovalHistory
-        requestId={requestId}
-        submissionRound={request.submissionRound}
-      />
       <DocumentsCard request={request} />
       <CommentsCard
         requestId={requestId}

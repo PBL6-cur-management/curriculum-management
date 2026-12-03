@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { RequestDraftBanner } from './RequestDraftBanner';
@@ -9,21 +9,14 @@ describe('RequestDraftBanner', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('names the request, links to its workbench and shows its status', () => {
-    render(
+  it('stays hidden for request working copies to avoid banner clutter', () => {
+    const { container } = render(
       <MemoryRouter>
         <RequestDraftBanner
           request={{ id: 'r1', requestCode: 'DX-2026-0007', status: 'DRAFT' }}
         />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('link', { name: 'DX-2026-0007' })).toHaveAttribute(
-      'href',
-      '/change-requests/r1/edit',
-    );
-    expect(screen.getByText('Nháp')).toBeInTheDocument();
-    expect(
-      screen.getByText(/dữ liệu đang áp dụng giữ nguyên/),
-    ).toBeInTheDocument();
+    expect(container).toBeEmptyDOMElement();
   });
 });
