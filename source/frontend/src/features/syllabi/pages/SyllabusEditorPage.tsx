@@ -1,4 +1,4 @@
-import { Alert, App, Flex, Result, Tabs, Tooltip, Collapse } from 'antd';
+import { App, Flex, Result, Tabs, Tooltip } from 'antd';
 import { useCallback, useState } from 'react';
 import { generatePath, Link, useParams, useSearchParams } from 'react-router';
 import { ROUTES } from '../../../routes';
@@ -7,8 +7,6 @@ import {
   REQUEST_ID_PARAM,
   TAB_PARAM,
 } from '../../../shared/change-requests/requestParams';
-import { RequestDraftBanner } from '../../../shared/change-requests/RequestDraftBanner';
-import { ProgramsUsingList } from '../../../shared/courses/ProgramsUsingList';
 import { AttachmentPanel } from '../components/AttachmentPanel';
 import { AssessmentCloTab } from '../components/AssessmentCloTab';
 import { CloTab } from '../components/CloTab';
@@ -26,7 +24,6 @@ import {
   LEAVE_TAB_OK,
   LEAVE_TAB_TITLE,
   NOT_DIRECTLY_EDITABLE,
-  PROGRAMS_USING_NOTICE,
 } from '../constants/syllabusLabels';
 import { useCourseSyllabus } from '../hooks/useSyllabus';
 import type { EditorTabProps } from '../types';
@@ -93,9 +90,6 @@ interface EditorTab {
   disabledHint?: string;
 }
 
-// A long list of programs pushes the editor below the fold; past this many it folds away.
-const PROGRAMS_SHOWN_OPEN = 3;
-
 export function SyllabusEditorPage() {
   const { courseId = '' } = useParams();
   const { modal } = App.useApp();
@@ -118,7 +112,6 @@ export function SyllabusEditorPage() {
     course,
     draft,
     editPath,
-    programsUsing,
     attachmentRules,
     canEditClos,
     canEditGradingFormula,
@@ -184,29 +177,6 @@ export function SyllabusEditorPage() {
           <>
             Sửa đề cương — {course.courseCode} {course.courseName}
           </>
-        }
-      />
-      <RequestDraftBanner request={draft.sourceRequest} />
-      <Alert
-        type="info"
-        showIcon
-        title={PROGRAMS_USING_NOTICE}
-        description={
-          programsUsing.length > PROGRAMS_SHOWN_OPEN ? (
-            <Collapse
-              ghost
-              size="small"
-              items={[
-                {
-                  key: 'programs',
-                  label: `Xem ${programsUsing.length} chương trình`,
-                  children: <ProgramsUsingList programs={programsUsing} />,
-                },
-              ]}
-            />
-          ) : (
-            <ProgramsUsingList programs={programsUsing} />
-          )
         }
       />
       <Tabs

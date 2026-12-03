@@ -95,9 +95,14 @@ export function StepProgress({ steps }: StepProgressProps) {
   const groups = groupByLevel(steps);
   const mdSpan = groups.length <= 2 ? 12 : groups.length === 3 ? 8 : 6;
   return (
-    <Row gutter={[16, 16]}>
+    <Row gutter={[16, 16]} align="stretch">
       {groups.map((group) => (
-        <Col key={group.approvalLevel} xs={24} md={mdSpan}>
+        <Col
+          key={group.approvalLevel}
+          xs={24}
+          md={mdSpan}
+          style={{ display: 'flex' }}
+        >
           <ApprovalLevelCard {...group} />
         </Col>
       ))}
@@ -114,6 +119,7 @@ function ApprovalLevelCard({ approvalLevel, levelName, rows }: LevelGroup) {
   return (
     <Card
       size="small"
+      style={{ width: '100%', height: '100%' }}
       title={`Cấp ${approvalLevel} — ${levelName || APPROVAL_LEVEL_LABELS[approvalLevel as 1 | 2 | 3 | 4]}`}
     >
       <Flex vertical gap="small">
