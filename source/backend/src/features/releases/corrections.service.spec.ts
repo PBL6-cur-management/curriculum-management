@@ -331,15 +331,10 @@ describe('CorrectionsService', () => {
       expect(calls).toEqual([]);
     });
 
-    it('stops on a consistency error before retiring anything', async () => {
-      consistency.assertPasses.mockRejectedValue(
-        new Error('CONSISTENCY_FAILED'),
-      );
-
-      await expect(
-        service.issue('p1', 'v1', 'd1', { reason: 'x' }, R1),
-      ).rejects.toThrow('CONSISTENCY_FAILED');
-      expect(calls).toEqual([]);
+    it('issues the correction without blocking on advisory consistency checks', async () => {
+      await service.issue('p1', 'v1', 'd1', { reason: 'x' }, R1);
+      expect(consistency.assertPasses).not.toHaveBeenCalled();
+      expect(publisher.promote).toHaveBeenCalledTimes(1);
     });
 
     it('is for R1 only', async () => {

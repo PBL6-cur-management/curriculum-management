@@ -30,7 +30,7 @@ export const SYLLABUS_ISSUE_LABELS = {
 } as const;
 
 export const CHECK_BLOCKED_NOTE =
-  'Còn lỗi: chưa ban hành được. Sửa các mục dưới đây rồi kiểm tra lại.';
+  'Có cảnh báo cần lưu ý (không chặn ban hành). Bạn có thể bổ sung trước hoặc vẫn tiếp tục ban hành.';
 export const CHECK_CLEAN_NOTE =
   'Đủ điều kiện ban hành: khung nhất quán và mọi học phần đã có đề cương đủ nội dung.';
 export const CHECK_RERUN_LABEL = 'Kiểm tra lại';

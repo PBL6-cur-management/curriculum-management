@@ -158,7 +158,6 @@ describe('FinalApprovalApplier', () => {
     it('promotes the working copy as the next major for a curriculum change, on the newest released version', async () => {
       const released = await run(requestOf({}));
 
-      expect(consistency.assertPasses).toHaveBeenCalledWith('copy', tx);
       expect(publisher.promote).toHaveBeenCalledWith(
         tx,
         expect.objectContaining({
@@ -181,13 +180,10 @@ describe('FinalApprovalApplier', () => {
       expect(publisher.promote.mock.calls[0][1].versionNumber).toBe('1.3');
     });
 
-    it('stops on a consistency error and promotes nothing', async () => {
-      consistency.assertPasses.mockRejectedValue(
-        new Error('CONSISTENCY_FAILED'),
-      );
-
-      await expect(run(requestOf({}))).rejects.toThrow('CONSISTENCY_FAILED');
-      expect(publisher.promote).not.toHaveBeenCalled();
+    it('promotes without blocking on advisory consistency checks', async () => {
+      const released = await run(requestOf({}));
+      expect(consistency.assertPasses).not.toHaveBeenCalled();
+      expect(released).toHaveLength(1);
     });
 
     it('refuses a semester earlier than the version it builds on', async () => {
@@ -300,14 +296,14 @@ describe('FinalApprovalApplier', () => {
               : [],
           ),
       );
-      consistency.assertPasses
-        .mockResolvedValueOnce(undefined)
-        .mockResolvedValueOnce(undefined)
-        .mockRejectedValueOnce(new Error('CONSISTENCY_FAILED'));
+      publisher.promote
+        .mockResolvedValueOnce({ id: 'pa-v2' })
+        .mockResolvedValueOnce({ id: 'pb-v2' })
+        .mockRejectedValueOnce(new Error('PROMOTE_FAILED'));
 
-      await expect(run(syllabusRequest)).rejects.toThrow('CONSISTENCY_FAILED');
+      await expect(run(syllabusRequest)).rejects.toThrow('PROMOTE_FAILED');
       // The exception unwinds the caller's transaction: two promotions happened inside it and none survive.
-      expect(publisher.promote).toHaveBeenCalledTimes(2);
+      expect(publisher.promote).toHaveBeenCalledTimes(3);
     });
 
     it('is strictly all-or-nothing when 1 of 2 programs fails with an AppException: names the failing program and does not silently skip', async () => {
@@ -327,8 +323,8 @@ describe('FinalApprovalApplier', () => {
               : [{ versionNumber: '1.0' }],
           ),
       );
-      consistency.assertPasses
-        .mockResolvedValueOnce(undefined)
+      publisher.promote
+        .mockResolvedValueOnce({ id: 'cntt-v2' })
         .mockRejectedValueOnce(
           new AppException(CONSISTENCY_ERRORS.CONSISTENCY_FAILED, [
             {
@@ -350,7 +346,7 @@ describe('FinalApprovalApplier', () => {
           },
         ],
       });
-      expect(publisher.promote).toHaveBeenCalledTimes(1);
+      expect(publisher.promote).toHaveBeenCalledTimes(2);
     });
 
     it('propagates EFFECTIVE_BEFORE_BASE with the failing program code in a multi-program fan-out', async () => {

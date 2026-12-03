@@ -50,9 +50,9 @@ export function FinalApprovalPreview({ preview }: FinalApprovalPreviewProps) {
       {preview.stale && <Alert type="error" showIcon title={STALE_NOTE} />}
       {preview.copyIssues.length > 0 && (
         <Alert
-          type="error"
+          type="warning"
           showIcon
-          title="Bản đề cương được đề xuất chưa đủ điều kiện ban hành"
+          title="Cảnh báo đề cương được đề xuất (không chặn ban hành)"
           description={preview.copyIssues
             .map((code) => CONDITION_LABELS[code] ?? code)
             .join('; ')}
@@ -92,7 +92,7 @@ export function FinalApprovalPreview({ preview }: FinalApprovalPreviewProps) {
                   return <Tag color="success">Đạt</Tag>;
                 return (
                   <Flex vertical align="start" gap="small">
-                    <Tag color="error">Có lỗi chặn ban hành</Tag>
+                    <Tag color="warning">Cảnh báo (không chặn)</Tag>
                     <List
                       size="small"
                       dataSource={[

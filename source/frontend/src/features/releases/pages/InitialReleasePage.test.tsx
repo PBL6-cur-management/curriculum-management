@@ -73,10 +73,10 @@ describe('InitialReleasePage (MH-45)', () => {
     expect(screen.getByRole('button', { name: 'Ban hành' })).toBeEnabled();
   });
 
-  it('blocks on an Error and on a missing or incomplete syllabus, naming each course (US-071 AC5, KB-039)', async () => {
+  it('shows consistency and syllabus findings as warnings without blocking release', async () => {
     renderPage(
       check({
-        canRelease: false,
+        canRelease: true,
         consistencyIssues: [
           {
             code: 'DUPLICATE_COURSE',
@@ -128,7 +128,7 @@ describe('InitialReleasePage (MH-45)', () => {
         /chưa có mô tả học phần; chưa có mục tiêu học phần; chưa khai báo công thức điểm; còn CLO chưa được đánh giá/,
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Ban hành' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Ban hành' })).toBeEnabled();
   });
 
   it('shows Warnings without blocking', async () => {

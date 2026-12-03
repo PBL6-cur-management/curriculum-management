@@ -222,7 +222,7 @@ describe('FinalApprovalPage', () => {
       ],
     },
   ] satisfies Partial<FinalApprovalProgram>[])(
-    'blocks approval when any affected program has a release issue',
+    'warns without blocking approval when an affected program has consistency or syllabus issues',
     async (issues) => {
       renderPage(
         preview({
@@ -233,15 +233,15 @@ describe('FinalApprovalPage', () => {
         }),
       );
       expect(
-        await screen.findByText(/không chương trình nào được cập nhật/),
+        await screen.findByText(/chỉ mang tính cảnh báo/),
       ).toBeInTheDocument();
       expect(screen.getByText('CT01').closest('tr')).toHaveTextContent('Đạt');
       expect(screen.getByText('CT02').closest('tr')).toHaveTextContent(
-        'Có lỗi chặn ban hành',
+        'Cảnh báo (không chặn)',
       );
       expect(
         screen.getByRole('button', { name: 'Phê duyệt cuối' }),
-      ).toBeDisabled();
+      ).toBeEnabled();
     },
   );
 

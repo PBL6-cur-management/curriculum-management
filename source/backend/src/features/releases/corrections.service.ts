@@ -19,7 +19,6 @@ import {
 } from '../../shared/releases/release-locks.js';
 import { RELEASE_ERRORS } from '../../shared/releases/release.errors.js';
 import { requireSemesterStart } from '../../shared/releases/semester-start.js';
-import { assertNoSyllabusIssues } from '../../shared/releases/syllabus-release-issues.js';
 import { VersionActivator } from '../../shared/releases/version.activator.js';
 import {
   nextReleaseNumber,
@@ -103,8 +102,6 @@ export class CorrectionsService {
         correctionId,
       );
       await lockRequisiteGraph(tx);
-      await this.consistency.assertPasses(draft.id, tx);
-      await assertNoSyllabusIssues(tx, draft.id);
       const numbers = await tx.programVersion.findMany({
         where: { programId, versionNumber: { not: null } },
         select: { versionNumber: true },
