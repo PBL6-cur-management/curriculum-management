@@ -53,12 +53,7 @@ export function ChangeRequestEditPage() {
     : null;
   return (
     <Flex vertical gap="middle">
-      <BackLink
-        to={generatePath(ROUTES.changeRequestDetail, { requestId: request.id })}
-        preferHistory
-      >
-        Quay lại đề xuất
-      </BackLink>
+      <BackLink to={ROUTES.changeRequests}>Danh sách đề xuất</BackLink>
       <Flex justify="space-between" align="center" wrap gap="small">
         <Flex gap="small" align="center" wrap>
           <PageHeader

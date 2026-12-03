@@ -51,6 +51,7 @@ export function CreateRequestPanel({
         onSuccess: (detail) =>
           void navigate(
             generatePath(ROUTES.changeRequestEdit, { requestId: detail.id }),
+            { replace: true },
           ),
         onError: (error) => {
           if (!applyRequestError(form, error))
