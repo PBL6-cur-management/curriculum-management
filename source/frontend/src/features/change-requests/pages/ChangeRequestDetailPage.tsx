@@ -130,16 +130,6 @@ export function ChangeRequestDetailPage() {
           <Alert type="info" showIcon title={COURSE_CHANGE_NOTICE} />
         )}
       <ConflictAlert conflicts={request.conflicts} />
-      {/* The decision first, then what is being decided, then the context. */}
-      <ApprovalPanel request={request} />
-      {request.steps.length > 0 && (
-        <Card title="Tiến độ phê duyệt">
-          <StepProgress steps={request.steps} />
-        </Card>
-      )}
-      <Card title="Thay đổi so với bản đang áp dụng">
-        <RequestDiff requestId={requestId} />
-      </Card>
       <Card title="Thông tin đề xuất">
         <Descriptions column={{ xs: 1, md: 2 }} size="small">
           <Descriptions.Item label="Loại">
@@ -196,6 +186,15 @@ export function ChangeRequestDetailPage() {
             {request.reason}
           </Descriptions.Item>
         </Descriptions>
+      </Card>
+      <ApprovalPanel request={request} />
+      {request.steps.length > 0 && (
+        <Card title="Tiến độ phê duyệt">
+          <StepProgress steps={request.steps} />
+        </Card>
+      )}
+      <Card title="Thay đổi so với bản đang áp dụng">
+        <RequestDiff requestId={requestId} />
       </Card>
       {request.release && <ReleaseCard release={request.release} />}
       <ApprovalHistory

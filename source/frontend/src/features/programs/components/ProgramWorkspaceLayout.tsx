@@ -320,6 +320,7 @@ export function ProgramWorkspaceLayout() {
                     generatePath(ROUTES.changeRequestEdit, {
                       requestId: sourceRequest.id,
                     }),
+                    { replace: true },
                   )
                 }
               >
