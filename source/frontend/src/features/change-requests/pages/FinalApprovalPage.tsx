@@ -103,14 +103,13 @@ export function FinalApprovalPage() {
       : null);
   const semesterStarted =
     !!selectedSemester?.startDate && selectedSemester.startDate <= todayVN;
-  const hasBlockingProgramIssues = data.affectedPrograms.some(
+  const hasProgramWarnings = data.affectedPrograms.some(
     (program) =>
       program.consistencyIssues.some((issue) => issue.severity === 'ERROR') ||
       program.syllabusIssues.length > 0,
   );
   const approvalBlocked =
     data.stale ||
-    hasBlockingProgramIssues ||
     (semesterStarted && (!data.canAllowPastSemester || !allowPastSemester));
 
   async function submit(values: Values) {
@@ -147,12 +146,12 @@ export function FinalApprovalPage() {
     <Flex vertical gap="middle">
       <BackLink to={back}>Đề xuất {data.requestCode}</BackLink>
       <PageHeader title={FINAL_APPROVAL_TITLE} />
-      {hasBlockingProgramIssues && (
+      {hasProgramWarnings && (
         <Alert
-          type="error"
+          type="warning"
           showIcon
-          title="Chưa thể phê duyệt cuối"
-          description="Tất cả chương trình bị ảnh hưởng phải đạt kiểm tra nhất quán và đủ điều kiện về đề cương. Nếu bất kỳ chương trình nào còn lỗi, toàn bộ thao tác phê duyệt sẽ bị hoàn tác và không chương trình nào được cập nhật."
+          title="Có cảnh báo kiểm tra ở chương trình bị ảnh hưởng (không chặn phê duyệt)"
+          description="Một số chương trình còn mục chưa hoàn chỉnh về khung hoặc đề cương. Các mục này chỉ mang tính cảnh báo — bạn vẫn có thể tiếp tục phê duyệt cuối."
         />
       )}
       <FinalApprovalPreview preview={data} />

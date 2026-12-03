@@ -37,7 +37,6 @@ import {
   type StartedSemester,
 } from '../../shared/releases/semester-start.js';
 import { SyllabusPublisher } from '../../shared/releases/syllabus.publisher.js';
-import { assertNoSyllabusIssues } from '../../shared/releases/syllabus-release-issues.js';
 import {
   repointCourseLinks,
   VersionPublisher,
@@ -103,8 +102,6 @@ export class FinalApprovalApplier {
     const base = await newestReleasedVersion(tx, copy.programId);
     if (!base) throw new AppException(RELEASE_ERRORS.ITEM_APPLY_FAILED);
     await assertNotBeforeBase(tx, base, context.semester);
-    await this.consistency.assertPasses(copy.id, tx);
-    await assertNoSyllabusIssues(tx, copy.id);
     const promoted = await this.promote(
       tx,
       request,
@@ -183,7 +180,6 @@ export class FinalApprovalApplier {
           data: { syllabusId: revision.id },
         });
         await repointCourseLinks(tx, shell.id, courseId, revision.id);
-        await this.consistency.assertPasses(shell.id, tx);
         released.push(
           await this.promote(
             tx,

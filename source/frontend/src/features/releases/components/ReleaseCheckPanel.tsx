@@ -36,13 +36,15 @@ export function ReleaseCheckPanel({
   );
   const errors = consistency.filter((issue) => issue.severity === 'ERROR');
   const notes = consistency.filter((issue) => issue.severity !== 'ERROR');
+  const hasWarnings =
+    errors.length > 0 || check.syllabusIssues.length > 0 || notes.length > 0;
   return (
     <Flex vertical gap="middle">
       <Flex justify="space-between" align="center" wrap gap="small">
         <Alert
-          type={check.canRelease ? 'success' : 'error'}
+          type={hasWarnings ? 'warning' : 'success'}
           showIcon
-          title={check.canRelease ? CHECK_CLEAN_NOTE : CHECK_BLOCKED_NOTE}
+          title={hasWarnings ? CHECK_BLOCKED_NOTE : CHECK_CLEAN_NOTE}
         />
         <Button loading={refreshing} onClick={onRerun}>
           {CHECK_RERUN_LABEL}
@@ -53,7 +55,9 @@ export function ReleaseCheckPanel({
           size="small"
           bordered
           header={
-            <Typography.Text strong>Lỗi khung chương trình</Typography.Text>
+            <Typography.Text strong>
+              Cảnh báo khung chương trình (không chặn ban hành)
+            </Typography.Text>
           }
           dataSource={errors}
           renderItem={(issue) => (
@@ -79,7 +83,11 @@ export function ReleaseCheckPanel({
         <List
           size="small"
           bordered
-          header={<Typography.Text strong>Đề cương</Typography.Text>}
+          header={
+            <Typography.Text strong>
+              Cảnh báo đề cương (không chặn ban hành)
+            </Typography.Text>
+          }
           dataSource={check.syllabusIssues}
           renderItem={(issue) => (
             <List.Item

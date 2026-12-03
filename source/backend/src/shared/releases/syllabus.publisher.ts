@@ -6,11 +6,6 @@ import {
 } from '../../generated/prisma/client.js';
 import { AppException } from '../exception/app.exception.js';
 import { RELEASE_ERRORS } from './release.errors.js';
-import { lockSyllabusAssessment } from '../syllabi/syllabus-assessment-lock.js';
-import {
-  PUBLISHABLE_SYLLABUS_SELECT,
-  syllabusPublishIssues,
-} from './syllabus-release-issues.js';
 
 export interface PublishedRevision {
   revision: Syllabus;
@@ -28,31 +23,25 @@ export interface PublishSyllabusMetadata {
 @Injectable()
 export class SyllabusPublisher {
   // A program's first release pins each row. The course's Published revision is reused; else its Draft is published now.
+  // Courses without any syllabus return null so release stays advisory and never blocks on missing syllabi.
   async publishDraftForFirstPin(
     tx: Prisma.TransactionClient,
     courseId: string,
     now: Date,
-  ): Promise<string> {
+  ): Promise<string | null> {
     const published = await tx.syllabus.findFirst({
       where: { courseId, status: SyllabusStatus.PUBLISHED },
       select: { id: true },
     });
     if (published) {
-      await this.assertPublishable(tx, published.id);
       return published.id;
     }
     const draft = await tx.syllabus.findFirst({
       where: { courseId, status: SyllabusStatus.DRAFT, sourceRequestId: null },
     });
     if (!draft) {
-      throw new AppException(RELEASE_ERRORS.MISSING_SYLLABUS, [
-        {
-          field: courseId,
-          constraints: [RELEASE_ERRORS.MISSING_SYLLABUS.code],
-        },
-      ]);
+      return null;
     }
-    await this.assertPublishable(tx, draft.id);
     await tx.syllabus.update({
       where: { id: draft.id },
       data: { status: SyllabusStatus.PUBLISHED, publishedAt: now },
@@ -78,7 +67,6 @@ export class SyllabusPublisher {
     if (previous.status !== SyllabusStatus.PUBLISHED) {
       throw new AppException(RELEASE_ERRORS.ITEM_APPLY_FAILED);
     }
-    await this.assertPublishable(tx, copy.id);
     const highest = await tx.syllabus.aggregate({
       where: { courseId: copy.courseId },
       _max: { revisionNumber: true },
@@ -109,27 +97,5 @@ export class SyllabusPublisher {
       },
     });
     return { revision, previous };
-  }
-
-  // Locks the revision, then judges the text and the grade formula as they are now, not as an earlier read saw them.
-  private async assertPublishable(
-    tx: Prisma.TransactionClient,
-    syllabusId: string,
-  ): Promise<void> {
-    await lockSyllabusAssessment(tx, syllabusId);
-    const syllabus = await tx.syllabus.findUniqueOrThrow({
-      where: { id: syllabusId },
-      select: PUBLISHABLE_SYLLABUS_SELECT,
-    });
-    const issues = syllabusPublishIssues(syllabus);
-    if (issues.length > 0) {
-      throw new AppException(
-        RELEASE_ERRORS.SYLLABUS_INCOMPLETE,
-        issues.map((issue) => ({
-          field: syllabus.courseId,
-          constraints: [issue],
-        })),
-      );
-    }
   }
 }

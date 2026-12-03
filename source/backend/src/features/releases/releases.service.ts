@@ -8,7 +8,6 @@ import { assertSchoolWideDirect } from '../../shared/authz/edit-path.js';
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
 import { lockRequisiteGraph } from '../../shared/courses/requisite-graph.js';
 import { ConsistencyChecker } from '../../shared/curriculum/consistency-checker.js';
-import { WARNING_SEVERITY } from '../../shared/curriculum/curriculum-warnings.js';
 import { AppException } from '../../shared/exception/app.exception.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
 import {
@@ -20,10 +19,7 @@ import {
   assertCohortsExist,
   requireSemesterStart,
 } from '../../shared/releases/semester-start.js';
-import {
-  assertNoSyllabusIssues,
-  collectSyllabusIssues,
-} from '../../shared/releases/syllabus-release-issues.js';
+import { collectSyllabusIssues } from '../../shared/releases/syllabus-release-issues.js';
 import { VersionPublisher } from '../../shared/releases/version.publisher.js';
 import { FIRST_VERSION_NUMBER } from '../../shared/releases/version-number.js';
 import { fromIsoDay, todayDate } from '../../shared/time/today.js';
@@ -55,12 +51,10 @@ export class ReleasesService {
     await plainFirstDraft(this.prisma, programId, versionId);
     const { issues } = await this.consistency.check(versionId);
     const syllabusIssues = await collectSyllabusIssues(this.prisma, versionId);
-    const blocked =
-      issues.some((issue) => issue.severity === WARNING_SEVERITY.ERROR) ||
-      syllabusIssues.length > 0;
+    // All consistency and syllabus findings are advisory warnings; they never block release.
     return {
       versionId,
-      canRelease: !blocked,
+      canRelease: true,
       consistencyIssues: issues,
       syllabusIssues,
     };
@@ -79,8 +73,6 @@ export class ReleasesService {
       const semester = await requireSemesterStart(tx, dto.effectiveSemesterId);
       await assertCohortsExist(tx, dto.cohortIds);
       await lockRequisiteGraph(tx);
-      await this.consistency.assertPasses(versionId, tx);
-      await assertNoSyllabusIssues(tx, versionId);
       return this.publisher.promote(tx, {
         versionId,
         programId,
