@@ -59,12 +59,14 @@ describe('ApprovalHistory', () => {
 
   it('is absent for a request that was never submitted', () => {
     renderHistory(0);
-    expect(screen.queryByText('Lịch sử phê duyệt')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Lịch sử phê duyệt' }),
+    ).toBeNull();
   });
 
   it('lists the rounds newest first, shows both names of an override and marks a dead row of an earlier round (US-069)', async () => {
     renderHistory();
-    fireEvent.click(screen.getByText('Lịch sử phê duyệt'));
+    fireEvent.click(screen.getByRole('button', { name: 'Lịch sử phê duyệt' }));
     const headers = await screen.findAllByText(/^Lần gửi \d/);
     expect(headers.map((header) => header.textContent?.slice(0, 9))).toEqual([
       'Lần gửi 2',

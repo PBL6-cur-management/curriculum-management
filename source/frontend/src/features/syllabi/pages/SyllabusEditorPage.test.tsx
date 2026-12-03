@@ -102,10 +102,10 @@ describe('SyllabusEditorPage', () => {
       }),
       '/courses/c1/syllabus/edit?requestId=r1&tab=clos',
     );
-    expect(await screen.findByText('DX-2026-0001')).toBeInTheDocument();
     expect(
-      screen.getByRole('tab', { name: /Tệp đính kèm/ }),
+      await screen.findByRole('tab', { name: /Tệp đính kèm/ }),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/Bạn đang xem bản nháp/)).not.toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Về đề xuất' }),
     ).toHaveAttribute('href', '/change-requests/r1/edit');
@@ -162,13 +162,14 @@ describe('SyllabusEditorPage', () => {
     ).toBeInTheDocument();
   });
 
-  it('lists the programs using the course before editing and offers six tabs (US-039 AC3, F-11, F-12)', async () => {
+  it('offers six tabs without repetitive shared-syllabus alert banner', async () => {
     renderPage(courseSyllabus());
     expect(
-      await screen.findByText(/dùng chung cho các chương trình sau/),
+      await screen.findByRole('tab', { name: 'Nội dung' }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/CNTT — Công nghệ thông tin/)).toBeInTheDocument();
-    expect(screen.getByText(/KTPM — Kỹ thuật phần mềm/)).toBeInTheDocument();
+    expect(
+      screen.queryByText(/dùng chung cho các chương trình sau/),
+    ).not.toBeInTheDocument();
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
       'Nội dung',
       'Nội dung theo tuần',
