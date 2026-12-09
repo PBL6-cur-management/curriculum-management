@@ -73,6 +73,17 @@ export class ScopeSourceReader {
       select: { subjectGroupId: true },
       distinct: ['subjectGroupId'],
     });
-    return rows.map((row) => row.subjectGroupId);
+    const ids = new Set(rows.map((row) => row.subjectGroupId));
+    // Lecturers assigned to teach a course (primary or co-lecturer) also derive member access to its group.
+    if (!memberRole && this.prisma.courseLecturer?.findMany) {
+      const teaching = await this.prisma.courseLecturer.findMany({
+        where: { lecturerId, course: { ownerGroupId: { not: null } } },
+        select: { course: { select: { ownerGroupId: true } } },
+      });
+      for (const row of teaching) {
+        if (row.course.ownerGroupId) ids.add(row.course.ownerGroupId);
+      }
+    }
+    return [...ids];
   }
 }

@@ -13,6 +13,7 @@ export const ROUTES = {
   userDetail: '/users/:userId',
   permissionMatrix: '/permissions',
   orgUnits: '/org-units',
+  knowledgeBlocks: '/knowledge-blocks',
   subjectGroups: '/subject-groups',
   subjectGroupDetail: '/subject-groups/:groupId',
   courses: '/courses',

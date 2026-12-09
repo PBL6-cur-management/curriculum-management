@@ -153,7 +153,7 @@ export function CurriculumItemModal({
             label="Học phần"
             rules={[{ required: true, message: 'Chọn học phần.' }]}
           >
-            <CourseSelect excludeIds={listedCourseIds} />
+            <CourseSelect excludeIds={listedCourseIds} allCatalog />
           </Form.Item>
         )}
         <Form.Item

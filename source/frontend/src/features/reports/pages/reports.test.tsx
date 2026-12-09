@@ -353,7 +353,9 @@ describe('ChangeRequestStatisticsPage (MH-44)', () => {
     renderPage(<ChangeRequestStatisticsPage />);
     expect(await screen.findByText('5.5')).toBeInTheDocument();
     expect(screen.getByText('Ban lãnh đạo khoa')).toBeInTheDocument();
-    expect(screen.getByText('Phòng Đào tạo')).toBeInTheDocument();
+    expect(
+      screen.getByText('Phòng Đào tạo và Bảo đảm chất lượng'),
+    ).toBeInTheDocument();
     expect(screen.getByText('Chưa có lượt')).toBeInTheDocument();
     expect(
       screen.getByText('Chỉ tính các đề xuất trong phạm vi được giao.'),

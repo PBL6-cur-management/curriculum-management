@@ -5,6 +5,8 @@ export type CourseSummary = components['schemas']['CourseSummaryDto'];
 export type CourseDetail = components['schemas']['CourseDetailDto'];
 export type CoursePage = components['schemas']['CoursePageDto'];
 export type CourseUsage = components['schemas']['CourseUsageDto'];
+export type CourseLecturer = components['schemas']['CourseLecturerDto'];
+export type CourseHistory = components['schemas']['CourseHistoryDto'];
 export type CourseType = components['schemas']['CourseType'];
 export type CourseStatus = components['schemas']['CourseStatus'];
 export type DiscontinueCourseRequest =
@@ -30,6 +32,27 @@ export const fetchCourses = (query: CourseQuery) =>
   getJson<CoursePage>(withQuery(COURSES_PATH, { ...query }));
 export const fetchCourse = (courseId: string) =>
   getJson<CourseDetail>(coursePath(courseId));
+export const fetchCourseHistory = (courseId: string) =>
+  getJson<CourseHistory>(`${coursePath(courseId)}/history`);
+export const addCourseLecturer = (
+  courseId: string,
+  body: { lecturerId: string; isPrimary?: boolean },
+) => sendJson<CourseLecturer[]>('POST', `${coursePath(courseId)}/lecturers`, body);
+export const updateCourseLecturer = (
+  courseId: string,
+  lecturerId: string,
+  body: { isPrimary: boolean },
+) =>
+  sendJson<CourseLecturer[]>(
+    'PATCH',
+    `${coursePath(courseId)}/lecturers/${encodeURIComponent(lecturerId)}`,
+    body,
+  );
+export const removeCourseLecturer = (courseId: string, lecturerId: string) =>
+  sendJson<CourseLecturer[]>(
+    'DELETE',
+    `${coursePath(courseId)}/lecturers/${encodeURIComponent(lecturerId)}`,
+  );
 export const createCourse = (body: CreateCourseRequest) =>
   sendJson<CourseDetail>('POST', COURSES_PATH, body);
 export const updateCourse = (courseId: string, body: UpdateCourseRequest) =>

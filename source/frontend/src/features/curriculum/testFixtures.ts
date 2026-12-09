@@ -28,6 +28,7 @@ export function item(
     blockSymbol: null,
     blockName: null,
     isElective: false,
+    isCore: false,
     electiveGroup: null,
     track: null,
     htDa: false,
@@ -69,6 +70,7 @@ export function trackFixture(
     compulsoryCredits: '8',
     electiveCredits: '6',
     itemCount: 0,
+    studentCount: 0,
     ...patch,
   };
 }

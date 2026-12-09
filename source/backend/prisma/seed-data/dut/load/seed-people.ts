@@ -37,7 +37,10 @@ export const DUT_STAFF_GROUPS = {
   },
 } as const;
 const FACULTY_UNIT = '102';
-const ARCHIVED_UNIT = '990';
+const ARCHIVED_UNITS = new Set(['990', '999']);
+const PLACEHOLDER_LECTURER_RE =
+  /^(Khoa\s|Trưởng\s+bộ\s+môn|Bộ\s+môn\s|Công\s+ty\s|Trung\s+tâm\s|Phòng\s|Ban\s|Tổ\s|Viện\s|Trường\s)/i;
+const PLACEHOLDER_STAFF_CODES = new Set(['10632', '11714', '11547', '11372', '99999']);
 // The school's letter scale: D and above pass, F fails. Anything else (I = incomplete, X, blank) has no outcome yet.
 const PASSING_LETTERS = new Set(['A+', 'A', 'B+', 'B', 'C+', 'C', 'D+', 'D']);
 const FAILED_LETTER = 'F';
@@ -98,7 +101,10 @@ async function seedLecturers(
     }
     // The staff code is the username: the school's e-mail column is empty for almost everyone.
     const username = lecturer.staffCode;
-    const archived = lecturer.unitCode === ARCHIVED_UNIT;
+    const archived =
+      ARCHIVED_UNITS.has(lecturer.unitCode) ||
+      PLACEHOLDER_STAFF_CODES.has(lecturer.staffCode) ||
+      PLACEHOLDER_LECTURER_RE.test(lecturer.fullName);
     const temporaryPassword = generateTemporaryPassword();
     const emailTaken =
       lecturer.email !== null &&
@@ -106,6 +112,13 @@ async function seedLecturers(
         where: { email: lecturer.email },
         select: { id: true },
       })) !== null;
+    const resolvedUnit =
+      !archived && lecturer.unitCode && lecturer.unitCode !== FACULTY_UNIT
+        ? await prisma.orgUnit.findUnique({
+            where: { unitCode: `DUT-${lecturer.unitCode}` },
+            select: { id: true },
+          })
+        : null;
     const user = await prisma.user.create({
       data: {
         username,
@@ -115,7 +128,11 @@ async function seedLecturers(
         passwordHash: await passwords.hash(temporaryPassword),
         mustChangePassword: true,
         status: archived ? UserStatus.DISABLED : UserStatus.ACTIVE,
-        orgUnitId: facultyId,
+        orgUnitId: archived
+          ? null
+          : lecturer.unitCode === FACULTY_UNIT
+            ? facultyId
+            : (resolvedUnit?.id ?? null),
       },
       select: { id: true },
     });

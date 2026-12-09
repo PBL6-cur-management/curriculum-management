@@ -50,6 +50,34 @@ export class CreateCloDto {
   @IsString()
   @MaxLength(SYLLABUS_LIMITS.COGNITIVE_LEVEL_MAX)
   cognitiveLevel?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String, description: 'Cột Kiến thức (vd: a2 Hiểu, a5 Đánh giá)' })
+  @IsOptional()
+  @Transform(emptyToNull)
+  @IsString()
+  @MaxLength(120)
+  knowledgeLevel?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String, description: 'Cột Kỹ năng (vd: b2 Vận dụng, b4 Thành thạo)' })
+  @IsOptional()
+  @Transform(emptyToNull)
+  @IsString()
+  @MaxLength(120)
+  skillLevel?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String, description: 'Cột Mức tự chủ và trách nhiệm (vd: c4 Tổ chức)' })
+  @IsOptional()
+  @Transform(emptyToNull)
+  @IsString()
+  @MaxLength(120)
+  autonomyLevel?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String, description: 'Cột Chỉ số PI (thuộc PLO), vd: PLO3, PLO6' })
+  @IsOptional()
+  @Transform(emptyToNull)
+  @IsString()
+  @MaxLength(200)
+  piIndicators?: string | null;
 }
 
 export class UpdateCloDto extends PartialType(CreateCloDto) {}
@@ -71,6 +99,10 @@ export class CloDto {
   @ApiProperty({ nullable: true, type: String }) englishDescription!:
     string | null;
   @ApiProperty({ nullable: true, type: String }) cognitiveLevel!: string | null;
+  @ApiProperty({ nullable: true, type: String }) knowledgeLevel!: string | null;
+  @ApiProperty({ nullable: true, type: String }) skillLevel!: string | null;
+  @ApiProperty({ nullable: true, type: String }) autonomyLevel!: string | null;
+  @ApiProperty({ nullable: true, type: String }) piIndicators!: string | null;
   @ApiProperty({ description: '1-based, contiguous' }) sortOrder!: number;
   @ApiProperty({
     type: [String],
@@ -115,6 +147,10 @@ export function toCloDto(row: CloRow): CloDto {
     description: row.description,
     englishDescription: row.englishDescription,
     cognitiveLevel: row.cognitiveLevel,
+    knowledgeLevel: row.knowledgeLevel ?? null,
+    skillLevel: row.skillLevel ?? null,
+    autonomyLevel: row.autonomyLevel ?? null,
+    piIndicators: row.piIndicators ?? null,
     sortOrder: row.sortOrder,
     linkedPrograms: [...programs].sort(),
     assessmentLinkCount: row._count.assessmentLinks,

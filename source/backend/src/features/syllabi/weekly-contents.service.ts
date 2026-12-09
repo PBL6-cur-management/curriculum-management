@@ -58,6 +58,9 @@ export class WeeklyContentsService {
           sortOrder: count + 1,
           content,
           teachingActivities: sanitizeRichText(dto.teachingActivities),
+          ...(dto.assessmentRefs !== undefined && {
+            assessmentRefs: dto.assessmentRefs?.trim() || null,
+          }),
           cloLinks: {
             createMany: { data: cloIds.map((cloId) => ({ cloId })) },
           },
@@ -94,6 +97,9 @@ export class WeeklyContentsService {
           }),
           ...(dto.teachingActivities !== undefined && {
             teachingActivities: sanitizeRichText(dto.teachingActivities),
+          }),
+          ...(dto.assessmentRefs !== undefined && {
+            assessmentRefs: dto.assessmentRefs?.trim() || null,
           }),
         },
         include: WEEKLY_CONTENT_INCLUDE,

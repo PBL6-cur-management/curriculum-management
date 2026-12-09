@@ -22,13 +22,23 @@ import { SYLLABUS_ERRORS } from './syllabus.errors.js';
 export const SYLLABUS_COURSE_SELECT = {
   id: true,
   courseCode: true,
+  courseSymbol: true,
   courseName: true,
   englishName: true,
   credits: true,
   status: true,
   ownerFacultyId: true,
   ownerGroupId: true,
-  ownerFaculty: { select: { unitCode: true } },
+  ownerFaculty: { select: { unitCode: true, unitName: true } },
+  ownerGroup: { select: { groupName: true } },
+  knowledgeBlock: { select: { blockName: true } },
+  lecturers: {
+    select: {
+      isPrimary: true,
+      lecturer: { select: { fullName: true } },
+    },
+    orderBy: [{ isPrimary: 'desc' as const }, { lecturer: { fullName: 'asc' as const } }],
+  },
 } as const satisfies Prisma.CourseSelect;
 export type SyllabusCourseRow = Prisma.CourseGetPayload<{
   select: typeof SYLLABUS_COURSE_SELECT;

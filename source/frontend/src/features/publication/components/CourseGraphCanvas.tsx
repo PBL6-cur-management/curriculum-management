@@ -40,6 +40,9 @@ const COLOR = {
   external: '#f1f5f9',
   ancestor: '#059669',
   descendant: '#d97706',
+  prerequisite: '#dc2626',
+  prior: '#0284c7',
+  corequisite: '#d97706',
 };
 
 const truncate = (text: string, max = 22) =>
@@ -69,18 +72,26 @@ function nodeData(node: PlacedNode): NodeData {
   };
 }
 
+function edgeColor(relationType: GraphEdge['relationType']): string {
+  if (relationType === 'PREREQUISITE') return COLOR.prerequisite;
+  if (relationType === 'COREQUISITE') return COLOR.corequisite;
+  return COLOR.prior;
+}
+
 function edgeData(edge: GraphEdge): EdgeData {
+  const stroke = edgeColor(edge.relationType);
   return {
     id: edge.id,
     source: edge.source,
     target: edge.target,
     data: { relationType: edge.relationType },
     style: {
-      stroke: COLOR.muted,
-      lineWidth: 1,
-      opacity: 1,
+      stroke,
+      lineWidth: edge.relationType === 'PREREQUISITE' ? 2 : 1.5,
+      opacity: edge.relationType === 'PREREQUISITE' ? 0.95 : 0.7,
       endArrow: edge.relationType !== 'COREQUISITE',
-      lineDash: edge.relationType === 'COREQUISITE' ? [4, 4] : undefined,
+      endArrowFill: stroke,
+      lineDash: edge.relationType === 'COREQUISITE' ? [5, 4] : undefined,
     },
   };
 }
@@ -125,8 +136,22 @@ export function CourseGraphCanvas({
       edge: {
         type: 'cubic-horizontal',
         state: {
-          active: { stroke: COLOR.brand, lineWidth: 2, opacity: 1 },
-          dimmed: { opacity: 0.15 },
+          activePrerequisite: {
+            stroke: COLOR.prerequisite,
+            lineWidth: 3,
+            opacity: 1,
+          },
+          activePrior: {
+            stroke: COLOR.prior,
+            lineWidth: 2.5,
+            opacity: 1,
+          },
+          activeCorequisite: {
+            stroke: COLOR.corequisite,
+            lineWidth: 2.5,
+            opacity: 1,
+          },
+          dimmed: { opacity: 0.12 },
         },
       },
       // Fixed scale: semester columns line up with the headers above; the wrapper scrolls instead.
@@ -182,7 +207,13 @@ export function CourseGraphCanvas({
       states[edge.id] = !lit
         ? []
         : lit.has(edge.source) && lit.has(edge.target)
-          ? ['active']
+          ? [
+              edge.relationType === 'PREREQUISITE'
+                ? 'activePrerequisite'
+                : edge.relationType === 'COREQUISITE'
+                  ? 'activeCorequisite'
+                  : 'activePrior',
+            ]
           : ['dimmed'];
     void instance.setElementState(states, false).catch(() => undefined);
   }, [selected, chain, nodes, edges, drawn]);

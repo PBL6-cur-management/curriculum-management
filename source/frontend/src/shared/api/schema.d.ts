@@ -36,6 +36,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/active-role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AuthController_selectActiveRole"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/logout": {
         parameters: {
             query?: never;
@@ -324,6 +340,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/org-units/{unitId}/personnel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["OrgUnitsController_getPersonnel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/org-units/{unitId}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["OrgUnitsController_addMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/org-units/{unitId}/members/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["OrgUnitsController_removeMember"];
+        options?: never;
+        head?: never;
+        patch: operations["OrgUnitsController_updateMember"];
+        trace?: never;
+    };
+    "/api/org-units/{unitId}/leaders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["OrgUnitsController_appointLeader"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/org-units/{unitId}/leaders/{assignmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["OrgUnitsController_removeLeader"];
+        options?: never;
+        head?: never;
+        patch: operations["OrgUnitsController_updateLeader"];
+        trace?: never;
+    };
     "/api/subject-groups": {
         parameters: {
             query?: never;
@@ -580,6 +676,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/courses/{courseId}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CoursesController_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/courses/{courseId}/lecturers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CoursesController_listLecturers"];
+        put?: never;
+        post: operations["CoursesController_addLecturer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/courses/{courseId}/lecturers/{lecturerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["CoursesController_removeLecturer"];
+        options?: never;
+        head?: never;
+        patch: operations["CoursesController_updateLecturer"];
+        trace?: never;
+    };
+    "/api/knowledge-blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["KnowledgeBlocksController_list"];
+        put?: never;
+        post: operations["KnowledgeBlocksController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/knowledge-blocks/director-routing/courses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["KnowledgeBlocksController_listDirectorRoutingCourses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/knowledge-blocks/director-routing/courses/{courseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["KnowledgeBlocksController_setCourseDirectorOverride"];
+        trace?: never;
+    };
+    "/api/knowledge-blocks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["KnowledgeBlocksController_remove"];
+        options?: never;
+        head?: never;
+        patch: operations["KnowledgeBlocksController_update"];
+        trace?: never;
+    };
+    "/api/knowledge-blocks/{id}/director-routing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["KnowledgeBlocksController_setBlockDirectorApproval"];
+        trace?: never;
+    };
     "/api/courses/{courseId}/relations": {
         parameters: {
             query?: never;
@@ -736,6 +960,23 @@ export interface paths {
         put?: never;
         /** Tạo ngành đào tạo mới (Phòng Đào tạo) */
         post: operations["MajorsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/majors/{majorId}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tổng quan ngành đào tạo (CTĐT, học phần, nhóm chuyên môn, khóa) */
+        get: operations["MajorsController_overview"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1061,6 +1302,23 @@ export interface paths {
         put?: never;
         /** Thêm chuyên ngành / định hướng con vào phiên bản CTĐT */
         post: operations["ProgramTracksController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/program-versions/{versionId}/tracks/bulk-assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Gán hàng loạt học phần vào một hoặc nhiều chuyên ngành / định hướng */
+        post: operations["ProgramTracksController_bulkAssign"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1949,6 +2207,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/semesters/{id}/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SemestersController_getSemesterDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/semesters/{id}": {
         parameters: {
             query?: never;
@@ -1975,6 +2249,54 @@ export interface paths {
         get: operations["SemestersController_listCohorts"];
         put?: never;
         post: operations["SemestersController_createCohort"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cohorts/{id}/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SemestersController_getCohortDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cohorts/{id}/active-programs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SemestersController_listCohortActivePrograms"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cohorts/{id}/bulk-assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SemestersController_bulkAssignCohortPrograms"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3269,6 +3591,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports/courses-summary/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReportsController_coursesSummaryExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/programs/{programId}/versions/{versionId}/course-graph": {
         parameters: {
             query?: never;
@@ -3524,11 +3862,17 @@ export interface components {
         LoginDto: {
             username: string;
             password: string;
+            /** @description Vai trò muốn chọn ngay khi đăng nhập (nếu có nhiều vai trò). */
+            roleCode?: string;
         };
         OrgUnitRefDto: {
             id: string;
             unitCode: string;
             unitName: string;
+        };
+        AvailableRoleDto: {
+            roleCode: string;
+            roleName: string;
         };
         MeRoleDto: {
             roleCode: string;
@@ -3548,6 +3892,8 @@ export interface components {
             email: string | null;
             mustChangePassword: boolean;
             orgUnit: components["schemas"]["OrgUnitRefDto"] | null;
+            activeRoleCode: string | null;
+            availableRoles: components["schemas"]["AvailableRoleDto"][];
             roles: components["schemas"]["MeRoleDto"][];
             permissions: components["schemas"]["PermissionCode"][];
             canApprove: boolean;
@@ -3563,6 +3909,10 @@ export interface components {
             details?: components["schemas"]["FieldErrorDto"][];
             path: string;
             timestamp: string;
+        };
+        SelectActiveRoleDto: {
+            /** @description Mã vai trò muốn kích hoạt (vd: R1, R3, R4, R5). */
+            roleCode: string;
         };
         ChangePasswordDto: {
             currentPassword: string;
@@ -3586,11 +3936,15 @@ export interface components {
             pageSize: number;
         };
         CreateUserDto: {
-            username: string;
-            userCode: string;
+            /** @description Leave blank to auto-generate from fullName */
+            username?: string;
+            /** @description Leave blank to auto-generate a unique user code */
+            userCode?: string;
             fullName: string;
             email?: string;
             orgUnitId?: string;
+            /** @description Optional initial role (R5 lecturer or a custom non-system role) */
+            roleId?: string;
         };
         UserDetailDto: {
             id: string;
@@ -3728,6 +4082,7 @@ export interface components {
             status: "ACTIVE" | "INACTIVE";
         };
         CreateOrgUnitDto: {
+            /** @description Để trống để hệ thống tự sinh mã đơn vị theo loại và tên đơn vị. */
             unitCode?: string | null;
             unitName: string;
             /** @enum {string} */
@@ -3740,6 +4095,64 @@ export interface components {
             unitName?: string;
             isExternal?: boolean;
             parentUnitId?: string;
+        };
+        OrgUnitLeaderDto: {
+            assignmentId: string;
+            userId: string;
+            userCode: string;
+            fullName: string;
+            username: string;
+            email: string | null;
+            roleCode: string;
+            validFrom: string;
+            validTo: string | null;
+        };
+        OrgUnitMemberDto: {
+            id: string;
+            userCode: string;
+            fullName: string;
+            username: string;
+            email: string | null;
+            /** @enum {string} */
+            status: "ACTIVE" | "DISABLED";
+            isLeader: boolean;
+            leaderAssignmentId: string | null;
+        };
+        OrgUnitPersonnelDto: {
+            unitId: string;
+            leaderRoleCode: string;
+            leaders: components["schemas"]["OrgUnitLeaderDto"][];
+            members: components["schemas"]["OrgUnitMemberDto"][];
+        };
+        AddOrgUnitMemberDto: {
+            /** @description Attach an existing user account to this unit */
+            userId?: string;
+            /** @description Quick-create a new lecturer directly into this unit */
+            fullName?: string;
+            email?: string;
+        };
+        AddedOrgUnitMemberDto: {
+            member: components["schemas"]["OrgUnitMemberDto"];
+            temporaryPassword?: string | null;
+        };
+        UpdateOrgUnitMemberDto: {
+            fullName?: string;
+            email?: string | null;
+            /** @enum {string} */
+            status?: "ACTIVE" | "DISABLED";
+        };
+        AppointOrgUnitLeaderDto: {
+            userId: string;
+            /** @example 2026-12-02 */
+            validFrom?: string;
+            /** @example 2028-12-02 */
+            validTo?: string | null;
+        };
+        UpdateOrgUnitLeaderDto: {
+            /** @example 2026-12-02 */
+            validFrom?: string;
+            /** @example 2028-12-02 */
+            validTo?: string | null;
         };
         /** @enum {string} */
         SubjectGroupStatus: "ACTIVE" | "INACTIVE";
@@ -3754,6 +4167,7 @@ export interface components {
             hasActiveCoordinator: boolean;
         };
         CreateSubjectGroupDto: {
+            /** @description Để trống để hệ thống tự sinh mã nhóm chuyên môn theo khoa và tên nhóm. */
             groupCode?: string | null;
             groupName: string;
             facultyId: string;
@@ -3862,18 +4276,39 @@ export interface components {
         CourseType: "THEORY" | "PRACTICE" | "LAB" | "PROJECT" | "CAPSTONE" | "INTERNSHIP" | "CONDITIONAL";
         /** @enum {string} */
         CourseStatus: "ACTIVE" | "DISCONTINUED" | "CANCELLED";
+        KnowledgeBlockRefDto: {
+            id: string;
+            blockCode: string;
+            blockName: string;
+        };
+        CourseLecturerDto: {
+            id: string;
+            courseId: string;
+            lecturerId: string;
+            userCode: string;
+            fullName: string;
+            username: string;
+            email: string | null;
+            orgUnit: components["schemas"]["OrgUnitRefDto"] | null;
+            isPrimary: boolean;
+        };
         CourseSummaryDto: {
             id: string;
             courseCode: string;
+            courseSymbol: string | null;
             courseName: string;
             englishName: string | null;
             /** @example 2.5 */
             credits: string;
             courseType: components["schemas"]["CourseType"];
             status: components["schemas"]["CourseStatus"];
+            isCore: boolean;
+            knowledgeBlock: components["schemas"]["KnowledgeBlockRefDto"] | null;
+            requiresDirectorApprovalOverride: boolean | null;
             ownerFaculty: components["schemas"]["OrgUnitRefDto"];
             ownerGroup: components["schemas"]["SubjectGroupRefDto"] | null;
             isForeign: boolean;
+            lecturers: components["schemas"]["CourseLecturerDto"][];
         };
         CoursePageDto: {
             items: components["schemas"]["CourseSummaryDto"][];
@@ -3882,6 +4317,7 @@ export interface components {
             pageSize: number;
         };
         CreateCourseDto: {
+            /** @description Để trống để hệ thống tự sinh mã học phần 7 chữ số theo khoa phụ trách (vd: 102xxxx). */
             courseCode?: string | null;
             courseName: string;
             englishName?: string | null;
@@ -3890,6 +4326,15 @@ export interface components {
             courseType: components["schemas"]["CourseType"];
             ownerFacultyId: string;
             ownerGroupId?: string | null;
+            /** @description Ký hiệu học phần (Mục 2 ĐCCT). */
+            courseSymbol?: string | null;
+            /** @description ID Khối kiến thức thuộc danh mục động (Mục 8 ĐCCT). */
+            knowledgeBlockId?: string | null;
+            /**
+             * @description Đánh dấu học phần cốt lõi dùng để tính điểm đạt PLO/CLO.
+             * @default false
+             */
+            isCore: boolean;
         };
         CourseUsageDto: {
             programId: string;
@@ -3916,18 +4361,24 @@ export interface components {
         CourseDetailDto: {
             id: string;
             courseCode: string;
+            courseSymbol: string | null;
             courseName: string;
             englishName: string | null;
             /** @example 2.5 */
             credits: string;
             courseType: components["schemas"]["CourseType"];
             status: components["schemas"]["CourseStatus"];
+            isCore: boolean;
+            knowledgeBlock: components["schemas"]["KnowledgeBlockRefDto"] | null;
+            requiresDirectorApprovalOverride: boolean | null;
             ownerFaculty: components["schemas"]["OrgUnitRefDto"];
             ownerGroup: components["schemas"]["SubjectGroupRefDto"] | null;
             isForeign: boolean;
+            lecturers: components["schemas"]["CourseLecturerDto"][];
             programsUsing: components["schemas"]["CourseUsageDto"][];
             editPath: components["schemas"]["EditPath"] | null;
             canChangeStatus: boolean;
+            canManageLecturers: boolean;
             equivalenceGroup: components["schemas"]["CourseEquivalenceDto"] | null;
             createdAt: string;
             updatedAt: string;
@@ -3940,10 +4391,119 @@ export interface components {
             courseType?: components["schemas"]["CourseType"];
             ownerFacultyId?: string;
             ownerGroupId?: string | null;
+            /** @description Ký hiệu học phần (Mục 2 ĐCCT). */
+            courseSymbol?: string | null;
+            /** @description ID Khối kiến thức thuộc danh mục động (Mục 8 ĐCCT). */
+            knowledgeBlockId?: string | null;
+            /**
+             * @description Đánh dấu học phần cốt lõi dùng để tính điểm đạt PLO/CLO.
+             * @default false
+             */
+            isCore: boolean;
         };
         DiscontinueCourseDto: {
             /** @description Học phần thay thế; quan hệ Thay thế được tạo cùng lúc với việc ngừng mở lớp. */
             replacementCourseId?: string;
+        };
+        /** @enum {string} */
+        SyllabusStatus: "DRAFT" | "PUBLISHED" | "HISTORICAL";
+        CourseHistoryRevisionDto: {
+            id: string;
+            revisionNumber: number | null;
+            status: components["schemas"]["SyllabusStatus"];
+            isActive: boolean;
+            effectiveSemesterCode: string | null;
+            documentNumber: string | null;
+            approvedDate: string | null;
+            publishedAt: string | null;
+            originRequestId: string | null;
+            originRequestCode: string | null;
+            originRequestTitle: string | null;
+        };
+        /** @enum {string} */
+        ChangeRequestType: "GRADING_FORMULA" | "OUTCOME" | "SYLLABUS_CONTENT" | "CURRICULUM" | "COURSE_RELATION" | "PROGRAM_INFO" | "ORGANIZATION";
+        /** @enum {string} */
+        ChangeRequestStatus: "DRAFT" | "PENDING_COORDINATOR" | "PENDING_DIRECTOR" | "PENDING_FACULTY_LEADERSHIP" | "PENDING_ACADEMIC_OFFICE" | "APPROVED" | "EFFECTIVE" | "REJECTED" | "WITHDRAWN";
+        CourseHistoryRequestDto: {
+            id: string;
+            requestCode: string;
+            requestType: components["schemas"]["ChangeRequestType"];
+            title: string;
+            reason: string;
+            status: components["schemas"]["ChangeRequestStatus"];
+            createdByName: string;
+            documentNumber: string | null;
+            approvedDate: string | null;
+            effectiveSemesterCode: string | null;
+            itemCount: number;
+            createdAt: string;
+            updatedAt: string;
+        };
+        CourseHistoryDto: {
+            courseId: string;
+            courseCode: string;
+            courseName: string;
+            revisions: components["schemas"]["CourseHistoryRevisionDto"][];
+            changeRequests: components["schemas"]["CourseHistoryRequestDto"][];
+        };
+        AddCourseLecturerDto: {
+            /** @description ID tài khoản giảng viên. */
+            lecturerId: string;
+            /** @default false */
+            isPrimary: boolean;
+        };
+        UpdateCourseLecturerDto: {
+            /** @description Đặt làm giảng viên phụ trách chính. */
+            isPrimary: boolean;
+        };
+        KnowledgeBlockItemDto: {
+            id: string;
+            blockCode: string;
+            blockName: string;
+            requiredCredits: string | null;
+            requiresDirectorApproval: boolean;
+            sortOrder: number;
+            courseCount: number;
+        };
+        CreateKnowledgeBlockDto: {
+            blockCode: string;
+            blockName: string;
+            requiredCredits?: string | null;
+            /** @default true */
+            requiresDirectorApproval: boolean;
+            /** @default 0 */
+            sortOrder: number;
+        };
+        DirectorRoutingCourseDto: {
+            id: string;
+            courseCode: string;
+            courseName: string;
+            credits: string;
+            knowledgeBlockId: string | null;
+            knowledgeBlockCode: string | null;
+            knowledgeBlockName: string | null;
+            blockDefaultRequiresDirector: boolean;
+            courseOverride: boolean | null;
+            effectiveRequiresDirector: boolean;
+            ownerFacultyName: string;
+        };
+        UpdateCourseDirectorOverrideDto: {
+            /** @description true = bắt buộc qua GĐ CTĐT, false = bỏ qua GĐ CTĐT, null = theo cấu hình của khối kiến thức. */
+            requiresDirectorApprovalOverride: boolean | null;
+        };
+        UpdateKnowledgeBlockDto: {
+            blockName?: string;
+            requiredCredits?: string | null;
+            requiresDirectorApproval?: boolean;
+            sortOrder?: number;
+        };
+        UpdateBlockDirectorRoutingDto: {
+            requiresDirectorApproval: boolean;
+            /**
+             * @description Đặt lại ngoại lệ riêng của các học phần trong khối về mặc định của khối.
+             * @default false
+             */
+            resetCourseOverrides: boolean;
         };
         /** @enum {string} */
         CourseRelationType: "PRIOR" | "PREREQUISITE" | "COREQUISITE" | "REPLACEMENT";
@@ -3980,6 +4540,7 @@ export interface components {
             pageSize: number;
         };
         CreateEquivalenceGroupDto: {
+            /** @description Để trống để hệ thống tự sinh mã nhóm tương đương (TD01, TD02, ...). */
             groupCode?: string | null;
             note?: string | null;
             courseIds: string[];
@@ -4006,6 +4567,8 @@ export interface components {
             faculty: components["schemas"]["OrgUnitRefDto"] | null;
             status: components["schemas"]["MajorStatus"];
             programCount: number;
+            activeProgramCount: number;
+            studentCount: number;
             createdAt: string;
             updatedAt: string;
         };
@@ -4014,6 +4577,88 @@ export interface components {
             total: number;
             page: number;
             pageSize: number;
+        };
+        MajorOverviewStatsDto: {
+            totalPrograms: number;
+            activePrograms: number;
+            draftPrograms: number;
+            inactivePrograms: number;
+            releasedVersions: number;
+            totalStudents: number;
+            totalCourses: number;
+            publishedSyllabi: number;
+            totalPlos: number;
+            subjectGroupCount: number;
+        };
+        /** @enum {string} */
+        DegreeLevel: "ENGINEER" | "BACHELOR" | "MASTER" | "DOCTORATE";
+        /** @enum {string} */
+        ProgramStatus: "ACTIVE" | "INACTIVE";
+        MajorOverviewDirectorDto: {
+            id: string;
+            userCode: string;
+            fullName: string;
+        };
+        /** @enum {string} */
+        ProgramVersionStatus: "DRAFT" | "PENDING" | "ACTIVE" | "HISTORICAL";
+        MajorOverviewProgramDto: {
+            id: string;
+            programCode: string;
+            programName: string;
+            degreeLevel: components["schemas"]["DegreeLevel"];
+            status: components["schemas"]["ProgramStatus"];
+            faculty: components["schemas"]["OrgUnitRefDto"];
+            hasReleasedVersion: boolean;
+            directors: components["schemas"]["MajorOverviewDirectorDto"][];
+            latestVersionId: string | null;
+            latestVersionNumber: string | null;
+            latestVersionStatus: components["schemas"]["ProgramVersionStatus"] | null;
+            totalCredits: number | null;
+            releasedVersionCount: number;
+            trackCount: number;
+            ploCount: number;
+            courseCount: number;
+            studentCount: number;
+            cohorts: string[];
+        };
+        MajorOverviewCourseOwnerGroupDto: {
+            id: string;
+            groupCode: string;
+            groupName: string;
+        };
+        MajorOverviewCourseDto: {
+            id: string;
+            courseCode: string;
+            courseName: string;
+            credits: number;
+            courseType: components["schemas"]["CourseType"];
+            programCount: number;
+            hasPublishedSyllabus: boolean;
+            ownerGroup: components["schemas"]["MajorOverviewCourseOwnerGroupDto"] | null;
+        };
+        MajorOverviewSubjectGroupDto: {
+            id: string;
+            groupCode: string;
+            groupName: string;
+            status: components["schemas"]["SubjectGroupStatus"];
+            memberCount: number;
+            courseCount: number;
+        };
+        MajorOverviewCohortBreakdownDto: {
+            programId: string;
+            programCode: string;
+            programName: string;
+            cohortId: string;
+            cohortCode: string;
+            studentCount: number;
+        };
+        MajorOverviewDto: {
+            major: components["schemas"]["MajorDto"];
+            stats: components["schemas"]["MajorOverviewStatsDto"];
+            programs: components["schemas"]["MajorOverviewProgramDto"][];
+            courses: components["schemas"]["MajorOverviewCourseDto"][];
+            subjectGroups: components["schemas"]["MajorOverviewSubjectGroupDto"][];
+            cohortBreakdown: components["schemas"]["MajorOverviewCohortBreakdownDto"][];
         };
         CreateMajorDto: {
             /**
@@ -4036,18 +4681,12 @@ export interface components {
         SetMajorStatusDto: {
             status: components["schemas"]["MajorStatus"];
         };
-        /** @enum {string} */
-        DegreeLevel: "ENGINEER" | "BACHELOR" | "MASTER" | "DOCTORATE";
-        /** @enum {string} */
-        ProgramStatus: "ACTIVE" | "INACTIVE";
         MajorRefDto: {
             id: string;
             majorCode: string;
             majorName: string;
             degreeGroup: string | null;
         };
-        /** @enum {string} */
-        ProgramVersionStatus: "DRAFT" | "PENDING" | "ACTIVE" | "HISTORICAL";
         ProgramVersionRefDto: {
             id: string;
             versionNumber: string | null;
@@ -4088,6 +4727,7 @@ export interface components {
             pageSize: number;
         };
         CreateProgramDto: {
+            /** @description Để trống để hệ thống tự sinh mã chương trình theo khoa, bậc và tên CTĐT. */
             programCode?: string | null;
             /** @description Khoa quản lý; mặc định là Khoa CNTT. */
             facultyId?: string;
@@ -4168,6 +4808,7 @@ export interface components {
             electiveCredits?: string;
         };
         CloneProgramDto: {
+            /** @description Để trống để hệ thống tự sinh mã chương trình theo khoa, bậc và tên CTĐT. */
             programCode?: string | null;
             programName: string;
             /** @description Phiên bản nguồn; mặc định là phiên bản hiện hành. */
@@ -4201,8 +4842,6 @@ export interface components {
             programCode: string;
             degreeLevel: components["schemas"]["DegreeLevel"];
         };
-        /** @enum {string} */
-        ChangeRequestStatus: "DRAFT" | "PENDING_COORDINATOR" | "PENDING_DIRECTOR" | "PENDING_FACULTY_LEADERSHIP" | "PENDING_ACADEMIC_OFFICE" | "APPROVED" | "EFFECTIVE" | "REJECTED" | "WITHDRAWN";
         RequestRefDto: {
             id: string;
             requestCode: string;
@@ -4284,6 +4923,7 @@ export interface components {
             blockSymbol: string | null;
             blockName: string | null;
             isElective: boolean;
+            isCore: boolean;
             electiveGroup: components["schemas"]["CurriculumElectiveGroupRefDto"] | null;
             track: components["schemas"]["ProgramTrackRefDto"] | null;
             htDa: boolean;
@@ -4341,6 +4981,7 @@ export interface components {
             compulsoryCredits: string | null;
             electiveCredits: string | null;
             itemCount: number;
+            studentCount: number;
         };
         CreditBreakdownDto: {
             /** @example 98 */
@@ -4402,6 +5043,7 @@ export interface components {
             itemIds: string[];
         };
         CreateElectiveGroupDto: {
+            /** @description Để trống để hệ thống tự sinh mã nhóm tự chọn (TC1, TC2, ...). */
             groupCode?: string | null;
             groupName: string;
             /** @example 6 */
@@ -4434,7 +5076,8 @@ export interface components {
             requisites: components["schemas"]["RequisiteInputDto"][];
         };
         UpdateElectiveGroupDto: {
-            groupCode?: string;
+            /** @description Để trống để hệ thống tự sinh mã nhóm tự chọn (TC1, TC2, ...). */
+            groupCode?: string | null;
             groupName?: string;
             /** @example 6 */
             minCredits?: string | null;
@@ -4446,7 +5089,10 @@ export interface components {
             itemIds: string[];
         };
         CreateProgramTrackDto: {
-            /** @example CNPM */
+            /**
+             * @description Để trống để hệ thống tự sinh mã theo tên định hướng.
+             * @example CNPM
+             */
             trackCode?: string | null;
             /** @example Công nghệ phần mềm */
             trackName: string;
@@ -4458,9 +5104,28 @@ export interface components {
             /** @example 6 */
             electiveCredits?: string | null;
         };
+        /** @enum {string} */
+        BulkAssignTrackMode: "MOVE" | "COPY";
+        BulkAssignTrackItemsDto: {
+            /** @description Danh sách ID dòng CurriculumItem trong phiên bản */
+            itemIds: string[];
+            /** @description Danh sách ID ProgramTrack đích; mảng rỗng = đưa về Khung chung */
+            trackIds: string[];
+            mode: components["schemas"]["BulkAssignTrackMode"];
+            /** @description Tùy chọn ghi đè trạng thái tự chọn/bắt buộc */
+            isElective?: boolean;
+        };
+        BulkAssignTrackResultDto: {
+            updated: number;
+            created: number;
+            skipped: number;
+        };
         UpdateProgramTrackDto: {
-            /** @example CNPM */
-            trackCode?: string;
+            /**
+             * @description Để trống để hệ thống tự sinh mã theo tên định hướng.
+             * @example CNPM
+             */
+            trackCode?: string | null;
             /** @example Công nghệ phần mềm */
             trackName?: string;
             englishName?: string | null;
@@ -4574,7 +5239,7 @@ export interface components {
         };
         CreatePloDto: {
             /**
-             * @description Trimmed and upper-cased
+             * @description Để trống để hệ thống tự sinh (PLO1, PLO2, ...).
              * @example PLO1
              */
             ploCode?: string | null;
@@ -4587,10 +5252,10 @@ export interface components {
         };
         UpdatePloDto: {
             /**
-             * @description Trimmed and upper-cased
+             * @description Để trống để hệ thống tự sinh (PLO1, PLO2, ...).
              * @example PLO1
              */
-            ploCode?: string;
+            ploCode?: string | null;
             description?: string;
             englishDescription?: string | null;
             competencyGroup?: string | null;
@@ -4609,8 +5274,9 @@ export interface components {
         };
         CoursePloCellDto: {
             ploId: string;
-            /** @example 0.5 */
+            /** @example 1 */
             weight: string;
+            contributionLevel: string | null;
             /** @description CLO links that go with the cell if cleared */
             cloLinkCount: number;
         };
@@ -4630,8 +5296,17 @@ export interface components {
             rows: components["schemas"]["CoursePloRowDto"][];
         };
         SetPloWeightDto: {
-            /** @example 0.5 */
+            /**
+             * @description Mặc định 1 khi tích chọn checkbox trên ma trận Học phần–PLO.
+             * @default 1
+             * @example 1
+             */
             weight: string;
+            /**
+             * @description Mức đóng góp I / T / U theo mẫu ĐCCT 2026.
+             * @enum {string|null}
+             */
+            contributionLevel?: "I" | "T" | "U" | "IT" | "IU" | "TU" | "ITU" | null;
         };
         MatrixCourseRefDto: {
             id: string;
@@ -4667,8 +5342,6 @@ export interface components {
             plannedSemester: number;
             course: components["schemas"]["MatrixCourseRefDto"];
         };
-        /** @enum {string} */
-        SyllabusStatus: "DRAFT" | "PUBLISHED" | "HISTORICAL";
         ItemCloPloRevisionDto: {
             id: string;
             revisionNumber: number;
@@ -4723,11 +5396,30 @@ export interface components {
         SyllabusCourseDto: {
             id: string;
             courseCode: string;
+            courseSymbol: string | null;
             courseName: string;
             englishName: string | null;
             /** @example 3 */
             credits: string;
             status: components["schemas"]["CourseStatus"];
+            knowledgeBlockName: string | null;
+            ownerFacultyName: string | null;
+            ownerGroupName: string | null;
+            primaryLecturerName: string | null;
+            coLecturerNames: string[];
+        };
+        SyllabusTimeAllocationDto: {
+            theory?: string | null;
+            pbl?: string | null;
+            practice?: string | null;
+            internship?: string | null;
+            project?: string | null;
+            selfStudy?: string | null;
+        };
+        SyllabusApprovalSignersDto: {
+            facultyDean?: string | null;
+            programDirector?: string | null;
+            compiler?: string | null;
         };
         SemesterDto: {
             id: string;
@@ -4747,6 +5439,7 @@ export interface components {
             /** @description Sanitized HTML */
             content: string;
             teachingActivities: string | null;
+            assessmentRefs: string | null;
             /** @description In CLO order */
             cloIds: string[];
         };
@@ -4771,6 +5464,10 @@ export interface components {
             description: string;
             englishDescription: string | null;
             cognitiveLevel: string | null;
+            knowledgeLevel: string | null;
+            skillLevel: string | null;
+            autonomyLevel: string | null;
+            piIndicators: string | null;
             /** @description 1-based, contiguous */
             sortOrder: number;
             /** @description Codes of the programs that link this CLO to a PLO, sorted */
@@ -4787,9 +5484,12 @@ export interface components {
             id: string;
             componentCode: string;
             componentName: string;
+            assessmentItem: string | null;
             /** @example 30 */
             weight: string;
+            itemWeight: string | null;
             assessmentForm: string | null;
+            rubricCriteria: string | null;
             isConditional: boolean;
             conditionThreshold: string | null;
             failingScore: string | null;
@@ -4827,11 +5527,21 @@ export interface components {
             /** @description Sanitized HTML; null = empty section */
             objectives: string | null;
             /** @description Sanitized HTML; null = empty section */
+            studentDuties: string | null;
+            /** @description Sanitized HTML; null = empty section */
             teachingMethods: string | null;
             /** @description Sanitized HTML; null = empty section */
             assessmentMethods: string | null;
             /** @description Sanitized HTML; null = empty section */
+            primaryReferences: string | null;
+            /** @description Sanitized HTML; null = empty section */
             references: string | null;
+            /** @description Sanitized HTML; null = empty section */
+            academicEthics: string | null;
+            /** @description Sanitized HTML; null = empty section */
+            otherContent: string | null;
+            timeAllocation: components["schemas"]["SyllabusTimeAllocationDto"] | null;
+            approvalSigners: components["schemas"]["SyllabusApprovalSignersDto"] | null;
             publishedAt: string | null;
             effectiveSemester: components["schemas"]["SemesterDto"] | null;
             documentNumber: string | null;
@@ -4889,9 +5599,15 @@ export interface components {
             courseDescription?: string | null;
             englishDescription?: string | null;
             objectives?: string | null;
+            studentDuties?: string | null;
             teachingMethods?: string | null;
             assessmentMethods?: string | null;
+            primaryReferences?: string | null;
             references?: string | null;
+            academicEthics?: string | null;
+            otherContent?: string | null;
+            timeAllocation?: components["schemas"]["SyllabusTimeAllocationDto"] | null;
+            approvalSigners?: components["schemas"]["SyllabusApprovalSignersDto"] | null;
         };
         CreateWeeklyContentDto: {
             /** @example Tuần 1 */
@@ -4899,6 +5615,8 @@ export interface components {
             /** @description HTML; sanitized on save */
             content: string;
             teachingActivities?: string | null;
+            /** @description Bài đánh giá (vd: A1.1, A1.2) */
+            assessmentRefs?: string | null;
             /** @description CLOs of the same syllabus this week covers; omitted = keep */
             cloIds?: string[];
         };
@@ -4911,31 +5629,49 @@ export interface components {
             /** @description HTML; sanitized on save */
             content?: string;
             teachingActivities?: string | null;
+            /** @description Bài đánh giá (vd: A1.1, A1.2) */
+            assessmentRefs?: string | null;
             /** @description CLOs of the same syllabus this week covers; omitted = keep */
             cloIds?: string[];
         };
         CreateCloDto: {
             /**
-             * @description Trimmed and upper-cased
+             * @description Để trống để hệ thống tự sinh (CLO1, CLO2, ...).
              * @example CLO1
              */
             cloCode?: string | null;
             description: string;
             englishDescription?: string | null;
             cognitiveLevel?: string | null;
+            /** @description Cột Kiến thức (vd: a2 Hiểu, a5 Đánh giá) */
+            knowledgeLevel?: string | null;
+            /** @description Cột Kỹ năng (vd: b2 Vận dụng, b4 Thành thạo) */
+            skillLevel?: string | null;
+            /** @description Cột Mức tự chủ và trách nhiệm (vd: c4 Tổ chức) */
+            autonomyLevel?: string | null;
+            /** @description Cột Chỉ số PI (thuộc PLO), vd: PLO3, PLO6 */
+            piIndicators?: string | null;
         };
         ReorderClosDto: {
             ids: string[];
         };
         UpdateCloDto: {
             /**
-             * @description Trimmed and upper-cased
+             * @description Để trống để hệ thống tự sinh (CLO1, CLO2, ...).
              * @example CLO1
              */
-            cloCode?: string;
+            cloCode?: string | null;
             description?: string;
             englishDescription?: string | null;
             cognitiveLevel?: string | null;
+            /** @description Cột Kiến thức (vd: a2 Hiểu, a5 Đánh giá) */
+            knowledgeLevel?: string | null;
+            /** @description Cột Kỹ năng (vd: b2 Vận dụng, b4 Thành thạo) */
+            skillLevel?: string | null;
+            /** @description Cột Mức tự chủ và trách nhiệm (vd: c4 Tổ chức) */
+            autonomyLevel?: string | null;
+            /** @description Cột Chỉ số PI (thuộc PLO), vd: PLO3, PLO6 */
+            piIndicators?: string | null;
         };
         AssessmentComponentInputDto: {
             /** @description A component of this revision to keep; omit to create */
@@ -4946,12 +5682,18 @@ export interface components {
              */
             componentCode: string;
             componentName: string;
+            /** @description Bài đánh giá (vd: A1.1 Đánh giá chuyên cần) */
+            assessmentItem?: string | null;
             /**
              * @description Percent, above 0 up to 100
              * @example 30
              */
             weight: string;
+            /** @description Trọng số bài đánh giá (%) */
+            itemWeight?: string | null;
             assessmentForm?: string | null;
+            /** @description Tiêu chí Rubric / Tiêu chí đánh giá */
+            rubricCriteria?: string | null;
             isConditional: boolean;
             /** @description Required when conditional; dropped otherwise */
             conditionThreshold?: string | null;
@@ -4978,8 +5720,6 @@ export interface components {
             /** Format: binary */
             file: string;
         };
-        /** @enum {string} */
-        ChangeRequestType: "GRADING_FORMULA" | "OUTCOME" | "SYLLABUS_CONTENT" | "CURRICULUM" | "COURSE_RELATION" | "PROGRAM_INFO" | "ORGANIZATION";
         /** @enum {string} */
         RequestOrigin: "UNIVERSITY" | "FACULTY";
         /** @enum {string} */
@@ -5069,7 +5809,7 @@ export interface components {
             newValue: Record<string, never> | null;
         };
         /** @enum {string} */
-        ChangeDocumentType: "SUBMISSION" | "MINUTES" | "COUNCIL_MINUTES" | "REVIEW_MINUTES" | "OFFICIAL_LETTER";
+        ChangeDocumentType: "SUBMISSION" | "MINUTES" | "COUNCIL_MINUTES" | "REVIEW_MINUTES" | "OFFICIAL_LETTER" | "APPROVAL_DECISION";
         ChangeRequestDocumentDto: {
             id: string;
             documentType: components["schemas"]["ChangeDocumentType"];
@@ -5298,8 +6038,11 @@ export interface components {
             targetCohorts: components["schemas"]["CohortDto"][];
         };
         FinalApproveDto: {
-            /** @example QĐ-123/ĐHBK */
-            decisionNumber: string;
+            /**
+             * @description Văn bản phê duyệt (không bắt buộc — có thể bỏ trống với đề xuất ĐCCT).
+             * @example QĐ-123/ĐHBK
+             */
+            decisionNumber?: string | null;
             /** Format: date */
             signedDate: string;
             /** @description Học kỳ hiệu lực (nếu bỏ trống sẽ dùng học kỳ dự kiến của đề xuất). */
@@ -5350,7 +6093,7 @@ export interface components {
             status: components["schemas"]["ChangeRequestStatus"];
             /** @enum {number} */
             approvalLevel: 1 | 2 | 3 | 4;
-            /** @description Group, program or faculty codes the caller stands for; null at level 4 */
+            /** @description Scope codes for the approval step (subject groups at L1, programs at L2, faculties at L3, affected programs or target code at L4) */
             standsFor: string | null;
             createdBy: components["schemas"]["UserRefDto"];
             /** @description ISO time the round was submitted */
@@ -5401,8 +6144,67 @@ export interface components {
         UpdateNotificationPreferenceDto: {
             emailEnabled: boolean;
         };
+        SemesterDetailSummaryDto: {
+            id: string;
+            semesterCode: string;
+            academicYear: string;
+            term: number;
+            /** Format: date */
+            startDate: string | null;
+        };
+        SemesterDetailCountsDto: {
+            releasedVersions: number;
+            cohortAssignments: number;
+            changeRequests: number;
+            enrollmentsStarted: number;
+            classSections?: number;
+            activeStudents?: number;
+        };
+        SemesterReleasedVersionItemDto: {
+            versionId: string;
+            programId: string;
+            programCode: string;
+            programName: string;
+            versionNumber: string | null;
+            decisionNumber: string | null;
+            /** @enum {string} */
+            status: "DRAFT" | "PENDING" | "ACTIVE" | "HISTORICAL";
+            issuedInThisSemester?: boolean;
+        };
+        SemesterCohortAssignmentItemDto: {
+            id: string;
+            cohortCode: string;
+            intakeYear: number;
+            programId: string;
+            programCode: string;
+            programName: string;
+            versionId: string;
+            versionNumber: string | null;
+            decisionNumber: string | null;
+        };
+        SemesterChangeRequestItemDto: {
+            id: string;
+            requestCode: string;
+            title: string;
+            /** @enum {string} */
+            requestType: "GRADING_FORMULA" | "OUTCOME" | "SYLLABUS_CONTENT" | "CURRICULUM" | "COURSE_RELATION" | "PROGRAM_INFO" | "ORGANIZATION";
+            /** @enum {string} */
+            status: "DRAFT" | "PENDING_COORDINATOR" | "PENDING_DIRECTOR" | "PENDING_FACULTY_LEADERSHIP" | "PENDING_ACADEMIC_OFFICE" | "APPROVED" | "EFFECTIVE" | "REJECTED" | "WITHDRAWN";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        SemesterDetailDto: {
+            semester: components["schemas"]["SemesterDetailSummaryDto"];
+            counts: components["schemas"]["SemesterDetailCountsDto"];
+            releasedVersions: components["schemas"]["SemesterReleasedVersionItemDto"][];
+            cohortAssignments: components["schemas"]["SemesterCohortAssignmentItemDto"][];
+            changeRequests: components["schemas"]["SemesterChangeRequestItemDto"][];
+        };
         CreateSemesterDto: {
-            /** @example 2610 */
+            /**
+             * @description Để trống để hệ thống tự sinh theo chuẩn DUT (vd: 2026-2027 HK1 → 2610, HK Hè → 2621).
+             * @example 2610
+             */
             semesterCode?: string | null;
             /** @example 2026-2027 */
             academicYear: string;
@@ -5411,23 +6213,103 @@ export interface components {
             startDate?: string | null;
         };
         UpdateSemesterDto: {
-            /** @example 2610 */
-            semesterCode?: string;
+            /**
+             * @description Để trống để hệ thống tự sinh theo chuẩn DUT (vd: 2026-2027 HK1 → 2610, HK Hè → 2621).
+             * @example 2610
+             */
+            semesterCode?: string | null;
             /** @example 2026-2027 */
             academicYear?: string;
             termInYear?: number;
             /** Format: date */
             startDate?: string | null;
         };
+        CohortDetailSummaryDto: {
+            id: string;
+            cohortCode: string;
+            intakeYear: number;
+        };
+        CohortDetailCountsDto: {
+            programs: number;
+            students: number;
+            semesters: number;
+            changeRequests: number;
+        };
+        CohortProgramVersionDto: {
+            id: string;
+            programId: string;
+            programCode: string;
+            programName: string;
+            versionId: string;
+            versionNumber: string | null;
+            decisionNumber: string | null;
+            fromSemesterId: string;
+            fromSemesterCode: string;
+            fromAcademicYear: string;
+            studentCount: number;
+        };
+        CohortSemesterItemDto: {
+            id: string;
+            semesterCode: string;
+            academicYear: string;
+            termInYear: number;
+            startDate: string | null;
+        };
+        CohortChangeRequestDto: {
+            id: string;
+            requestCode: string;
+            title: string;
+            /** @enum {string} */
+            requestType: "GRADING_FORMULA" | "OUTCOME" | "SYLLABUS_CONTENT" | "CURRICULUM" | "COURSE_RELATION" | "PROGRAM_INFO" | "ORGANIZATION";
+            /** @enum {string} */
+            status: "DRAFT" | "PENDING_COORDINATOR" | "PENDING_DIRECTOR" | "PENDING_FACULTY_LEADERSHIP" | "PENDING_ACADEMIC_OFFICE" | "APPROVED" | "EFFECTIVE" | "REJECTED" | "WITHDRAWN";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CohortDetailDto: {
+            cohort: components["schemas"]["CohortDetailSummaryDto"];
+            counts: components["schemas"]["CohortDetailCountsDto"];
+            programVersions: components["schemas"]["CohortProgramVersionDto"][];
+            semesters: components["schemas"]["CohortSemesterItemDto"][];
+            changeRequests: components["schemas"]["CohortChangeRequestDto"][];
+        };
         CreateCohortDto: {
-            /** @example K2026 */
+            /**
+             * @description Để trống để hệ thống tự sinh theo năm tuyển sinh (vd: K2026).
+             * @example K2026
+             */
             cohortCode?: string | null;
             /** @example 2026 */
             intakeYear: number;
         };
+        CohortBulkAssignPreviewItemDto: {
+            programId: string;
+            programCode: string;
+            programName: string;
+            facultyName: string;
+            activeVersionId: string;
+            versionNumber: string | null;
+            decisionNumber: string | null;
+            effectiveSemesterStartDate: string | null;
+            alreadyAssigned: boolean;
+            assignedVersionNumber: string | null;
+            /** @description Các năm/khóa trước đã áp dụng chương trình đào tạo này (dùng để lọc đơn theo 1 năm khi clone sang khóa mới). */
+            appliedIntakeYears: number[];
+        };
+        BulkAssignCohortProgramsDto: {
+            fromSemesterId: string;
+            versionIds: string[];
+        };
+        BulkAssignCohortProgramsResultDto: {
+            assigned: number;
+            skipped: number;
+        };
         UpdateCohortDto: {
-            /** @example K2026 */
-            cohortCode?: string;
+            /**
+             * @description Để trống để hệ thống tự sinh theo năm tuyển sinh (vd: K2026).
+             * @example K2026
+             */
+            cohortCode?: string | null;
             /** @example 2026 */
             intakeYear?: number;
         };
@@ -5761,6 +6643,7 @@ export interface components {
             cohort: components["schemas"]["CohortDto"];
             appliedVersion: components["schemas"]["StudentIssuedVersionDto"];
             admissionVersionId: string;
+            admissionVersion?: components["schemas"]["StudentIssuedVersionDto"];
             track: components["schemas"]["StudentTrackDto"] | null;
             cohortAssignmentId: string | null;
             fromSemester: components["schemas"]["SemesterDto"];
@@ -5828,6 +6711,7 @@ export interface components {
             programId: string;
             semesterId: string;
             programVersionId: string;
+            programVersionNumber?: string | null;
             source: components["schemas"]["AppliedVersionSource"];
             cohortAssignmentId: string | null;
         };
@@ -6504,6 +7388,16 @@ export interface components {
             semester: components["schemas"]["PortalSemesterDto"] | null;
             programs: components["schemas"]["PortalProgramDto"][];
         };
+        PortalTrackDto: {
+            id: string;
+            trackCode: string;
+            trackName: string;
+            englishName: string | null;
+            description: string | null;
+            itemCount: number;
+            compulsoryCredits: string;
+            electiveCredits: string;
+        };
         /** @enum {string} */
         PortalCourseState: "PASSED" | "PASSED_EQUIVALENT" | "IN_PROGRESS" | "FAILED" | "NOT_TAKEN";
         PortalCourseDto: {
@@ -6515,6 +7409,9 @@ export interface components {
             isElective: boolean;
             groupName: string | null;
             blockSymbol: string | null;
+            trackId: string | null;
+            trackCode: string | null;
+            trackName: string | null;
             state: components["schemas"]["PortalCourseState"];
             attemptCount: number;
             score10: string | null;
@@ -6532,6 +7429,10 @@ export interface components {
             versionNumber: string | null;
             decisionNumber: string | null;
             totalCredits: string;
+            compulsoryCredits: string;
+            electiveCredits: string;
+            enrolledTrackId: string | null;
+            tracks: components["schemas"]["PortalTrackDto"][];
             terms: components["schemas"]["PortalTermDto"][];
         };
         PortalPloDto: {
@@ -7568,6 +8469,45 @@ export interface operations {
             };
         };
     };
+    AuthController_selectActiveRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SelectActiveRoleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     AuthController_logout: {
         parameters: {
             query?: never;
@@ -7657,6 +8597,8 @@ export interface operations {
                 q?: string;
                 orgUnitId?: string;
                 status?: "ACTIVE" | "DISABLED";
+                /** @description Filter by active role code (R1..R6 or custom role code) */
+                roleCode?: string;
             };
             header?: never;
             path?: never;
@@ -8136,6 +9078,169 @@ export interface operations {
             };
         };
     };
+    OrgUnitsController_getPersonnel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgUnitPersonnelDto"];
+                };
+            };
+        };
+    };
+    OrgUnitsController_addMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddOrgUnitMemberDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddedOrgUnitMemberDto"];
+                };
+            };
+        };
+    };
+    OrgUnitsController_removeMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrgUnitsController_updateMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateOrgUnitMemberDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgUnitMemberDto"];
+                };
+            };
+        };
+    };
+    OrgUnitsController_appointLeader: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppointOrgUnitLeaderDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgUnitLeaderDto"];
+                };
+            };
+        };
+    };
+    OrgUnitsController_removeLeader: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                assignmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrgUnitsController_updateLeader: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+                assignmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateOrgUnitLeaderDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgUnitLeaderDto"];
+                };
+            };
+        };
+    };
     SubjectGroupsController_list: {
         parameters: {
             query?: {
@@ -8447,7 +9552,11 @@ export interface operations {
                 courseType?: components["schemas"]["CourseType"];
                 status?: components["schemas"]["CourseStatus"][];
                 foreign?: boolean;
-                sort?: "courseCode" | "courseName" | "credits" | "updatedAt";
+                knowledgeBlockId?: string;
+                isCore?: boolean;
+                /** @description Bỏ qua lọc phạm vi R4/R5 khi dùng làm bộ chọn học phần (thêm vào khung / quan hệ). */
+                allCatalog?: boolean;
+                sort?: "courseCode" | "courseName" | "credits" | "createdAt" | "updatedAt";
                 order?: "asc" | "desc";
             };
             header?: never;
@@ -8598,6 +9707,279 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CourseDetailDto"];
+                };
+            };
+        };
+    };
+    CoursesController_history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseHistoryDto"];
+                };
+            };
+        };
+    };
+    CoursesController_listLecturers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseLecturerDto"][];
+                };
+            };
+        };
+    };
+    CoursesController_addLecturer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddCourseLecturerDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseLecturerDto"][];
+                };
+            };
+        };
+    };
+    CoursesController_removeLecturer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                lecturerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseLecturerDto"][];
+                };
+            };
+        };
+    };
+    CoursesController_updateLecturer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                lecturerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCourseLecturerDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseLecturerDto"][];
+                };
+            };
+        };
+    };
+    KnowledgeBlocksController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeBlockItemDto"][];
+                };
+            };
+        };
+    };
+    KnowledgeBlocksController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateKnowledgeBlockDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeBlockItemDto"];
+                };
+            };
+        };
+    };
+    KnowledgeBlocksController_listDirectorRoutingCourses: {
+        parameters: {
+            query: {
+                blockId: string;
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectorRoutingCourseDto"][];
+                };
+            };
+        };
+    };
+    KnowledgeBlocksController_setCourseDirectorOverride: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCourseDirectorOverrideDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectorRoutingCourseDto"];
+                };
+            };
+        };
+    };
+    KnowledgeBlocksController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    KnowledgeBlocksController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateKnowledgeBlockDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeBlockItemDto"];
+                };
+            };
+        };
+    };
+    KnowledgeBlocksController_setBlockDirectorApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateBlockDirectorRoutingDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeBlockItemDto"];
                 };
             };
         };
@@ -8884,6 +10266,8 @@ export interface operations {
                 facultyId?: string;
                 /** @description CD01 (Đại học), CD02 (Thạc sĩ), CD03 (Tiến sĩ) */
                 degreeGroup?: string;
+                /** @description true: chỉ ngành đã có CTĐT; false: chưa có CTĐT */
+                hasPrograms?: boolean;
             };
             header?: never;
             path?: never;
@@ -8920,6 +10304,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MajorDto"];
+                };
+            };
+        };
+    };
+    MajorsController_overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                majorId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MajorOverviewDto"];
                 };
             };
         };
@@ -9575,6 +10980,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProgramTrackDto"];
+                };
+            };
+        };
+    };
+    ProgramTracksController_bulkAssign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkAssignTrackItemsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkAssignTrackResultDto"];
                 };
             };
         };
@@ -11105,6 +12535,27 @@ export interface operations {
             };
         };
     };
+    SemestersController_getSemesterDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SemesterDetailDto"];
+                };
+            };
+        };
+    };
     SemestersController_updateSemester: {
         parameters: {
             query?: never;
@@ -11163,6 +12614,73 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    SemestersController_getCohortDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CohortDetailDto"];
+                };
+            };
+        };
+    };
+    SemestersController_listCohortActivePrograms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CohortBulkAssignPreviewItemDto"][];
+                };
+            };
+        };
+    };
+    SemestersController_bulkAssignCohortPrograms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkAssignCohortProgramsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkAssignCohortProgramsResultDto"];
+                };
             };
         };
     };
@@ -13192,6 +14710,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChangeRequestStatisticsDto"];
+                };
+            };
+        };
+    };
+    ReportsController_coursesSummaryExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
                 };
             };
         };

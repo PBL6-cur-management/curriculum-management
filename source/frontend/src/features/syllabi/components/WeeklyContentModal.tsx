@@ -26,13 +26,15 @@ interface WeeklyFormValues {
   weekLabel?: string;
   content?: string | null;
   teachingActivities?: string | null;
+  assessmentRefs?: string | null;
   cloIds?: string[];
 }
 
 const LABELS = {
-  weekLabel: 'Tuần',
-  content: 'Nội dung',
-  teachingActivities: 'Hoạt động dạy học',
+  weekLabel: 'Tuần / Buổi',
+  content: 'Nội dung chi tiết',
+  teachingActivities: 'Hoạt động dạy và học',
+  assessmentRefs: 'Bài đánh giá',
   cloIds: 'CLO đạt được',
 } as const;
 
@@ -53,6 +55,7 @@ export function WeeklyContentModal({
       weekLabel: values.weekLabel?.trim() ?? '',
       content: values.content ?? '',
       teachingActivities: values.teachingActivities ?? null,
+      assessmentRefs: values.assessmentRefs?.trim() || null,
       cloIds: values.cloIds ?? [],
     };
     const options = {
@@ -85,6 +88,7 @@ export function WeeklyContentModal({
           weekLabel: week?.weekLabel,
           content: week?.content ?? null,
           teachingActivities: week?.teachingActivities ?? null,
+          assessmentRefs: week?.assessmentRefs ?? null,
           cloIds: week?.cloIds ?? [],
         }}
         onFinish={submit}
@@ -115,6 +119,13 @@ export function WeeklyContentModal({
         </Form.Item>
         <Form.Item name="teachingActivities" label={LABELS.teachingActivities}>
           <RichTextEditor aria-label={LABELS.teachingActivities} />
+        </Form.Item>
+        <Form.Item
+          name="assessmentRefs"
+          label={LABELS.assessmentRefs}
+          rules={[{ max: 200 }]}
+        >
+          <Input placeholder="VD: A1.1, A1.2" />
         </Form.Item>
         <Form.Item name="cloIds" label={LABELS.cloIds}>
           <Select

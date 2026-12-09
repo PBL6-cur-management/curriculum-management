@@ -79,7 +79,12 @@ export class CoursePloMatrixService {
       }),
       this.prisma.coursePLOMapping.findMany({
         where: { curriculumItem: { versionId } },
-        select: { curriculumItemId: true, ploId: true, weight: true },
+        select: {
+          curriculumItemId: true,
+          ploId: true,
+          weight: true,
+          contributionLevel: true,
+        },
       }),
       this.prisma.cLOPLOMapping.groupBy({
         by: ['curriculumItemId', 'ploId'],
@@ -140,14 +145,25 @@ export class CoursePloMatrixService {
       PERMISSIONS.PLO_EDIT,
       programTarget(item.version.program),
     );
-    const weight = new Prisma.Decimal(dto.weight);
+    const weight = new Prisma.Decimal(dto.weight ?? '1');
+    const contributionLevel =
+      dto.contributionLevel === undefined ? undefined : dto.contributionLevel;
     const cell = await this.prisma.coursePLOMapping.upsert({
       where: { curriculumItemId_ploId: { curriculumItemId: itemId, ploId } },
-      create: { curriculumItemId: itemId, ploId, weight },
-      update: { weight },
+      create: {
+        curriculumItemId: itemId,
+        ploId,
+        weight,
+        contributionLevel: contributionLevel ?? null,
+      },
+      update: {
+        weight,
+        ...(contributionLevel !== undefined && { contributionLevel }),
+      },
       select: {
         ploId: true,
         weight: true,
+        contributionLevel: true,
         _count: { select: { cloLinks: true } },
       },
     });

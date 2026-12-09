@@ -3,10 +3,12 @@ import path from 'node:path';
 import type { Readable } from 'node:stream';
 import { Injectable, Logger } from '@nestjs/common';
 import {
+  ChangeDocumentType,
   ChangeRequestStatus,
   type AttachmentFileType,
 } from '../../generated/prisma/client.js';
 import type { AccessContext } from '../../shared/authz/access-context.js';
+import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
 import { REQUEST_DRAFT_ERRORS } from '../../shared/change-requests/change-request.errors.js';
 import { AppException } from '../../shared/exception/app.exception.js';
 import {
@@ -45,11 +47,25 @@ export class ChangeRequestDocumentsService {
     access: AccessContext,
   ): Promise<ChangeRequestDocumentDto> {
     const request = await findVisibleRequest(this.prisma, requestId, access);
-    if (request.createdById !== access.userId) {
-      throw new AppException(REQUEST_DRAFT_ERRORS.NOT_CREATOR);
-    }
-    if (!UPLOAD_STATUSES.includes(request.status)) {
-      throw new AppException(DOCUMENT_ERRORS.REQUEST_CLOSED);
+    const isFinalApprovalDoc =
+      dto.documentType === ChangeDocumentType.APPROVAL_DECISION &&
+      (access.has(PERMISSIONS.VERSION_PUBLISH) || access.hasRole('R1'));
+    const finalUploadStatuses: readonly ChangeRequestStatus[] = [
+      ChangeRequestStatus.PENDING_ACADEMIC_OFFICE,
+      ChangeRequestStatus.APPROVED,
+      ChangeRequestStatus.EFFECTIVE,
+    ];
+    if (isFinalApprovalDoc) {
+      if (!finalUploadStatuses.includes(request.status)) {
+        throw new AppException(DOCUMENT_ERRORS.REQUEST_CLOSED);
+      }
+    } else {
+      if (request.createdById !== access.userId) {
+        throw new AppException(REQUEST_DRAFT_ERRORS.NOT_CREATOR);
+      }
+      if (!UPLOAD_STATUSES.includes(request.status)) {
+        throw new AppException(DOCUMENT_ERRORS.REQUEST_CLOSED);
+      }
     }
     if (!file) {
       throw new AppException(DOCUMENT_ERRORS.ATTACHMENT_FILE_REQUIRED);

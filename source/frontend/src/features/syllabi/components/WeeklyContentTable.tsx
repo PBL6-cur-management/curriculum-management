@@ -65,10 +65,16 @@ export function WeeklyContentTable({ courseId, syllabus }: EditorTabProps) {
       ),
     },
     {
-      title: 'Hoạt động dạy học',
+      title: 'Hoạt động dạy và học',
       render: (_value, week) => (
         <RichTextView html={week.teachingActivities} emptyText="—" />
       ),
+    },
+    {
+      title: 'Bài đánh giá',
+      dataIndex: 'assessmentRefs',
+      width: 120,
+      render: (value: string | null) => value ?? '—',
     },
     {
       title: 'Thao tác',

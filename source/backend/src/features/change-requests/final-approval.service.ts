@@ -127,7 +127,7 @@ export class FinalApprovalService {
       await tx.changeRequest.update({
         where: { id },
         data: {
-          decisionNumber: dto.decisionNumber,
+          decisionNumber: dto.decisionNumber ?? null,
           signedDate: fromIsoDay(dto.signedDate),
           effectiveSemesterId: semester.id,
           pastSemesterAllowed: pastUsed,

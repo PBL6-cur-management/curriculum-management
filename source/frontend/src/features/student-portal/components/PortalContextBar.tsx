@@ -37,7 +37,7 @@ export function PortalContextGate({ children }: PortalContextGateProps) {
       <Result
         status="info"
         title="Tài khoản chưa được liên kết với hồ sơ sinh viên"
-        subTitle="Liên hệ Phòng Đào tạo để được liên kết tài khoản."
+        subTitle="Liên hệ Phòng Đào tạo và Bảo đảm chất lượng để được liên kết tài khoản."
       />
     );
   }

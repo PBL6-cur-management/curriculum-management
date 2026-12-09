@@ -44,7 +44,7 @@ const FLOW = [
   { role: 'Điều phối', step: 'Cấp 1' },
   { role: 'Giám đốc CTĐT', step: 'Cấp 2' },
   { role: 'Ban lãnh đạo khoa', step: 'Cấp 3' },
-  { role: 'Phòng Đào tạo', step: 'Cấp 4' },
+  { role: 'Phòng Đào tạo và Bảo đảm chất lượng', step: 'Cấp 4' },
 ];
 const FLOW_START = 0.25;
 const FLOW_STEP = 0.36;

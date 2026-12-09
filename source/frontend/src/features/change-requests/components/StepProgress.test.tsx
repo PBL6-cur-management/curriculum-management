@@ -40,7 +40,9 @@ describe('StepProgress', () => {
     expect(screen.getByText('Khoa CNTT')).toBeInTheDocument();
     expect(screen.getByText('(KHOA_CNTT)')).toBeInTheDocument();
     expect(
-      screen.getByText('Phòng Đào tạo', { selector: 'span' }),
+      screen.getByText('Phòng Đào tạo và Bảo đảm chất lượng', {
+        selector: 'span',
+      }),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Cấp 2/)).not.toBeInTheDocument();
   });
@@ -55,7 +57,9 @@ describe('StepProgress', () => {
       />,
     );
     expect(screen.getByText('Cấp 3 — Ban lãnh đạo khoa')).toBeInTheDocument();
-    expect(screen.getByText('Cấp 4 — Phòng Đào tạo')).toBeInTheDocument();
+    expect(
+      screen.getByText('Cấp 4 — Phòng Đào tạo và Bảo đảm chất lượng'),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/Cấp 1/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Cấp 2/)).not.toBeInTheDocument();
   });
@@ -179,7 +183,9 @@ describe('groupByLevel', () => {
         ]}
       />,
     );
-    expect(screen.getByText('Phòng Đào tạo duyệt thay')).toBeInTheDocument();
+    expect(
+      screen.getByText('Phòng Đào tạo và Bảo đảm chất lượng duyệt thay'),
+    ).toBeInTheDocument();
     expect(
       screen.getByText(
         /Người duyệt: Điều phối An · Thực hiện: Chuyên viên Phòng ĐT/,

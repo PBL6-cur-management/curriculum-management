@@ -57,10 +57,23 @@ export class AssessmentComponentInputDto {
   @Length(1, GRADE_FORMULA_LIMITS.NAME_MAX)
   componentName!: string;
 
+  @ApiPropertyOptional({ ...NULLABLE_STRING, description: 'Bài đánh giá (vd: A1.1 Đánh giá chuyên cần)' })
+  @IsOptional()
+  @Transform(emptyToNull)
+  @IsString()
+  @MaxLength(200)
+  assessmentItem?: string | null;
+
   @ApiProperty({ example: '30', description: 'Percent, above 0 up to 100' })
   @IsString()
   @Matches(PERCENT_PATTERN, { message: PERCENT_MESSAGE })
   weight!: string;
+
+  @ApiPropertyOptional({ ...NULLABLE_STRING, description: 'Trọng số bài đánh giá (%)' })
+  @IsOptional()
+  @IsString()
+  @Matches(PERCENT_PATTERN, { message: PERCENT_MESSAGE })
+  itemWeight?: string | null;
 
   @ApiPropertyOptional(NULLABLE_STRING)
   @IsOptional()
@@ -68,6 +81,13 @@ export class AssessmentComponentInputDto {
   @IsString()
   @MaxLength(GRADE_FORMULA_LIMITS.FORM_MAX)
   assessmentForm?: string | null;
+
+  @ApiPropertyOptional({ ...NULLABLE_STRING, description: 'Tiêu chí Rubric / Tiêu chí đánh giá' })
+  @IsOptional()
+  @Transform(emptyToNull)
+  @IsString()
+  @MaxLength(500)
+  rubricCriteria?: string | null;
 
   @ApiProperty() @IsBoolean() isConditional!: boolean;
 
@@ -148,8 +168,11 @@ export class AssessmentComponentDto {
   @ApiProperty() id!: string;
   @ApiProperty() componentCode!: string;
   @ApiProperty() componentName!: string;
+  @ApiProperty(NULLABLE_STRING) assessmentItem!: string | null;
   @ApiProperty({ example: '30' }) weight!: string;
+  @ApiProperty(NULLABLE_STRING) itemWeight!: string | null;
   @ApiProperty({ nullable: true, type: String }) assessmentForm!: string | null;
+  @ApiProperty(NULLABLE_STRING) rubricCriteria!: string | null;
   @ApiProperty() isConditional!: boolean;
   @ApiProperty(NULLABLE_STRING) conditionThreshold!: string | null;
   @ApiProperty(NULLABLE_STRING) failingScore!: string | null;
@@ -228,8 +251,11 @@ export function toAssessmentComponentDto(
     id: row.id,
     componentCode: row.componentCode,
     componentName: row.componentName,
+    assessmentItem: row.assessmentItem ?? null,
     weight: toWireDecimal(row.weight),
+    itemWeight: row.itemWeight != null ? wire(row.itemWeight) : null,
     assessmentForm: row.assessmentForm,
+    rubricCriteria: row.rubricCriteria ?? null,
     isConditional: row.isConditional,
     conditionThreshold: wire(row.conditionThreshold),
     failingScore: wire(row.failingScore),
