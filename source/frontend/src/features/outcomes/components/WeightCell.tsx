@@ -1,10 +1,9 @@
-import { App, Input, Typography } from 'antd';
-import { useState } from 'react';
+import { CheckOutlined } from '@ant-design/icons';
+import { App, Checkbox, Typography } from 'antd';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import type { CoursePloCell } from '../api/outcomes';
-import { cellClearConfirm, WEIGHT_MESSAGE } from '../constants/outcomeLabels';
+import { cellClearConfirm } from '../constants/outcomeLabels';
 import { useRemovePloWeight, useSetPloWeight } from '../hooks/useOutcomes';
-import { formatWeight, isValidWeight, normalizeWeight } from '../weight';
 
 interface WeightCellProps {
   itemId: string;
@@ -13,94 +12,64 @@ interface WeightCellProps {
   canEdit: boolean;
 }
 
-// Read mode prints the weight. A click opens one Input (only one cell is ever an Input, so 200 x 30 cells stay cheap);
-// Enter or leaving the field saves, Escape cancels, and an empty field clears a filled cell.
+// UAT2-09: Course–PLO matrix uses simple checkboxes (contribution depends on course credits, no manual weight).
+// Unmapped cells show '—' in read-only mode to match DUT's existing PLO matrix conventions.
 export function WeightCell({ itemId, ploId, cell, canEdit }: WeightCellProps) {
   const { message, modal } = App.useApp();
-  const [draft, setDraft] = useState<string | null>(null);
-  const [invalid, setInvalid] = useState(false);
   const setWeight = useSetPloWeight();
   const removeWeight = useRemovePloWeight();
 
   const fail = (reason: unknown, fallback: string) =>
     void message.error(errorMessage(reason, fallback));
-  const close = () => {
-    setDraft(null);
-    setInvalid(false);
-  };
 
-  const clear = () => {
-    if (!cell) return close();
+  const checked = Boolean(cell);
+  const busy = setWeight.isPending || removeWeight.isPending;
+
+  const handleToggle = (nextChecked: boolean) => {
+    if (nextChecked) {
+      setWeight.mutate(
+        { itemId, ploId, weight: '1' },
+        { onError: (reason) => fail(reason, 'Không lưu được ánh xạ PLO.') },
+      );
+      return;
+    }
+    if (!cell) return;
     const run = () =>
       removeWeight.mutate(
         { itemId, ploId },
-        { onError: (reason) => fail(reason, 'Không xóa được ô.') },
+        { onError: (reason) => fail(reason, 'Không bỏ chọn được ô PLO.') },
       );
-    close();
-    if (cell.cloLinkCount > 0)
+    if (cell.cloLinkCount > 0) {
       modal.confirm({
-        title: 'Xóa ô học phần–PLO?',
+        title: 'Bỏ chọn ô học phần–PLO?',
         content: cellClearConfirm(cell.cloLinkCount),
-        okText: 'Xóa',
+        okText: 'Bỏ chọn',
         cancelText: 'Hủy',
         okButtonProps: { danger: true },
         onOk: run,
       });
-    else run();
+    } else {
+      run();
+    }
   };
 
-  const commit = () => {
-    const text = (draft ?? '').trim();
-    if (text === '') return clear();
-    if (!isValidWeight(text)) return setInvalid(true);
-    const weight = normalizeWeight(text);
-    close();
-    if (cell && Number(cell.weight) === Number(weight)) return;
-    setWeight.mutate(
-      { itemId, ploId, weight },
-      { onError: (reason) => fail(reason, 'Không lưu được trọng số.') },
-    );
-  };
-
-  if (draft !== null)
+  if (!canEdit) {
+    if (!checked) {
+      return <Typography.Text type="secondary">—</Typography.Text>;
+    }
     return (
-      <div>
-        <Input
-          autoFocus
-          size="small"
-          inputMode="decimal"
-          aria-label="Trọng số"
-          status={invalid ? 'error' : undefined}
-          value={draft}
-          onChange={(event) => {
-            setDraft(event.target.value);
-            setInvalid(false);
-          }}
-          onPressEnter={(event) => {
-            // The confirm focuses its Hủy button while this keydown is still live; Enter's default action would click it.
-            event.preventDefault();
-            commit();
-          }}
-          onBlur={commit}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') close();
-          }}
-        />
-        {invalid && (
-          <Typography.Text type="danger" role="alert">
-            {WEIGHT_MESSAGE}
-          </Typography.Text>
-        )}
-      </div>
+      <Typography.Text strong style={{ color: '#059669' }}>
+        {cell?.contributionLevel ? cell.contributionLevel : <CheckOutlined />}
+      </Typography.Text>
     );
-  const text = cell ? formatWeight(cell.weight) : '';
-  if (!canEdit) return <span>{text}</span>;
+  }
+
   return (
-    <Typography.Link
-      aria-label={cell ? `Trọng số ${text}` : 'Nhập trọng số'}
-      onClick={() => setDraft(cell ? text : '')}
-    >
-      {text || '＋'}
-    </Typography.Link>
+    <Checkbox
+      checked={checked}
+      disabled={busy}
+      aria-label={checked ? 'Đã ánh xạ PLO' : 'Chọn ánh xạ PLO'}
+      onChange={(event) => handleToggle(event.target.checked)}
+    />
   );
 }

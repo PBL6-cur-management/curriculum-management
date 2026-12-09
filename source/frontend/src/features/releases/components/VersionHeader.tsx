@@ -30,10 +30,10 @@ export function VersionHeader({ version }: VersionHeaderProps) {
         <Descriptions.Item label="Trạng thái">
           <VersionStatusTag status={version.status} />
         </Descriptions.Item>
-        <Descriptions.Item label="Số quyết định">
+        <Descriptions.Item label="Văn bản phê duyệt">
           {formatDecisionNumber(version.decisionNumber)}
         </Descriptions.Item>
-        <Descriptions.Item label="Ngày ký">
+        <Descriptions.Item label="Ngày phê duyệt">
           {formatDay(version.signedDate)}
         </Descriptions.Item>
         <Descriptions.Item label="Học kỳ hiệu lực">

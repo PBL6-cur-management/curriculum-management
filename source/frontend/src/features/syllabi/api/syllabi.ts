@@ -35,7 +35,22 @@ export type ReplaceGradeFormulaRequest =
   components['schemas']['ReplaceGradeFormulaDto'];
 export type ReplaceAssessmentMappingsRequest =
   components['schemas']['ReplaceAssessmentMappingsDto'];
-export type SyllabusSectionField = keyof UpdateSyllabusRequest;
+export type SyllabusTimeAllocation =
+  components['schemas']['SyllabusTimeAllocationDto'];
+export type SyllabusApprovalSigners =
+  components['schemas']['SyllabusApprovalSignersDto'];
+export type SyllabusCourse = components['schemas']['SyllabusCourseDto'];
+export type SyllabusSectionField =
+  | 'courseDescription'
+  | 'englishDescription'
+  | 'objectives'
+  | 'studentDuties'
+  | 'teachingMethods'
+  | 'assessmentMethods'
+  | 'primaryReferences'
+  | 'references'
+  | 'academicEthics'
+  | 'otherContent';
 
 const coursePath = (courseId: string) =>
   `/courses/${encodeURIComponent(courseId)}/syllabus`;

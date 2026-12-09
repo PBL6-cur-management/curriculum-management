@@ -17,13 +17,14 @@ export const TYPE_TARGETS: Record<
   ORGANIZATION: ['SUBJECT_GROUP', 'PROGRAM'],
 };
 
+// Ordered top-to-bottom following the official ĐCCT structure (Mục 1–8 -> Mô tả/Mục tiêu -> CĐR -> Đánh giá -> Khung/TT CTĐT).
 export const DATA_TYPES = [
+  'COURSE_RELATION',
   'SYLLABUS_CONTENT',
   'OUTCOME',
-  'CURRICULUM',
-  'COURSE_RELATION',
-  'PROGRAM_INFO',
   'GRADING_FORMULA',
+  'CURRICULUM',
+  'PROGRAM_INFO',
 ] as const satisfies readonly ChangeRequestType[];
 
 export const ORGANIZATION_TYPES = [

@@ -18,7 +18,7 @@ export const SEED_ROLES: readonly {
 }[] = [
   {
     roleCode: ROLE_CODES.R1,
-    roleName: 'Phòng Đào tạo',
+    roleName: 'Phòng Đào tạo và Bảo đảm chất lượng',
     scopeSource: ScopeSource.NONE,
   },
   {

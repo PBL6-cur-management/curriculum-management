@@ -172,7 +172,7 @@ describe('SyllabusEditorPage', () => {
     ).not.toBeInTheDocument();
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
       'Nội dung',
-      'Nội dung theo tuần',
+      '15. Kế hoạch giảng dạy và học',
       'Tệp đính kèm',
       'CLO',
       'Công thức điểm',
@@ -194,7 +194,7 @@ describe('SyllabusEditorPage', () => {
   it('sends only the section that changed (D7)', async () => {
     const fetchMock = renderPage(courseSyllabus());
     fireEvent.change(
-      await screen.findByRole('textbox', { name: 'Mục tiêu học phần' }),
+      await screen.findByRole('textbox', { name: '10. Mục tiêu của học phần' }),
       { target: { value: '<p>Mục tiêu mới</p>' } },
     );
     fireEvent.click(screen.getByRole('button', { name: 'Lưu nội dung' }));
@@ -210,13 +210,16 @@ describe('SyllabusEditorPage', () => {
   it('refuses a week without content and sends nothing', async () => {
     const fetchMock = renderPage(courseSyllabus());
     fireEvent.click(
-      await screen.findByRole('tab', { name: 'Nội dung theo tuần' }),
+      await screen.findByRole('tab', { name: '15. Kế hoạch giảng dạy và học' }),
     );
     fireEvent.click(await screen.findByRole('button', { name: /Thêm tuần/ }));
     const dialog = await screen.findByRole('dialog');
-    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Tuần' }), {
-      target: { value: 'Tuần 1' },
-    });
+    fireEvent.change(
+      within(dialog).getByRole('textbox', { name: 'Tuần / Buổi' }),
+      {
+        target: { value: 'Tuần 1' },
+      },
+    );
     fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
     expect(
       await within(dialog).findByText('Nội dung tuần không được để trống.'),
@@ -227,15 +230,18 @@ describe('SyllabusEditorPage', () => {
   it('adds a week with its label and content', async () => {
     const fetchMock = renderPage(courseSyllabus());
     fireEvent.click(
-      await screen.findByRole('tab', { name: 'Nội dung theo tuần' }),
+      await screen.findByRole('tab', { name: '15. Kế hoạch giảng dạy và học' }),
     );
     fireEvent.click(await screen.findByRole('button', { name: /Thêm tuần/ }));
     const dialog = await screen.findByRole('dialog');
-    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Tuần' }), {
-      target: { value: 'Tuần 1' },
-    });
     fireEvent.change(
-      within(dialog).getByRole('textbox', { name: 'Nội dung' }),
+      within(dialog).getByRole('textbox', { name: 'Tuần / Buổi' }),
+      {
+        target: { value: 'Tuần 1' },
+      },
+    );
+    fireEvent.change(
+      within(dialog).getByRole('textbox', { name: 'Nội dung chi tiết' }),
       {
         target: { value: '<p>Giới thiệu</p>' },
       },
@@ -248,6 +254,7 @@ describe('SyllabusEditorPage', () => {
       weekLabel: 'Tuần 1',
       content: '<p>Giới thiệu</p>',
       teachingActivities: null,
+      assessmentRefs: null,
       cloIds: [],
     });
   });
@@ -259,7 +266,7 @@ describe('SyllabusEditorPage', () => {
       }),
     );
     fireEvent.click(
-      await screen.findByRole('tab', { name: 'Nội dung theo tuần' }),
+      await screen.findByRole('tab', { name: '15. Kế hoạch giảng dạy và học' }),
     );
     expect(await screen.findByText('Nội dung w1')).toBeInTheDocument();
     expect(screen.getByText('Nội dung w2')).toBeInTheDocument();
@@ -276,17 +283,20 @@ describe('SyllabusEditorPage', () => {
       }),
     );
     fireEvent.click(
-      await screen.findByRole('tab', { name: 'Nội dung theo tuần' }),
+      await screen.findByRole('tab', { name: '15. Kế hoạch giảng dạy và học' }),
     );
     expect(await screen.findByText('CLO1, CLO3')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Thêm tuần/ }));
     const dialog = await screen.findByRole('dialog');
-    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Tuần' }), {
-      target: { value: 'Tuần 2' },
-    });
     fireEvent.change(
-      within(dialog).getByRole('textbox', { name: 'Nội dung' }),
+      within(dialog).getByRole('textbox', { name: 'Tuần / Buổi' }),
+      {
+        target: { value: 'Tuần 2' },
+      },
+    );
+    fireEvent.change(
+      within(dialog).getByRole('textbox', { name: 'Nội dung chi tiết' }),
       { target: { value: '<p>x</p>' } },
     );
     fireEvent.mouseDown(within(dialog).getByLabelText('CLO đạt được'));
@@ -348,6 +358,10 @@ describe('SyllabusEditorPage', () => {
         description: 'Giải thích được',
         englishDescription: null,
         cognitiveLevel: null,
+        knowledgeLevel: null,
+        skillLevel: null,
+        autonomyLevel: null,
+        piIndicators: null,
       });
     });
   });

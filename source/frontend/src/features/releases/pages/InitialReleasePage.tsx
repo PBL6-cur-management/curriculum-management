@@ -63,7 +63,7 @@ export function InitialReleasePage() {
         status={refused ? '403' : '404'}
         title={
           refused
-            ? 'Chỉ Phòng Đào tạo ban hành được phiên bản.'
+            ? 'Chỉ Phòng Đào tạo và Bảo đảm chất lượng ban hành được phiên bản.'
             : 'Không có bản nháp để ban hành (chương trình đã có phiên bản ban hành, hoặc không tìm thấy).'
         }
         extra={

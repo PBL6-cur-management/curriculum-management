@@ -3,7 +3,7 @@ import {
   EditOutlined,
   FileTextOutlined,
 } from '@ant-design/icons';
-import { Button, Card, Dropdown, Flex, Result } from 'antd';
+import { Button, Card, Dropdown, Flex, Result, Tabs } from 'antd';
 import type { MenuProps } from 'antd';
 import { generatePath, Link, useParams } from 'react-router';
 import { ROUTES } from '../../../routes';
@@ -11,7 +11,9 @@ import { ApiError, withQuery } from '../../../shared/api/client';
 import { PERMISSIONS } from '../../../shared/auth/permissions';
 import { useCan } from '../../../shared/auth/useCan';
 import { CourseEditButton } from '../components/CourseEditButton';
+import { CourseHistorySection } from '../components/CourseHistorySection';
 import { CourseInfoCard } from '../components/CourseInfoCard';
+import { CourseLecturersSection } from '../components/CourseLecturersSection';
 import { CourseRelationsSection } from '../components/CourseRelationsSection';
 import { CourseStatusActions } from '../components/CourseStatusActions';
 import { EquivalentCoursesCard } from '../components/EquivalentCoursesCard';
@@ -103,12 +105,30 @@ export function CourseDetailPage() {
           </>
         }
       />
-      <CourseInfoCard course={course} />
-      <CourseRelationsSection course={course} />
-      <EquivalentCoursesCard course={course} />
-      <Card title={PROGRAMS_USING_TITLE}>
-        <ProgramsUsingList programs={course.programsUsing} />
-      </Card>
+      <Tabs
+        items={[
+          {
+            key: 'overview',
+            label: 'Thông tin chung & Giảng dạy',
+            children: (
+              <Flex vertical gap="middle">
+                <CourseInfoCard course={course} />
+                <CourseLecturersSection course={course} />
+                <CourseRelationsSection course={course} />
+                <EquivalentCoursesCard course={course} />
+                <Card title={PROGRAMS_USING_TITLE}>
+                  <ProgramsUsingList programs={course.programsUsing} />
+                </Card>
+              </Flex>
+            ),
+          },
+          {
+            key: 'history',
+            label: 'Lịch sử điều chỉnh',
+            children: <CourseHistorySection courseId={course.id} />,
+          },
+        ]}
+      />
     </Flex>
   );
 }

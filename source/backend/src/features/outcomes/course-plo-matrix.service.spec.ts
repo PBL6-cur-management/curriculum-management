@@ -140,7 +140,12 @@ describe('CoursePloMatrixService', () => {
   it('stores the weight and returns it as a wire decimal with its link count', async () => {
     const cell = await service.setWeight('i1', 'p1', { weight: '0.5' }, R3);
 
-    expect(cell).toEqual({ ploId: 'p1', weight: '0.5', cloLinkCount: 2 });
+    expect(cell).toEqual({
+      ploId: 'p1',
+      weight: '0.5',
+      contributionLevel: null,
+      cloLinkCount: 2,
+    });
     const call = prisma.coursePLOMapping.upsert.mock.calls[0][0];
     expect(call.where).toEqual({
       curriculumItemId_ploId: { curriculumItemId: 'i1', ploId: 'p1' },
@@ -212,7 +217,7 @@ describe('CoursePloMatrixService', () => {
 
       expect(result.rows[0].course.credits).toBe('3');
       expect(result.rows[0].cells).toEqual([
-        { ploId: 'p1', weight: '1', cloLinkCount: 4 },
+        { ploId: 'p1', weight: '1', contributionLevel: null, cloLinkCount: 4 },
       ]);
       expect(result.canEdit).toBe(true);
     });

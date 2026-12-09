@@ -160,8 +160,14 @@ export class GradeFormulaService implements GradeFormulaWriter {
           const data = {
             componentCode: fields.componentCode,
             componentName: fields.componentName,
+            assessmentItem: fields.assessmentItem ?? null,
             weight: new Prisma.Decimal(fields.weight),
+            itemWeight:
+              fields.itemWeight == null
+                ? null
+                : new Prisma.Decimal(fields.itemWeight),
             assessmentForm: fields.assessmentForm,
+            rubricCriteria: fields.rubricCriteria ?? null,
             isConditional: fields.isConditional,
             conditionThreshold:
               fields.conditionThreshold === null

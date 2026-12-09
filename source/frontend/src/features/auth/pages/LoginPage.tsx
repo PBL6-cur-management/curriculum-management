@@ -1,9 +1,10 @@
 import type { CSSProperties } from 'react';
 import { LockOutlined, UserOutlined } from '@ant-design/icons';
-import { Alert, Button, Form, Input, Typography } from 'antd';
+import { Alert, Button, Flex, Form, Input, Tag, Typography } from 'antd';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import type { LoginRedirectState } from '../../../shared/auth/RequireAuth';
 import { useMe } from '../../../shared/auth/useMe';
+import { useSelectActiveRole } from '../../../shared/auth/useSelectActiveRole';
 import { palette } from '../../../shared/design-system/tokens';
 import { ROUTES } from '../../../routes';
 import type { LoginRequest } from '../api/auth';
@@ -31,14 +32,27 @@ const BRAND_VARS = {
 export function LoginPage() {
   const { data: me } = useMe();
   const loginMutation = useLogin();
+  const selectRole = useSelectActiveRole();
   const navigate = useNavigate();
   const [form] = Form.useForm<LoginRequest>();
   const from =
     (useLocation().state as LoginRedirectState | null)?.from ?? ROUTES.home;
-  if (me) return <Navigate to={from} replace />;
+  const pendingRoleChoice =
+    me && (me.availableRoles?.length ?? 0) > 1 && !me.activeRoleCode;
+  if (me && !pendingRoleChoice) return <Navigate to={from} replace />;
 
   const onFinish = (values: LoginRequest) =>
     loginMutation.mutate(values, {
+      onSuccess: (signedIn) => {
+        const roles = signedIn.availableRoles ?? [];
+        if (roles.length <= 1 || signedIn.activeRoleCode) {
+          void navigate(from, { replace: true });
+        }
+      },
+    });
+
+  const onPickRole = (roleCode: string) =>
+    selectRole.mutate(roleCode, {
       onSuccess: () => void navigate(from, { replace: true }),
     });
 
@@ -80,67 +94,112 @@ export function LoginPage() {
 
       <main className={styles.formSide}>
         <div className={styles.card}>
-          <div className={styles.cardHeader}>
-            <Typography.Title level={3} className={styles.cardTitle}>
-              Đăng nhập hệ thống
-            </Typography.Title>
-            <Typography.Paragraph className={styles.cardSubtitle}>
-              Dành cho giảng viên, cán bộ quản lý và sinh viên
-            </Typography.Paragraph>
-          </div>
+          {pendingRoleChoice ? (
+            <>
+              <div className={styles.cardHeader}>
+                <Typography.Title level={3} className={styles.cardTitle}>
+                  Chọn vai trò đăng nhập
+                </Typography.Title>
+                <Typography.Paragraph className={styles.cardSubtitle}>
+                  Xin chào {me.fullName}. Chọn vai trò để hệ thống hiển thị đúng
+                  quyền hạn làm việc.
+                </Typography.Paragraph>
+              </div>
+              {selectRole.isError && (
+                <Alert
+                  type="error"
+                  showIcon
+                  title={selectRole.error.message}
+                  style={{ marginBottom: 16 }}
+                />
+              )}
+              <Flex vertical gap="small">
+                {me.availableRoles.map((role) => (
+                  <Button
+                    key={role.roleCode}
+                    size="large"
+                    block
+                    loading={selectRole.isPending}
+                    onClick={() => onPickRole(role.roleCode)}
+                    style={{
+                      textAlign: 'left',
+                      height: 'auto',
+                      padding: '12px 16px',
+                    }}
+                  >
+                    <Flex justify="space-between" align="center">
+                      <Typography.Text strong>{role.roleName}</Typography.Text>
+                      <Tag color="blue">{role.roleCode}</Tag>
+                    </Flex>
+                  </Button>
+                ))}
+              </Flex>
+            </>
+          ) : (
+            <>
+              <div className={styles.cardHeader}>
+                <Typography.Title level={3} className={styles.cardTitle}>
+                  Đăng nhập hệ thống
+                </Typography.Title>
+                <Typography.Paragraph className={styles.cardSubtitle}>
+                  Dành cho giảng viên và cán bộ quản lý đào tạo
+                </Typography.Paragraph>
+              </div>
 
-          {loginMutation.isError && (
-            <Alert
-              type="error"
-              showIcon
-              title={loginMutation.error.message}
-              style={{ marginBottom: 20 }}
-            />
+              {loginMutation.isError && (
+                <Alert
+                  type="error"
+                  showIcon
+                  title={loginMutation.error.message}
+                  style={{ marginBottom: 20 }}
+                />
+              )}
+
+              <Form<LoginRequest>
+                form={form}
+                layout="vertical"
+                onFinish={onFinish}
+                requiredMark={false}
+              >
+                <Form.Item
+                  name="username"
+                  label="Tên đăng nhập"
+                  rules={REQUIRED_USERNAME}
+                >
+                  <Input
+                    size="large"
+                    prefix={<UserOutlined style={{ color: palette.slate400 }} />}
+                    placeholder="Nhập mã cán bộ hoặc tên đăng nhập"
+                    autoComplete="username"
+                    autoFocus
+                  />
+                </Form.Item>
+                <Form.Item
+                  name="password"
+                  label="Mật khẩu"
+                  rules={REQUIRED_PASSWORD}
+                  style={{ marginBottom: 24 }}
+                >
+                  <Input.Password
+                    size="large"
+                    prefix={<LockOutlined style={{ color: palette.slate400 }} />}
+                    placeholder="Nhập mật khẩu"
+                    autoComplete="current-password"
+                  />
+                </Form.Item>
+                <Button
+                  type="primary"
+                  htmlType="submit"
+                  size="large"
+                  block
+                  loading={loginMutation.isPending}
+                  className={styles.submitBtn}
+                >
+                  Đăng nhập
+                </Button>
+              </Form>
+            </>
           )}
-
-          <Form<LoginRequest>
-            form={form}
-            layout="vertical"
-            onFinish={onFinish}
-            requiredMark={false}
-          >
-            <Form.Item
-              name="username"
-              label="Tên đăng nhập"
-              rules={REQUIRED_USERNAME}
-            >
-              <Input
-                size="large"
-                prefix={<UserOutlined style={{ color: palette.slate400 }} />}
-                placeholder="Nhập mã cán bộ, giảng viên hoặc MSSV"
-                autoComplete="username"
-                autoFocus
-              />
-            </Form.Item>
-            <Form.Item
-              name="password"
-              label="Mật khẩu"
-              rules={REQUIRED_PASSWORD}
-              style={{ marginBottom: 24 }}
-            >
-              <Input.Password
-                size="large"
-                prefix={<LockOutlined style={{ color: palette.slate400 }} />}
-                placeholder="Nhập mật khẩu"
-                autoComplete="current-password"
-              />
-            </Form.Item>
-            <Button
-              type="primary"
-              htmlType="submit"
-              size="large"
-              block
-              loading={loginMutation.isPending}
-              className={styles.submitBtn}
-            >
-              Đăng nhập
-            </Button>
-          </Form>
         </div>
       </main>
     </div>

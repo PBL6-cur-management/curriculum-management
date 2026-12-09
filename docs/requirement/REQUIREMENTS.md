@@ -1362,3 +1362,17 @@ Mục này liệt kê các vấn đề đã được **quyết định tạm th�
 ---
 
 — Hết tài liệu —
+
+
+---
+
+## Phụ lục B — Quyết định nghiệp vụ chốt sau UAT Đợt 2 (`04/12/2026`, áp dụng từ `v1.1.0`)
+
+1. **Tên đơn vị Cấp 4 chính thức:** **`Phòng Đào tạo và Bảo đảm chất lượng`** (thay cho *"Phòng Đào tạo"*).
+2. **Active Role (Chọn vai trò làm việc):** Người dùng có nhiều vai trò chọn đúng **1 vai trò đang làm việc** khi đăng nhập hoặc chuyển nhanh qua Sidebar Switcher (`POST /api/auth/active-role`); cả BE (`ScopeService.loadAccess`) và FE chỉ áp dụng quyền và phạm vi dữ liệu của vai trò đang kích hoạt.
+3. **Phân công Giảng viên ↔ Học phần (N–N) & Phạm vi R4/R5:** Bổ sung bảng `CourseLecturer` (tối đa 1 Giảng viên phụ trách chính + nhiều Đồng giảng dạy). R4 thêm/bớt/chỉ định giảng viên chính trực tiếp không qua luồng duyệt. R5 chỉ thấy học phần mình tham gia giảng dạy; R4 chỉ thấy học phần thuộc nhóm mình điều phối; R2/R3 chỉ thấy CTĐT thuộc Khoa mình (cập nhật Q-27).
+4. **Khối kiến thức động & Cấu hình bỏ qua Cấp 2 (Giám đốc CTĐT):** Quản trị động 7 Khối kiến thức chuẩn ĐCCT 2026 (`GDDC`, `TOAN_KHCB`, `BO_TRO`, `CSN`, `CN`, `CNCS`, `DA_TT_TN`); R1 cấu hình bật/tắt yêu cầu duyệt Cấp 2 theo từng khối và ngoại lệ từng học phần (`SKIP_REASONS.DIRECTOR_EXEMPT`, cập nhật Q-21).
+5. **Phê duyệt cuối (R1):** Đổi *"Số quyết định"* → **`Văn bản phê duyệt`** (không bắt buộc), *"Ngày ký"* → **`Ngày phê duyệt`**, cho phép R1 tải trực tiếp văn bản Hiệu trưởng ký duyệt (`APPROVAL_DECISION`).
+6. **Chuẩn ĐCCT 20 mục (ĐHBK 2026):** Áp dụng đầy đủ 20 mục theo `Mau DCCT 2026_He thong quan ly CTDT.docx` (bỏ bảng thống kê buổi trực tuyến, bổ sung Mục 20 Nội dung khác, bảng CLO 5 cột, bảng Đánh giá 7 cột, Kế hoạch 5 cột, Đạo đức khoa học, Cấp phê duyệt 3 chữ ký).
+7. **Ma trận Học phần – PLO & Học phần cốt lõi:** Chuyển giao diện Ma trận Học phần – PLO sang dạng **Checkbox** kèm cột **Số TC**; bổ sung cờ `isCore` (**Học phần cốt lõi**) trên `Course` và `CurriculumItem` (cập nhật Q-25, Q-26).
+8. **Biên giới hệ thống:** Ẩn nhóm *Hồ sơ sinh viên* và *Xét tốt nghiệp* khỏi thanh điều hướng chính; duy trì API tích hợp (dDUT) cho hệ thống đào tạo khác.

@@ -28,6 +28,7 @@ interface CourseSelectProps {
   statuses?: readonly CourseStatus[];
   // Labels for values the form starts with, which no search has returned yet (id -> "CODE — name").
   initialLabels?: Readonly<Record<string, string>>;
+  allCatalog?: boolean;
 }
 
 interface CourseMultiSelectProps {
@@ -37,6 +38,7 @@ interface CourseMultiSelectProps {
   excludeIds?: readonly string[];
   placeholder?: string;
   statuses?: readonly CourseStatus[];
+  allCatalog?: boolean;
 }
 
 interface LabelledOption {
@@ -51,14 +53,16 @@ function useCourseOptions(
   selected: string[],
   statuses: readonly CourseStatus[],
   initialLabels: Readonly<Record<string, string>> = {},
+  allCatalog?: boolean,
 ) {
   const [term, setTerm] = useState('');
   const debounced = useDebouncedValue(term.trim(), COURSE_SELECT_DEBOUNCE_MS);
   const [known, setKnown] = useState<Record<string, string>>({});
   const list = useInfiniteQuery({
-    queryKey: courseSearchQueryKey(debounced, statuses),
+    queryKey: courseSearchQueryKey(debounced, statuses, allCatalog),
     initialPageParam: 1,
-    queryFn: ({ pageParam }) => searchCourses(debounced, statuses, pageParam),
+    queryFn: ({ pageParam }) =>
+      searchCourses(debounced, statuses, pageParam, allCatalog),
     getNextPageParam: nextPageNumber,
     placeholderData: keepPreviousData,
   });
@@ -99,9 +103,16 @@ export function CourseSelect({
   placeholder = DEFAULT_PLACEHOLDER,
   statuses = DEFAULT_SEARCH_STATUSES,
   initialLabels,
+  allCatalog,
 }: CourseSelectProps) {
   const { options, isFetching, onSearch, remember, pagination } =
-    useCourseOptions(excludeIds, value ? [value] : [], statuses, initialLabels);
+    useCourseOptions(
+      excludeIds,
+      value ? [value] : [],
+      statuses,
+      initialLabels,
+      allCatalog,
+    );
   return (
     <Select
       {...pagination}
@@ -131,9 +142,10 @@ export function CourseMultiSelect({
   excludeIds = [],
   placeholder = DEFAULT_PLACEHOLDER,
   statuses = DEFAULT_SEARCH_STATUSES,
+  allCatalog,
 }: CourseMultiSelectProps) {
   const { options, isFetching, onSearch, remember, pagination } =
-    useCourseOptions(excludeIds, value, statuses);
+    useCourseOptions(excludeIds, value, statuses, {}, allCatalog);
   return (
     <Select
       {...pagination}

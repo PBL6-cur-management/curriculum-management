@@ -10,6 +10,16 @@ Một dòng cho mỗi tính năng; việc chi tiết (CV-xxx) ở `docs/planning
 
 ---
 
+## UAT Đợt 2 (04/12/2026) & Phát hành v1.1.0 (09/12/2026)
+
+| Item | Status | Notes |
+|---|---|---|
+| UAT2-01..UAT2-17 (Toàn bộ 17 hạng mục phản hồi Đợt 2) | ✅ | Hoàn tất ngày `09/12/2026`: Đổi tên `Phòng Đào tạo và Bảo đảm chất lượng`, Active Role (BE session + FE picker/switcher), 7 Khối kiến thức động + Bypass Cấp 2 GĐ CTĐT (`/knowledge-blocks`), `CourseLecturer` N–N chính/phụ, ĐCCT 20 mục chuẩn ĐHBK 2026, Ma trận PLO dạng Checkbox + Số TC, Cây CTĐT 3 màu/nét, Upload văn bản Hiệu trưởng ký duyệt (`APPROVAL_DECISION`), Lịch sử điều chỉnh trên trang Học phần, Xuất Excel thống kê HP, sửa Bug #10 thu hồi/bổ nhiệm lại & Bug lệch tín chỉ Track, ẩn nhóm Sinh viên/Xét tốt nghiệp khỏi sidebar. |
+| Làm sạch dữ liệu thật `ctdt_real` từ `D:\dut-mirror` | ✅ | Chạy `source/backend/prisma/fix-real-data.ts`: 233 GV về đúng 27 Đơn vị, vô hiệu hóa 76 dòng rác/nghỉ hưu, 22 GV thật Khoa CNTT, 915 phân công GV trên 373 HP, 459/459 HP phân loại 7 Khối kiến thức (70 HP cốt lõi), làm sạch 102 tên CTĐT khỏi mã khóa. |
+| Tài liệu bàn giao & Release `v1.1.0` | ✅ | [Hướng dẫn sử dụng](../user-guide.md), [Báo cáo tổng hợp tiến trình cải tiến](../releases/evolution-summary.md) kèm 3 sơ đồ & 9 ảnh chụp màn hình thật, `CHANGELOG.md`, `FEEDBACK.md`, Tag & GitHub Release `v1.1.0`. |
+
+---
+
 ## Rà soát production — 30/11/2026
 
 | Item | Status | Notes |

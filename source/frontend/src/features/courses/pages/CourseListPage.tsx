@@ -1,9 +1,12 @@
+import { DownloadOutlined } from '@ant-design/icons';
 import { useCallback, useState } from 'react';
 import { useUrlQuery } from '../../../shared/hooks/useUrlQuery';
-import { Button, Flex, Result, Table } from 'antd';
+import { App, Button, Flex, Result, Table, Tag } from 'antd';
 import type { TableColumnsType, TableProps } from 'antd';
 import { Link, generatePath } from 'react-router';
 import { ROUTES } from '../../../routes';
+import { downloadCoursesSummary } from '../../reports/api/reports';
+import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import {
   DEFAULT_PAGE_SIZE,
   PAGE_SIZE_OPTIONS,
@@ -75,7 +78,22 @@ export function CourseListPage() {
   const hasRoles = Array.isArray(me?.roles) && me.roles.length > 0;
   const canCreateCourse =
     canEdit && (!hasRoles || me.roles.some((role) => role.roleCode === 'R1'));
+  const { message } = App.useApp();
   const [createOpen, setCreateOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      await downloadCoursesSummary(query.ownerFacultyId);
+      void message.success('Đã xuất tệp Excel thống kê học phần.');
+    } catch (reason) {
+      void message.error(
+        errorMessage(reason, 'Không thể xuất tệp Excel thống kê học phần.'),
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
   const applyFilters = useCallback(
     (filters: Partial<CourseQuery>) =>
       setQuery((current) => ({ ...current, ...filters, page: 1 })),
@@ -102,6 +120,12 @@ export function CourseListPage() {
       width: 240,
       sorter: true,
       sortOrder: sortOrderOf(query, 'courseName'),
+      render: (name: string, course) => (
+        <Flex gap={6} align="center" wrap>
+          <span>{name}</span>
+          {course.isCore && <Tag color="gold">Cốt lõi</Tag>}
+        </Flex>
+      ),
     },
     {
       title: 'Tín chỉ',
@@ -119,19 +143,26 @@ export function CourseListPage() {
       render: (type: CourseType) => COURSE_TYPE_LABELS[type],
     },
     {
+      title: 'Khối kiến thức',
+      dataIndex: ['knowledgeBlock', 'blockName'],
+      width: 170,
+      ellipsis: true,
+      render: (name?: string) => formatEmpty(name, '—'),
+    },
+    {
       title: 'Phụ trách',
       key: 'ownership',
       children: [
         {
           title: 'Khoa',
           dataIndex: ['ownerFaculty', 'unitName'],
-          width: 185,
+          width: 155,
           ellipsis: true,
         },
         {
           title: 'Nhóm chuyên môn',
           dataIndex: ['ownerGroup', 'groupName'],
-          width: 205,
+          width: 165,
           ellipsis: true,
           render: (name?: string) => formatEmpty(name, 'Chưa gán'),
         },
@@ -151,13 +182,20 @@ export function CourseListPage() {
       <PageHeader
         title="Danh mục học phần"
         actions={
-          <>
+          <Flex gap="small">
+            <Button
+              icon={<DownloadOutlined />}
+              loading={exporting}
+              onClick={() => void handleExport()}
+            >
+              Xuất Excel thống kê
+            </Button>
             {canCreateCourse && (
               <Button type="primary" onClick={() => setCreateOpen(true)}>
                 Thêm học phần
               </Button>
             )}
-          </>
+          </Flex>
         }
       />
       <SectionNav section="courses" />
@@ -168,7 +206,7 @@ export function CourseListPage() {
         columns={columns}
         dataSource={data?.items ?? []}
         loading={isFetching}
-        scroll={{ x: 960 }}
+        scroll={{ x: 1080 }}
         locale={{ emptyText: 'Chưa có học phần' }}
         pagination={{
           current: query.page,
