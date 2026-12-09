@@ -1,0 +1,80 @@
+<svg role="img" xmlns="http://www.w3.org/2000/svg" width="1360" height="800" viewBox="0 0 1360 800">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#334155"/></marker>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#1D4ED8"/></marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#0F766E"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#B45309"/></marker>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#B91C1C"/></marker>
+    <marker id="arr-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#64748B"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1360" height="800" fill="#FFFFFF"/>
+<text x="28" y="36" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="22" font-weight="700" text-anchor="start" fill="#0F172A">03  /  Sơ đồ ngữ cảnh hệ thống (C4 Context)</text>
+<text x="28" y="62" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#475569">Vai trò sử dụng, hệ thống trung tâm và các hệ thống bên ngoài</text>
+<rect x="476" y="108" width="414" height="616" rx="8" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.3" />
+<text x="490" y="130" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#475569">HỆ THỐNG QUẢN LÝ CTĐT ĐHBK</text>
+<g data-node="Hệ thống Quản lý CTĐT ĐHBK" data-box="500,330,366,130"><rect x="500" y="330" width="366" height="130" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="500" y="330" width="5" height="130" rx="2" fill="#1D4ED8"/>
+<text x="685.0" y="374.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">Hệ thống Quản lý CTĐT ĐHBK</text>
+<text x="685.0" y="390.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">Web React + API NestJS + App dDUT</text>
+<text x="685.0" y="405.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">PLO–CLO · Đề xuất · Phê duyệt</text>
+<text x="685.0" y="421.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">Phiên bản · Xét tốt nghiệp</text></g>
+<path d="M 460 168 L 460 656" fill="none" stroke="#334155" stroke-width="1.4" />
+<g data-node="Phòng ĐT &amp; BĐCL (R1)" data-box="28,120,286,96"><rect x="28" y="120" width="286" height="96" rx="8" fill="#1E293B" stroke="#1E293B" stroke-width="1.3"/>
+<circle cx="171.0" cy="140" r="7" fill="none" stroke="#FFFFFF" stroke-width="1.6"/>
+<path d="M 160.0 157 Q 171.0 147 182.0 157" fill="none" stroke="#FFFFFF" stroke-width="1.6"/>
+<text x="171.0" y="175" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">Phòng ĐT &amp; BĐCL (R1)</text>
+<text x="171.0" y="192" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" fill="#CBD5E1">Quản trị · Phê duyệt cuối</text></g>
+<path d="M 314 168 L 460 168" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
+<g data-node="Ban Lãnh đạo Khoa (R2)" data-box="28,242,286,96"><rect x="28" y="242" width="286" height="96" rx="8" fill="#1E293B" stroke="#1E293B" stroke-width="1.3"/>
+<circle cx="171.0" cy="262" r="7" fill="none" stroke="#FFFFFF" stroke-width="1.6"/>
+<path d="M 160.0 279 Q 171.0 269 182.0 279" fill="none" stroke="#FFFFFF" stroke-width="1.6"/>
+<text x="171.0" y="297" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">Ban Lãnh đạo Khoa (R2)</text>
+<text x="171.0" y="314" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" fill="#CBD5E1">Phê duyệt Cấp 3</text></g>
+<path d="M 314 290 L 460 290" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
+<g data-node="Giám đốc CTĐT (R3)" data-box="28,364,286,96"><rect x="28" y="364" width="286" height="96" rx="8" fill="#1E293B" stroke="#1E293B" stroke-width="1.3"/>
+<circle cx="171.0" cy="384" r="7" fill="none" stroke="#FFFFFF" stroke-width="1.6"/>
+<path d="M 160.0 401 Q 171.0 391 182.0 401" fill="none" stroke="#FFFFFF" stroke-width="1.6"/>
+<text x="171.0" y="419" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">Giám đốc CTĐT (R3)</text>
+<text x="171.0" y="436" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" fill="#CBD5E1">Thiết kế CTĐT · Duyệt Cấp 2</text></g>
+<path d="M 314 412 L 460 412" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
+<g data-node="Điều phối NCM &amp; GV (R4–R5)" data-box="28,486,286,96"><rect x="28" y="486" width="286" height="96" rx="8" fill="#1E293B" stroke="#1E293B" stroke-width="1.3"/>
+<circle cx="171.0" cy="506" r="7" fill="none" stroke="#FFFFFF" stroke-width="1.6"/>
+<path d="M 160.0 523 Q 171.0 513 182.0 523" fill="none" stroke="#FFFFFF" stroke-width="1.6"/>
+<text x="171.0" y="541" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">Điều phối NCM &amp; GV (R4–R5)</text>
+<text x="171.0" y="558" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" fill="#CBD5E1">R4–R5 · Duyệt C1 · Phân công · ĐCCT</text></g>
+<path d="M 314 534 L 460 534" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
+<g data-node="Sinh viên (R6)" data-box="28,608,286,96"><rect x="28" y="608" width="286" height="96" rx="8" fill="#1E293B" stroke="#1E293B" stroke-width="1.3"/>
+<circle cx="171.0" cy="628" r="7" fill="none" stroke="#FFFFFF" stroke-width="1.6"/>
+<path d="M 160.0 645 Q 171.0 635 182.0 645" fill="none" stroke="#FFFFFF" stroke-width="1.6"/>
+<text x="171.0" y="663" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">Sinh viên (R6)</text>
+<text x="171.0" y="680" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" fill="#CBD5E1">Tra cứu cá nhân</text></g>
+<path d="M 314 656 L 460 656" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
+<path d="M 460 396 L 500 396" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
+<path d="M 866 362 L 926 362 L 926 198 L 1040 198" fill="none" stroke="#64748B" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#arr-gray)"/>
+<g data-label="Đồng bộ"><rect x="949.6" y="187.0" width="60.800000000000004" height="22" rx="4" fill="#FFFFFF"/>
+<text x="980" y="202.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#64748B">Đồng bộ</text>
+</g>
+<path d="M 866 402 L 1040 402" fill="none" stroke="#64748B" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#arr-gray)"/>
+<g data-label="SMTP"><rect x="929.2" y="391.0" width="41.6" height="22" rx="4" fill="#FFFFFF"/>
+<text x="950" y="406.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#64748B">SMTP</text>
+</g>
+<path d="M 866 442 L 926 442 L 926 590 L 1040 590" fill="none" stroke="#64748B" stroke-width="1.4"  marker-end="url(#arr-gray)"/>
+<g data-label="REST API"><rect x="946.4" y="579.0" width="67.2" height="22" rx="4" fill="#FFFFFF"/>
+<text x="980" y="594.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#64748B">REST API</text>
+</g>
+<g data-node="CSDL Trường ĐHBK" data-box="1040,154,292,88"><rect x="1040" y="154" width="292" height="88" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="1040" y="154" width="5" height="88" rx="2" fill="#64748B"/>
+<text x="1188.0" y="194.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">CSDL Trường ĐHBK</text>
+<text x="1188.0" y="210.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">Read-only Sync</text></g>
+<g data-node="SMTP Server" data-box="1040,358,292,88"><rect x="1040" y="358" width="292" height="88" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="1040" y="358" width="5" height="88" rx="2" fill="#64748B"/>
+<text x="1188.0" y="398.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">SMTP Server</text>
+<text x="1188.0" y="414.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">Email nhắc hạn</text></g>
+<g data-node="Hệ thống dDUT Trường" data-box="1040,546,292,88"><rect x="1040" y="546" width="292" height="88" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="1040" y="546" width="5" height="88" rx="2" fill="#64748B"/>
+<text x="1188.0" y="586.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">Hệ thống dDUT Trường</text>
+<text x="1188.0" y="602.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">/api/v1 API Key</text></g>
+<text x="500" y="528" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#475569">Phạm vi: quản lý CTĐT, học phần và đề cương</text>
+<text x="500" y="552" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="start" fill="#475569">NCM: nhóm chuyên môn · BĐCL: bảo đảm chất lượng</text>
+<text x="28" y="784" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="10" font-weight="400" text-anchor="start" fill="#64748B">PBL6 · Khoa CNTT · Trường Đại học Bách khoa, ĐH Đà Nẵng</text>
+</svg>
