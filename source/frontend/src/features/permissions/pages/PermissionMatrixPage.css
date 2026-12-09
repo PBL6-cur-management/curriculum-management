@@ -7,8 +7,15 @@
   .ant-table.ant-table-small
   .ant-table-thead
   > tr
-  > th.ant-table-cell {
-  padding: 8px 6px;
+  > th.ant-table-cell,
+.permission-matrix-table.ant-table-wrapper
+  .ant-table.ant-table-small
+  .ant-table-thead
+  > tr
+  > th.ant-table-cell-fix-left {
+  background: var(--ctdt-color-bg-layout) !important;
+  color: var(--ctdt-color-text) !important;
+  padding: 10px 8px;
   vertical-align: top;
   /* Required to override the shared table's important border declarations. */
   border-bottom: 1px solid var(--ctdt-color-border-secondary) !important;
