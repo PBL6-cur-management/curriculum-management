@@ -40,6 +40,20 @@ import { LoginDto } from './login.dto.js';
 import { MeDto } from './me.dto.js';
 import { SelectActiveRoleDto } from './select-role.dto.js';
 
+const DEFAULT_ROLE_PRIORITY = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6'] as const;
+
+function pickDefaultRoleCode(
+  roles: readonly { roleCode: string }[],
+): string | null {
+  if (roles.length === 0) return null;
+  for (const preferred of DEFAULT_ROLE_PRIORITY) {
+    if (roles.some((r) => r.roleCode === preferred)) {
+      return preferred;
+    }
+  }
+  return roles[0]!.roleCode;
+}
+
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
@@ -63,9 +77,7 @@ export class AuthController {
     const validRequested =
       requested && fullAccess.allRoles.some((r) => r.roleCode === requested)
         ? requested
-        : fullAccess.allRoles.length === 1
-          ? fullAccess.allRoles[0]!.roleCode
-          : null;
+        : pickDefaultRoleCode(fullAccess.allRoles);
     if (validRequested) {
       request.session.activeRoleCode = validRequested;
       await new Promise<void>((resolve, reject) =>
