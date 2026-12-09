@@ -138,6 +138,7 @@ export interface CohortBulkAssignPreviewItem {
   versionNumber: string | null;
   decisionNumber: string | null;
   effectiveSemesterStartDate: string | null;
+  appliedIntakeYears: number[];
   alreadyAssigned: boolean;
   assignedVersionNumber: string | null;
 }

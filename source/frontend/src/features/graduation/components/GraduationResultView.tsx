@@ -36,7 +36,7 @@ export function GraduationResultView({ result }: GraduationResultViewProps) {
         type="warning"
         showIcon
         title="Chưa hỗ trợ phiên bản kết quả này"
-        description="Liên hệ Phòng Đào tạo để kiểm tra phiên bản dữ liệu; không thể hiển thị kết luận an toàn."
+        description="Liên hệ Phòng Đào tạo và Bảo đảm chất lượng để kiểm tra phiên bản dữ liệu; không thể hiển thị kết luận an toàn."
       />
     );
   const context = result.context;

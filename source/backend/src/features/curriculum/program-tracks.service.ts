@@ -85,6 +85,15 @@ export class ProgramTracksService {
       version,
       programTarget(version.program),
     );
+    const nextSortOrder =
+      dto.sortOrder !== undefined
+        ? dto.sortOrder
+        : ((
+            await this.prisma.programTrack.aggregate?.({
+              where: { versionId },
+              _max: { sortOrder: true },
+            })
+          )?._max?.sortOrder ?? 0) + 1;
     const manualCode = dto.trackCode?.trim() || null;
     const maxAttempts = manualCode ? 1 : AUTO_CODE_RETRY_ATTEMPTS;
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
@@ -98,7 +107,7 @@ export class ProgramTracksService {
             trackName: dto.trackName,
             englishName: dto.englishName ?? null,
             description: dto.description ?? null,
-            sortOrder: dto.sortOrder ?? 0,
+            sortOrder: nextSortOrder,
             compulsoryCredits: dto.compulsoryCredits ?? null,
             electiveCredits: dto.electiveCredits ?? null,
           },

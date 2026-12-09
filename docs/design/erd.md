@@ -317,3 +317,14 @@ Nơi định nghĩa các mã ở cột "Liên quan": `Q-xx` — SRS mục 13; `C
 | E-11 | **Nhóm tương đương nằm ngoài ảnh chụp.** Sửa một nhóm tương đương làm đổi kết quả khi xét lại theo phiên bản cũ; chưa chốt xét lại dùng nhóm hiện tại hay nhóm tại thời điểm ban hành | C11, EC-16 | `Course.equivalenceGroup`, `GraduationAudit` | Theo EC-16: dùng nhóm hiện tại. Mỗi lần xét lưu một dòng `GraduationAudit` riêng nên kết quả đã xét không bị ghi đè. Nếu phải dùng nhóm tại thời điểm ban hành, thêm bảng chụp thành viên nhóm theo phiên bản |
 | E-12 | **Ma trận ban đầu có những ô SRS không ghi.** 12 quyền không có dòng trong SRS mục 3.4 (từ điển dữ liệu mục 9, cột Nguồn không ghi "3.4") lấy vai trò theo story và các quyết định tạm đã có. Ngoài ra ô `Đ` của Điều phối và Giảng viên ở học phần, quan hệ, CLO, đề cương, công thức điểm được ghi thành Đ(P) theo mục 3.3; ô X của Sinh viên ở xem PLO/CLO và ba mục tra cứu được ghi thành P (chỉ của mình); Phòng Đào tạo và Giám đốc CTĐT được thêm quyền tra cứu sinh viên theo L-10 | U-1, S-1, G-2, G-3, G-8, L-10 | `RolePermission` (chỉ dữ liệu) | Như mục 9 của từ điển dữ liệu. Đổi ô nào thì chỉ đổi dữ liệu khởi tạo và bảng kiểm NFR-09 |
 | E-13 | **Phạm vi của vai trò tự định nghĩa.** Phạm vi của R3, R4, R5, R6 đọc từ bảng phân công riêng (M-7); một vai trò mới không có bảng phân công nào | — | `RoleAssignment.scopeType`, `RolePermission.scope` | Chưa làm vai trò tự định nghĩa. Khi làm: vai trò mới chỉ được phạm vi Toàn hệ thống hoặc Đơn vị qua `RoleAssignment`; muốn phạm vi theo chương trình hay theo nhóm thì phải thêm bảng phân công |
+
+
+---
+
+## Cập nhật ERD — UAT Đợt 2 (`v1.1.0`, 09/12/2026)
+
+Bổ sung quan hệ mới vào lược đồ thực thể:
+- `Course` **1 — 0..*** `CourseLecturer` **0..* — 1** `User` (`isPrimary` duy nhất trên mỗi `courseId` qua partial unique index).
+- `KnowledgeBlock` **1 — 0..*** `Course` (`Course.knowledgeBlockId`, `ON DELETE SET NULL`).
+- Mở rộng thuộc tính ĐCCT chuẩn 20 mục trên `Syllabus`, `CLO`, `CoursePLOMapping`, `AssessmentComponent`, `WeeklyContent` và cờ `isCore` trên `Course`, `CurriculumItem`.
+- Chuyển ràng buộc duy nhất `RoleAssignment` sang partial unique index `WHERE "revokedAt" IS NULL`.

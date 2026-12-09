@@ -322,7 +322,7 @@ describe('ChangeRequestFormPage', () => {
     });
     expect(
       await screen.findByText(
-        'Chỉ Giám đốc CTĐT hoặc Phòng Đào tạo được đề xuất thay đổi cấp Chương trình đào tạo.',
+        'Chỉ Giám đốc CTĐT hoặc Phòng Đào tạo và Bảo đảm chất lượng được đề xuất thay đổi cấp Chương trình đào tạo.',
       ),
     ).toBeInTheDocument();
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Loại đề xuất' }));

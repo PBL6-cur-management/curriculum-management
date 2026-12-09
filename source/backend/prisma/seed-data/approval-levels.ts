@@ -25,7 +25,7 @@ export const SEED_APPROVAL_LEVELS: readonly {
   },
   {
     approvalLevel: APPROVAL_LEVEL.ACADEMIC_OFFICE,
-    levelName: 'Phòng Đào tạo',
+    levelName: 'Phòng Đào tạo và Bảo đảm chất lượng',
     roleCode: ROLE_CODES.R1,
   },
 ];

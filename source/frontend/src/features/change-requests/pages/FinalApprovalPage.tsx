@@ -1,3 +1,4 @@
+import { UploadOutlined } from '@ant-design/icons';
 import {
   Alert,
   App,
@@ -10,7 +11,9 @@ import {
   Modal,
   Result,
   Typography,
+  Upload,
 } from 'antd';
+import type { UploadFile } from 'antd';
 import type { Dayjs } from 'dayjs';
 import { useState } from 'react';
 import { generatePath, Link, useNavigate, useParams } from 'react-router';
@@ -20,6 +23,7 @@ import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import { CohortSelect } from '../../../shared/releases/CohortSelect';
 import { SemesterSelect } from '../../../shared/releases/SemesterSelect';
 import { useSemesters } from '../../../shared/releases/useReleaseOptions';
+import { uploadDocument } from '../api/changeRequests';
 import { FinalApprovalPreview } from '../components/FinalApprovalPreview';
 import {
   COURSE_CHANGE_NOTICE,
@@ -42,7 +46,7 @@ import {
 } from '../../../shared/design-system';
 
 interface Values {
-  decisionNumber: string;
+  decisionNumber?: string;
   signedDate: Dayjs;
   effectiveSemesterId: string;
   cohortIds?: string[];
@@ -70,6 +74,7 @@ export function FinalApprovalPage() {
     VIETNAM_DATE_FORMATTER.format(new Date()),
   );
   const [confirming, setConfirming] = useState<Values | null>(null);
+  const [approvalFile, setApprovalFile] = useState<UploadFile | null>(null);
   const preview = useFinalApprovalPreview(requestId);
   const { data: semesters = [] } = useSemesters();
   const approve = useFinalApprove(requestId);
@@ -114,8 +119,15 @@ export function FinalApprovalPage() {
 
   async function submit(values: Values) {
     try {
+      if (approvalFile?.originFileObj) {
+        await uploadDocument(
+          requestId,
+          'APPROVAL_DECISION',
+          approvalFile.originFileObj as File,
+        );
+      }
       await approve.mutateAsync({
-        decisionNumber: values.decisionNumber,
+        decisionNumber: values.decisionNumber?.trim() || null,
         signedDate: values.signedDate.format(API_DATE_FORMAT),
         effectiveSemesterId: values.effectiveSemesterId,
         remark: values.remark,
@@ -173,24 +185,40 @@ export function FinalApprovalPage() {
       >
         <Form.Item
           name="decisionNumber"
-          label="Số quyết định"
-          rules={[
-            {
-              required: true,
-              whitespace: true,
-              message: 'Nhập số quyết định.',
-            },
-            { max: DECISION_NUMBER_MAX },
-          ]}
+          label="Văn bản phê duyệt"
+          extra="Không bắt buộc (có thể để trống đối với điều chỉnh ĐCCT hoặc khung không ban hành quyết định riêng)."
+          rules={[{ max: DECISION_NUMBER_MAX }]}
         >
-          <Input />
+          <Input placeholder="Ví dụ: 123/QĐ-ĐHBK hoặc để trống" />
         </Form.Item>
         <Form.Item
           name="signedDate"
-          label="Ngày ký"
-          rules={[{ required: true, message: 'Chọn ngày ký.' }]}
+          label="Ngày phê duyệt"
+          rules={[{ required: true, message: 'Chọn ngày phê duyệt.' }]}
         >
           <DatePicker format="DD/MM/YYYY" />
+        </Form.Item>
+        <Form.Item
+          label="Tệp văn bản đã được phê duyệt (PDF, DOCX, ảnh scan)"
+          extra="Tải lên bản scan văn bản đã được Hiệu trưởng ký duyệt để Khoa và các bên tra cứu."
+        >
+          <Upload
+            maxCount={1}
+            accept=".pdf,.docx,.png,.jpg,.jpeg"
+            fileList={approvalFile ? [approvalFile] : []}
+            beforeUpload={(file) => {
+              setApprovalFile({
+                uid: file.uid,
+                name: file.name,
+                status: 'done',
+                originFileObj: file,
+              });
+              return false;
+            }}
+            onRemove={() => setApprovalFile(null)}
+          >
+            <Button icon={<UploadOutlined />}>Chọn tệp văn bản ký duyệt</Button>
+          </Upload>
         </Form.Item>
         <Form.Item
           name="effectiveSemesterId"

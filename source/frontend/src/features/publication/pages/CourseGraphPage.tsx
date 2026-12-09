@@ -113,10 +113,10 @@ export default function CourseGraphPage() {
       <Card size="small">
         <Flex vertical gap="small">
           <Space size="middle" wrap>
-            <Typography.Text type="secondary">
-              Mũi tên: học trước/tiên quyết. Nét đứt không mũi tên: song hành.
-            </Typography.Text>
-            <Tag color="green">Cần học trước</Tag>
+            <Tag color="red">──▶ Tiên quyết (bắt buộc thi đạt)</Tag>
+            <Tag color="blue">──▶ Học trước</Tag>
+            <Tag color="gold">- - - Song hành</Tag>
+            <Tag color="green">Cần học trước (đang chọn)</Tag>
             <Tag color="orange">Phụ thuộc vào học phần đã chọn</Tag>
           </Space>
           {graph.data.nodes.length ? (

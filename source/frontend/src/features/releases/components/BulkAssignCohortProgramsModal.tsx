@@ -46,6 +46,7 @@ export function BulkAssignCohortProgramsModal({
     initialCohortId ?? '',
   );
   const [selectedSemesterId, setSelectedSemesterId] = useState<string>('');
+  const [referenceYear, setReferenceYear] = useState<number | undefined>();
   const [searchText, setSearchText] = useState('');
   const [userSelection, setUserSelection] = useState<{
     cohortId: string;
@@ -105,16 +106,40 @@ export function BulkAssignCohortProgramsModal({
       ? userSelection.keys
       : eligibleIds;
 
+  const availableYears = useMemo(() => {
+    const set = new Set<number>();
+    for (const item of items) {
+      for (const year of item.appliedIntakeYears ?? []) {
+        set.add(year);
+      }
+    }
+    return [...set].sort((a, b) => b - a);
+  }, [items]);
+
   const filteredItems = useMemo(() => {
     const q = searchText.trim().toLowerCase();
-    if (!q) return items;
-    return items.filter(
-      (item) =>
+    return items.filter((item) => {
+      if (
+        referenceYear !== undefined &&
+        !(item.appliedIntakeYears ?? []).includes(referenceYear)
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return (
         item.programCode.toLowerCase().includes(q) ||
         item.programName.toLowerCase().includes(q) ||
-        item.facultyName.toLowerCase().includes(q),
-    );
-  }, [items, searchText]);
+        item.facultyName.toLowerCase().includes(q)
+      );
+    });
+  }, [items, searchText, referenceYear]);
+
+  const filteredEligibleIds = useMemo(() => {
+    const allowed = new Set(eligibleIds);
+    return filteredItems
+      .map((item) => item.activeVersionId)
+      .filter((id) => allowed.has(id));
+  }, [filteredItems, eligibleIds]);
 
   const handleCohortChange = (nextId: string) => {
     setSelectedCohortId(nextId);
@@ -279,24 +304,51 @@ export function BulkAssignCohortProgramsModal({
         </Row>
 
         <Flex justify="space-between" align="center" wrap gap={8}>
-          <Input.Search
-            allowClear
-            style={{ maxWidth: 340 }}
-            placeholder="Tìm theo mã CTĐT, tên chương trình hoặc khoa..."
-            value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
-          />
+          <Space wrap size="small">
+            <Select<number>
+              allowClear
+              style={{ width: 220 }}
+              placeholder="Lọc theo 1 năm trước (clone)"
+              value={referenceYear}
+              onChange={(year) => {
+                setReferenceYear(year);
+                if (year !== undefined) {
+                  const allowed = new Set(eligibleIds);
+                  const next = items
+                    .filter((item) =>
+                      (item.appliedIntakeYears ?? []).includes(year),
+                    )
+                    .map((item) => item.activeVersionId)
+                    .filter((id) => allowed.has(id));
+                  setUserSelection({ cohortId: effectiveCohortId, keys: next });
+                } else {
+                  setUserSelection(null);
+                }
+              }}
+              options={availableYears.map((y) => ({
+                value: y,
+                label: `Áp dụng năm ${y} (K${y})`,
+              }))}
+            />
+            <Input.Search
+              allowClear
+              style={{ width: 260 }}
+              placeholder="Tìm theo mã CTĐT, tên hoặc khoa..."
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+            />
+          </Space>
           <Space size="small" wrap>
             <Typography.Text type="secondary">
-              Đã chọn <strong>{selectedKeys.length}</strong> / {items.length}{' '}
-              CTĐT hiện hành
+              Đã chọn <strong>{selectedKeys.length}</strong> /{' '}
+              {filteredItems.length} CTĐT
             </Typography.Text>
             <Button
               size="small"
               onClick={() =>
                 setUserSelection({
                   cohortId: effectiveCohortId,
-                  keys: eligibleIds,
+                  keys: filteredEligibleIds,
                 })
               }
             >

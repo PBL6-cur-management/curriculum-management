@@ -6,11 +6,11 @@ import type {
 } from '../api/changeRequests';
 
 export const REQUEST_TYPE_LABELS: Record<ChangeRequestType, string> = {
-  GRADING_FORMULA: 'Công thức tính điểm',
-  OUTCOME: 'Chuẩn đầu ra (PLO/CLO)',
-  SYLLABUS_CONTENT: 'Nội dung đề cương',
-  CURRICULUM: 'Khung chương trình',
   COURSE_RELATION: 'Thông tin và quan hệ học phần',
+  SYLLABUS_CONTENT: 'Nội dung đề cương',
+  OUTCOME: 'Chuẩn đầu ra (PLO/CLO)',
+  GRADING_FORMULA: 'Công thức tính điểm',
+  CURRICULUM: 'Khung chương trình',
   PROGRAM_INFO: 'Thông tin chương trình',
   ORGANIZATION: 'Tổ chức (thành viên nhóm, Giám đốc CTĐT)',
 };
@@ -25,6 +25,7 @@ export const DOCUMENT_TYPE_LABELS: Record<ChangeDocumentType, string> = {
   COUNCIL_MINUTES: 'Biên bản Hội đồng',
   REVIEW_MINUTES: 'Biên bản thẩm định',
   OFFICIAL_LETTER: 'Công văn',
+  APPROVAL_DECISION: 'Văn bản đã được phê duyệt (Hiệu trưởng ký)',
 };
 export const TARGET_TYPE_LABELS: Record<ChangeTargetType, string> = {
   COURSE: 'Học phần',
@@ -48,15 +49,15 @@ export const ACTION_LABELS = {
   REJECT: 'Từ chối',
 } as const;
 export const FACULTY_LEADERSHIP_LABEL = 'Ban lãnh đạo khoa';
-export const ACADEMIC_OFFICE_LABEL = 'Phòng Đào tạo';
+export const ACADEMIC_OFFICE_LABEL = 'Phòng Đào tạo và Bảo đảm chất lượng';
 export const APPROVAL_LEVEL_LABELS: Record<1 | 2 | 3 | 4, string> = {
   1: 'Điều phối nhóm chuyên môn',
   2: 'Giám đốc CTĐT',
   3: 'Ban lãnh đạo khoa',
-  4: 'Phòng Đào tạo',
+  4: 'Phòng Đào tạo và Bảo đảm chất lượng',
 };
 export const PROGRAM_LEVEL_REQUEST_HINT =
-  'Chỉ Giám đốc CTĐT hoặc Phòng Đào tạo được đề xuất thay đổi cấp Chương trình đào tạo.';
+  'Chỉ Giám đốc CTĐT hoặc Phòng Đào tạo và Bảo đảm chất lượng được đề xuất thay đổi cấp Chương trình đào tạo.';
 
 export const DELETE_REQUEST_CONFIRM =
   'Xóa đề xuất Nháp này? Bản nháp dữ liệu và hồ sơ đính kèm cũng bị xóa.';

@@ -1,5 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ME } from '../testFixtures';
 import { renderRequestPage } from '../testRender';
 import { OrganizationalRequestPage } from './OrganizationalRequestPage';
 
@@ -11,6 +12,10 @@ describe('OrganizationalRequestPage', () => {
       path: '/change-requests/new-organizational',
       entry: '/change-requests/new-organizational',
       element: <OrganizationalRequestPage />,
+      me: {
+        ...ME,
+        permissions: [...ME.permissions, 'changeRequest.createOrganizational'],
+      },
     });
     expect(
       await screen.findByText('Đề xuất thay đổi tổ chức'),

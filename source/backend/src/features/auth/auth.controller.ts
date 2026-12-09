@@ -32,10 +32,13 @@ import {
   endSession,
   startSession,
 } from '../../shared/session/session-lifecycle.js';
+import { AppException } from '../../shared/exception/app.exception.js';
+import { COMMON_ERRORS } from '../../shared/exception/error-codes.js';
 import { AuthService } from './auth.service.js';
 import { ChangePasswordDto } from './change-password.dto.js';
 import { LoginDto } from './login.dto.js';
 import { MeDto } from './me.dto.js';
+import { SelectActiveRoleDto } from './select-role.dto.js';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -55,7 +58,62 @@ export class AuthController {
   async login(@Body() dto: LoginDto, @Req() request: Request): Promise<MeDto> {
     const user = await this.auth.login(dto, request.ip);
     await startSession(request, user.id);
-    return this.auth.me(user, await this.scopes.loadAccess(user.id));
+    const fullAccess = await this.scopes.loadAccess(user.id);
+    const requested = dto.roleCode?.trim() || null;
+    const validRequested =
+      requested && fullAccess.allRoles.some((r) => r.roleCode === requested)
+        ? requested
+        : fullAccess.allRoles.length === 1
+          ? fullAccess.allRoles[0]!.roleCode
+          : null;
+    if (validRequested) {
+      request.session.activeRoleCode = validRequested;
+      await new Promise<void>((resolve, reject) =>
+        request.session.save((error: unknown) =>
+          error ? reject(error) : resolve(),
+        ),
+      );
+      return this.auth.me(
+        user,
+        await this.scopes.loadAccess(user.id, validRequested),
+      );
+    }
+    return this.auth.me(user, fullAccess);
+  }
+
+  @AllowPendingPasswordChange()
+  @AnyAuthenticated()
+  @Post('active-role')
+  @HttpCode(HttpStatus.OK)
+  @ApiCookieAuth()
+  @ApiOkResponse({ type: MeDto })
+  @ApiBadRequestResponse({ type: ErrorResponseDto })
+  @ApiForbiddenResponse({ type: ErrorResponseDto })
+  async selectActiveRole(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: SelectActiveRoleDto,
+    @Req() request: Request,
+  ): Promise<MeDto> {
+    const fullAccess = await this.scopes.loadAccess(user.id);
+    const matched = fullAccess.allRoles.find(
+      (role) => role.roleCode === dto.roleCode,
+    );
+    if (!matched) {
+      throw new AppException({
+        ...COMMON_ERRORS.PERMISSION_DENIED,
+        message: 'Tài khoản không được gán vai trò này.',
+      });
+    }
+    request.session.activeRoleCode = matched.roleCode;
+    await new Promise<void>((resolve, reject) =>
+      request.session.save((error: unknown) =>
+        error ? reject(error) : resolve(),
+      ),
+    );
+    return this.auth.me(
+      user,
+      await this.scopes.loadAccess(user.id, matched.roleCode),
+    );
   }
 
   @Public()

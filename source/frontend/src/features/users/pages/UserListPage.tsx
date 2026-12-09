@@ -23,7 +23,7 @@ import { TemporaryPasswordModal } from '../components/TemporaryPasswordModal';
 import { formatEmpty } from '../../../shared/design-system';
 
 const ROLE_LABELS: Record<string, string> = {
-  R1: 'R1 — Phòng Đào tạo',
+  R1: 'R1 — Phòng Đào tạo và Bảo đảm chất lượng',
   R2: 'R2 — Ban lãnh đạo khoa',
   R3: 'R3 — Giám đốc CTĐT',
   R4: 'R4 — Điều phối nhóm chuyên môn',

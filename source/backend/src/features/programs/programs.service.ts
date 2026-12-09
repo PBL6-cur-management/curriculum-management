@@ -92,10 +92,26 @@ export class ProgramsService {
     if (!access.scopeFor(PERMISSIONS.PROGRAM_VIEW).all) {
       throw new AppException(COMMON_ERRORS.PERMISSION_DENIED);
     }
+    // UAT2-03: Non-R1 faculty staff only see programs belonging to their own faculty.
+    let scopedFacultyId = query.facultyId;
+    if (
+      !scopedFacultyId &&
+      access.activeRoleCode !== null &&
+      access.activeRoleCode !== 'R1' &&
+      this.prisma.user?.findUnique
+    ) {
+      const actor = await this.prisma.user.findUnique({
+        where: { id: access.userId },
+        select: { orgUnit: { select: { id: true, unitType: true } } },
+      });
+      if (actor?.orgUnit?.unitType === OrgUnitType.FACULTY) {
+        scopedFacultyId = actor.orgUnit.id;
+      }
+    }
     const where: Prisma.ProgramWhereInput = {
       ...(query.degreeLevel && { degreeLevel: query.degreeLevel }),
       ...(query.status && { status: query.status }),
-      ...(query.facultyId && { facultyId: query.facultyId }),
+      ...(scopedFacultyId && { facultyId: scopedFacultyId }),
       ...(query.majorId && { majorId: query.majorId }),
       ...releasedVersionWhere(query),
       ...(query.q && {

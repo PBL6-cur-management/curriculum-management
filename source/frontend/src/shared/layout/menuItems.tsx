@@ -6,7 +6,6 @@ import {
   DatabaseOutlined,
   HomeOutlined,
   SettingOutlined,
-  TeamOutlined,
 } from '@ant-design/icons';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -111,25 +110,8 @@ export const APP_MENU: readonly AppMenuItem[] = [
       },
     ],
   },
-  {
-    label: 'Sinh viên',
-    icon: <TeamOutlined />,
-    children: [
-      {
-        path: ROUTES.students,
-        label: 'Hồ sơ sinh viên',
-        permission: 'student.viewProgress',
-        hideForRoles: ['R2', 'R4', 'R5', 'R6'],
-      },
-      {
-        // Xét từng sinh viên và xét hàng loạt là hai tab của cùng một trang.
-        path: ROUTES.graduation,
-        label: 'Xét tốt nghiệp',
-        anyPermissions: ['graduation.view', 'graduation.audit'],
-        hideForRoles: ['R2', 'R4', 'R5', 'R6'],
-      },
-    ],
-  },
+  // UAT2-13: Xét tốt nghiệp và Quản lý Sinh viên được ẩn khỏi thanh điều hướng chính
+  // (thuộc phạm vi hệ thống đào tạo khác; các REST API tích hợp dDUT vẫn được giữ nguyên).
   {
     label: 'Báo cáo',
     icon: <BarChartOutlined />,
@@ -174,6 +156,11 @@ export const APP_MENU: readonly AppMenuItem[] = [
       {
         path: ROUTES.orgUnits,
         label: 'Đơn vị',
+        permission: PERMISSIONS.orgUnitManage,
+      },
+      {
+        path: ROUTES.knowledgeBlocks,
+        label: 'Khối kiến thức & Duyệt Cấp 2',
         permission: PERMISSIONS.orgUnitManage,
       },
       {

@@ -1,5 +1,5 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsString, Matches } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsIn, IsOptional, IsString, Matches } from 'class-validator';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { toWireDecimal } from '../../shared/decimal/decimal.js';
 import {
@@ -13,16 +13,35 @@ export const WEIGHT_PATTERN = /^(?:0\.(?:0[1-9]|[1-9]\d?)|1(?:\.00?)?)$/;
 export const WEIGHT_MESSAGE =
   'Trọng số phải lớn hơn 0, không quá 1 và có tối đa hai chữ số thập phân.';
 
+export const CONTRIBUTION_LEVELS = ['I', 'T', 'U', 'IT', 'IU', 'TU', 'ITU'] as const;
+export type ContributionLevel = (typeof CONTRIBUTION_LEVELS)[number];
+
 export class SetPloWeightDto {
-  @ApiProperty({ example: '0.5' })
+  @ApiPropertyOptional({
+    example: '1',
+    default: '1',
+    description: 'Mặc định 1 khi tích chọn checkbox trên ma trận Học phần–PLO.',
+  })
+  @IsOptional()
   @IsString()
   @Matches(WEIGHT_PATTERN, { message: WEIGHT_MESSAGE })
-  weight!: string;
+  weight?: string;
+
+  @ApiPropertyOptional({
+    enum: CONTRIBUTION_LEVELS,
+    nullable: true,
+    description: 'Mức đóng góp I / T / U theo mẫu ĐCCT 2026.',
+  })
+  @IsOptional()
+  @IsIn(CONTRIBUTION_LEVELS)
+  contributionLevel?: ContributionLevel | null;
 }
 
 export class CoursePloCellDto {
   @ApiProperty() ploId!: string;
-  @ApiProperty({ example: '0.5' }) weight!: string;
+  @ApiProperty({ example: '1' }) weight!: string;
+  @ApiProperty({ type: String, nullable: true })
+  contributionLevel!: string | null;
   @ApiProperty({ description: 'CLO links that go with the cell if cleared' })
   cloLinkCount!: number;
 }
@@ -49,12 +68,17 @@ export class CoursePloMatrixDto extends EditAccessDto {
 }
 
 export function toCellDto(
-  cell: { ploId: string; weight: Prisma.Decimal },
+  cell: {
+    ploId: string;
+    weight: Prisma.Decimal;
+    contributionLevel?: string | null;
+  },
   cloLinkCount: number,
 ): CoursePloCellDto {
   return {
     ploId: cell.ploId,
     weight: toWireDecimal(cell.weight),
+    contributionLevel: cell.contributionLevel ?? null,
     cloLinkCount,
   };
 }

@@ -73,6 +73,10 @@ export class ClosService {
             sortOrder: count + 1,
             englishDescription: dto.englishDescription ?? null,
             cognitiveLevel: dto.cognitiveLevel ?? null,
+            knowledgeLevel: dto.knowledgeLevel ?? null,
+            skillLevel: dto.skillLevel ?? null,
+            autonomyLevel: dto.autonomyLevel ?? null,
+            piIndicators: dto.piIndicators ?? null,
           },
           include: CLO_INCLUDE,
         });
@@ -115,6 +119,18 @@ export class ClosService {
             }),
             ...(dto.cognitiveLevel !== undefined && {
               cognitiveLevel: dto.cognitiveLevel,
+            }),
+            ...(dto.knowledgeLevel !== undefined && {
+              knowledgeLevel: dto.knowledgeLevel,
+            }),
+            ...(dto.skillLevel !== undefined && {
+              skillLevel: dto.skillLevel,
+            }),
+            ...(dto.autonomyLevel !== undefined && {
+              autonomyLevel: dto.autonomyLevel,
+            }),
+            ...(dto.piIndicators !== undefined && {
+              piIndicators: dto.piIndicators,
             }),
           },
           include: CLO_INCLUDE,

@@ -52,7 +52,7 @@ function resolveGuide(
           'Tên chương trình đào tạo, mã ngành và tên ngành → chọn loại “Thông tin chương trình”',
           'Chuẩn đầu ra PLO và ma trận ánh xạ → chọn loại “Chuẩn đầu ra (PLO/CLO)”',
         ],
-        approvalFlow: '2 cấp: Ban lãnh đạo khoa → Phòng Đào tạo',
+        approvalFlow: '2 cấp: Ban lãnh đạo khoa → Phòng Đào tạo và Bảo đảm chất lượng',
         versionImpact: 'Ban hành phiên bản chính mới (ví dụ 1.0 → 2.0)',
       };
     case 'PROGRAM_INFO':
@@ -68,7 +68,7 @@ function resolveGuide(
           'Tổng số tín chỉ, tín chỉ bắt buộc/tự chọn và số học kỳ → chọn loại “Khung chương trình”',
           'Danh sách học phần, chuyên ngành, nhóm tự chọn → chọn loại “Khung chương trình”',
         ],
-        approvalFlow: '2 cấp: Ban lãnh đạo khoa → Phòng Đào tạo',
+        approvalFlow: '2 cấp: Ban lãnh đạo khoa → Phòng Đào tạo và Bảo đảm chất lượng',
         versionImpact: 'Ban hành phiên bản phụ mới (ví dụ 1.0 → 1.1)',
       };
     case 'OUTCOME':
@@ -86,7 +86,7 @@ function resolveGuide(
             'Thêm/xóa học phần hoặc sửa tín chỉ, số học kỳ → chọn loại “Khung chương trình”',
             'Sửa chuẩn đầu ra học phần (CLO) → chuyển đối tượng sang “Học phần”',
           ],
-          approvalFlow: '2 cấp: Ban lãnh đạo khoa → Phòng Đào tạo',
+          approvalFlow: '2 cấp: Ban lãnh đạo khoa → Phòng Đào tạo và Bảo đảm chất lượng',
           versionImpact: 'Ban hành phiên bản chính mới (ví dụ 1.0 → 2.0)',
         };
       }
@@ -105,7 +105,7 @@ function resolveGuide(
             'Chuẩn đầu ra chương trình (PLO) → chuyển đối tượng sang “Chương trình đào tạo”',
           ],
           approvalFlow:
-            '4 cấp: Điều phối nhóm → Giám đốc CTĐT → BLD Khoa → Phòng Đào tạo',
+            '4 cấp: Điều phối nhóm → Giám đốc CTĐT → BLD Khoa → Phòng Đào tạo và Bảo đảm chất lượng',
           versionImpact:
             'Ban hành bản đề cương mới & tăng phiên bản phụ của các CTĐT có học phần',
         };
@@ -140,7 +140,7 @@ function resolveGuide(
           'Chuẩn đầu ra học phần (CLO) → chọn loại “Chuẩn đầu ra (PLO/CLO)”',
         ],
         approvalFlow:
-          '4 cấp: Điều phối nhóm → Giám đốc CTĐT → BLD Khoa → Phòng Đào tạo',
+          '4 cấp: Điều phối nhóm → Giám đốc CTĐT → BLD Khoa → Phòng Đào tạo và Bảo đảm chất lượng',
         versionImpact:
           'Ban hành bản đề cương mới & cập nhật phiên bản phụ của các CTĐT liên quan',
       };
@@ -160,7 +160,7 @@ function resolveGuide(
           'Danh sách CLO của học phần → chọn loại “Chuẩn đầu ra (PLO/CLO)”',
         ],
         approvalFlow:
-          '4 cấp: Điều phối nhóm → Giám đốc CTĐT → BLD Khoa → Phòng Đào tạo',
+          '4 cấp: Điều phối nhóm → Giám đốc CTĐT → BLD Khoa → Phòng Đào tạo và Bảo đảm chất lượng',
         versionImpact:
           'Ban hành bản đề cương mới & cập nhật phiên bản phụ của các CTĐT liên quan',
       };
@@ -179,7 +179,7 @@ function resolveGuide(
           'Nội dung đề cương chi tiết, CLO, công thức điểm → chọn loại đề xuất đề cương tương ứng',
         ],
         approvalFlow:
-          '4 cấp: Điều phối nhóm → Giám đốc CTĐT → BLD Khoa → Phòng Đào tạo',
+          '4 cấp: Điều phối nhóm → Giám đốc CTĐT → BLD Khoa → Phòng Đào tạo và Bảo đảm chất lượng',
         versionImpact: 'Áp dụng trực tiếp lên danh mục học phần khi phê duyệt',
       };
     case 'ORGANIZATION':
@@ -194,7 +194,7 @@ function resolveGuide(
         excludedItems: [
           'Thay đổi học phần, đề cương hoặc khung CTĐT → dùng đề xuất dữ liệu đào tạo',
         ],
-        approvalFlow: '1 cấp: Phòng Đào tạo',
+        approvalFlow: '1 cấp: Phòng Đào tạo và Bảo đảm chất lượng',
         versionImpact: 'Cập nhật phân công hiệu lực ngay khi phê duyệt',
       };
   }

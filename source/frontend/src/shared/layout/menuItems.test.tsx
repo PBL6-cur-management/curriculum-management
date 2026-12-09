@@ -55,12 +55,12 @@ describe('app menu', () => {
     ]);
     expect(everything).toEqual(
       expect.arrayContaining([
-        STUDENTS,
         'group:Báo cáo',
         ROUTES.dataIntegration,
         ADMIN,
       ]),
     );
+    expect(everything).not.toContain(STUDENTS);
   });
 
   it('opens the primary program group on arrival, plus the group of the current page', () => {
@@ -72,39 +72,17 @@ describe('app menu', () => {
     expect(openMenuGroups(APP_MENU, ROUTES.users)).toEqual([PROGRAMS, ADMIN]);
   });
 
-  it('shows graduation as one entry to permitted staff, including mixed staff/student identities', () => {
-    for (const roles of [['R1'], ['R3'], ['R6', 'R3']])
-      expect(
-        childKeys(toMenuItems(APP_MENU, ['graduation.audit'], roles), STUDENTS),
-      ).toEqual([ROUTES.graduation]);
-    for (const roles of [['R2'], ['R4'], ['R5'], ['R6'], ['R5', 'R6']])
-      expect(
-        toMenuItems(
-          APP_MENU,
-          ['graduation.view', 'graduation.audit'],
-          roles,
-        ).map((item) => item.key),
-      ).not.toContain(STUDENTS);
-    expect(
-      toMenuItems(APP_MENU, [], ['R1']).map((item) => item.key),
-    ).not.toContain(STUDENTS);
-    expect(selectedMenuPath(APP_MENU, '/graduation/batches/batch')).toBe(
-      ROUTES.graduation,
-    );
-    expect(selectedMenuPath(APP_MENU, '/graduation/audits/audit')).toBe(
-      ROUTES.graduation,
-    );
-  });
-
-  it('shows student records only to R1/R3 staff including multi-role users', () => {
-    for (const roles of [['R1'], ['R3'], ['R6', 'R3']])
-      expect(
-        leafKeys(toMenuItems(APP_MENU, ['student.viewProgress'], roles)),
-      ).toContain(ROUTES.students);
-    for (const roles of [['R6'], ['R5']])
-      expect(
-        leafKeys(toMenuItems(APP_MENU, ['student.viewProgress'], roles)),
-      ).not.toContain(ROUTES.students);
+  it('hides graduation and student records from sidebar navigation (UAT Round 2 scope boundary)', () => {
+    for (const roles of [['R1'], ['R3'], ['R6', 'R3'], ['R2'], ['R5'], ['R6']]) {
+      const menu = toMenuItems(
+        APP_MENU,
+        ['graduation.view', 'graduation.audit', 'student.viewProgress'],
+        roles,
+      );
+      expect(menu.map((item) => item.key)).not.toContain(STUDENTS);
+      expect(leafKeys(menu)).not.toContain(ROUTES.graduation);
+      expect(leafKeys(menu)).not.toContain(ROUTES.students);
+    }
   });
 
   it('hides legacy Excel and accreditation entries even with their permissions', () => {

@@ -32,14 +32,13 @@ export function GradeFormulaView({ syllabus }: GradeFormulaViewProps) {
     {
       title: FORMULA_COLUMN_LABELS.code,
       dataIndex: 'componentCode',
-      width: 90,
+      width: 80,
     },
     { title: FORMULA_COLUMN_LABELS.name, dataIndex: 'componentName' },
     {
-      title: FORMULA_COLUMN_LABELS.weight,
-      dataIndex: 'weight',
-      width: 120,
-      align: 'right',
+      title: FORMULA_COLUMN_LABELS.assessmentItem,
+      dataIndex: 'assessmentItem',
+      render: dash,
     },
     {
       title: FORMULA_COLUMN_LABELS.form,
@@ -47,8 +46,26 @@ export function GradeFormulaView({ syllabus }: GradeFormulaViewProps) {
       render: dash,
     },
     {
+      title: FORMULA_COLUMN_LABELS.rubricCriteria,
+      dataIndex: 'rubricCriteria',
+      render: dash,
+    },
+    {
+      title: FORMULA_COLUMN_LABELS.itemWeight,
+      dataIndex: 'itemWeight',
+      width: 110,
+      align: 'right',
+      render: dash,
+    },
+    {
+      title: FORMULA_COLUMN_LABELS.weight,
+      dataIndex: 'weight',
+      width: 110,
+      align: 'right',
+    },
+    {
       title: FORMULA_COLUMN_LABELS.conditional,
-      width: 150,
+      width: 140,
       render: (_v, component) =>
         component.isConditional
           ? `Có — ngưỡng ${component.conditionThreshold ?? '—'}`
@@ -57,7 +74,7 @@ export function GradeFormulaView({ syllabus }: GradeFormulaViewProps) {
     {
       title: FORMULA_COLUMN_LABELS.failingScore,
       dataIndex: 'failingScore',
-      width: 130,
+      width: 120,
       render: dash,
     },
   ];
@@ -86,13 +103,13 @@ export function GradeFormulaView({ syllabus }: GradeFormulaViewProps) {
           dataSource={[...formula.components]}
           summary={() => (
             <Table.Summary.Row>
-              <Table.Summary.Cell index={0} colSpan={2}>
-                Tổng
+              <Table.Summary.Cell index={0} colSpan={6}>
+                Tổng trọng số thành phần (%)
               </Table.Summary.Cell>
-              <Table.Summary.Cell index={2} align="right">
+              <Table.Summary.Cell index={6} align="right">
                 {formula.totalWeight}
               </Table.Summary.Cell>
-              <Table.Summary.Cell index={3} colSpan={3} />
+              <Table.Summary.Cell index={7} colSpan={2} />
             </Table.Summary.Row>
           )}
         />

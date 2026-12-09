@@ -2,9 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   CourseStatus,
+  Prisma,
   ProgramVersionStatus,
   SyllabusStatus,
-  type Prisma,
 } from '../../generated/prisma/client.js';
 import type { AccessContext } from '../../shared/authz/access-context.js';
 import {
@@ -358,6 +358,18 @@ export class SyllabiService {
       if (dto[field] !== undefined) {
         data[field] = sanitizeRichText(dto[field]);
       }
+    }
+    if (dto.timeAllocation !== undefined) {
+      data.timeAllocation =
+        dto.timeAllocation === null
+          ? Prisma.JsonNull
+          : (dto.timeAllocation as unknown as Prisma.InputJsonValue);
+    }
+    if (dto.approvalSigners !== undefined) {
+      data.approvalSigners =
+        dto.approvalSigners === null
+          ? Prisma.JsonNull
+          : (dto.approvalSigners as unknown as Prisma.InputJsonValue);
     }
     const updated = await this.prisma.syllabus.update({
       where: { id: syllabusId },

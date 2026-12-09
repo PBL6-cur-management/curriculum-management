@@ -15,12 +15,17 @@ export const DEFAULT_SEARCH_STATUSES: readonly CourseStatus[] = ['ACTIVE'];
 export const courseSearchQueryKey = (
   q: string,
   statuses: readonly CourseStatus[] = DEFAULT_SEARCH_STATUSES,
-) => [...COURSE_QUERY_ROOT, 'search', q, statuses] as const;
+  allCatalog?: boolean,
+) =>
+  allCatalog
+    ? ([...COURSE_QUERY_ROOT, 'search', q, statuses, 'all'] as const)
+    : ([...COURSE_QUERY_ROOT, 'search', q, statuses] as const);
 
 export const searchCourses = (
   q: string,
   statuses: readonly CourseStatus[] = DEFAULT_SEARCH_STATUSES,
   page = 1,
+  allCatalog?: boolean,
 ) =>
   getJson<CoursePage>(
     withQuery(COURSE_SEARCH_PATH, {
@@ -28,6 +33,7 @@ export const searchCourses = (
       page: page === 1 ? undefined : page,
       pageSize: COURSE_SEARCH_PAGE_SIZE,
       status: statuses,
+      allCatalog: allCatalog ? 'true' : undefined,
     }),
   );
 
