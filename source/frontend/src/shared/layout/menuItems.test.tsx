@@ -54,26 +54,29 @@ describe('app menu', () => {
       APPROVALS,
     ]);
     expect(everything).toEqual(
-      expect.arrayContaining([
-        'group:Báo cáo',
-        ROUTES.dataIntegration,
-        ADMIN,
-      ]),
+      expect.arrayContaining(['group:Báo cáo', ROUTES.dataIntegration, ADMIN]),
     );
     expect(everything).not.toContain(STUDENTS);
   });
 
-  it('opens the primary program group on arrival, plus the group of the current page', () => {
+  it('opens only the current page group, falling back to the program group', () => {
     expect(openMenuGroups(APP_MENU, ROUTES.home)).toEqual([PROGRAMS]);
     expect(openMenuGroups(APP_MENU, ROUTES.changeRequests)).toEqual([
-      PROGRAMS,
       APPROVALS,
     ]);
-    expect(openMenuGroups(APP_MENU, ROUTES.users)).toEqual([PROGRAMS, ADMIN]);
+    expect(openMenuGroups(APP_MENU, ROUTES.users)).toEqual([ADMIN]);
+    expect(openMenuGroups([], ROUTES.home)).toEqual([]);
   });
 
   it('hides graduation and student records from sidebar navigation (UAT Round 2 scope boundary)', () => {
-    for (const roles of [['R1'], ['R3'], ['R6', 'R3'], ['R2'], ['R5'], ['R6']]) {
+    for (const roles of [
+      ['R1'],
+      ['R3'],
+      ['R6', 'R3'],
+      ['R2'],
+      ['R5'],
+      ['R6'],
+    ]) {
       const menu = toMenuItems(
         APP_MENU,
         ['graduation.view', 'graduation.audit', 'student.viewProgress'],

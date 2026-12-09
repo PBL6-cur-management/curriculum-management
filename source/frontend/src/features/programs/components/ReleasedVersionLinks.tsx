@@ -69,9 +69,9 @@ export function ReleasedVersionLinks({
             </Link>
           </Tooltip>
           {version.status === 'ACTIVE' && (
-            <span style={{ color: palette.slate600, whiteSpace: 'nowrap' }}>
+            <Tag color={VERSION_STATUS_COLORS.ACTIVE}>
               {VERSION_STATUS_LABELS.ACTIVE}
-            </span>
+            </Tag>
           )}
         </Flex>
       ))}

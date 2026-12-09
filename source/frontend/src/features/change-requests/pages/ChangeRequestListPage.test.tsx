@@ -34,7 +34,7 @@ function renderList(permissions: string[]) {
 }
 
 describe('ChangeRequestListPage', () => {
-  it('lists code, type, target, origin, creator and status, with "lần N" after a resubmission', async () => {
+  it('lists the key columns, target and approval level, with "lần N" after a resubmission', async () => {
     renderList(['changeRequest.view']);
     expect(
       await screen.findByRole('link', { name: 'DX-2026-0001' }),
@@ -44,9 +44,23 @@ describe('ChangeRequestListPage', () => {
       .closest('tr')!;
     expect(within(second).getByText(/Chờ Điều phối duyệt/)).toBeInTheDocument();
     expect(within(second).getByText(/lần 2/)).toBeInTheDocument();
+    expect(within(second).getByText('Cấp 1')).toBeInTheDocument();
+    expect(within(second).getByText('Học phần')).toBeInTheDocument();
+    expect(within(second).getByText('IT001 — Nhập môn')).toBeInTheDocument();
     expect(
-      within(second).getByText('Theo yêu cầu của Trường'),
-    ).toBeInTheDocument();
+      screen.getAllByRole('columnheader').map((cell) => cell.textContent),
+    ).toEqual([
+      'Mã',
+      'Loại',
+      'Đối tượng',
+      'Tiêu đề',
+      'Trạng thái',
+      'Cấp duyệt',
+      'Thao tác',
+    ]);
+    expect(
+      within(second).getByRole('link', { name: 'Xem đề xuất DX-2026-0002' }),
+    ).toHaveAttribute('href', '/change-requests/r2');
     expect(screen.getAllByText('Nội dung đề cương').length).toBeGreaterThan(0);
   });
 
@@ -72,6 +86,10 @@ describe('ChangeRequestListPage', () => {
 
   it('asks the server for the chosen origin (US-055 AC4) and for "my requests"', async () => {
     const { reads } = renderList(['changeRequest.view']);
+    expect(screen.getByLabelText('Số ngày chờ tối thiểu')).toHaveAttribute(
+      'placeholder',
+      '0',
+    );
     await screen.findByRole('link', { name: 'DX-2026-0001' });
     fireEvent.mouseDown(screen.getByLabelText('Nguồn'));
     fireEvent.click(

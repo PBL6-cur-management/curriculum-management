@@ -28,10 +28,14 @@ import {
 import dayjs from 'dayjs';
 import { useMemo, useState } from 'react';
 import { generatePath, Link } from 'react-router';
+import { palette } from '../../../shared/design-system/tokens';
 import { ROUTES } from '../../../routes';
 import { ApiError, getJson, withQuery } from '../../../shared/api/client';
 import type { OrgUnit } from '../../../shared/org-units/orgUnits';
-import { formatPeriod, ISO_DAY_FORMAT } from '../../../shared/validity/validity';
+import {
+  formatPeriod,
+  ISO_DAY_FORMAT,
+} from '../../../shared/validity/validity';
 import { TemporaryPasswordModal } from '../../users/components/TemporaryPasswordModal';
 import type {
   AddedOrgUnitMember,
@@ -62,7 +66,9 @@ interface OrgUnitPersonnelSectionProps {
   unit: OrgUnit;
 }
 
-export function OrgUnitPersonnelSection({ unit }: OrgUnitPersonnelSectionProps) {
+export function OrgUnitPersonnelSection({
+  unit,
+}: OrgUnitPersonnelSectionProps) {
   const { message } = App.useApp();
   const personnelQuery = useOrgUnitPersonnel(unit.id);
   const addMember = useAddOrgUnitMember(unit.id);
@@ -76,10 +82,16 @@ export function OrgUnitPersonnelSection({ unit }: OrgUnitPersonnelSectionProps) 
   const [addMemberOpen, setAddMemberOpen] = useState(false);
   const [addMode, setAddMode] = useState<'existing' | 'quick'>('existing');
   const [existingSearch, setExistingSearch] = useState('');
-  const [editingMember, setEditingMember] = useState<OrgUnitMember | null>(null);
+  const [editingMember, setEditingMember] = useState<OrgUnitMember | null>(
+    null,
+  );
   const [appointOpen, setAppointOpen] = useState(false);
-  const [editingLeader, setEditingLeader] = useState<OrgUnitLeader | null>(null);
-  const [createdInfo, setCreatedInfo] = useState<AddedOrgUnitMember | null>(null);
+  const [editingLeader, setEditingLeader] = useState<OrgUnitLeader | null>(
+    null,
+  );
+  const [createdInfo, setCreatedInfo] = useState<AddedOrgUnitMember | null>(
+    null,
+  );
 
   const [addMemberForm] = Form.useForm();
   const [editMemberForm] = Form.useForm();
@@ -185,7 +197,9 @@ export function OrgUnitPersonnelSection({ unit }: OrgUnitPersonnelSectionProps) 
     validTo?: dayjs.Dayjs | null;
   }) {
     const validFrom = values.validFrom?.format(ISO_DAY_FORMAT);
-    const validTo = values.validTo ? values.validTo.format(ISO_DAY_FORMAT) : null;
+    const validTo = values.validTo
+      ? values.validTo.format(ISO_DAY_FORMAT)
+      : null;
     try {
       if (editingLeader) {
         await updateLeader.mutateAsync({
@@ -212,7 +226,9 @@ export function OrgUnitPersonnelSection({ unit }: OrgUnitPersonnelSectionProps) 
   async function handleQuickPromote(member: OrgUnitMember) {
     try {
       await appointLeader.mutateAsync({ userId: member.id });
-      void message.success(`Đã bổ nhiệm ${member.fullName} làm lãnh đạo đơn vị.`);
+      void message.success(
+        `Đã bổ nhiệm ${member.fullName} làm lãnh đạo đơn vị.`,
+      );
     } catch (error) {
       notifyError(error, 'Không bổ nhiệm được lãnh đạo.');
     }
@@ -261,7 +277,7 @@ export function OrgUnitPersonnelSection({ unit }: OrgUnitPersonnelSectionProps) 
         size="small"
         title={
           <Space size={6}>
-            <CrownOutlined style={{ color: '#0071a6' }} />
+            <CrownOutlined style={{ color: palette.brand }} />
             <span>{leaderSectionTitle}</span>
             <Tag color="blue">{leaderRoleCode}</Tag>
           </Space>
@@ -313,7 +329,9 @@ export function OrgUnitPersonnelSection({ unit }: OrgUnitPersonnelSectionProps) 
               title: 'Họ tên',
               key: 'fullName',
               render: (_: unknown, row) => (
-                <Link to={generatePath(ROUTES.userDetail, { userId: row.userId })}>
+                <Link
+                  to={generatePath(ROUTES.userDetail, { userId: row.userId })}
+                >
                   <Typography.Text strong>{row.fullName}</Typography.Text>
                 </Link>
               ),
@@ -466,7 +484,9 @@ export function OrgUnitPersonnelSection({ unit }: OrgUnitPersonnelSectionProps) 
                           <Button
                             size="small"
                             type="text"
-                            icon={<CrownOutlined style={{ color: '#0071a6' }} />}
+                            icon={
+                              <CrownOutlined style={{ color: palette.brand }} />
+                            }
                             aria-label={`Bổ nhiệm ${row.fullName}`}
                           />
                         </Tooltip>
@@ -669,7 +689,10 @@ export function OrgUnitPersonnelSection({ unit }: OrgUnitPersonnelSectionProps) 
           >
             <DatePicker style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="validTo" label="Có hiệu lực đến (để trống nếu không thời hạn)">
+          <Form.Item
+            name="validTo"
+            label="Có hiệu lực đến (để trống nếu không thời hạn)"
+          >
             <DatePicker style={{ width: '100%' }} />
           </Form.Item>
         </Form>

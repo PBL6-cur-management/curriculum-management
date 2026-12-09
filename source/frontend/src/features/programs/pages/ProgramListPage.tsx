@@ -1,3 +1,4 @@
+import './ProgramListPage.css';
 import { useEffect, useState } from 'react';
 import { DatePicker, Flex, Input, Result, Select, Typography } from 'antd';
 import dayjs from 'dayjs';
@@ -109,7 +110,7 @@ export function ProgramListPage() {
     {
       title: 'Chương trình',
       key: 'program',
-      width: 195,
+      width: 180,
       ellipsis: { showTitle: false },
       render: (_value, row) => (
         <Link to={generatePath(ROUTES.programDetail, { programId: row.id })}>
@@ -138,7 +139,8 @@ export function ProgramListPage() {
         {
           title: PROGRAM_COLUMN_LABELS.MAJOR_CODE,
           dataIndex: 'majorCode',
-          width: 78,
+          width: 115,
+          onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
           render: (code: string) => (
             <span style={{ fontVariantNumeric: 'tabular-nums' }}>{code}</span>
           ),
@@ -146,7 +148,7 @@ export function ProgramListPage() {
         {
           title: 'Tên ngành',
           dataIndex: 'majorName',
-          width: 135,
+          width: 125,
           ellipsis: true,
         },
         {
@@ -163,7 +165,7 @@ export function ProgramListPage() {
     },
     {
       title: 'Phiên bản',
-      width: 112,
+      width: 135,
       render: (_value, row) => (
         <ReleasedVersionLinks
           programId={row.id}
@@ -224,16 +226,15 @@ export function ProgramListPage() {
   return (
     <Flex vertical gap="middle">
       <PageHeader title="Chương trình đào tạo" />
-      <FilterBar>
+      <FilterBar className="program-list-filters">
         <Input.Search
           allowClear
-          placeholder="Tìm theo mã hoặc tên chương trình"
+          placeholder="Tìm mã, tên CTĐT..."
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
         <OrgUnitSelect
           popupMatchSelectWidth={false}
-          style={{ width: 220 }}
           types={FACULTY_UNIT_TYPES}
           placeholder={PROGRAM_FILTER_LABELS.FACULTY}
           value={filters.facultyId}
@@ -302,7 +303,7 @@ export function ProgramListPage() {
       <DataTable<ProgramSummary>
         className="program-list-table"
         tableLayout="fixed"
-        scroll={{ x: 1020 }}
+        scroll={{ x: 1080 }}
         rowKey="id"
         columns={columns}
         dataSource={data?.items ?? []}

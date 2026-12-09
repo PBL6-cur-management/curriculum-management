@@ -34,6 +34,7 @@ import { CloView } from './CloView';
 import { GradeFormulaView } from './GradeFormulaView';
 import { WeeklyContentView } from './WeeklyContentView';
 import { SyllabusCloPloMatrixSection } from './SyllabusCloPloMatrixSection';
+import { SectionEmptyState } from './SectionEmptyState';
 
 interface SyllabusSectionsProps {
   syllabus: Syllabus;
@@ -79,7 +80,25 @@ const formatTimeAllocationValue = (value: string | number): string => {
 };
 
 const hasVisibleRichText = (html: string | null | undefined): boolean =>
-  Boolean(html && html.replace(/<[^>]*>/g, '').trim() !== '');
+  Boolean(
+    html &&
+    html
+      .replace(/<[^>]*>/g, '')
+      .replace(/&nbsp;|&#160;/gi, ' ')
+      .trim() !== '',
+  );
+
+interface SectionContentProps {
+  html: string | null;
+}
+
+function SectionContent({ html }: SectionContentProps) {
+  return hasVisibleRichText(html) ? (
+    <RichTextView html={html} emptyText={EMPTY_SECTION} />
+  ) : (
+    <SectionEmptyState description={EMPTY_SECTION} />
+  );
+}
 
 export function SyllabusSections({
   syllabus,
@@ -92,7 +111,7 @@ export function SyllabusSections({
   const removeAttachment = useDeleteAttachment(attachTo?.courseId ?? '');
   const plain = (field: SyllabusSectionField) => (
     <Section title={SECTION_LABELS[field]}>
-      <RichTextView html={syllabus[field]} emptyText={EMPTY_SECTION} />
+      <SectionContent html={syllabus[field]} />
     </Section>
   );
   const timeEntries = TIME_ALLOCATION_LABELS.filter(([key]) => {
@@ -212,10 +231,7 @@ export function SyllabusSections({
         ))}
 
       <Section title={SECTION_LABELS.courseDescription}>
-        <RichTextView
-          html={syllabus.courseDescription}
-          emptyText={EMPTY_SECTION}
-        />
+        <SectionContent html={syllabus.courseDescription} />
       </Section>
       {plain('objectives')}
       <Section title={CLO_SECTION_LABEL}>
@@ -230,11 +246,8 @@ export function SyllabusSections({
       {plain('studentDuties')}
       <Section title="14. Đánh giá học phần">
         <Flex vertical gap="small">
-          {syllabus.assessmentMethods && (
-            <RichTextView
-              html={syllabus.assessmentMethods}
-              emptyText={EMPTY_SECTION}
-            />
+          {hasVisibleRichText(syllabus.assessmentMethods) && (
+            <SectionContent html={syllabus.assessmentMethods} />
           )}
           <GradeFormulaView syllabus={syllabus} />
         </Flex>
@@ -252,58 +265,56 @@ export function SyllabusSections({
             <Typography.Text strong>
               {SECTION_LABELS.primaryReferences}
             </Typography.Text>
-            <RichTextView
-              html={syllabus.primaryReferences}
-              emptyText={EMPTY_SECTION}
-            />
+            <SectionContent html={syllabus.primaryReferences} />
           </div>
           <div>
             <Typography.Text strong>
               {SECTION_LABELS.references}
             </Typography.Text>
-            <RichTextView
-              html={syllabus.references}
-              emptyText={EMPTY_SECTION}
-            />
+            <SectionContent html={syllabus.references} />
           </div>
         </Flex>
       </Section>
       {plain('academicEthics')}
       <Section title="18. Ngày phê duyệt">
-        <Typography.Text>
-          {syllabus.signedDate
-            ? formatDate(syllabus.signedDate)
-            : 'Chưa có ngày phê duyệt'}
-        </Typography.Text>
+        {syllabus.signedDate ? (
+          <Typography.Text>{formatDate(syllabus.signedDate)}</Typography.Text>
+        ) : (
+          <SectionEmptyState description="Chưa có ngày phê duyệt" />
+        )}
       </Section>
       <Section title="19. Cấp phê duyệt">
-        <Table
-          size="small"
-          pagination={false}
-          bordered
-          rowKey="key"
-          dataSource={[
-            {
-              key: 'signers',
-              dean: signers?.facultyDean || '—',
-              programDirector: signers?.programDirector || '—',
-              compiler: signers?.compiler || '—',
-            },
-          ]}
-          columns={[
-            { title: 'Trưởng khoa', dataIndex: 'dean', align: 'center' },
-            {
-              title: 'Giám đốc CTĐT',
-              dataIndex: 'programDirector',
-              align: 'center',
-            },
-            {
-              title: 'Giảng viên biên soạn',
-              dataIndex: 'compiler',
-              align: 'center',
-            },
-          ]}
-        />
+        {signers && Object.values(signers).some((value) => value?.trim()) ? (
+          <Table
+            size="small"
+            pagination={false}
+            bordered
+            rowKey="key"
+            dataSource={[
+              {
+                key: 'signers',
+                dean: signers?.facultyDean || '—',
+                programDirector: signers?.programDirector || '—',
+                compiler: signers?.compiler || '—',
+              },
+            ]}
+            columns={[
+              { title: 'Trưởng khoa', dataIndex: 'dean', align: 'center' },
+              {
+                title: 'Giám đốc CTĐT',
+                dataIndex: 'programDirector',
+                align: 'center',
+              },
+              {
+                title: 'Giảng viên biên soạn',
+                dataIndex: 'compiler',
+                align: 'center',
+              },
+            ]}
+          />
+        ) : (
+          <SectionEmptyState description="Chưa có thông tin cấp phê duyệt" />
+        )}
       </Section>
       {plain('otherContent')}
       <Section title={ATTACHMENTS_SECTION_LABEL}>

@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { COURSE_CHANGE_NOTICE } from '../constants/courseChangeNotice';
 import { ACTIONS, detail } from '../testFixtures';
@@ -20,6 +20,24 @@ function renderDetail(request: ReturnType<typeof detail>) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('ChangeRequestDetailPage', () => {
+  it('returns to the list from a missing request', async () => {
+    renderRequestPage({
+      path: '/change-requests/:requestId',
+      entry: '/change-requests/missing',
+      element: <ChangeRequestDetailPage />,
+      extraRoutes: [
+        { path: '/change-requests', element: <p>Danh sách đề xuất</p> },
+      ],
+    });
+    expect(
+      await screen.findByText('Không tìm thấy đề xuất'),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Quay lại danh sách đề xuất' }),
+    );
+    expect(await screen.findByText('Danh sách đề xuất')).toBeInTheDocument();
+  });
+
   it('explains the snapshot rule once a course relation request is effective', async () => {
     renderDetail(
       detail({ requestType: 'COURSE_RELATION', status: 'EFFECTIVE' }),

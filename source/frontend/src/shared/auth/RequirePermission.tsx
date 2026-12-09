@@ -1,7 +1,10 @@
-import { Result } from 'antd';
+import { Button, Result } from 'antd';
 import type { ReactNode } from 'react';
+import { useNavigate } from 'react-router';
+import { ROUTES } from '../../routes';
 import type { PermissionCode } from './permissions';
 import { useCan } from './useCan';
+import { useMe } from './useMe';
 
 interface RequirePermissionProps {
   code: PermissionCode;
@@ -9,9 +12,28 @@ interface RequirePermissionProps {
 }
 
 export function RequirePermission({ code, children }: RequirePermissionProps) {
+  const navigate = useNavigate();
+  const { data: me } = useMe();
   if (!useCan(code)) {
+    const availableRoles = me?.availableRoles ?? [];
+    const activeRole =
+      availableRoles.find((role) => role.roleCode === me?.activeRoleCode) ??
+      availableRoles[0];
     return (
-      <Result status="403" title="Bạn không có quyền truy cập trang này" />
+      <Result
+        status="403"
+        title="Bạn không có quyền truy cập trang này"
+        subTitle={
+          availableRoles.length > 1
+            ? `Bạn đang dùng vai trò ${activeRole?.roleName ?? me?.activeRoleCode}. Bạn có thể đổi vai trò ở cuối thanh điều hướng bên trái.`
+            : undefined
+        }
+        extra={
+          <Button type="primary" onClick={() => void navigate(ROUTES.home)}>
+            Về trang chính
+          </Button>
+        }
+      />
     );
   }
   return children;

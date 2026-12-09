@@ -5,6 +5,7 @@ import { generatePath, Link } from 'react-router';
 import { ROUTES } from '../../../routes';
 import type { CourseUsage, Syllabus } from '../api/syllabi';
 import { useSyllabusCloPloMatrix } from '../hooks/useSyllabusCloPloMatrix';
+import { SectionEmptyState } from './SectionEmptyState';
 
 interface SyllabusCloPloMatrixSectionProps {
   syllabus: Syllabus;
@@ -42,9 +43,7 @@ export function SyllabusCloPloMatrixSection({
 
   if (!selected) {
     return (
-      <Typography.Text type="secondary">
-        Học phần chưa gắn vào chương trình đào tạo nào có ma trận CLO–PLO.
-      </Typography.Text>
+      <SectionEmptyState description="Học phần chưa gắn vào chương trình đào tạo nào có ma trận CLO–PLO." />
     );
   }
 
@@ -141,16 +140,11 @@ export function SyllabusCloPloMatrixSection({
         </Link>
       </Flex>
       {!enabled || item.isError || course.isError ? (
-        <Typography.Text type="secondary">
-          Không có quyền xem chi tiết ma trận của CTĐT này hoặc chưa cấu hình
-          PLO.
-        </Typography.Text>
+        <SectionEmptyState description="Không có quyền xem chi tiết ma trận của CTĐT này hoặc chưa cấu hình PLO." />
       ) : item.isPending || course.isPending ? (
         <Spin />
       ) : plos.length === 0 ? (
-        <Typography.Text type="secondary">
-          CTĐT này chưa khai báo danh sách PLO.
-        </Typography.Text>
+        <SectionEmptyState description="CTĐT này chưa khai báo danh sách PLO." />
       ) : (
         <>
           {clos.length > 0 && !hasMatchingLinks && (

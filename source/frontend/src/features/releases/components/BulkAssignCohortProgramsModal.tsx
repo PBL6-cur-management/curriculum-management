@@ -47,6 +47,7 @@ export function BulkAssignCohortProgramsModal({
   );
   const [selectedSemesterId, setSelectedSemesterId] = useState<string>('');
   const [referenceYear, setReferenceYear] = useState<number | undefined>();
+  const [attemptedSubmit, setAttemptedSubmit] = useState(false);
   const [searchText, setSearchText] = useState('');
   const [userSelection, setUserSelection] = useState<{
     cohortId: string;
@@ -155,17 +156,16 @@ export function BulkAssignCohortProgramsModal({
     setUserSelection(null);
   };
 
+  const missingFields = [
+    !effectiveCohortId && 'Chọn khóa tuyển sinh.',
+    !effectiveSemesterId && 'Chọn học kỳ áp dụng có ngày bắt đầu.',
+    selectedKeys.length === 0 &&
+      'Chọn ít nhất 1 chương trình đào tạo để áp dụng.',
+  ].filter(Boolean);
+
   const handleSubmit = async () => {
-    if (!effectiveCohortId) {
-      void message.warning('Chọn khóa tuyển sinh.');
-      return;
-    }
-    if (!effectiveSemesterId) {
-      void message.warning('Chọn học kỳ áp dụng có ngày bắt đầu.');
-      return;
-    }
-    if (selectedKeys.length === 0) {
-      void message.warning('Chọn ít nhất 1 chương trình đào tạo để áp dụng.');
+    if (missingFields.length > 0) {
+      setAttemptedSubmit(true);
       return;
     }
     try {
@@ -177,9 +177,11 @@ export function BulkAssignCohortProgramsModal({
         },
       });
       const skippedText =
-        result.skipped > 0 ? ` (bỏ qua ${result.skipped})` : '';
+        result.skipped > 0
+          ? ` (bỏ qua ${result.skipped.toLocaleString('vi-VN')})`
+          : '';
       void message.success(
-        `Đã áp dụng ${result.assigned} CTĐT hiện hành cho khóa ${selectedCohort?.cohortCode ?? ''}${skippedText}.`,
+        `Đã áp dụng ${result.assigned.toLocaleString('vi-VN')} CTĐT hiện hành cho khóa ${selectedCohort?.cohortCode ?? ''}${skippedText}.`,
       );
       onClose();
     } catch (error) {
@@ -252,14 +254,9 @@ export function BulkAssignCohortProgramsModal({
       open={open}
       title="Áp dụng nhanh CTĐT hiện hành cho khóa"
       width={920}
-      okText={`Áp dụng (${selectedKeys.length} CTĐT)`}
+      okText={`Áp dụng (${selectedKeys.length.toLocaleString('vi-VN')} CTĐT)`}
       cancelText="Hủy"
-      okButtonProps={{
-        disabled:
-          !effectiveCohortId ||
-          !effectiveSemesterId ||
-          selectedKeys.length === 0,
-      }}
+      afterClose={() => setAttemptedSubmit(false)}
       confirmLoading={bulkAssign.isPending}
       onOk={() => void handleSubmit()}
       onCancel={onClose}
@@ -271,6 +268,14 @@ export function BulkAssignCohortProgramsModal({
           showIcon
           title="Chọn khóa tuyển sinh và học kỳ bắt đầu để áp dụng đồng loạt các phiên bản CTĐT hiện hành (ACTIVE). CTĐT nào không tuyển sinh trong năm đó có thể bỏ tick."
         />
+        {attemptedSubmit && missingFields.length > 0 && (
+          <Alert
+            type="warning"
+            showIcon
+            role="alert"
+            title={missingFields.join(' ')}
+          />
+        )}
         <Row gutter={12}>
           <Col xs={24} sm={10}>
             <Typography.Text
@@ -353,10 +358,12 @@ export function BulkAssignCohortProgramsModal({
             />
           </Space>
           <Space size="small" wrap>
-            <Typography.Text type="secondary">
-              Đã chọn <strong>{selectedKeys.length}</strong> CTĐT
+            <Typography.Text type="secondary" className="tabular">
+              Đã chọn{' '}
+              <strong>{selectedKeys.length.toLocaleString('vi-VN')}</strong>{' '}
+              CTĐT
               {hiddenSelectedCount > 0 &&
-                ` (${hiddenSelectedCount} đang ẩn bởi bộ lọc)`}
+                ` (${hiddenSelectedCount.toLocaleString('vi-VN')} đang ẩn bởi bộ lọc)`}
             </Typography.Text>
             <Button
               size="small"

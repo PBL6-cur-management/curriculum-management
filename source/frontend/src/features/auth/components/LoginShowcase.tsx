@@ -113,7 +113,7 @@ function FrameScene() {
             const last = column === SEMESTERS.length - 1;
             const className = onChain
               ? `${styles.course} ${last ? styles.courseTarget : styles.courseLit}`
-              : `${styles.course} ${styles.courseDim}`;
+              : styles.course;
             return (
               <span
                 key={code}
@@ -283,7 +283,11 @@ export function LoginShowcase() {
         </div>
       </div>
 
-      <div className={styles.pills} role="tablist" aria-label="Tính năng nổi bật">
+      <div
+        className={styles.pills}
+        role="tablist"
+        aria-label="Tính năng nổi bật"
+      >
         {SCENES.map((scene, index) => {
           const isActive = index === active;
           return (

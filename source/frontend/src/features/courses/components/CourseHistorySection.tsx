@@ -105,7 +105,7 @@ export function CourseHistorySection({ courseId }: { courseId: string }) {
   const requestColumns: TableColumnsType<RequestItem> = [
     {
       title: 'Mã đề xuất',
-      width: 150,
+      width: 115,
       render: (_v, row) => (
         <Link
           to={generatePath(ROUTES.changeRequestDetail, { requestId: row.id })}
@@ -117,19 +117,19 @@ export function CourseHistorySection({ courseId }: { courseId: string }) {
     {
       title: 'Loại thay đổi',
       dataIndex: 'requestType',
-      width: 210,
+      width: 125,
       render: (type: RequestItem['requestType']) =>
         REQUEST_TYPE_LABELS[type] ?? type,
     },
     {
       title: 'Tiêu đề',
       dataIndex: 'title',
-      minWidth: 220,
+      ellipsis: true,
     },
     {
       title: 'Trạng thái',
       dataIndex: 'status',
-      width: 160,
+      width: 145,
       render: (status: RequestItem['status']) => (
         <Tag color={REQUEST_STATUS_COLORS[status]}>
           {REQUEST_STATUS_LABELS[status]}
@@ -139,16 +139,16 @@ export function CourseHistorySection({ courseId }: { courseId: string }) {
     {
       title: 'Người đề xuất',
       dataIndex: 'createdByName',
-      width: 170,
+      width: 116,
     },
     {
       title: 'Ngày phê duyệt',
       dataIndex: 'approvedDate',
-      width: 130,
+      width: 110,
       render: (v: string | null) => v ?? '—',
     },
     {
-      title: 'Học kỳ hiệu lực',
+      title: 'Học kỳ áp dụng',
       dataIndex: 'effectiveSemesterCode',
       width: 130,
       render: (v: string | null) => v ?? '—',
@@ -182,7 +182,7 @@ export function CourseHistorySection({ courseId }: { courseId: string }) {
           size="small"
           loading={isPending}
           pagination={{ pageSize: 10 }}
-          scroll={{ x: 'max-content' }}
+          scroll={{ x: 900 }}
           columns={requestColumns}
           dataSource={data?.changeRequests ?? []}
           locale={{

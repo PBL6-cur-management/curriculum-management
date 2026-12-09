@@ -154,7 +154,9 @@ export function KnowledgeBlocksPage() {
       title: 'Số học phần',
       dataIndex: 'courseCount',
       width: 120,
+      render: (count: number) => count.toLocaleString('vi-VN'),
       align: 'right',
+      className: 'tabular',
     },
     {
       title: 'Mặc định qua GĐ CTĐT (Cấp 2)',
@@ -240,7 +242,9 @@ export function KnowledgeBlocksPage() {
       title: 'Số TC',
       dataIndex: 'credits',
       width: 72,
+      render: (credits: string) => Number(credits).toLocaleString('vi-VN'),
       align: 'right',
+      className: 'tabular',
     },
     {
       title: 'Khối kiến thức',
@@ -371,7 +375,7 @@ export function KnowledgeBlocksPage() {
                         options={[
                           ...(blocks.data ?? []).map((b) => ({
                             value: b.id,
-                            label: `${b.blockName} (${b.courseCount} HP)`,
+                            label: `${b.blockName} (${b.courseCount.toLocaleString('vi-VN')} HP)`,
                           })),
                           {
                             value: '__UNASSIGNED__',

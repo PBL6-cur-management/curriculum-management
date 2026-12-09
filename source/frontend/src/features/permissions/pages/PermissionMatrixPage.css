@@ -1,37 +1,55 @@
-.permission-matrix-table .ant-table-thead th .ant-btn-link {
-  color: #ffffff;
-  padding: 1px 6px;
-  height: auto;
-  border-radius: 4px;
-  font-weight: 500;
+.permission-matrix-table {
+  --ctdt-table-header-bg: var(--ctdt-color-bg-layout);
+  --ctdt-table-header-color: var(--ctdt-color-text);
+}
+
+.permission-matrix-table.ant-table-wrapper
+  .ant-table.ant-table-small
+  .ant-table-thead
+  > tr
+  > th.ant-table-cell {
+  padding: 8px 6px;
+  vertical-align: top;
+  /* Required to override the shared table's important border declarations. */
+  border-bottom: 1px solid var(--ctdt-color-border-secondary) !important;
+  border-right: none !important;
+}
+
+.permission-matrix-table.ant-table-wrapper
+  .ant-table.ant-table-small
+  .ant-table-tbody
+  > tr
+  > td.ant-table-cell {
+  padding-inline: 6px;
+  overflow-wrap: anywhere;
+}
+
+.permission-matrix-role-header {
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.permission-matrix-role-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ctdt-color-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.permission-matrix-role-header .ant-btn-link {
+  align-self: flex-start;
+  padding-inline: 0;
   font-size: 12px;
-  text-transform: none;
-  letter-spacing: normal;
-  transition: background-color 150ms ease, color 150ms ease;
 }
 
-.permission-matrix-table .ant-table-thead th .ant-btn-link:hover,
-.permission-matrix-table .ant-table-thead th .ant-btn-link:focus-visible {
-  color: #ffffff !important;
-  background: rgba(255, 255, 255, 0.16) !important;
-}
-
-.permission-matrix-table .ant-table-thead th .ant-btn-link.ant-btn-dangerous {
-  color: #fecaca;
-}
-
-.permission-matrix-table .ant-table-thead th .ant-btn-link.ant-btn-dangerous:hover,
-.permission-matrix-table .ant-table-thead th .ant-btn-link.ant-btn-dangerous:focus-visible {
-  color: #ffffff !important;
-  background: rgba(239, 68, 68, 0.35) !important;
-}
-
-.permission-matrix-table .ant-table-thead th .ant-tag {
-  background: rgba(255, 255, 255, 0.16);
-  border-color: rgba(255, 255, 255, 0.32);
-  color: #ffffff;
-  text-transform: none;
-  letter-spacing: normal;
-  font-size: 11px;
+.permission-matrix-role-header .ant-tag {
+  align-self: flex-start;
+  margin-inline-end: 0;
+  background: var(--ctdt-color-fill-secondary);
+  border-color: var(--ctdt-color-border-secondary);
+  color: var(--ctdt-color-text-secondary);
+  font-size: 12px;
   line-height: 18px;
 }

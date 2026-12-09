@@ -138,13 +138,22 @@ export function CohortDetailPage() {
       <SummaryStrip
         label="Tổng quan khóa tuyển sinh"
         items={[
-          { label: 'CTĐT áp dụng', value: counts.programs },
+          {
+            label: 'CTĐT áp dụng',
+            value: counts.programs.toLocaleString('vi-VN'),
+          },
           {
             label: 'Sinh viên của khóa',
             value: counts.students.toLocaleString('vi-VN'),
           },
-          { label: 'Học kỳ trong khóa', value: counts.semesters },
-          { label: 'Đề xuất liên quan', value: counts.changeRequests },
+          {
+            label: 'Học kỳ trong khóa',
+            value: counts.semesters.toLocaleString('vi-VN'),
+          },
+          {
+            label: 'Đề xuất liên quan',
+            value: counts.changeRequests.toLocaleString('vi-VN'),
+          },
         ]}
       />
 
@@ -154,7 +163,7 @@ export function CohortDetailPage() {
           items={[
             {
               key: 'programs',
-              label: `CTĐT & Phiên bản áp dụng (${programVersions.length})`,
+              label: `CTĐT & Phiên bản áp dụng (${programVersions.length.toLocaleString('vi-VN')})`,
               children: (
                 <Table<CohortProgramVersion>
                   rowKey="id"
@@ -226,6 +235,7 @@ export function CohortDetailPage() {
                       dataIndex: 'studentCount',
                       width: 105,
                       align: 'right',
+                      className: 'tabular',
                       render: (count: number, row) => (
                         <Link
                           to={withQuery(ROUTES.students, {
@@ -242,7 +252,7 @@ export function CohortDetailPage() {
             },
             {
               key: 'semesters',
-              label: `Các học kỳ của khóa (${semesters.length})`,
+              label: `Các học kỳ của khóa (${semesters.length.toLocaleString('vi-VN')})`,
               children: (
                 <Table<CohortSemesterItem>
                   rowKey="id"
@@ -301,7 +311,7 @@ export function CohortDetailPage() {
             },
             {
               key: 'requests',
-              label: `Đề xuất áp dụng cho khóa (${changeRequests.length})`,
+              label: `Đề xuất áp dụng cho khóa (${changeRequests.length.toLocaleString('vi-VN')})`,
               children: (
                 <Table<SemesterChangeRequest>
                   rowKey="id"

@@ -22,6 +22,7 @@ import type { TableColumnsType } from 'antd';
 import { useState } from 'react';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import type { CourseDetail, CourseLecturer } from '../api/courses';
+import { PRIMARY_LECTURER_TAG_TEXT_COLOR } from '../constants/courseLabels';
 import {
   useAddCourseLecturer,
   useCourseLecturerCandidates,
@@ -85,7 +86,11 @@ export function CourseLecturersSection({ course }: { course: CourseDetail }) {
       width: 170,
       render: (_v, row) =>
         row.isPrimary ? (
-          <Tag color="gold" icon={<StarFilled />}>
+          <Tag
+            color="gold"
+            icon={<StarFilled />}
+            style={{ color: PRIMARY_LECTURER_TAG_TEXT_COLOR }}
+          >
             Giảng viên chính
           </Tag>
         ) : (

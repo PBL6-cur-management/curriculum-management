@@ -52,9 +52,16 @@ export function SubjectGroupListPage() {
     }
   }
   const columns: TableColumnsType<SubjectGroupSummary> = [
-    { title: 'Mã nhóm', dataIndex: 'groupCode' },
+    {
+      title: 'Mã nhóm',
+      dataIndex: 'groupCode',
+      width: 100,
+      ellipsis: { showTitle: true },
+    },
     {
       title: 'Tên nhóm',
+      width: 200,
+      ellipsis: { showTitle: true },
       render: (_value, group) => (
         <Link
           to={generatePath(ROUTES.subjectGroupDetail, { groupId: group.id })}
@@ -63,14 +70,28 @@ export function SubjectGroupListPage() {
         </Link>
       ),
     },
-    { title: 'Khoa', render: (_value, group) => group.faculty.unitName },
-    { title: 'Thành viên', dataIndex: 'activeMemberCount' },
+    {
+      title: 'Khoa',
+      width: 160,
+      ellipsis: { showTitle: true },
+      render: (_value, group) => group.faculty.unitName,
+    },
+    {
+      title: 'Thành viên',
+      dataIndex: 'activeMemberCount',
+      width: 110,
+      align: 'right',
+      onCell: () => ({ style: { fontVariantNumeric: 'tabular-nums' } }),
+    },
     {
       title: 'Điều phối',
+      width: 200,
+      ellipsis: { showTitle: true },
       render: (_value, group) => <CoordinatorCell group={group} />,
     },
     {
       title: 'Trạng thái',
+      width: 140,
       render: (_value, group) => (
         <Tag color={GROUP_STATUS_COLORS[group.status]}>
           {GROUP_STATUS_LABELS[group.status]}
@@ -80,7 +101,7 @@ export function SubjectGroupListPage() {
     {
       title: 'Thao tác',
       key: 'actions',
-      width: 72,
+      width: 88,
       align: 'center',
       fixed: 'right',
       render: (_: unknown, group: SubjectGroupSummary) => {
@@ -188,7 +209,8 @@ export function SubjectGroupListPage() {
           loading={isPending}
           columns={columns}
           dataSource={data}
-          scroll={{ x: 'max-content' }}
+          tableLayout="fixed"
+          scroll={{ x: 998 }}
           locale={{ emptyText: 'Chưa có nhóm chuyên môn' }}
         />
       </Card>

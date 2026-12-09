@@ -1,5 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { App, ConfigProvider } from 'antd';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ROUTES } from '../../routes';
@@ -61,9 +68,11 @@ describe('AppLayout', () => {
     );
     expect(screen.queryByText('Quản lý')).not.toBeInTheDocument();
     expect(screen.queryByText('Chương trình đào tạo')).not.toBeInTheDocument();
-    expect(
-      document.querySelector('img[src="/logo-dut.webp"]'),
-    ).not.toBeInTheDocument();
+    const logo = document.querySelector('img[src="/logo-dut.webp"]');
+    expect(logo).toBeVisible();
+    expect(logo).toHaveAttribute('width', '32');
+    expect(logo).toHaveAttribute('height', '32');
+    expect(logo?.closest('a')).toHaveAttribute('href', ROUTES.home);
     expect(screen.getByRole('link', { name: accountName })).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Thông báo' }),
@@ -81,4 +90,115 @@ describe('AppLayout', () => {
       expect.objectContaining({ method: 'POST' }),
     );
   });
+
+  it('opens one navigation group at a time and follows the selected route', async () => {
+    renderStaffLayout(ROUTES.users);
+    const navigation = within(screen.getByRole('navigation'));
+    const admin = await navigation.findByText('Quản trị');
+    const programs = navigation.getByText('Chương trình đào tạo');
+    const expanded = (label: HTMLElement) => label.closest('[aria-expanded]');
+
+    expect(expanded(admin)).toHaveAttribute('aria-expanded', 'true');
+    expect(expanded(programs)).toHaveAttribute('aria-expanded', 'false');
+    await waitFor(() =>
+      expect(navigation.getByText('Khối kiến thức & Duyệt C2')).toBeVisible(),
+    );
+
+    fireEvent.click(programs);
+    expect(expanded(programs)).toHaveAttribute('aria-expanded', 'true');
+    expect(expanded(admin)).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(programs);
+    expect(expanded(programs)).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(admin);
+    fireEvent.click(
+      await navigation.findByRole('link', {
+        name: 'Khối kiến thức & Duyệt C2',
+      }),
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'Khối kiến thức' }),
+    ).toBeVisible();
+    fireEvent.click(navigation.getByRole('link', { name: 'Trang chính' }));
+    await waitFor(() =>
+      expect(expanded(programs)).toHaveAttribute('aria-expanded', 'true'),
+    );
+    expect(expanded(admin)).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('uses a concise role label and hides the tooltip while the role menu is open', async () => {
+    renderStaffLayout();
+    const trigger = await screen.findByRole('button', {
+      name: 'Chuyển đổi vai trò',
+    });
+    expect(trigger).toHaveTextContent('Phòng Đào tạo & BĐCL');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.mouseEnter(trigger);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Phòng Đào tạo và Bảo đảm chất lượng',
+    );
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await waitFor(() =>
+      expect(screen.getByText('Chuyển vai trò làm việc')).toBeVisible(),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument(),
+    );
+    fireEvent.click(
+      screen.getByRole('menuitem', { name: /R1.*Phòng Đào tạo/ }),
+    );
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(
+      screen
+        .getByRole('button', { name: 'Đăng xuất' })
+        .querySelector('[aria-label="logout"]'),
+    ).toBeInTheDocument();
+  });
 });
+
+function renderStaffLayout(initialPath: string = ROUTES.home) {
+  const roleName = 'Phòng Đào tạo và Bảo đảm chất lượng';
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === '/api/auth/me')
+        return Response.json({
+          fullName: 'Cán bộ đào tạo',
+          activeRoleCode: 'R1',
+          availableRoles: [
+            { roleCode: 'R1', roleName },
+            { roleCode: 'R5', roleName: 'Giảng viên' },
+          ],
+          roles: [{ roleCode: 'R1', roleName }],
+          permissions: ['user.manage', 'program.view', 'orgUnit.manage'],
+        });
+      if (String(input) === '/api/notifications/unread-count')
+        return Response.json({ count: 0 });
+      return new Response(null, { status: 204 });
+    }),
+  );
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ConfigProvider theme={{ token: { motion: false } }}>
+        <App>
+          <MemoryRouter initialEntries={[initialPath]}>
+            <Routes>
+              <Route element={<AppLayout />}>
+                <Route path={ROUTES.home} element={<h1>Trang làm việc</h1>} />
+                <Route
+                  path={ROUTES.users}
+                  element={<h1>Danh sách tài khoản</h1>}
+                />
+                <Route
+                  path={ROUTES.knowledgeBlocks}
+                  element={<h1>Khối kiến thức</h1>}
+                />
+              </Route>
+            </Routes>
+          </MemoryRouter>
+        </App>
+      </ConfigProvider>
+    </QueryClientProvider>,
+  );
+}

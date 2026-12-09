@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
-import { EditOutlined } from '@ant-design/icons';
+import { MoreOutlined } from '@ant-design/icons';
 import {
   Alert,
   App,
   Button,
   Collapse,
+  Dropdown,
   Flex,
   Input,
-  Popconfirm,
   Result,
   Skeleton,
   Switch,
@@ -37,7 +37,7 @@ type PermissionRow = PermissionMatrix['permissions'][number];
 export function PermissionMatrixPage() {
   const { data, isPending, isError } = usePermissionMatrix();
   const deleteRole = useDeleteRole();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const editable = useCan(PERMISSIONS.permissionManage);
   const index = useMatrixIndex(data);
   const [search, setSearch] = useState('');
@@ -89,7 +89,7 @@ export function PermissionMatrixPage() {
       title: 'Quyền',
       key: 'permission',
       fixed: 'left',
-      width: 240,
+      width: 230,
       render: (_, item) => (
         <Flex vertical title={item.source ?? undefined}>
           <Typography.Text>{item.permissionName}</Typography.Text>
@@ -101,87 +101,78 @@ export function PermissionMatrixPage() {
     },
     ...roles.map((role) => ({
       title: (
-        <Flex vertical gap={2}>
-          <span>
-            {role.roleCode} {role.roleName}
-          </span>
-          {role.isSystemRole && (
-            <Tag style={{ alignSelf: 'flex-start', marginInlineEnd: 0 }}>
-              Hệ thống
-            </Tag>
-          )}
-          {editable && (
-            <Flex vertical gap={2} align="flex-start">
-              <Button
-                type="link"
-                size="small"
-                icon={<EditOutlined />}
-                style={{ color: '#ffffff', padding: '1px 4px', height: 'auto' }}
-                onClick={() => setEditingRole(role.roleCode)}
-              >
-                Sửa quyền
-              </Button>
-              {!role.isSystemRole && (
-                <Flex gap={6} wrap>
-                  <Button
-                    type="link"
-                    size="small"
-                    aria-label={`Sửa thông tin ${role.roleCode}`}
-                    style={{
-                      color: '#ffffff',
-                      padding: '1px 4px',
-                      height: 'auto',
-                    }}
-                    onClick={() => setRoleModal({ open: true, role })}
-                  >
-                    Sửa thông tin
-                  </Button>
-                  <Popconfirm
-                    title={`Xóa vai trò ${role.roleCode}?`}
-                    description="Chỉ xóa được khi không còn người dùng đang giữ vai trò này."
-                    okText="Xóa vai trò"
-                    cancelText="Hủy"
-                    okButtonProps={{
+        <Flex vertical gap={2} className="permission-matrix-role-header">
+          <Flex align="flex-start" gap={2}>
+            <span className="permission-matrix-role-title">
+              {role.roleCode} {role.roleName}
+            </span>
+            {editable && !role.isSystemRole && (
+              <Dropdown
+                trigger={['click']}
+                menu={{
+                  items: [
+                    {
+                      key: 'edit',
+                      label: 'Sửa thông tin',
+                      onClick: () => setRoleModal({ open: true, role }),
+                    },
+                    {
+                      key: 'delete',
+                      label: 'Xóa',
                       danger: true,
-                      loading: deleteRole.isPending,
-                    }}
-                    onConfirm={async () => {
-                      setDeleteError(null);
-                      try {
-                        await deleteRole.mutateAsync(role.roleCode);
-                        void message.success(`Đã xóa vai trò ${role.roleCode}`);
-                      } catch (error) {
-                        const friendly = errorMessage(
-                          error,
-                          'Không thể xóa vai trò đang có người dùng hoạt động.',
-                        );
-                        setDeleteError(friendly);
-                        void message.error(friendly);
-                      }
-                    }}
-                  >
-                    <Button
-                      type="link"
-                      size="small"
-                      danger
-                      aria-label={`Xóa ${role.roleCode}`}
-                      style={{
-                        color: '#fecaca',
-                        padding: '1px 4px',
-                        height: 'auto',
-                      }}
-                    >
-                      Xóa
-                    </Button>
-                  </Popconfirm>
-                </Flex>
-              )}
-            </Flex>
+                      onClick: () => {
+                        modal.confirm({
+                          title: `Xóa vai trò ${role.roleCode}?`,
+                          content:
+                            'Chỉ xóa được khi không còn người dùng đang giữ vai trò này.',
+                          okText: 'Xóa vai trò',
+                          cancelText: 'Hủy',
+                          okButtonProps: { danger: true },
+                          onOk: async () => {
+                            setDeleteError(null);
+                            try {
+                              await deleteRole.mutateAsync(role.roleCode);
+                              void message.success(
+                                `Đã xóa vai trò ${role.roleCode}`,
+                              );
+                            } catch (error) {
+                              const friendly = errorMessage(
+                                error,
+                                'Không thể xóa vai trò đang có người dùng hoạt động.',
+                              );
+                              setDeleteError(friendly);
+                              void message.error(friendly);
+                            }
+                          },
+                        });
+                      },
+                    },
+                  ],
+                }}
+              >
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<MoreOutlined />}
+                  aria-label="Thao tác vai trò"
+                />
+              </Dropdown>
+            )}
+          </Flex>
+          {role.isSystemRole && <Tag>Hệ thống</Tag>}
+          {editable && (
+            <Button
+              type="link"
+              size="small"
+              onClick={() => setEditingRole(role.roleCode)}
+            >
+              Sửa quyền
+            </Button>
           )}
         </Flex>
       ),
       key: role.roleCode,
-      width: 124,
+      width: 110,
       render: (_: unknown, permission: PermissionRow) => (
         <MatrixCell
           cellKey={cellKeyOf(
@@ -292,7 +283,8 @@ export function PermissionMatrixPage() {
                   columns={columns}
                   dataSource={rows}
                   pagination={false}
-                  scroll={{ x: 'max-content' }}
+                  tableLayout="fixed"
+                  scroll={{ x: 230 + roles.length * 110 }}
                 />
               ),
             };

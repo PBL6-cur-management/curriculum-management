@@ -60,6 +60,7 @@ export function ChangeRequestFilters({
       <Space.Compact>
         <Space.Addon>Chờ từ</Space.Addon>
         <InputNumber
+          placeholder="0"
           min={1}
           precision={0}
           aria-label="Số ngày chờ tối thiểu"

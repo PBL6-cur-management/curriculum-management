@@ -1,4 +1,13 @@
-import { Card, Flex, Result, Table, Tabs, Tag, Tooltip, Typography } from 'antd';
+import {
+  Card,
+  Flex,
+  Result,
+  Table,
+  Tabs,
+  Tag,
+  Tooltip,
+  Typography,
+} from 'antd';
 import { generatePath, Link, useParams } from 'react-router';
 import { ROUTES } from '../../../routes';
 import { ApiError } from '../../../shared/api/client';
@@ -70,7 +79,9 @@ export function SemesterDetailPage() {
       <Result
         status="403"
         title="Bạn không có quyền xem chi tiết học kỳ này"
-        extra={<BackLink to={ROUTES.semesters}>Học kỳ và khóa tuyển sinh</BackLink>}
+        extra={
+          <BackLink to={ROUTES.semesters}>Học kỳ và khóa tuyển sinh</BackLink>
+        }
       />
     );
   }
@@ -81,7 +92,9 @@ export function SemesterDetailPage() {
         status="404"
         title="Không tìm thấy học kỳ"
         subTitle={query.error?.message}
-        extra={<BackLink to={ROUTES.semesters}>Học kỳ và khóa tuyển sinh</BackLink>}
+        extra={
+          <BackLink to={ROUTES.semesters}>Học kỳ và khóa tuyển sinh</BackLink>
+        }
       />
     );
   }
@@ -129,22 +142,24 @@ export function SemesterDetailPage() {
         items={[
           {
             label: 'CTĐT đang áp dụng',
-            value: counts.releasedVersions,
+            value: counts.releasedVersions.toLocaleString('vi-VN'),
           },
           {
             label: 'Khóa đang áp dụng',
-            value: counts.cohortAssignments,
+            value: counts.cohortAssignments.toLocaleString('vi-VN'),
           },
           {
             label: 'Lớp học phần đã mở',
-            value: counts.classSections ?? 0,
+            value: (counts.classSections ?? 0).toLocaleString('vi-VN'),
           },
           {
             label:
               counts.activeStudents !== undefined
                 ? 'SV có điểm trong kỳ'
                 : 'Lượt ghi danh bắt đầu',
-            value: counts.activeStudents ?? counts.enrollmentsStarted,
+            value: (
+              counts.activeStudents ?? counts.enrollmentsStarted
+            ).toLocaleString('vi-VN'),
           },
         ]}
       />
@@ -155,7 +170,7 @@ export function SemesterDetailPage() {
           items={[
             {
               key: 'versions',
-              label: `Phiên bản CTĐT có hiệu lực (${releasedVersions.length})`,
+              label: `Phiên bản CTĐT có hiệu lực (${releasedVersions.length.toLocaleString('vi-VN')})`,
               children: (
                 <Table<SemesterReleasedVersion>
                   rowKey="versionId"
@@ -232,7 +247,7 @@ export function SemesterDetailPage() {
             },
             {
               key: 'cohorts',
-              label: `Gán phiên bản cho Khóa tuyển sinh (${cohortAssignments.length})`,
+              label: `Gán phiên bản cho Khóa tuyển sinh (${cohortAssignments.length.toLocaleString('vi-VN')})`,
               children: (
                 <Table<SemesterCohortAssignment>
                   rowKey="id"
@@ -299,7 +314,7 @@ export function SemesterDetailPage() {
             },
             {
               key: 'requests',
-              label: `Đề xuất thay đổi dự kiến hiệu lực (${changeRequests.length})`,
+              label: `Đề xuất thay đổi dự kiến hiệu lực (${changeRequests.length.toLocaleString('vi-VN')})`,
               children: (
                 <Table<SemesterChangeRequest>
                   rowKey="id"

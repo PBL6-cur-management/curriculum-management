@@ -1,12 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   fireEvent,
   render,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
-import { App } from 'antd';
+import { App, ConfigProvider } from 'antd';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CourseSyllabus } from '../api/syllabi';
@@ -35,7 +36,10 @@ vi.mock('../../../shared/components/rich-text/RichTextEditor', () => ({
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status });
 
-function renderPage(data: CourseSyllabus, entry = '/courses/c1/syllabus/edit') {
+function renderPage(
+  data: CourseSyllabus,
+  entry: string | string[] = '/courses/c1/syllabus/edit',
+) {
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (url === '/api/auth/me') return Promise.resolve(json(ME));
@@ -58,8 +62,13 @@ function renderPage(data: CourseSyllabus, entry = '/courses/c1/syllabus/edit') {
         element: <SyllabusEditorPage />,
       },
       { path: '/courses/:courseId/syllabus', element: <p>Trang đề cương</p> },
+      { path: '/courses', element: <p>Danh sách học phần</p> },
+      {
+        path: '/change-requests/:requestId/edit',
+        element: <p>Trang đề xuất</p>,
+      },
     ],
-    { initialEntries: [entry] },
+    { initialEntries: Array.isArray(entry) ? entry : [entry] },
   );
   render(
     <QueryClientProvider
@@ -72,12 +81,14 @@ function renderPage(data: CourseSyllabus, entry = '/courses/c1/syllabus/edit') {
         })
       }
     >
-      <App>
-        <RouterProvider router={router} />
-      </App>
+      <ConfigProvider theme={{ token: { motion: false } }}>
+        <App>
+          <RouterProvider router={router} />
+        </App>
+      </ConfigProvider>
     </QueryClientProvider>,
   );
-  return fetchMock;
+  return { fetchMock, router };
 }
 
 const writes = (fetchMock: ReturnType<typeof vi.fn>, method: string) =>
@@ -88,6 +99,121 @@ const writes = (fetchMock: ReturnType<typeof vi.fn>, method: string) =>
 afterEach(() => vi.unstubAllGlobals());
 
 describe('SyllabusEditorPage', () => {
+  it('leaves through the back link without a prompt when nothing changed', async () => {
+    renderPage(courseSyllabus());
+    fireEvent.click(
+      await screen.findByRole('link', { name: 'Về trang đề cương' }),
+    );
+    expect(await screen.findByText('Trang đề cương')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('keeps edits when leaving is cancelled, and follows the back link when confirmed', async () => {
+    renderPage(courseSyllabus());
+    fireEvent.change(
+      await screen.findByRole('textbox', { name: '10. Mục tiêu của học phần' }),
+      {
+        target: { value: '<p>Mục tiêu chưa lưu</p>' },
+      },
+    );
+    fireEvent.click(screen.getByRole('link', { name: 'Về trang đề cương' }));
+    let dialog = await screen.findByRole('dialog', {
+      name: 'Có thay đổi chưa lưu',
+    });
+    expect(within(dialog).getByText(/Rời trang sẽ bỏ/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Ở lại' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(
+      screen.getByRole('textbox', { name: '10. Mục tiêu của học phần' }),
+    ).toHaveValue('<p>Mục tiêu chưa lưu</p>');
+    fireEvent.click(screen.getByRole('link', { name: 'Về trang đề cương' }));
+    dialog = await screen.findByRole('dialog', {
+      name: 'Có thay đổi chưa lưu',
+    });
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Bỏ thay đổi' }),
+    );
+    expect(await screen.findByText('Trang đề cương')).toBeInTheDocument();
+    const unload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(false);
+  });
+
+  it('guards navigation to another feature and continues to the requested destination', async () => {
+    const { router } = renderPage(courseSyllabus());
+    fireEvent.change(
+      await screen.findByRole('textbox', { name: '10. Mục tiêu của học phần' }),
+      {
+        target: { value: '<p>Mục tiêu chưa lưu</p>' },
+      },
+    );
+    await act(() => router.navigate('/courses'));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Có thay đổi chưa lưu',
+    });
+    expect(router.state.location.pathname).toBe('/courses/c1/syllabus/edit');
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Bỏ thay đổi' }),
+    );
+    expect(await screen.findByText('Danh sách học phần')).toBeInTheDocument();
+  });
+
+  it('guards history back navigation', async () => {
+    const { router } = renderPage(courseSyllabus(), [
+      '/courses',
+      '/courses/c1/syllabus/edit',
+    ]);
+    fireEvent.change(
+      await screen.findByRole('textbox', { name: '10. Mục tiêu của học phần' }),
+      {
+        target: { value: '<p>Mục tiêu chưa lưu</p>' },
+      },
+    );
+    await act(() => router.navigate(-1));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Có thay đổi chưa lưu',
+    });
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Bỏ thay đổi' }),
+    );
+    expect(await screen.findByText('Danh sách học phần')).toBeInTheDocument();
+  });
+
+  it('returns to the change request after confirming unsaved changes', async () => {
+    renderPage(courseSyllabus(), '/courses/c1/syllabus/edit?requestId=r1');
+    fireEvent.change(
+      await screen.findByRole('textbox', { name: '10. Mục tiêu của học phần' }),
+      {
+        target: { value: '<p>Mục tiêu chưa lưu</p>' },
+      },
+    );
+    fireEvent.click(screen.getByRole('link', { name: 'Về đề xuất' }));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Có thay đổi chưa lưu',
+    });
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Bỏ thay đổi' }),
+    );
+    expect(await screen.findByText('Trang đề xuất')).toBeInTheDocument();
+  });
+
+  it('allows navigation after saving the changes', async () => {
+    renderPage(courseSyllabus());
+    fireEvent.change(
+      await screen.findByRole('textbox', { name: '10. Mục tiêu của học phần' }),
+      {
+        target: { value: '<p>Mục tiêu mới</p>' },
+      },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu nội dung' }));
+    await screen.findByText('Đã lưu.');
+    fireEvent.click(screen.getByRole('link', { name: 'Về trang đề cương' }));
+    expect(await screen.findByText('Trang đề cương')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('warns before unloading only while content has unsaved changes', async () => {
     renderPage(courseSyllabus());
     const objectives = await screen.findByRole('textbox', {
@@ -117,7 +243,7 @@ describe('SyllabusEditorPage', () => {
   });
 
   it('edits the copy of a request: banner, attachments tab enabled, back link keeps the request, opens the tab asked for', async () => {
-    const fetchMock = renderPage(
+    const { fetchMock } = renderPage(
       courseSyllabus({
         draft: {
           ...courseSyllabus().draft!,
@@ -210,7 +336,7 @@ describe('SyllabusEditorPage', () => {
   });
 
   it('says nothing changed instead of sending an empty save', async () => {
-    const fetchMock = renderPage(courseSyllabus());
+    const { fetchMock } = renderPage(courseSyllabus());
     fireEvent.click(
       await screen.findByRole('button', { name: 'Lưu nội dung' }),
     );
@@ -221,7 +347,7 @@ describe('SyllabusEditorPage', () => {
   });
 
   it('sends only the section that changed (D7)', async () => {
-    const fetchMock = renderPage(
+    const { fetchMock } = renderPage(
       courseSyllabus({
         draft: syllabus({ englishDescription: '<p>Existing description</p>' }),
       }),
@@ -242,7 +368,7 @@ describe('SyllabusEditorPage', () => {
   });
 
   it('saves timeAllocation strings including TC/tiết text and warns before switching tabs when dirty', async () => {
-    const fetchMock = renderPage(courseSyllabus());
+    const { fetchMock } = renderPage(courseSyllabus());
     const theoryInput = await screen.findByLabelText('Lý thuyết');
     const practiceInput = screen.getByLabelText('Thực hành/Thí nghiệm');
     fireEvent.change(theoryInput, {
@@ -270,7 +396,7 @@ describe('SyllabusEditorPage', () => {
   });
 
   it('refuses a week without content and sends nothing', async () => {
-    const fetchMock = renderPage(courseSyllabus());
+    const { fetchMock } = renderPage(courseSyllabus());
     fireEvent.click(
       await screen.findByRole('tab', { name: '15. Kế hoạch giảng dạy và học' }),
     );
@@ -290,7 +416,7 @@ describe('SyllabusEditorPage', () => {
   });
 
   it('adds a week with its label and content', async () => {
-    const fetchMock = renderPage(courseSyllabus());
+    const { fetchMock } = renderPage(courseSyllabus());
     fireEvent.click(
       await screen.findByRole('tab', { name: '15. Kế hoạch giảng dạy và học' }),
     );
@@ -336,7 +462,7 @@ describe('SyllabusEditorPage', () => {
 
   it('shows each weekly row with the CLOs it covers and saves the CLOs picked', async () => {
     const clos = [clo('a', 1), clo('b', 2), clo('c', 3)];
-    const fetchMock = renderPage(
+    const { fetchMock } = renderPage(
       courseSyllabus({
         draft: syllabus({
           clos,
@@ -408,7 +534,7 @@ describe('SyllabusEditorPage', () => {
     });
 
     it('adds a CLO with its code and Vietnamese description', async () => {
-      const fetchMock = renderPage(courseSyllabus());
+      const { fetchMock } = renderPage(courseSyllabus());
       fireEvent.click(await screen.findByRole('tab', { name: 'CLO' }));
       fireEvent.click(await screen.findByRole('button', { name: /Thêm CLO/ }));
       const dialog = await screen.findByRole('dialog');
@@ -438,7 +564,7 @@ describe('SyllabusEditorPage', () => {
     });
 
     it('preserves the hidden English description when editing a CLO', async () => {
-      const fetchMock = renderPage(
+      const { fetchMock } = renderPage(
         courseSyllabus({
           draft: syllabus({
             clos: [

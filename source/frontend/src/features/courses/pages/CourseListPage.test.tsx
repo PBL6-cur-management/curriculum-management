@@ -91,6 +91,9 @@ describe('CourseListPage', () => {
     renderPage();
     expect(await screen.findByText('Nhập môn lập trình')).toBeInTheDocument();
     const row = screen.getByText('Giải tích').closest('tr')!;
+    expect(screen.getByRole('columnheader', { name: 'Khoa' })).toBeVisible();
+    expect(screen.queryByRole('columnheader', { name: 'Loại' })).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'Nhóm chuyên môn' })).toBeNull();
     expect(row).not.toHaveTextContent('Khoa khác');
     expect(screen.queryByRole('radio', { name: 'Của Khoa' })).not.toBeInTheDocument();
     expect(screen.queryByRole('radio', { name: 'Khoa khác' })).not.toBeInTheDocument();
@@ -115,7 +118,7 @@ describe('CourseListPage', () => {
     await screen.findByText('Nhập môn lập trình');
     const before = courseRequests(fetchMock).length;
     fireEvent.change(
-      screen.getByPlaceholderText('Tìm theo mã hoặc tên học phần'),
+      screen.getByPlaceholderText('Tìm mã, tên học phần...'),
       { target: { value: 'IT0' } },
     );
     expect(courseRequests(fetchMock)).toHaveLength(before);
