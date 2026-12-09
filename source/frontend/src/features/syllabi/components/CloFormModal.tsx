@@ -27,6 +27,10 @@ interface CloFormValues {
   description: string;
   englishDescription?: string | null;
   cognitiveLevel?: string | null;
+  knowledgeLevel?: string | null;
+  skillLevel?: string | null;
+  autonomyLevel?: string | null;
+  piIndicators?: string | null;
 }
 
 const COGNITIVE_OPTIONS = COGNITIVE_LEVEL_SUGGESTIONS.map((value) => ({
@@ -51,6 +55,10 @@ export function CloFormModal({
       description: values.description.trim(),
       englishDescription: values.englishDescription?.trim() || null,
       cognitiveLevel: values.cognitiveLevel?.trim() || null,
+      knowledgeLevel: values.knowledgeLevel?.trim() || null,
+      skillLevel: values.skillLevel?.trim() || null,
+      autonomyLevel: values.autonomyLevel?.trim() || null,
+      piIndicators: values.piIndicators?.trim() || null,
     };
     const options = {
       onSuccess: onClose,
@@ -82,6 +90,10 @@ export function CloFormModal({
           description: clo?.description,
           englishDescription: clo?.englishDescription,
           cognitiveLevel: clo?.cognitiveLevel,
+          knowledgeLevel: clo?.knowledgeLevel,
+          skillLevel: clo?.skillLevel,
+          autonomyLevel: clo?.autonomyLevel,
+          piIndicators: clo?.piIndicators,
         }}
         onFinish={submit}
       >
@@ -131,6 +143,34 @@ export function CloFormModal({
           rules={[{ max: COGNITIVE_LEVEL_MAX }]}
         >
           <AutoComplete options={COGNITIVE_OPTIONS} allowClear />
+        </Form.Item>
+        <Form.Item
+          name="knowledgeLevel"
+          label="Kiến thức (cột 2 ĐCCT)"
+          rules={[{ max: 100 }]}
+        >
+          <Input placeholder="VD: Hiểu, Áp dụng (K2, K3)" />
+        </Form.Item>
+        <Form.Item
+          name="skillLevel"
+          label="Kỹ năng (cột 3 ĐCCT)"
+          rules={[{ max: 100 }]}
+        >
+          <Input placeholder="VD: Làm được (S3)" />
+        </Form.Item>
+        <Form.Item
+          name="autonomyLevel"
+          label="Mức tự chủ và trách nhiệm (cột 4 ĐCCT)"
+          rules={[{ max: 100 }]}
+        >
+          <Input placeholder="VD: Chủ động, tự chịu trách nhiệm (A3)" />
+        </Form.Item>
+        <Form.Item
+          name="piIndicators"
+          label="Chỉ số PI thuộc PLO (cột 5 ĐCCT)"
+          rules={[{ max: 200 }]}
+        >
+          <Input placeholder="VD: PI 1.1, PI 2.2" />
         </Form.Item>
       </Form>
     </Modal>

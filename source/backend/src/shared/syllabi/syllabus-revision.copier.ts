@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
-import { SyllabusStatus, type Prisma } from '../../generated/prisma/client.js';
+import { Prisma, SyllabusStatus } from '../../generated/prisma/client.js';
 import type { FileStorageService } from '../files/file-storage.service.js';
 import { sanitizeRichText } from '../rich-text/sanitize-rich-text.js';
 import { SYLLABUS_SECTION_FIELDS } from './syllabus-sections.js';
@@ -53,6 +53,14 @@ export async function copySyllabusRevision(
       status: SyllabusStatus.DRAFT,
       revisionNumber: null,
       ...sections,
+      timeAllocation:
+        from.timeAllocation === null
+          ? Prisma.JsonNull
+          : (from.timeAllocation as Prisma.InputJsonValue),
+      approvalSigners:
+        from.approvalSigners === null
+          ? Prisma.JsonNull
+          : (from.approvalSigners as Prisma.InputJsonValue),
       sourceRequestId: copy.sourceRequestId,
       baseRevisionId: from.id,
       failingScore: from.failingScore,
@@ -66,6 +74,10 @@ export async function copySyllabusRevision(
       description: clo.description,
       englishDescription: clo.englishDescription,
       cognitiveLevel: clo.cognitiveLevel,
+      knowledgeLevel: clo.knowledgeLevel ?? null,
+      skillLevel: clo.skillLevel ?? null,
+      autonomyLevel: clo.autonomyLevel ?? null,
+      piIndicators: clo.piIndicators ?? null,
       sortOrder: clo.sortOrder,
     })),
     select: { id: true, cloCode: true },
@@ -83,6 +95,7 @@ export async function copySyllabusRevision(
         sortOrder: week.sortOrder,
         content: sanitizeRichText(week.content) ?? week.content,
         teachingActivities: sanitizeRichText(week.teachingActivities),
+        assessmentRefs: week.assessmentRefs ?? null,
       },
       select: { id: true },
     });
@@ -98,8 +111,11 @@ export async function copySyllabusRevision(
         syllabusId: created.id,
         componentCode: component.componentCode,
         componentName: component.componentName,
+        assessmentItem: component.assessmentItem ?? null,
         weight: component.weight,
+        itemWeight: component.itemWeight ?? null,
         assessmentForm: component.assessmentForm,
+        rubricCriteria: component.rubricCriteria ?? null,
         isConditional: component.isConditional,
         conditionThreshold: component.conditionThreshold,
         failingScore: component.failingScore,

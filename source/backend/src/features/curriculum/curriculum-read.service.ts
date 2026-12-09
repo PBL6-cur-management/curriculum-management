@@ -131,7 +131,7 @@ export class CurriculumReadService {
       plannedSemester: row.plannedSemester,
       isElective: row.isElective,
       credits: rowCredits(row),
-      blockSymbol: row.blockSymbol,
+      blockSymbol: row.blockSymbol ?? row.course.knowledgeBlock?.blockCode ?? null,
     }));
     const warningItems = rows.map(toWarningItem);
     const warningGroups = groups.map((group) => ({

@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsEnum,
   IsNotEmpty,
   IsOptional,
@@ -72,4 +73,33 @@ export class CreateCourseDto {
   @IsOptional()
   @IsString()
   ownerGroupId?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: 'Ký hiệu học phần (Mục 2 ĐCCT).',
+  })
+  @Transform(emptyToNull)
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  courseSymbol?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: 'ID Khối kiến thức thuộc danh mục động (Mục 8 ĐCCT).',
+  })
+  @Transform(emptyToNull)
+  @IsOptional()
+  @IsString()
+  knowledgeBlockId?: string | null;
+
+  @ApiPropertyOptional({
+    default: false,
+    description: 'Đánh dấu học phần cốt lõi dùng để tính điểm đạt PLO/CLO.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  isCore?: boolean;
 }

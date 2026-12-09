@@ -23,9 +23,17 @@ export function CoursePloGrid({ matrix }: CoursePloGridProps) {
       render: (_value, row) =>
         `${row.course.courseCode} — ${row.course.courseName}`,
     },
+    {
+      title: 'Số TC',
+      width: 68,
+      align: 'right',
+      fixed: 'left',
+      render: (_value, row) => row.course.credits,
+    },
     ...matrix.plos.map((plo) => ({
       key: plo.id,
-      width: 90,
+      width: 84,
+      align: 'center' as const,
       title: <Tooltip title={plo.description}>{plo.ploCode}</Tooltip>,
       render: (_value: unknown, row: CoursePloRow) => (
         <WeightCell

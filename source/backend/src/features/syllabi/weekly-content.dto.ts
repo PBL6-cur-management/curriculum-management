@@ -32,6 +32,12 @@ export class CreateWeeklyContentDto {
   @MaxLength(SYLLABUS_LIMITS.RICH_TEXT_MAX)
   teachingActivities?: string | null;
 
+  @ApiPropertyOptional({ nullable: true, type: String, description: 'Bài đánh giá (vd: A1.1, A1.2)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  assessmentRefs?: string | null;
+
   @ApiPropertyOptional({
     type: [String],
     description: 'CLOs of the same syllabus this week covers; omitted = keep',
@@ -65,6 +71,8 @@ export class WeeklyContentDto {
   @ApiProperty({ description: 'Sanitized HTML' }) content!: string;
   @ApiProperty({ nullable: true, type: String })
   teachingActivities!: string | null;
+  @ApiProperty({ nullable: true, type: String })
+  assessmentRefs!: string | null;
   @ApiProperty({ type: [String], description: 'In CLO order' })
   cloIds!: string[];
 }
@@ -83,6 +91,7 @@ export function toWeeklyContentDto(row: WeeklyContentRow): WeeklyContentDto {
     sortOrder: row.sortOrder,
     content: row.content,
     teachingActivities: row.teachingActivities,
+    assessmentRefs: row.assessmentRefs ?? null,
     cloIds: [...row.cloLinks]
       .sort((a, b) => a.clo.sortOrder - b.clo.sortOrder)
       .map((link) => link.cloId),

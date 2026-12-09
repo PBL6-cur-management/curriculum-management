@@ -25,7 +25,7 @@ function Progression({ context }: { context: PortalContext }) {
         type="warning"
         showIcon
         title="Chưa tính được tiến độ"
-        description={`${outcome.error.message} Liên hệ Phòng Đào tạo nếu cần kiểm tra.`}
+        description={`${outcome.error.message} Liên hệ Phòng Đào tạo và Bảo đảm chất lượng nếu cần kiểm tra.`}
       />
     );
   }
@@ -72,7 +72,7 @@ function Progression({ context }: { context: PortalContext }) {
           ]}
         />
         <Typography.Text type="secondary" style={{ fontSize: 13 }}>
-          Cùng cách tính với Phòng Đào tạo khi xét tốt nghiệp; mỗi học phần chỉ
+          Cùng cách tính với Phòng Đào tạo và Bảo đảm chất lượng khi xét tốt nghiệp; mỗi học phần chỉ
           được tính một lần.
         </Typography.Text>
       </Flex>

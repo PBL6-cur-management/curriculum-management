@@ -72,6 +72,7 @@ export class CurriculumItemDto {
   @ApiProperty({ nullable: true, type: String }) blockSymbol!: string | null;
   @ApiProperty({ nullable: true, type: String }) blockName!: string | null;
   @ApiProperty() isElective!: boolean;
+  @ApiProperty() isCore!: boolean;
   @ApiProperty({ type: CurriculumElectiveGroupRefDto, nullable: true })
   electiveGroup!: CurriculumElectiveGroupRefDto | null;
   @ApiProperty({ type: ProgramTrackRefDto, nullable: true })
@@ -142,6 +143,8 @@ export const ITEM_INCLUDE = {
     select: {
       ...RELATED_COURSE_SELECT,
       ownerGroupId: true,
+      isCore: true,
+      knowledgeBlock: { select: { blockCode: true, blockName: true } },
       syllabi: {
         where: { sourceRequestId: null },
         select: { id: true },
@@ -182,6 +185,13 @@ export function toCurriculumItemDto(
   row: ItemRow,
   context: ItemContext,
 ): CurriculumItemDto {
+  const effectiveBlockSymbol =
+    row.blockSymbol ?? row.course.knowledgeBlock?.blockCode ?? null;
+  const effectiveBlockName = effectiveBlockSymbol
+    ? (context.blockNames.get(effectiveBlockSymbol) ??
+      row.course.knowledgeBlock?.blockName ??
+      null)
+    : null;
   return {
     id: row.id,
     displayOrder: context.displayOrder,
@@ -189,11 +199,10 @@ export function toCurriculumItemDto(
     sortOrder: row.sortOrder,
     course: toRelatedCourseDto(rowCourse(row)),
     hasSyllabus: Boolean(row.syllabusId) || row.course.syllabi.length > 0,
-    blockSymbol: row.blockSymbol,
-    blockName: row.blockSymbol
-      ? (context.blockNames.get(row.blockSymbol) ?? null)
-      : null,
+    blockSymbol: effectiveBlockSymbol,
+    blockName: effectiveBlockName,
     isElective: row.isElective,
+    isCore: row.isCore || Boolean(row.course.isCore),
     electiveGroup: row.electiveGroup,
     track: row.track ?? null,
     htDa: row.htDa,

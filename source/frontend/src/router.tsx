@@ -61,6 +61,13 @@ const OrgUnitTreePage = lazy(() =>
     default: module.OrgUnitTreePage,
   })),
 );
+const KnowledgeBlocksPage = lazy(() =>
+  import('./features/knowledge-blocks/pages/KnowledgeBlocksPage').then(
+    (module) => ({
+      default: module.KnowledgeBlocksPage,
+    }),
+  ),
+);
 const SubjectGroupListPage = lazy(() =>
   import('./features/subject-groups/pages/SubjectGroupListPage').then(
     (module) => ({ default: module.SubjectGroupListPage }),
@@ -521,6 +528,14 @@ export const router = createBrowserRouter([
             element: (
               <RequirePermission code={PERMISSIONS.orgUnitManage}>
                 <OrgUnitTreePage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: ROUTES.knowledgeBlocks,
+            element: (
+              <RequirePermission code={PERMISSIONS.orgUnitManage}>
+                <KnowledgeBlocksPage />
               </RequirePermission>
             ),
           },

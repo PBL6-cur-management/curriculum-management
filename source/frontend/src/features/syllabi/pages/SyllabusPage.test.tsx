@@ -179,6 +179,7 @@ describe('SyllabusPage', () => {
               sortOrder: 1,
               content: '<p>Giới thiệu</p>',
               teachingActivities: '<p>Thuyết giảng</p>',
+              assessmentRefs: null,
               cloIds: [],
             },
           ],

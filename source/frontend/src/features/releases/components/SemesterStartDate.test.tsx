@@ -22,8 +22,8 @@ describe('SemesterStartDate', () => {
 
 describe('formatDecisionNumber', () => {
   it('names a missing decision number instead of leaving a blank', () => {
-    expect(formatDecisionNumber(null)).toBe('Chưa có số quyết định');
-    expect(formatDecisionNumber('  ')).toBe('Chưa có số quyết định');
+    expect(formatDecisionNumber(null)).toBe('Chưa có văn bản phê duyệt');
+    expect(formatDecisionNumber('  ')).toBe('Chưa có văn bản phê duyệt');
     expect(formatDecisionNumber('123/QĐ-ĐHBK')).toBe('123/QĐ-ĐHBK');
   });
 });

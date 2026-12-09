@@ -78,6 +78,8 @@ export function syntheticMe(
     email: null,
     orgUnit: null,
     mustChangePassword: false,
+    activeRoleCode: roleCodes[0] ?? null,
+    availableRoles: [],
     roles: roleCodes.map((roleCode) => ({
       roleCode,
       roleName: roleCode,

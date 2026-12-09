@@ -38,14 +38,30 @@ import {
   WeeklyContentDto,
 } from './weekly-content.dto.js';
 
+import {
+  SyllabusApprovalSignersDto,
+  SyllabusTimeAllocationDto,
+} from './update-syllabus.dto.js';
+
 export class SyllabusCourseDto {
   @ApiProperty() id!: string;
   @ApiProperty() courseCode!: string;
+  @ApiProperty({ nullable: true, type: String }) courseSymbol!: string | null;
   @ApiProperty() courseName!: string;
   @ApiProperty({ nullable: true, type: String }) englishName!: string | null;
   @ApiProperty({ example: '3' }) credits!: string;
   @ApiProperty({ enum: CourseStatus, enumName: 'CourseStatus' })
   status!: CourseStatus;
+  @ApiProperty({ nullable: true, type: String })
+  knowledgeBlockName!: string | null;
+  @ApiProperty({ nullable: true, type: String })
+  ownerFacultyName!: string | null;
+  @ApiProperty({ nullable: true, type: String })
+  ownerGroupName!: string | null;
+  @ApiProperty({ nullable: true, type: String })
+  primaryLecturerName!: string | null;
+  @ApiProperty({ type: [String] })
+  coLecturerNames!: string[];
 }
 
 const NULLABLE_HTML = {
@@ -69,9 +85,17 @@ export class SyllabusDto {
   @ApiProperty(NULLABLE_HTML) courseDescription!: string | null;
   @ApiProperty(NULLABLE_HTML) englishDescription!: string | null;
   @ApiProperty(NULLABLE_HTML) objectives!: string | null;
+  @ApiProperty(NULLABLE_HTML) studentDuties!: string | null;
   @ApiProperty(NULLABLE_HTML) teachingMethods!: string | null;
   @ApiProperty(NULLABLE_HTML) assessmentMethods!: string | null;
+  @ApiProperty(NULLABLE_HTML) primaryReferences!: string | null;
   @ApiProperty(NULLABLE_HTML) references!: string | null;
+  @ApiProperty(NULLABLE_HTML) academicEthics!: string | null;
+  @ApiProperty(NULLABLE_HTML) otherContent!: string | null;
+  @ApiProperty({ type: SyllabusTimeAllocationDto, nullable: true })
+  timeAllocation!: SyllabusTimeAllocationDto | null;
+  @ApiProperty({ type: SyllabusApprovalSignersDto, nullable: true })
+  approvalSigners!: SyllabusApprovalSignersDto | null;
   @ApiProperty({ nullable: true, type: String }) publishedAt!: string | null;
   @ApiProperty({ type: SemesterDto, nullable: true })
   effectiveSemester!: SemesterDto | null;
@@ -198,13 +222,24 @@ export type SyllabusRow = Prisma.SyllabusGetPayload<{
 }>;
 
 export function toSyllabusCourseDto(row: SyllabusCourseRow): SyllabusCourseDto {
+  const lecturers = row.lecturers ?? [];
+  const primary = lecturers.find((l) => l.isPrimary) ?? null;
+  const coLecturers = lecturers
+    .filter((l) => !l.isPrimary)
+    .map((l) => l.lecturer.fullName);
   return {
     id: row.id,
     courseCode: row.courseCode,
+    courseSymbol: row.courseSymbol ?? null,
     courseName: row.courseName,
     englishName: row.englishName,
     credits: toWireDecimal(row.credits),
     status: row.status,
+    knowledgeBlockName: row.knowledgeBlock?.blockName ?? null,
+    ownerFacultyName: row.ownerFaculty?.unitName ?? null,
+    ownerGroupName: row.ownerGroup?.groupName ?? null,
+    primaryLecturerName: primary?.lecturer.fullName ?? null,
+    coLecturerNames: coLecturers,
   };
 }
 
@@ -220,9 +255,15 @@ export function toSyllabusDto(
     courseDescription: row.courseDescription,
     englishDescription: row.englishDescription,
     objectives: row.objectives,
+    studentDuties: row.studentDuties ?? null,
     teachingMethods: row.teachingMethods,
     assessmentMethods: row.assessmentMethods,
+    primaryReferences: row.primaryReferences ?? null,
     references: row.references,
+    academicEthics: row.academicEthics ?? null,
+    otherContent: row.otherContent ?? null,
+    timeAllocation: (row.timeAllocation as SyllabusTimeAllocationDto | null) ?? null,
+    approvalSigners: (row.approvalSigners as SyllabusApprovalSignersDto | null) ?? null,
     publishedAt: row.publishedAt?.toISOString() ?? null,
     effectiveSemester: row.effectiveSemester
       ? toSemesterDto(row.effectiveSemester)

@@ -76,7 +76,14 @@ export function coursePloMatrix(
           courseName: 'Nhập môn',
           credits: '3',
         },
-        cells: [{ ploId: 'p-PLO1', weight: '0.5', cloLinkCount: 2 }],
+        cells: [
+          {
+            ploId: 'p-PLO1',
+            weight: '0.5',
+            contributionLevel: null,
+            cloLinkCount: 2,
+          },
+        ],
       },
       {
         itemId: 'i2',

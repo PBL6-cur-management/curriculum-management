@@ -106,7 +106,7 @@ export function GraduationReviewPage() {
               type="warning"
               showIcon
               title="Chưa thể kết luận"
-              description={`${outcome.error.code} — ${outcome.error.message}. Liên hệ Phòng Đào tạo để kiểm tra dữ liệu; không chọn phiên bản khác thay thế.`}
+              description={`${outcome.error.code} — ${outcome.error.message}. Liên hệ Phòng Đào tạo và Bảo đảm chất lượng để kiểm tra dữ liệu; không chọn phiên bản khác thay thế.`}
             />
           )}
           {saved && <GraduationAuditSummary audit={saved} />}

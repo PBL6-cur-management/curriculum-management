@@ -110,7 +110,7 @@ describe('PermissionGuard', () => {
     const { context } = executionContext({ user: { id: 'user-1' } });
 
     await expect(guard.canActivate(context as never)).resolves.toBe(true);
-    expect(loadAccess).toHaveBeenCalledWith('user-1');
+    expect(loadAccess).toHaveBeenCalledWith('user-1', null);
   });
 
   it('denies routes with neither marker', async () => {

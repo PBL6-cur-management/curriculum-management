@@ -56,12 +56,16 @@ export const VERSION_INFO_LABELS: Record<string, string> = {
 };
 
 export const SYLLABUS_SECTION_LABELS: Record<string, string> = {
-  courseDescription: 'Mô tả học phần',
-  englishDescription: 'Mô tả (tiếng Anh)',
-  objectives: 'Mục tiêu',
+  courseDescription: '9. Mô tả tóm tắt học phần',
+  englishDescription: 'Mô tả tóm tắt (tiếng Anh)',
+  objectives: '10. Mục tiêu của học phần',
+  studentDuties: '13. Nhiệm vụ của sinh viên',
   teachingMethods: 'Phương pháp giảng dạy',
   assessmentMethods: 'Phương pháp đánh giá',
-  references: 'Tài liệu tham khảo',
+  primaryReferences: '16.1. Sách, bài giảng, giáo trình chính',
+  references: '16.2. Sách, tài liệu tham khảo',
+  academicEthics: '17. Đạo đức khoa học',
+  otherContent: '20. Nội dung khác',
 };
 
 export const COURSE_FIELD_LABELS: Record<string, string> = {

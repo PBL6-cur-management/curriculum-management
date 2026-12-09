@@ -155,6 +155,12 @@ export function SubjectGroupDetailPage() {
             },
             { title: 'Tên học phần', dataIndex: 'courseName' },
             {
+              title: 'Khối kiến thức',
+              dataIndex: ['knowledgeBlock', 'blockName'],
+              width: 180,
+              render: (name?: string) => name ?? '—',
+            },
+            {
               title: 'Tín chỉ',
               dataIndex: 'credits',
               width: 90,

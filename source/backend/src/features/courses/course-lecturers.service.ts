@@ -1,0 +1,205 @@
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import {
+  SubjectGroupMemberRole,
+  UserStatus,
+} from '../../generated/prisma/client.js';
+import type { AccessContext } from '../../shared/authz/access-context.js';
+import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
+import { AppException } from '../../shared/exception/app.exception.js';
+import { COMMON_ERRORS } from '../../shared/exception/error-codes.js';
+import { PrismaService } from '../../shared/prisma/prisma.service.js';
+import { activeMembershipWhere } from '../../shared/subject-groups/active-membership.js';
+import { todayDate } from '../../shared/time/today.js';
+import {
+  AddCourseLecturerDto,
+  COURSE_LECTURER_SELECT,
+  CourseLecturerDto,
+  toCourseLecturerDto,
+  UpdateCourseLecturerDto,
+} from './course-lecturers.dto.js';
+import { COURSE_ERRORS } from './courses.errors.js';
+
+export const COURSE_LECTURER_ERRORS = {
+  LECTURER_NOT_FOUND: {
+    status: HttpStatus.NOT_FOUND,
+    code: 'LECTURER_NOT_FOUND',
+    message: 'Không tìm thấy tài khoản giảng viên đang hoạt động.',
+  },
+  ASSIGNMENT_NOT_FOUND: {
+    status: HttpStatus.NOT_FOUND,
+    code: 'COURSE_LECTURER_NOT_FOUND',
+    message: 'Giảng viên này chưa được phân công giảng dạy học phần.',
+  },
+  ALREADY_ASSIGNED: {
+    status: HttpStatus.CONFLICT,
+    code: 'COURSE_LECTURER_EXISTS',
+    message: 'Giảng viên đã có trong danh sách giảng dạy học phần này.',
+  },
+} as const;
+
+@Injectable()
+export class CourseLecturersService {
+  private readonly logger = new Logger(CourseLecturersService.name);
+
+  constructor(private readonly prisma: PrismaService) {}
+
+  async canManage(
+    course: { ownerGroupId: string | null },
+    access: AccessContext,
+  ): Promise<boolean> {
+    if (
+      access.hasRole('R1') ||
+      access.has(PERMISSIONS.ORG_UNIT_MANAGE)
+    ) {
+      return true;
+    }
+    if (!course.ownerGroupId) {
+      return false;
+    }
+    if (!access.hasRole('R4')) {
+      return false;
+    }
+    const coord = await this.prisma.subjectGroupMember.findFirst({
+      where: {
+        subjectGroupId: course.ownerGroupId,
+        lecturerId: access.userId,
+        memberRole: SubjectGroupMemberRole.COORDINATOR,
+        ...activeMembershipWhere(todayDate()),
+      },
+      select: { id: true },
+    });
+    return coord !== null;
+  }
+
+  async list(courseId: string): Promise<CourseLecturerDto[]> {
+    const course = await this.prisma.course.findUnique({
+      where: { id: courseId },
+      select: { id: true },
+    });
+    if (!course) {
+      throw new AppException(COURSE_ERRORS.COURSE_NOT_FOUND);
+    }
+    const rows = await this.prisma.courseLecturer.findMany({
+      where: { courseId },
+      select: COURSE_LECTURER_SELECT,
+      orderBy: [{ isPrimary: 'desc' }, { lecturer: { fullName: 'asc' } }],
+    });
+    return rows.map(toCourseLecturerDto);
+  }
+
+  async add(
+    courseId: string,
+    dto: AddCourseLecturerDto,
+    access: AccessContext,
+  ): Promise<CourseLecturerDto[]> {
+    const course = await this.requireManageableCourse(courseId, access);
+    const lecturer = await this.prisma.user.findUnique({
+      where: { id: dto.lecturerId },
+      select: { id: true, status: true },
+    });
+    if (!lecturer || lecturer.status !== UserStatus.ACTIVE) {
+      throw new AppException(COURSE_LECTURER_ERRORS.LECTURER_NOT_FOUND);
+    }
+    const existing = await this.prisma.courseLecturer.findUnique({
+      where: {
+        courseId_lecturerId: { courseId: course.id, lecturerId: lecturer.id },
+      },
+      select: { id: true },
+    });
+    if (existing) {
+      throw new AppException(COURSE_LECTURER_ERRORS.ALREADY_ASSIGNED);
+    }
+    const makePrimary = dto.isPrimary === true;
+    await this.prisma.$transaction(async (tx) => {
+      if (makePrimary) {
+        await tx.courseLecturer.updateMany({
+          where: { courseId: course.id, isPrimary: true },
+          data: { isPrimary: false },
+        });
+      }
+      await tx.courseLecturer.create({
+        data: {
+          courseId: course.id,
+          lecturerId: lecturer.id,
+          isPrimary: makePrimary,
+          assignedById: access.userId,
+        },
+      });
+    });
+    this.logger.log(
+      `Assigned lecturer ${lecturer.id} (primary=${makePrimary}) to course ${course.id} by ${access.userId}`,
+    );
+    return this.list(course.id);
+  }
+
+  async update(
+    courseId: string,
+    lecturerId: string,
+    dto: UpdateCourseLecturerDto,
+    access: AccessContext,
+  ): Promise<CourseLecturerDto[]> {
+    const course = await this.requireManageableCourse(courseId, access);
+    const existing = await this.prisma.courseLecturer.findUnique({
+      where: { courseId_lecturerId: { courseId: course.id, lecturerId } },
+      select: { id: true },
+    });
+    if (!existing) {
+      throw new AppException(COURSE_LECTURER_ERRORS.ASSIGNMENT_NOT_FOUND);
+    }
+    await this.prisma.$transaction(async (tx) => {
+      if (dto.isPrimary) {
+        await tx.courseLecturer.updateMany({
+          where: { courseId: course.id, isPrimary: true },
+          data: { isPrimary: false },
+        });
+      }
+      await tx.courseLecturer.update({
+        where: { id: existing.id },
+        data: { isPrimary: dto.isPrimary },
+      });
+    });
+    this.logger.log(
+      `Updated lecturer ${lecturerId} (primary=${dto.isPrimary}) on course ${course.id} by ${access.userId}`,
+    );
+    return this.list(course.id);
+  }
+
+  async remove(
+    courseId: string,
+    lecturerId: string,
+    access: AccessContext,
+  ): Promise<CourseLecturerDto[]> {
+    const course = await this.requireManageableCourse(courseId, access);
+    const deleted = await this.prisma.courseLecturer.deleteMany({
+      where: { courseId: course.id, lecturerId },
+    });
+    if (deleted.count === 0) {
+      throw new AppException(COURSE_LECTURER_ERRORS.ASSIGNMENT_NOT_FOUND);
+    }
+    this.logger.log(
+      `Removed lecturer ${lecturerId} from course ${course.id} by ${access.userId}`,
+    );
+    return this.list(course.id);
+  }
+
+  private async requireManageableCourse(
+    courseId: string,
+    access: AccessContext,
+  ) {
+    const course = await this.prisma.course.findUnique({
+      where: { id: courseId },
+      select: { id: true, ownerGroupId: true },
+    });
+    if (!course) {
+      throw new AppException(COURSE_ERRORS.COURSE_NOT_FOUND);
+    }
+    if (!(await this.canManage(course, access))) {
+      throw new AppException({
+        ...COMMON_ERRORS.PERMISSION_DENIED,
+        message:
+          'Chỉ Điều phối nhóm chuyên môn phụ trách học phần hoặc Phòng Đào tạo và Bảo đảm chất lượng mới được phân công giảng viên.',
+      });
+    }
+    return course;
+  }
+}

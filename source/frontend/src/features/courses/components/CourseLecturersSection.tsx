@@ -1,0 +1,231 @@
+import {
+  DeleteOutlined,
+  PlusOutlined,
+  StarFilled,
+  StarOutlined,
+} from '@ant-design/icons';
+import {
+  App,
+  Button,
+  Card,
+  Checkbox,
+  Flex,
+  Modal,
+  Popconfirm,
+  Select,
+  Space,
+  Table,
+  Tag,
+  Typography,
+} from 'antd';
+import type { TableColumnsType } from 'antd';
+import { useState } from 'react';
+import { getJson, withQuery } from '../../../shared/api/client';
+import { errorMessage } from '../../../shared/forms/applyFieldErrors';
+import type { CourseDetail, CourseLecturer } from '../api/courses';
+import {
+  useAddCourseLecturer,
+  useRemoveCourseLecturer,
+  useUpdateCourseLecturer,
+} from '../hooks/useCourses';
+import { useQuery } from '@tanstack/react-query';
+
+interface UserSearchPage {
+  items: {
+    id: string;
+    userCode: string;
+    fullName: string;
+    username: string;
+    orgUnit: { unitName: string } | null;
+  }[];
+}
+
+export function CourseLecturersSection({ course }: { course: CourseDetail }) {
+  const { message } = App.useApp();
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [pickedUserId, setPickedUserId] = useState<string | undefined>();
+  const [asPrimary, setAsPrimary] = useState(false);
+
+  const addMutation = useAddCourseLecturer(course.id);
+  const updateMutation = useUpdateCourseLecturer(course.id);
+  const removeMutation = useRemoveCourseLecturer(course.id);
+
+  const candidates = useQuery({
+    queryKey: ['users', 'lecturer-picker', search],
+    queryFn: () =>
+      getJson<UserSearchPage>(
+        withQuery('/users', { q: search.trim() || undefined, page: 1, pageSize: 30 }),
+      ),
+    enabled: open && course.canManageLecturers,
+  });
+
+  const lecturers = course.lecturers ?? [];
+  const existingIds = new Set(lecturers.map((l) => l.lecturerId));
+  const options = (candidates.data?.items ?? [])
+    .filter((u) => !existingIds.has(u.id))
+    .map((u) => ({
+      value: u.id,
+      label: `${u.fullName} (${u.userCode}${u.orgUnit ? ` · ${u.orgUnit.unitName}` : ''})`,
+    }));
+
+  const handleAdd = async () => {
+    if (!pickedUserId) {
+      void message.warning('Chọn giảng viên cần phân công.');
+      return;
+    }
+    try {
+      await addMutation.mutateAsync({
+        lecturerId: pickedUserId,
+        isPrimary: asPrimary,
+      });
+      void message.success('Đã thêm giảng viên giảng dạy học phần.');
+      setOpen(false);
+      setPickedUserId(undefined);
+      setAsPrimary(false);
+    } catch (error) {
+      void message.error(errorMessage(error, 'Không thêm được giảng viên.'));
+    }
+  };
+
+  const columns: TableColumnsType<CourseLecturer> = [
+    {
+      title: 'Vai trò giảng dạy',
+      width: 170,
+      render: (_v, row) =>
+        row.isPrimary ? (
+          <Tag color="gold" icon={<StarFilled />}>
+            Giảng viên chính
+          </Tag>
+        ) : (
+          <Tag>Đồng giảng dạy</Tag>
+        ),
+    },
+    {
+      title: 'Mã CB',
+      dataIndex: 'userCode',
+      width: 100,
+    },
+    {
+      title: 'Họ tên giảng viên',
+      dataIndex: 'fullName',
+    },
+    {
+      title: 'Đơn vị',
+      render: (_v, row) => row.orgUnit?.unitName ?? '—',
+    },
+    ...(course.canManageLecturers
+      ? [
+          {
+            title: 'Thao tác',
+            width: 210,
+            render: (_v: unknown, row: CourseLecturer) => (
+              <Space size="small">
+                {!row.isPrimary && (
+                  <Button
+                    size="small"
+                    icon={<StarOutlined />}
+                    loading={updateMutation.isPending}
+                    onClick={() =>
+                      updateMutation.mutate(
+                        { lecturerId: row.lecturerId, isPrimary: true },
+                        {
+                          onSuccess: () =>
+                            void message.success(
+                              `Đã đặt ${row.fullName} làm giảng viên phụ trách chính.`,
+                            ),
+                          onError: (err) =>
+                            void message.error(
+                              errorMessage(err, 'Không cập nhật được.'),
+                            ),
+                        },
+                      )
+                    }
+                  >
+                    Đặt chính
+                  </Button>
+                )}
+                <Popconfirm
+                  title={`Gỡ ${row.fullName} khỏi học phần này?`}
+                  okText="Gỡ"
+                  cancelText="Hủy"
+                  onConfirm={() =>
+                    removeMutation.mutate(row.lecturerId, {
+                      onSuccess: () =>
+                        void message.success('Đã gỡ giảng viên khỏi học phần.'),
+                      onError: (err) =>
+                        void message.error(errorMessage(err, 'Không gỡ được.')),
+                    })
+                  }
+                >
+                  <Button size="small" danger icon={<DeleteOutlined />} />
+                </Popconfirm>
+              </Space>
+            ),
+          },
+        ]
+      : []),
+  ];
+
+  return (
+    <Card
+      title="Giảng viên phụ trách & tham gia giảng dạy"
+      extra={
+        course.canManageLecturers && (
+          <Button
+            type="primary"
+            size="small"
+            icon={<PlusOutlined />}
+            onClick={() => setOpen(true)}
+          >
+            Thêm giảng viên
+          </Button>
+        )
+      }
+    >
+      <Table<CourseLecturer>
+        rowKey="id"
+        size="small"
+        pagination={false}
+        columns={columns}
+        dataSource={lecturers}
+        locale={{
+          emptyText: 'Chưa phân công giảng viên giảng dạy cho học phần này.',
+        }}
+      />
+      <Modal
+        open={open}
+        title="Phân công giảng viên giảng dạy học phần"
+        okText="Lưu"
+        cancelText="Hủy"
+        confirmLoading={addMutation.isPending}
+        onOk={() => void handleAdd()}
+        onCancel={() => setOpen(false)}
+        destroyOnHidden
+      >
+        <Flex vertical gap="middle">
+          <Typography.Text type="secondary">
+            Điều phối nhóm chuyên môn thao tác trực tiếp phân công giảng viên
+            chính và giảng viên đồng giảng dạy (không cần qua quy trình duyệt).
+          </Typography.Text>
+          <Select
+            showSearch
+            filterOption={false}
+            placeholder="Tìm theo tên hoặc mã cán bộ..."
+            value={pickedUserId}
+            onSearch={setSearch}
+            onChange={(val) => setPickedUserId(val)}
+            loading={candidates.isFetching}
+            options={options}
+          />
+          <Checkbox
+            checked={asPrimary}
+            onChange={(e) => setAsPrimary(e.target.checked)}
+          >
+            Đặt làm Giảng viên phụ trách chính (chịu trách nhiệm soạn ĐCCT)
+          </Checkbox>
+        </Flex>
+      </Modal>
+    </Card>
+  );
+}

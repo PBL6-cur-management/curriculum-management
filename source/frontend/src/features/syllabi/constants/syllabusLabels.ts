@@ -37,14 +37,22 @@ export const ATTACHMENT_TYPE_LABELS: Record<AttachmentFileType, string> = {
   IMAGE: 'Ảnh',
 };
 export const SECTION_LABELS: Record<SyllabusSectionField, string> = {
-  courseDescription: 'Mô tả học phần',
-  englishDescription: 'Mô tả học phần (tiếng Anh)',
-  objectives: 'Mục tiêu học phần',
+  courseDescription: '9. Mô tả tóm tắt học phần',
+  englishDescription: '9. Mô tả tóm tắt học phần (tiếng Anh)',
+  objectives: '10. Mục tiêu của học phần',
+  studentDuties: '13. Nhiệm vụ của sinh viên',
   teachingMethods: 'Phương pháp giảng dạy',
-  assessmentMethods: 'Phương pháp đánh giá',
-  references: 'Tài liệu tham khảo',
+  assessmentMethods: '14. Mô tả đánh giá học phần',
+  primaryReferences: '16.1. Sách, bài giảng, giáo trình chính',
+  references: '16.2. Sách, tài liệu tham khảo',
+  academicEthics: '17. Đạo đức khoa học',
+  otherContent: '20. Nội dung khác (nếu có)',
 };
-export const WEEKLY_SECTION_LABEL = 'Nội dung theo tuần';
+export const DEFAULT_ACADEMIC_ETHICS_HTML =
+  '<p>Sinh viên phải tôn trọng giảng viên và sinh viên khác.</p>' +
+  '<p>Sinh viên phải thực hiện quy định liêm chính học thuật của Nhà trường.</p>' +
+  '<p>Sinh viên phải chấp hành các quy định, nội quy của Nhà trường.</p>';
+export const WEEKLY_SECTION_LABEL = '15. Kế hoạch giảng dạy và học';
 export const ATTACHMENTS_SECTION_LABEL = 'Tệp đính kèm';
 export const NO_SYLLABUS = 'Học phần chưa có đề cương';
 export const NOT_TRANSLATED = 'Chưa dịch';
@@ -96,7 +104,7 @@ export const ADD_WEEK = 'Thêm tuần';
 export const CONTENT_REQUIRED = 'Nội dung tuần không được để trống.';
 export const WEEK_LABEL_REQUIRED = 'Nhập nhãn tuần.';
 export const WEEK_LABEL_MAX = 50;
-export const CLO_SECTION_LABEL = 'Chuẩn đầu ra học phần (CLO)';
+export const CLO_SECTION_LABEL = '11. Chuẩn đầu ra của học phần (CLO)';
 export const NO_CLOS = 'Chưa có CLO';
 export const ADD_CLO = 'Thêm CLO';
 export const CLO_CODE_REQUIRED = 'Nhập mã CLO.';

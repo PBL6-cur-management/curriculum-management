@@ -48,9 +48,12 @@ export const REMOVE_PERSISTED_BODY =
 
 export const FORMULA_COLUMN_LABELS = {
   code: 'Mã',
-  name: 'Tên thành phần',
-  weight: 'Tỷ trọng (%)',
-  form: 'Hình thức đánh giá',
+  name: 'Thành phần ĐG',
+  assessmentItem: 'Bài đánh giá',
+  weight: 'Trọng số TP (%)',
+  itemWeight: 'Trọng số bài ĐG (%)',
+  form: 'Phương pháp đánh giá',
+  rubricCriteria: 'Tiêu chí Rubric',
   conditional: CONDITIONAL_COMPONENT,
   threshold: CONDITION_THRESHOLD,
   failingScore: COMPONENT_FAILING_SCORE,

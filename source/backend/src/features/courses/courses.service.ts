@@ -1,8 +1,10 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import {
+  ChangeRequestStatus,
   CourseRelationType,
   CourseStatus,
   Prisma,
+  SyllabusStatus,
 } from '../../generated/prisma/client.js';
 import type { AccessContext } from '../../shared/authz/access-context.js';
 import {
@@ -34,6 +36,9 @@ import { HOME_FACULTY_CODE } from '../../shared/org-units/home-faculty.js';
 import { toPage, toSkipTake, type Page } from '../../shared/pagination/page.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
 import { mapUniqueViolation } from '../../shared/prisma/unique-violation.js';
+import { toIsoDay } from '../../shared/time/today.js';
+import type { CourseHistoryDto } from './course-history.dto.js';
+import { CourseLecturersService } from './course-lecturers.service.js';
 import {
   COURSE_TRANSITION,
   COURSE_TRANSITIONS,
@@ -58,6 +63,7 @@ export class CoursesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly usage: CourseUsageReader,
+    @Optional() private readonly courseLecturers?: CourseLecturersService,
   ) {}
 
   async list(
@@ -108,10 +114,13 @@ export class CoursesService {
         const row = await this.prisma.course.create({
           data: {
             courseCode,
+            courseSymbol: dto.courseSymbol ?? null,
             courseName: dto.courseName,
             englishName: dto.englishName ?? null,
             credits: new Prisma.Decimal(dto.credits),
             courseType: dto.courseType,
+            knowledgeBlockId: dto.knowledgeBlockId ?? null,
+            isCore: dto.isCore ?? false,
             ownerFacultyId: owners.ownerFacultyId,
             ownerGroupId: owners.ownerGroupId,
           },
@@ -182,6 +191,7 @@ export class CoursesService {
     const row = await this.prisma.course.update({
       where: { id: courseId },
       data: {
+        courseSymbol: dto.courseSymbol,
         courseName: dto.courseName,
         englishName: dto.englishName,
         credits:
@@ -189,6 +199,8 @@ export class CoursesService {
             ? undefined
             : new Prisma.Decimal(dto.credits),
         courseType: dto.courseType,
+        knowledgeBlockId: dto.knowledgeBlockId,
+        isCore: dto.isCore,
         ownerFacultyId: owners?.ownerFacultyId,
         ownerGroupId: owners ? owners.ownerGroupId : undefined,
       },
@@ -316,12 +328,108 @@ export class CoursesService {
     if (!access.has(PERMISSIONS.COURSE_EDIT)) {
       and.push({ status: { not: CourseStatus.CANCELLED } });
     }
+    if (!query.allCatalog) {
+      if (access.activeRoleCode === 'R5') {
+        and.push({ lecturers: { some: { lecturerId: access.userId } } });
+      } else if (access.activeRoleCode === 'R4') {
+        const groupIds = [
+          ...new Set(
+            access.assignments.flatMap((assignment) =>
+              assignment.scope.all ? [] : [...assignment.scope.subjectGroupIds],
+            ),
+          ),
+        ];
+        and.push({ ownerGroupId: { in: groupIds } });
+      }
+    }
     return {
       ownerFacultyId: query.ownerFacultyId,
       ownerGroupId: query.ownerGroupId,
       courseType: query.courseType,
+      knowledgeBlockId: query.knowledgeBlockId,
+      isCore: query.isCore,
       status: query.status ? { in: query.status } : undefined,
       AND: and,
+    };
+  }
+
+  async history(
+    courseId: string,
+    access: AccessContext,
+  ): Promise<CourseHistoryDto> {
+    const course = await this.findVisibleOrThrow(courseId, access);
+    const [revisions, requests] = await Promise.all([
+      this.prisma.syllabus.findMany({
+        where: { courseId: course.id, sourceRequestId: null },
+        orderBy: [{ revisionNumber: 'desc' }, { createdAt: 'desc' }],
+        select: {
+          id: true,
+          revisionNumber: true,
+          status: true,
+          documentNumber: true,
+          signedDate: true,
+          publishedAt: true,
+          effectiveSemester: { select: { semesterCode: true } },
+          originRequest: {
+            select: { id: true, requestCode: true, title: true },
+          },
+        },
+      }),
+      this.prisma.changeRequest.findMany({
+        where: {
+          courseId: course.id,
+          status: { not: ChangeRequestStatus.DRAFT },
+        },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          requestCode: true,
+          requestType: true,
+          title: true,
+          reason: true,
+          status: true,
+          decisionNumber: true,
+          signedDate: true,
+          createdAt: true,
+          updatedAt: true,
+          createdBy: { select: { fullName: true } },
+          effectiveSemester: { select: { semesterCode: true } },
+          _count: { select: { items: true } },
+        },
+      }),
+    ]);
+    return {
+      courseId: course.id,
+      courseCode: course.courseCode,
+      courseName: course.courseName,
+      revisions: revisions.map((rev) => ({
+        id: rev.id,
+        revisionNumber: rev.revisionNumber,
+        status: rev.status,
+        isActive: rev.status === SyllabusStatus.PUBLISHED,
+        effectiveSemesterCode: rev.effectiveSemester?.semesterCode ?? null,
+        documentNumber: rev.documentNumber,
+        approvedDate: rev.signedDate ? toIsoDay(rev.signedDate) : null,
+        publishedAt: rev.publishedAt ? rev.publishedAt.toISOString() : null,
+        originRequestId: rev.originRequest?.id ?? null,
+        originRequestCode: rev.originRequest?.requestCode ?? null,
+        originRequestTitle: rev.originRequest?.title ?? null,
+      })),
+      changeRequests: requests.map((req) => ({
+        id: req.id,
+        requestCode: req.requestCode,
+        requestType: req.requestType,
+        title: req.title,
+        reason: req.reason,
+        status: req.status,
+        createdByName: req.createdBy.fullName,
+        documentNumber: req.decisionNumber,
+        approvedDate: req.signedDate ? toIsoDay(req.signedDate) : null,
+        effectiveSemesterCode: req.effectiveSemester?.semesterCode ?? null,
+        itemCount: req._count.items,
+        createdAt: req.createdAt.toISOString(),
+        updatedAt: req.updatedAt.toISOString(),
+      })),
     };
   }
 
@@ -331,11 +439,15 @@ export class CoursesService {
   ): Promise<CourseDetailDto> {
     const cancelled = row.status === CourseStatus.CANCELLED;
     const target = courseTarget(row);
-    const [programsUsing, state, equivalenceGroup] = await Promise.all([
-      this.usage.programsUsing(row.id),
-      courseEditState(this.usage, row),
-      this.equivalents(row),
-    ]);
+    const [programsUsing, state, equivalenceGroup, canManageLecturers] =
+      await Promise.all([
+        this.usage.programsUsing(row.id),
+        courseEditState(this.usage, row),
+        this.equivalents(row),
+        this.courseLecturers
+          ? this.courseLecturers.canManage(row, access)
+          : Promise.resolve(false),
+      ]);
     return Object.assign(toCourseSummaryDto(row), {
       programsUsing,
       editPath: cancelled
@@ -344,6 +456,7 @@ export class CoursesService {
       canChangeStatus:
         !cancelled &&
         access.modeFor(PERMISSIONS.COURSE_EDIT, target) === 'DIRECT',
+      canManageLecturers: !cancelled && canManageLecturers,
       equivalenceGroup,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),

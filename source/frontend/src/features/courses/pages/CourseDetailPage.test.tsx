@@ -121,7 +121,7 @@ describe('CourseDetailPage', () => {
     expect(screen.getByText('Đang sử dụng')).toBeInTheDocument();
     expect(screen.getByText('Khoa CNTT')).toBeInTheDocument();
     expect(screen.getByText('G1 — Lập trình')).toBeInTheDocument();
-    expect(screen.getByText('—')).toBeInTheDocument();
+    expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole('button', { name: 'Sửa' })).toBeEnabled();
   });
 

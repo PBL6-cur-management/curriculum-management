@@ -98,7 +98,7 @@ export function AddRelationModal({ course, onClose }: AddRelationModalProps) {
           label="Học phần"
           rules={[{ required: true, message: 'Chọn học phần.' }]}
         >
-          <CourseSelect excludeIds={[course.id]} />
+          <CourseSelect excludeIds={[course.id]} allCatalog />
         </Form.Item>
         {choice?.type === 'PREREQUISITE' && (
           <Form.Item

@@ -44,7 +44,31 @@ export function CloTab({ courseId, syllabus }: EditorTabProps) {
     {
       title: 'Mức nhận thức',
       dataIndex: 'cognitiveLevel',
-      width: 130,
+      width: 110,
+      render: (value: string | null) => value ?? '—',
+    },
+    {
+      title: 'Kiến thức',
+      dataIndex: 'knowledgeLevel',
+      width: 110,
+      render: (value: string | null) => value ?? '—',
+    },
+    {
+      title: 'Kỹ năng',
+      dataIndex: 'skillLevel',
+      width: 110,
+      render: (value: string | null) => value ?? '—',
+    },
+    {
+      title: 'Tự chủ & TN',
+      dataIndex: 'autonomyLevel',
+      width: 120,
+      render: (value: string | null) => value ?? '—',
+    },
+    {
+      title: 'Chỉ số PI',
+      dataIndex: 'piIndicators',
+      width: 120,
       render: (value: string | null) => value ?? '—',
     },
     {
