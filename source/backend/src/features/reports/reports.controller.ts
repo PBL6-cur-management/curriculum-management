@@ -132,4 +132,17 @@ export class ReportsController {
   ) {
     return this.statistics.read(access, query);
   }
+
+  @Get('courses-summary/export')
+  @Header('Cache-Control', 'no-store, private')
+  @RequirePermission(PERMISSIONS.COURSE_VIEW)
+  @ApiProduces(XLSX_MIME)
+  @ApiOkResponse(BINARY)
+  async coursesSummaryExport(
+    @Query('facultyId') facultyId: string | undefined,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const file = await this.workbooks.coursesSummaryFile(facultyId);
+    return sendFile(response, file.body, file.fileName, file.mime);
+  }
 }

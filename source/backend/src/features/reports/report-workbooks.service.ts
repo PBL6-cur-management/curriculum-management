@@ -608,4 +608,102 @@ export class ReportWorkbooksService {
     );
     return finish(book, `ho-so-kiem-dinh-${label(version)}.xlsx`);
   }
+
+  // UAT2-14: Excel export summarizing courses with their programs and teaching lecturers (primary + co-lecturers).
+  async coursesSummaryFile(facultyId?: string): Promise<ReportFile> {
+    const courses = await this.prisma.course.findMany({
+      where: {
+        status: { not: 'CANCELLED' },
+        ...(facultyId ? { ownerFacultyId: facultyId } : {}),
+      },
+      orderBy: [{ courseCode: 'asc' }],
+      select: {
+        courseCode: true,
+        courseName: true,
+        credits: true,
+        courseType: true,
+        isCore: true,
+        status: true,
+        ownerFaculty: { select: { unitCode: true, unitName: true } },
+        ownerGroup: { select: { groupName: true } },
+        knowledgeBlock: { select: { blockCode: true, blockName: true } },
+        lecturers: {
+          orderBy: [{ isPrimary: 'desc' }, { lecturer: { fullName: 'asc' } }],
+          select: {
+            isPrimary: true,
+            lecturer: { select: { userCode: true, fullName: true } },
+          },
+        },
+        curriculumItems: {
+          where: {
+            version: {
+              sourceRequestId: null,
+              status: { in: ['ACTIVE', 'PENDING'] },
+            },
+          },
+          select: {
+            version: {
+              select: {
+                versionNumber: true,
+                programName: true,
+                program: { select: { programCode: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+    const book = new ExcelJS.Workbook();
+    const rows: Row[] = courses.map((course, index) => {
+      const primary = course.lecturers.find((l) => l.isPrimary);
+      const co = course.lecturers
+        .filter((l) => !l.isPrimary)
+        .map((l) => `${l.lecturer.fullName} (${l.lecturer.userCode})`)
+        .join('; ');
+      const programLabels = [
+        ...new Map(
+          course.curriculumItems.map((ci) => [
+            ci.version.program.programCode,
+            `${ci.version.program.programCode} – ${ci.version.programName}`,
+          ]),
+        ).values(),
+      ];
+      return [
+        index + 1,
+        course.courseCode,
+        course.courseName,
+        Number(toWireDecimal(course.credits)),
+        course.knowledgeBlock?.blockName ?? '',
+        course.isCore ? 'Có' : '',
+        course.ownerFaculty.unitName,
+        course.ownerGroup?.groupName ?? '',
+        primary
+          ? `${primary.lecturer.fullName} (${primary.lecturer.userCode})`
+          : '',
+        co,
+        programLabels.length,
+        programLabels.join('; '),
+      ];
+    });
+    sheet(
+      book,
+      'ThongKeHocPhan',
+      [
+        'STT',
+        'Mã học phần',
+        'Tên học phần',
+        'Số tín chỉ',
+        'Khối kiến thức',
+        'Học phần cốt lõi',
+        'Khoa phụ trách',
+        'Nhóm chuyên môn',
+        'Giảng viên phụ trách chính',
+        'Giảng viên cùng giảng dạy',
+        'Số CTĐT sử dụng',
+        'Các CTĐT sử dụng',
+      ],
+      rows,
+    );
+    return finish(book, 'thong-ke-hoc-phan-ctdt-giang-vien.xlsx');
+  }
 }

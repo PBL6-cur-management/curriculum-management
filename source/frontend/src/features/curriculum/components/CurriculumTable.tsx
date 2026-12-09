@@ -114,12 +114,13 @@ export function CurriculumTable({
     },
     { title: 'HK', dataIndex: 'plannedSemester', width: 44, align: 'center' },
     {
-      title: 'Khối',
-      width: 66,
+      title: 'Khối kiến thức',
+      width: 160,
+      ellipsis: true,
       render: (_value, item) =>
-        item.blockSymbol && (
-          <Tooltip title={item.blockName ?? undefined}>
-            <span>{item.blockSymbol}</span>
+        (item.blockName || item.blockSymbol) && (
+          <Tooltip title={item.blockName ?? item.blockSymbol ?? undefined}>
+            <span>{item.blockName ?? item.blockSymbol}</span>
           </Tooltip>
         ),
     },

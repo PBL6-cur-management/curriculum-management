@@ -149,7 +149,7 @@ export function StudentDetailPage() {
                   {!student.enrollments.length && (
                     <li>
                       <strong>Chưa xác định được chương trình</strong>: hồ sơ đã
-                      tồn tại nhưng chưa có ghi danh. Phòng Đào tạo cần gán
+                      tồn tại nhưng chưa có ghi danh. Phòng Đào tạo và Bảo đảm chất lượng cần gán
                       chương trình ngoại lệ hoặc kiểm tra dữ liệu nhập.
                     </li>
                   )}

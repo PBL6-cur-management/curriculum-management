@@ -27,6 +27,7 @@ function item(
     blockSymbol: null,
     blockName: null,
     isElective: false,
+    isCore: false,
     electiveGroup: null,
     track: null,
     htDa: false,

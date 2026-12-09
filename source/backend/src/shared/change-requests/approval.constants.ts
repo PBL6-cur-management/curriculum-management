@@ -13,7 +13,7 @@ export const APPROVAL_LEVEL_NAMES: Record<ApprovalLevel, string> = {
   1: 'Điều phối nhóm chuyên môn',
   2: 'Giám đốc CTĐT',
   3: 'Ban lãnh đạo khoa',
-  4: 'Phòng Đào tạo',
+  4: 'Phòng Đào tạo và Bảo đảm chất lượng',
 };
 
 export const PENDING_STATUS_BY_LEVEL: Record<
@@ -38,6 +38,8 @@ export const SKIP_REASONS = {
   FOREIGN_COURSE: 'Không áp dụng — học phần của khoa khác',
   NO_PROGRAM: 'Học phần chưa thuộc chương trình đào tạo nào',
   NO_DIRECTOR: 'Chương trình chưa có Giám đốc CTĐT',
+  DIRECTOR_EXEMPT:
+    'Không yêu cầu Giám đốc CTĐT duyệt theo cấu hình khối kiến thức / học phần',
 } as const;
 
 export const REMARK_MIN = 20;

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { App, Col, Form, Input, Modal, Row, Select } from 'antd';
+import { App, Col, Form, Input, Modal, Row, Select, Switch } from 'antd';
 import { PERMISSIONS } from '../../../shared/auth/permissions';
 import { useCan } from '../../../shared/auth/useCan';
 import {
@@ -9,6 +9,7 @@ import {
 import { OrgUnitSelect } from '../../../shared/org-units/OrgUnitSelect';
 import { useOrgUnits } from '../../../shared/org-units/useOrgUnits';
 import { useSubjectGroups } from '../../../shared/subject-groups/useSubjectGroups';
+import { useKnowledgeBlocks } from '../../knowledge-blocks/hooks/useKnowledgeBlocks';
 import type { CourseDetail, CourseType } from '../api/courses';
 import { COURSE_TYPE_LABELS } from '../constants/courseLabels';
 import { useCreateCourse } from '../hooks/useCourses';
@@ -22,10 +23,13 @@ interface CourseFormModalProps {
 
 interface CourseModalValues {
   courseCode?: string;
+  courseSymbol?: string;
   courseName: string;
   englishName?: string;
   credits: string;
   courseType: CourseType;
+  knowledgeBlockId?: string | null;
+  isCore?: boolean;
   ownerFacultyId: string;
   ownerGroupId?: string | null;
 }
@@ -51,6 +55,7 @@ export function CourseFormModal({
   const facultyId = Form.useWatch('ownerFacultyId', form);
   const canPickGroup = useCan(PERMISSIONS.subjectGroupView);
   const { data: orgUnits = [] } = useOrgUnits();
+  const { data: knowledgeBlocks = [] } = useKnowledgeBlocks(open);
   const { data: groups = [] } = useSubjectGroups(
     { facultyId, status: 'ACTIVE' },
     open && canPickGroup && Boolean(facultyId),
@@ -74,10 +79,15 @@ export function CourseFormModal({
     create.mutate(
       {
         ...(manualCode ? { courseCode: manualCode } : {}),
+        ...(values.courseSymbol?.trim()
+          ? { courseSymbol: values.courseSymbol.trim() }
+          : {}),
         courseName: values.courseName,
         englishName: values.englishName,
         credits: values.credits,
         courseType: values.courseType,
+        knowledgeBlockId: values.knowledgeBlockId ?? null,
+        isCore: Boolean(values.isCore),
         ownerFacultyId: values.ownerFacultyId,
         ...(values.ownerGroupId ? { ownerGroupId: values.ownerGroupId } : {}),
       },
@@ -166,6 +176,36 @@ export function CourseFormModal({
               rules={COURSE_RULES.courseType}
             >
               <Select options={TYPE_OPTIONS} placeholder="Chọn loại học phần" />
+            </Form.Item>
+          </Col>
+        </Row>
+        <Form.Item
+          name="knowledgeBlockId"
+          label="Khối kiến thức"
+          extra="Thuộc danh mục khối kiến thức chuẩn của trường (dùng cho ĐCCT và cấu hình duyệt Cấp 2)."
+        >
+          <Select
+            allowClear
+            placeholder="Chọn khối kiến thức"
+            options={knowledgeBlocks.map((b) => ({
+              value: b.id,
+              label: `${b.blockName} (${b.blockCode})`,
+            }))}
+          />
+        </Form.Item>
+        <Row gutter={12}>
+          <Col span={14}>
+            <Form.Item name="courseSymbol" label="Ký hiệu học phần (tùy chọn)">
+              <Input placeholder="Ví dụ: IT101" />
+            </Form.Item>
+          </Col>
+          <Col span={10}>
+            <Form.Item
+              name="isCore"
+              label="Học phần cốt lõi"
+              valuePropName="checked"
+            >
+              <Switch />
             </Form.Item>
           </Col>
         </Row>

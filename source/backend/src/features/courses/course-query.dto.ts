@@ -65,6 +65,31 @@ export class CourseQueryDto extends PageQueryDto {
   @IsBoolean()
   foreign?: boolean;
 
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  knowledgeBlockId?: string;
+
+  @ApiPropertyOptional({ type: Boolean })
+  @Transform(({ value }: { value: unknown }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsOptional()
+  @IsBoolean()
+  isCore?: boolean;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      'Bỏ qua lọc phạm vi R4/R5 khi dùng làm bộ chọn học phần (thêm vào khung / quan hệ).',
+  })
+  @Transform(({ value }: { value: unknown }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsOptional()
+  @IsBoolean()
+  allCatalog?: boolean;
+
   @ApiPropertyOptional({ enum: COURSE_SORT_FIELDS, default: 'createdAt' })
   @IsOptional()
   @IsIn(COURSE_SORT_FIELDS)

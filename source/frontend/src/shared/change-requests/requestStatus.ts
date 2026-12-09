@@ -8,7 +8,7 @@ export const REQUEST_STATUS_LABELS: Record<ChangeRequestStatus, string> = {
   PENDING_COORDINATOR: 'Chờ Điều phối duyệt',
   PENDING_DIRECTOR: 'Chờ Giám đốc CTĐT duyệt',
   PENDING_FACULTY_LEADERSHIP: 'Chờ Ban lãnh đạo khoa',
-  PENDING_ACADEMIC_OFFICE: 'Chờ Phòng Đào tạo duyệt',
+  PENDING_ACADEMIC_OFFICE: 'Chờ Phòng Đào tạo và Bảo đảm chất lượng duyệt',
   APPROVED: 'Đã phê duyệt',
   EFFECTIVE: 'Đã có hiệu lực',
   REJECTED: 'Bị từ chối',

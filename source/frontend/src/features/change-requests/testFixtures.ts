@@ -108,7 +108,7 @@ export function step(
       'Điều phối nhóm chuyên môn',
       'Giám đốc CTĐT',
       'Ban lãnh đạo khoa',
-      'Phòng Đào tạo',
+      'Phòng Đào tạo và Bảo đảm chất lượng',
     ][approvalLevel - 1],
     approver: { id: `a${id}`, fullName: `Người duyệt ${id}` },
     forSubjectGroup: null,

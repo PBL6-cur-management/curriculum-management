@@ -105,7 +105,7 @@ export function OrgUnitPersonnelSection({ unit }: OrgUnitPersonnelSectionProps) 
   const leaderRoleCode = personnel?.leaderRoleCode ?? 'R2';
   const leaderSectionTitle =
     leaderRoleCode === 'R1'
-      ? `Lãnh đạo / Chuyên viên Phòng Đào tạo (${leaders.length})`
+      ? `Lãnh đạo / Chuyên viên Phòng Đào tạo và Bảo đảm chất lượng (${leaders.length})`
       : `Lãnh đạo đơn vị (${leaders.length})`;
 
   const eligibleLeaderCandidates = useMemo(

@@ -62,7 +62,7 @@ describe('GradeFormulaTab', () => {
     expect(screen.getByRole('status')).toHaveTextContent('đủ 100%');
     expect(save).toBeDisabled();
 
-    fireEvent.change(screen.getAllByLabelText('Tỷ trọng (%)')[0]!, {
+    fireEvent.change(screen.getAllByLabelText('Trọng số TP (%)')[0]!, {
       target: { value: '30' },
     });
     await waitFor(() =>
@@ -70,10 +70,10 @@ describe('GradeFormulaTab', () => {
     );
     expect(save).toBeDisabled();
 
-    fireEvent.change(screen.getAllByLabelText('Tỷ trọng (%)')[0]!, {
+    fireEvent.change(screen.getAllByLabelText('Trọng số TP (%)')[0]!, {
       target: { value: '35,5' },
     });
-    fireEvent.change(screen.getAllByLabelText('Tỷ trọng (%)')[1]!, {
+    fireEvent.change(screen.getAllByLabelText('Trọng số TP (%)')[1]!, {
       target: { value: '64.5' },
     });
     await waitFor(() => expect(save).toBeEnabled());

@@ -8,11 +8,15 @@ import { COURSE_RELATION_ROOT_KEY } from './useCourseRelations';
 import { COURSE_QUERY_ROOT } from '../../../shared/courses/courseQueryKeys';
 import { subjectGroupsQueryKey } from '../../../shared/subject-groups/subjectGroups';
 import {
+  addCourseLecturer,
   changeCourseStatus,
   createCourse,
   fetchCourse,
+  fetchCourseHistory,
   fetchCourses,
+  removeCourseLecturer,
   updateCourse,
+  updateCourseLecturer,
   type CourseAction,
   type CourseDetail,
   type CourseQuery,
@@ -25,6 +29,8 @@ export const COURSE_QUERY_KEYS = {
   list: (query: CourseQuery) => [...COURSE_QUERY_ROOT, 'list', query] as const,
   detail: (courseId: string) =>
     [...COURSE_QUERY_ROOT, 'detail', courseId] as const,
+  history: (courseId: string) =>
+    [...COURSE_QUERY_ROOT, 'history', courseId] as const,
 };
 
 export function useCourseList(query: CourseQuery) {
@@ -40,6 +46,54 @@ export function useCourse(courseId: string, enabled = true) {
     queryKey: COURSE_QUERY_KEYS.detail(courseId),
     queryFn: () => fetchCourse(courseId),
     enabled: enabled && Boolean(courseId),
+  });
+}
+
+export function useCourseHistory(courseId: string, enabled = true) {
+  return useQuery({
+    queryKey: COURSE_QUERY_KEYS.history(courseId),
+    queryFn: () => fetchCourseHistory(courseId),
+    enabled: enabled && Boolean(courseId),
+  });
+}
+
+export function useAddCourseLecturer(courseId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { lecturerId: string; isPrimary?: boolean }) =>
+      addCourseLecturer(courseId, body),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: COURSE_QUERY_KEYS.detail(courseId) });
+      void qc.invalidateQueries({ queryKey: [...COURSE_QUERY_KEYS.all, 'list'] });
+    },
+  });
+}
+
+export function useUpdateCourseLecturer(courseId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      lecturerId,
+      isPrimary,
+    }: {
+      lecturerId: string;
+      isPrimary: boolean;
+    }) => updateCourseLecturer(courseId, lecturerId, { isPrimary }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: COURSE_QUERY_KEYS.detail(courseId) });
+      void qc.invalidateQueries({ queryKey: [...COURSE_QUERY_KEYS.all, 'list'] });
+    },
+  });
+}
+
+export function useRemoveCourseLecturer(courseId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (lecturerId: string) => removeCourseLecturer(courseId, lecturerId),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: COURSE_QUERY_KEYS.detail(courseId) });
+      void qc.invalidateQueries({ queryKey: [...COURSE_QUERY_KEYS.all, 'list'] });
+    },
   });
 }
 

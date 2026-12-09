@@ -34,7 +34,7 @@ export function CorrectionPage() {
         status={refused ? '403' : '404'}
         title={
           refused
-            ? 'Chỉ Phòng Đào tạo đính chính được phiên bản.'
+            ? 'Chỉ Phòng Đào tạo và Bảo đảm chất lượng đính chính được phiên bản.'
             : 'Không tìm thấy bản nháp đính chính (có thể đã ban hành hoặc đã hủy).'
         }
         extra={

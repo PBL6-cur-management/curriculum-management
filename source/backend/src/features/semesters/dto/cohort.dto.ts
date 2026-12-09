@@ -122,6 +122,11 @@ export class CohortBulkAssignPreviewItemDto {
   @ApiProperty() alreadyAssigned!: boolean;
   @ApiProperty({ type: String, nullable: true })
   assignedVersionNumber!: string | null;
+  @ApiProperty({
+    type: [Number],
+    description: 'Các năm/khóa trước đã áp dụng chương trình đào tạo này (dùng để lọc đơn theo 1 năm khi clone sang khóa mới).',
+  })
+  appliedIntakeYears!: number[];
 }
 
 export class BulkAssignCohortProgramsDto {

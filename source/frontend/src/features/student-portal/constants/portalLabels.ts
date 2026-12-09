@@ -41,4 +41,4 @@ export const MATERIAL_LABELS = {
   OTHER: 'Tài liệu khác',
 } as const;
 export const NO_PROGRAM_MESSAGE =
-  'Chưa xác định được chương trình, liên hệ Phòng Đào tạo.';
+  'Chưa xác định được chương trình, liên hệ Phòng Đào tạo và Bảo đảm chất lượng.';
