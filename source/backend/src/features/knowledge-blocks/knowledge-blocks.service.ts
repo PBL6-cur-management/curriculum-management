@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { CourseStatus, Prisma } from '../../generated/prisma/client.js';
 import { toWireDecimal } from '../../shared/decimal/decimal.js';
+import { COMMON_ERRORS } from '../../shared/exception/error-codes.js';
 import { AppException } from '../../shared/exception/app.exception.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
 import { mapUniqueViolation } from '../../shared/prisma/unique-violation.js';
@@ -83,9 +84,7 @@ export class KnowledgeBlocksService {
           'blockCode',
         );
       });
-    this.logger.log(
-      `Knowledge block ${row.blockCode} created by ${actorId}`,
-    );
+    this.logger.log(`Knowledge block ${row.blockCode} created by ${actorId}`);
     return {
       id: row.id,
       blockCode: row.blockCode,
@@ -104,6 +103,13 @@ export class KnowledgeBlocksService {
     dto: UpdateKnowledgeBlockDto,
     actorId: string,
   ): Promise<KnowledgeBlockItemDto> {
+    if (
+      dto.blockName === null ||
+      dto.requiresDirectorApproval === null ||
+      dto.sortOrder === null
+    ) {
+      throw new AppException(COMMON_ERRORS.VALIDATION_FAILED);
+    }
     const existing = await this.prisma.knowledgeBlock.findUnique({
       where: { id },
       select: { id: true },
@@ -198,8 +204,7 @@ export class KnowledgeBlocksService {
     });
     return rows.map((row) => {
       const blockDefault = row.knowledgeBlock?.requiresDirectorApproval ?? true;
-      const effective =
-        row.requiresDirectorApprovalOverride ?? blockDefault;
+      const effective = row.requiresDirectorApprovalOverride ?? blockDefault;
       return {
         id: row.id,
         courseCode: row.courseCode,
@@ -262,6 +267,9 @@ export class KnowledgeBlocksService {
     dto: UpdateCourseDirectorOverrideDto,
     actorId: string,
   ): Promise<DirectorRoutingCourseDto> {
+    if (dto.requiresDirectorApprovalOverride === undefined) {
+      throw new AppException(COMMON_ERRORS.VALIDATION_FAILED);
+    }
     const existing = await this.prisma.course.findUnique({
       where: { id: courseId },
       select: { id: true },
@@ -272,8 +280,7 @@ export class KnowledgeBlocksService {
     const row = await this.prisma.course.update({
       where: { id: courseId },
       data: {
-        requiresDirectorApprovalOverride:
-          dto.requiresDirectorApprovalOverride ?? null,
+        requiresDirectorApprovalOverride: dto.requiresDirectorApprovalOverride,
       },
       select: {
         id: true,

@@ -16,6 +16,7 @@ import {
   type VersionRow,
 } from './curriculum-access.js';
 import { CurriculumReadService } from './curriculum-read.service.js';
+import { assertTrackInVersion } from './program-track-access.js';
 import {
   CURRICULUM_CONSTRAINT,
   CURRICULUM_ERRORS,
@@ -64,26 +65,32 @@ export class ElectiveGroupsService {
     const manualCode = dto.groupCode?.trim() || null;
     const maxAttempts = manualCode ? 1 : AUTO_CODE_RETRY_ATTEMPTS;
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-      const groupCode =
-        manualCode ?? (await this.generateGroupCode(versionId));
+      const groupCode = manualCode ?? (await this.generateGroupCode(versionId));
       try {
-        const group = await this.prisma.electiveGroup.create({
-          data: {
-            versionId,
-            trackId: dto.trackId ?? null,
-            groupCode,
-            groupName: dto.groupName,
-            minCredits: dto.minCredits ?? null,
-            minCourses: dto.minCourses ?? null,
-          },
-          include: GROUP_INCLUDE,
+        const group = await this.prisma.$transaction(async (tx) => {
+          await assertTrackInVersion(tx, dto.trackId ?? null, versionId);
+          return tx.electiveGroup.create({
+            data: {
+              versionId,
+              trackId: dto.trackId ?? null,
+              groupCode,
+              groupName: dto.groupName,
+              minCredits: dto.minCredits ?? null,
+              minCourses: dto.minCourses ?? null,
+            },
+            include: GROUP_INCLUDE,
+          });
         });
         this.logger.log(
           `Elective group ${group.groupCode} created in version ${versionId} by ${access.userId}`,
         );
         return toElectiveGroupDto(group);
       } catch (error) {
-        if (!manualCode && isPrismaUniqueViolation(error) && attempt < maxAttempts) {
+        if (
+          !manualCode &&
+          isPrismaUniqueViolation(error) &&
+          attempt < maxAttempts
+        ) {
           continue;
         }
         throw mapUniqueViolation(
@@ -119,17 +126,30 @@ export class ElectiveGroupsService {
       dto.minCredits === undefined ? group.minCredits : dto.minCredits,
       dto.minCourses === undefined ? group.minCourses : dto.minCourses,
     );
-    const updated = await this.prisma.electiveGroup
-      .update({
-        where: { id: groupId },
-        data: {
-          groupCode: dto.groupCode || undefined,
-          groupName: dto.groupName,
-          trackId: dto.trackId,
-          minCredits: dto.minCredits,
-          minCourses: dto.minCourses,
-        },
-        include: GROUP_INCLUDE,
+    const updated = await this.prisma
+      .$transaction(async (tx) => {
+        await assertTrackInVersion(tx, dto.trackId ?? null, group.versionId);
+        if (dto.trackId !== undefined && dto.trackId !== group.trackId) {
+          const count = await tx.curriculumItem.count({
+            where: { electiveGroupId: groupId },
+          });
+          if (count > 0) {
+            throw new AppException(
+              CURRICULUM_ERRORS.GROUP_TRACK_CHANGE_NOT_EMPTY,
+            );
+          }
+        }
+        return tx.electiveGroup.update({
+          where: { id: groupId },
+          data: {
+            groupCode: dto.groupCode || undefined,
+            groupName: dto.groupName,
+            trackId: dto.trackId,
+            minCredits: dto.minCredits,
+            minCourses: dto.minCourses,
+          },
+          include: GROUP_INCLUDE,
+        });
       })
       .catch((error: unknown) => {
         throw mapUniqueViolation(

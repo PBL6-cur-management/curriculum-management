@@ -146,6 +146,86 @@ describe('MajorsService', () => {
     });
   });
 
+  it.each(['detail', 'overview'] as const)(
+    'scopes major %s and hides unknown or out-of-scope IDs',
+    async (method) => {
+      const dean = new AccessContext(
+        'dean',
+        [
+          {
+            ...R1.assignments[0],
+            scope: {
+              all: false,
+              orgUnitIds: new Set(['f1']),
+              programIds: new Set(),
+              subjectGroupIds: new Set(),
+              studentIds: new Set(),
+            },
+          },
+        ],
+        'R2',
+      );
+      major.findUnique.mockResolvedValueOnce(null);
+      await expect(service[method]('outside', dean)).rejects.toMatchObject({
+        code: 'MAJOR_NOT_FOUND',
+      });
+      expect(major.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'outside', AND: [{ facultyId: { in: ['f1'] } }] },
+        }),
+      );
+      expect(program.findMany).not.toHaveBeenCalled();
+      expect(programEnrollment.findMany).not.toHaveBeenCalled();
+    },
+  );
+
+  it('scopes major detail program counts and enrollments to assigned programs', async () => {
+    const director = new AccessContext(
+      'director',
+      [
+        {
+          ...R1.assignments[0],
+          scope: {
+            all: false,
+            orgUnitIds: new Set(),
+            programIds: new Set(['p1']),
+            subjectGroupIds: new Set(),
+            studentIds: new Set(),
+          },
+        },
+      ],
+      'R3',
+    );
+    await service.detail('m1', director);
+    expect(major.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          id: 'm1',
+          AND: [{ programs: { some: { id: { in: ['p1'] } } } }],
+        },
+        include: expect.objectContaining({
+          _count: { select: { programs: { where: { id: { in: ['p1'] } } } } },
+        }),
+      }),
+    );
+    expect(program.groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          majorId: { in: ['m1'] },
+          status: 'ACTIVE',
+          AND: [{ id: { in: ['p1'] } }],
+        },
+      }),
+    );
+    expect(programEnrollment.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          program: { majorId: { in: ['m1'] }, AND: [{ id: { in: ['p1'] } }] },
+        },
+      }),
+    );
+  });
+
   describe('overview', () => {
     const faculty = { id: 'f1', unitCode: 'K', unitName: 'Khoa' };
     const ver = (
@@ -290,6 +370,38 @@ describe('MajorsService', () => {
       expect(o.major.activeProgramCount).toBe(2);
     });
 
+    it('applies assigned program scope to overview programs, enrollments and cohorts', async () => {
+      const director = new AccessContext(
+        'director',
+        [
+          {
+            ...R1.assignments[0],
+            scope: {
+              all: false,
+              orgUnitIds: new Set(),
+              programIds: new Set(['p1']),
+              subjectGroupIds: new Set(),
+              studentIds: new Set(),
+            },
+          },
+        ],
+        'R3',
+      );
+      await service.overview('m1', director);
+      const programWhere = { majorId: 'm1', AND: [{ id: { in: ['p1'] } }] };
+      expect(program.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: programWhere }),
+      );
+      expect(programEnrollment.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { program: programWhere } }),
+      );
+      expect(cohortVersion.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { programVersion: { program: programWhere } },
+        }),
+      );
+    });
+
     it('sorts courses and cohort breakdown', async () => {
       const o = await service.overview('m1');
       expect(
@@ -361,7 +473,10 @@ describe('MajorsService', () => {
     major.create.mockImplementationOnce(
       ({ data }: { data: { majorCode: string; degreeGroup: string } }) =>
         Promise.resolve(
-          majorRow({ majorCode: data.majorCode, degreeGroup: data.degreeGroup }),
+          majorRow({
+            majorCode: data.majorCode,
+            degreeGroup: data.degreeGroup,
+          }),
         ),
     );
     const createdUg = await service.create(
@@ -374,7 +489,10 @@ describe('MajorsService', () => {
     major.create.mockImplementationOnce(
       ({ data }: { data: { majorCode: string; degreeGroup: string } }) =>
         Promise.resolve(
-          majorRow({ majorCode: data.majorCode, degreeGroup: data.degreeGroup }),
+          majorRow({
+            majorCode: data.majorCode,
+            degreeGroup: data.degreeGroup,
+          }),
         ),
     );
     const createdMs = await service.create(
@@ -387,7 +505,10 @@ describe('MajorsService', () => {
     major.create.mockImplementationOnce(
       ({ data }: { data: { majorCode: string; degreeGroup: string } }) =>
         Promise.resolve(
-          majorRow({ majorCode: data.majorCode, degreeGroup: data.degreeGroup }),
+          majorRow({
+            majorCode: data.majorCode,
+            degreeGroup: data.degreeGroup,
+          }),
         ),
     );
     const createdPhd = await service.create(

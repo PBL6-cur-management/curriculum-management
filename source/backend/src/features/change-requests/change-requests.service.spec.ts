@@ -107,6 +107,24 @@ const OWN_DRAFT = {
 };
 
 describe('ChangeRequestsService', () => {
+  it.each([ChangeRequestType.CURRICULUM, ChangeRequestType.ORGANIZATION])(
+    'blocks the switched R5 creator at the draft guard used by edit and submit for %s',
+    async (requestType) => {
+      prisma.changeRequest.findFirst.mockResolvedValue({
+        ...OWN_DRAFT,
+        requestType,
+        targetType: ChangeTargetType.PROGRAM,
+        programId: 'p1',
+      });
+      await expect(service.findOwnDraft('cr1', R5)).rejects.toMatchObject({
+        code:
+          requestType === ChangeRequestType.CURRICULUM
+            ? 'PROGRAM_CREATOR_RESTRICTED'
+            : 'PERMISSION_DENIED',
+      });
+    },
+  );
+
   const tx = {
     $queryRaw: vi.fn().mockResolvedValue([{ value: 7n }]),
     roleAssignment: { findFirst: vi.fn().mockResolvedValue(null) },
@@ -169,7 +187,8 @@ describe('ChangeRequestsService', () => {
     it('refuses a syllabus request from an R5 who does not teach the course', async () => {
       await expect(service.create(DTO, R5)).rejects.toMatchObject({
         code: 'PERMISSION_DENIED',
-        message: 'Bạn chỉ được tạo đề xuất cho học phần mình tham gia giảng dạy.',
+        message:
+          'Bạn chỉ được tạo đề xuất cho học phần mình tham gia giảng dạy.',
       });
       expect(prisma.courseLecturer.findUnique).toHaveBeenCalledWith({
         where: { courseId_lecturerId: { courseId: 'c1', lecturerId: 'u1' } },
@@ -180,7 +199,9 @@ describe('ChangeRequestsService', () => {
     it('allows an R5 who teaches the course and has the edit permission to create a syllabus request', async () => {
       prisma.courseLecturer.findUnique.mockResolvedValue({ id: 'assignment' });
 
-      await expect(service.create(DTO, R5)).resolves.toMatchObject({ id: 'cr1' });
+      await expect(service.create(DTO, R5)).resolves.toMatchObject({
+        id: 'cr1',
+      });
       expect(tx.changeRequest.create).toHaveBeenCalledOnce();
     });
 
@@ -337,10 +358,7 @@ describe('ChangeRequestsService', () => {
           scope: { programIds: ['p2'], orgUnitIds: ['f1'] },
         });
         await expect(
-          service.create(
-            { ...programDto, targetId: 'p2' },
-            director,
-          ),
+          service.create({ ...programDto, targetId: 'p2' }, director),
         ).rejects.toMatchObject({ code: 'OUT_OF_SCOPE' });
       });
     });

@@ -127,13 +127,24 @@ export class MajorsService {
     );
   }
 
-  async detail(majorId: string): Promise<MajorDto> {
+  async detail(majorId: string, access?: AccessContext): Promise<MajorDto> {
+    const resourceScope =
+      access && access.activeRoleCode !== null
+        ? await resolveRoleResourceScope(this.prisma, access)
+        : { kind: 'ALL' as const };
+    const programFilter = programScopeWhere(resourceScope);
     const row = await this.prisma.major.findUnique({
-      where: { id: majorId },
-      include: MAJOR_INCLUDE,
+      where: { id: majorId, AND: [majorScopeWhere(resourceScope)] },
+      include: {
+        ...MAJOR_INCLUDE,
+        _count: { select: { programs: { where: programFilter } } },
+      },
     });
     if (!row) throw new AppException(MAJOR_ERRORS.MAJOR_NOT_FOUND);
-    return toMajorDto(row, (await this.statsFor([row.id])).get(row.id));
+    return toMajorDto(
+      row,
+      (await this.statsFor([row.id], programFilter)).get(row.id),
+    );
   }
 
   async create(dto: CreateMajorDto, access: AccessContext): Promise<MajorDto> {
@@ -260,17 +271,24 @@ export class MajorsService {
   }
 
   /** Batched per-major stats (no N+1): 2 queries regardless of page size. */
-  private async statsFor(majorIds: string[]): Promise<Map<string, MajorStats>> {
+  private async statsFor(
+    majorIds: string[],
+    programFilter: Prisma.ProgramWhereInput = {},
+  ): Promise<Map<string, MajorStats>> {
     const result = new Map<string, MajorStats>();
     if (majorIds.length === 0) return result;
     const [active, enrollments] = await Promise.all([
       this.prisma.program.groupBy({
         by: ['majorId'],
-        where: { majorId: { in: majorIds }, status: ProgramStatus.ACTIVE },
+        where: {
+          majorId: { in: majorIds },
+          status: ProgramStatus.ACTIVE,
+          AND: [programFilter],
+        },
         _count: { _all: true },
       }),
       this.prisma.programEnrollment.findMany({
-        where: { program: { majorId: { in: majorIds } } },
+        where: { program: { majorId: { in: majorIds }, AND: [programFilter] } },
         select: { studentId: true, program: { select: { majorId: true } } },
         distinct: ['studentId', 'programId'],
       }),
@@ -297,17 +315,20 @@ export class MajorsService {
     majorId: string,
     access?: AccessContext,
   ): Promise<MajorOverviewDto> {
-    const row = await this.prisma.major.findUnique({
-      where: { id: majorId },
-      include: MAJOR_INCLUDE,
-    });
-    if (!row) throw new AppException(MAJOR_ERRORS.MAJOR_NOT_FOUND);
-
-    const resourceScope = access
-      ? await resolveRoleResourceScope(this.prisma, access)
-      : { kind: 'ALL' as const };
+    const resourceScope =
+      access && access.activeRoleCode !== null
+        ? await resolveRoleResourceScope(this.prisma, access)
+        : { kind: 'ALL' as const };
     const programFilter = programScopeWhere(resourceScope);
     const groupFilter = subjectGroupScopeWhere(resourceScope);
+    const row = await this.prisma.major.findUnique({
+      where: { id: majorId, AND: [majorScopeWhere(resourceScope)] },
+      include: {
+        ...MAJOR_INCLUDE,
+        _count: { select: { programs: { where: programFilter } } },
+      },
+    });
+    if (!row) throw new AppException(MAJOR_ERRORS.MAJOR_NOT_FOUND);
 
     const today = new Date();
     const activeWindow = {
@@ -357,7 +378,7 @@ export class MajorsService {
           },
         }),
         this.prisma.programEnrollment.findMany({
-          where: { program: { majorId } },
+          where: { program: { majorId, AND: [programFilter] } },
           select: {
             studentId: true,
             programId: true,
@@ -367,7 +388,9 @@ export class MajorsService {
           distinct: ['studentId', 'programId'],
         }),
         this.prisma.cohortVersion.findMany({
-          where: { programVersion: { program: { majorId } } },
+          where: {
+            programVersion: { program: { majorId, AND: [programFilter] } },
+          },
           select: {
             cohort: { select: { cohortCode: true } },
             programVersion: { select: { programId: true } },

@@ -21,7 +21,9 @@ import { ScopeSourceReader } from './scope-source.reader.js';
 
 const ROLE_ORDER: readonly string[] = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6'];
 
-function distinctRoles(assignments: readonly ActiveAssignment[]): RoleSummary[] {
+function distinctRoles(
+  assignments: readonly ActiveAssignment[],
+): RoleSummary[] {
   const map = new Map<string, string>();
   for (const assignment of assignments) {
     if (!map.has(assignment.roleCode)) {
@@ -140,30 +142,31 @@ export class ScopeService {
       where: { scopeSource: { not: ScopeSource.NONE } },
       select: ROLE_WITH_PERMISSIONS,
     });
-    const assignments: ActiveAssignment[] = [];
-    for (const role of roles) {
-      const target = await this.sources.activeTargets(
-        role.scopeSource as Exclude<ScopeSource, 'NONE'>,
-        userId,
-        today,
-      );
-      const scope = targetScope(target);
-      if (isEmpty(scope)) {
-        continue;
-      }
-      assignments.push({
-        assignmentId: null,
-        roleId: role.id,
-        roleCode: role.roleCode,
-        roleName: role.roleName,
-        scopeSource: role.scopeSource,
-        scopeType: ScopeType.ASSIGNMENT,
-        scopeUnit: null,
-        scope,
-        permissions: toGrantMap(role.rolePermissions),
-      });
-    }
-    return assignments;
+    const assignments = await Promise.all(
+      roles.map(async (role): Promise<ActiveAssignment | null> => {
+        const target = await this.sources.activeTargets(
+          role.scopeSource as Exclude<ScopeSource, 'NONE'>,
+          userId,
+          today,
+        );
+        const scope = targetScope(target);
+        if (isEmpty(scope)) {
+          return null;
+        }
+        return {
+          assignmentId: null,
+          roleId: role.id,
+          roleCode: role.roleCode,
+          roleName: role.roleName,
+          scopeSource: role.scopeSource,
+          scopeType: ScopeType.ASSIGNMENT,
+          scopeUnit: null,
+          scope,
+          permissions: toGrantMap(role.rolePermissions),
+        };
+      }),
+    );
+    return assignments.filter((assignment) => assignment !== null);
   }
 
   private async loadChildrenByParent(): Promise<Map<string, string[]>> {

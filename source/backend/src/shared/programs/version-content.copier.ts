@@ -147,6 +147,7 @@ export class VersionContentCopier {
         courseId: item.courseId,
         blockSymbol: item.blockSymbol,
         isElective: item.isElective,
+        isCore: item.isCore,
         electiveGroupId: item.electiveGroupId
           ? groupIds.get(item.electiveGroupId)!
           : null,
@@ -253,11 +254,14 @@ export class VersionContentCopier {
       where: { curriculumItemId: { in: [...itemIds.keys()] } },
     });
     await tx.coursePLOMapping.createMany({
-      data: cells.map(({ curriculumItemId, ploId, weight }) => ({
-        curriculumItemId: itemIds.get(curriculumItemId)!,
-        ploId: ploIds.get(ploId)!,
-        weight,
-      })),
+      data: cells.map(
+        ({ curriculumItemId, ploId, weight, contributionLevel }) => ({
+          curriculumItemId: itemIds.get(curriculumItemId)!,
+          ploId: ploIds.get(ploId)!,
+          weight,
+          contributionLevel,
+        }),
+      ),
     });
   }
 

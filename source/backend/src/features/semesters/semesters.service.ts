@@ -485,10 +485,7 @@ export class SemestersService {
       studentCountMap.set(entry.programId, entry._count.studentId);
     }
 
-    const latestByProgram = new Map<
-      string,
-      (typeof cohortVersions)[number]
-    >();
+    const latestByProgram = new Map<string, (typeof cohortVersions)[number]>();
     for (const assignment of cohortVersions) {
       if (!latestByProgram.has(assignment.programVersion.programId)) {
         latestByProgram.set(assignment.programVersion.programId, assignment);
@@ -558,7 +555,11 @@ export class SemestersService {
           }),
         );
       } catch (error) {
-        if (!manualCode && isPrismaUniqueViolation(error) && attempt < maxAttempts) {
+        if (
+          !manualCode &&
+          isPrismaUniqueViolation(error) &&
+          attempt < maxAttempts
+        ) {
           continue;
         }
         throw mapUniqueViolation(
@@ -713,12 +714,8 @@ export class SemestersService {
           where: {
             id: { in: dto.versionIds },
             sourceRequestId: null,
-            status: {
-              in: [
-                ProgramVersionStatus.ACTIVE,
-                ProgramVersionStatus.HISTORICAL,
-              ],
-            },
+            status: ProgramVersionStatus.ACTIVE,
+            program: { status: ProgramStatus.ACTIVE },
           },
           select: {
             id: true,
@@ -762,7 +759,7 @@ export class SemestersService {
         const startKey = `${version.programId}:${targetTime}`;
         if (existingProgramStartKeys.has(startKey)) continue;
         const effStart = version.effectiveSemester?.startDate;
-        if (effStart && targetTime < effStart.getTime()) continue;
+        if (!effStart || targetTime < effStart.getTime()) continue;
         claimedPrograms.add(version.programId);
         toCreate.push({
           cohortId,
@@ -771,15 +768,21 @@ export class SemestersService {
         });
       }
 
-      if (toCreate.length > 0) {
-        await tx.cohortVersion.createMany({ data: toCreate });
-      }
+      const assigned =
+        toCreate.length > 0
+          ? (
+              await tx.cohortVersion.createMany({
+                data: toCreate,
+                skipDuplicates: true,
+              })
+            ).count
+          : 0;
       this.logger.log(
-        `Bulk assigned ${toCreate.length} active versions to cohort ${cohort.cohortCode} from semester ${semester.semesterCode} by ${access.userId}`,
+        `Bulk assigned ${assigned} active versions to cohort ${cohort.cohortCode} from semester ${semester.semesterCode} by ${access.userId}`,
       );
       return {
-        assigned: toCreate.length,
-        skipped: dto.versionIds.length - toCreate.length,
+        assigned,
+        skipped: dto.versionIds.length - assigned,
       };
     });
   }

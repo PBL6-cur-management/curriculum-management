@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
+  ValidateIf,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -68,7 +69,7 @@ export class CreateKnowledgeBlockDto {
 export class UpdateKnowledgeBlockDto {
   @ApiPropertyOptional({ maxLength: 200 })
   @Transform(trimString)
-  @IsOptional()
+  @ValidateIf((_dto, value) => value !== undefined)
   @IsString()
   @IsNotEmpty()
   @MaxLength(200)
@@ -82,12 +83,12 @@ export class UpdateKnowledgeBlockDto {
   requiredCredits?: string | null;
 
   @ApiPropertyOptional()
-  @IsOptional()
+  @ValidateIf((_dto, value) => value !== undefined)
   @IsBoolean()
   requiresDirectorApproval?: boolean;
 
   @ApiPropertyOptional()
-  @IsOptional()
+  @ValidateIf((_dto, value) => value !== undefined)
   @IsInt()
   @Min(0)
   sortOrder?: number;
@@ -118,7 +119,8 @@ export class UpdateBlockDirectorRoutingDto {
 
   @ApiPropertyOptional({
     default: false,
-    description: 'Đặt lại ngoại lệ riêng của các học phần trong khối về mặc định của khối.',
+    description:
+      'Đặt lại ngoại lệ riêng của các học phần trong khối về mặc định của khối.',
   })
   @IsOptional()
   @IsBoolean()
@@ -132,7 +134,7 @@ export class UpdateCourseDirectorOverrideDto {
     description:
       'true = bắt buộc qua GĐ CTĐT, false = bỏ qua GĐ CTĐT, null = theo cấu hình của khối kiến thức.',
   })
-  @IsOptional()
+  @ValidateIf((_dto, value) => value !== null)
   @IsBoolean()
   requiresDirectorApprovalOverride!: boolean | null;
 }

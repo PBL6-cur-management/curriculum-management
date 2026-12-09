@@ -106,6 +106,7 @@ export async function readProgramSnapshot(
         plannedSemester: scalar(item.plannedSemester),
         sortOrder: scalar(item.sortOrder),
         blockSymbol: item.blockSymbol,
+        isCore: scalar(item.isCore),
         isElective: scalar(item.isElective),
         electiveGroup: item.electiveGroup?.groupCode ?? null,
         track: trackCode,
@@ -136,7 +137,10 @@ export async function readProgramSnapshot(
           `${itemKey}|${plo}`,
           `${codeDisplay} — ${plo}`,
           mapping.id,
-          { weight: scalar(mapping.weight) },
+          {
+            weight: scalar(mapping.weight),
+            contributionLevel: mapping.contributionLevel,
+          },
         ),
       );
       for (const link of mapping.cloLinks) {

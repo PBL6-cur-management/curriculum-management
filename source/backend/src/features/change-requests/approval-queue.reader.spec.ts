@@ -134,29 +134,30 @@ describe('ApprovalQueueReader', () => {
       expect(requestsFindMany).not.toHaveBeenCalled();
     if (levels.length === 0) {
       expect(stepsFindMany).not.toHaveBeenCalled();
-      expect(prisma.approvalDelegation.findMany).not.toHaveBeenCalled();
+      expect(prisma.approvalDelegation.findMany).toHaveBeenCalledOnce();
     }
   });
 
   it.each([null, 'R4', 'R3', 'R5'])(
-    'filters delegated named steps by active role %s',
+    'includes delegated director steps with active role %s',
     async (role) => {
       const delegator = { id: 'boss', fullName: 'Boss' };
       prisma.approvalDelegation.findMany.mockResolvedValue([
-        { id: 'grant', delegatorId: 'boss', scopeLevel: 1, delegator },
+        { id: 'grant', delegatorId: 'boss', scopeLevel: 2, delegator },
       ]);
-      stepsFindMany.mockResolvedValue([step({ approverId: 'boss' })]);
+      stepsFindMany.mockResolvedValue([
+        step(
+          { approverId: 'boss', approvalLevel: 2 },
+          { status: ChangeRequestStatus.PENDING_DIRECTOR },
+        ),
+      ]);
       const items = await reader.read({}, new AccessContext('me', [], role));
-      expect(items).toEqual(
-        role === null || role === 'R4'
-          ? [
-              expect.objectContaining({
-                approvalLevel: 1,
-                delegatedFor: [{ delegationId: 'grant', delegator }],
-              }),
-            ]
-          : [],
-      );
+      expect(items).toEqual([
+        expect.objectContaining({
+          approvalLevel: 2,
+          delegatedFor: [{ delegationId: 'grant', delegator }],
+        }),
+      ]);
     },
   );
 

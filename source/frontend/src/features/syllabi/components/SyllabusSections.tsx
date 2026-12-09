@@ -115,8 +115,7 @@ export function SyllabusSections({
     return val !== undefined && val !== null && String(val).trim() !== '';
   });
   const signers = syllabus.approvalSigners;
-  const courseOverviewTitle =
-    'Thông tin chung học phần (Mục 1 – 8 theo Mẫu ĐCCT 2026)';
+  const courseOverviewTitle = 'Thông tin chung học phần';
   const courseOverview = course && (
     <Descriptions bordered size="small" column={{ xs: 1, md: 2 }}>
       <Descriptions.Item label="1. Mã học phần">

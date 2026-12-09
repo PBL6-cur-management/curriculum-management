@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CourseRelationType, Prisma } from '../../generated/prisma/client.js';
+import {
+  CourseRelationType,
+  Prisma,
+  type ProgramVersion,
+} from '../../generated/prisma/client.js';
 import { VersionContentCopier } from './version-content.copier.js';
+import { versionCopyFields } from './version-fields.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -93,6 +98,7 @@ describe('VersionContentCopier.copy', () => {
           sortOrder: 1,
           blockSymbol: 'A',
           isElective: false,
+          isCore: true,
           electiveGroupId: null,
           htDa: true,
           tqDa: false,
@@ -186,6 +192,7 @@ describe('VersionContentCopier.copy', () => {
       htDa: true,
       note: 'x',
       blockSymbol: 'A',
+      isCore: true,
     });
     expect(tx.curriculumRequisite.findMany).toHaveBeenCalledWith({
       where: { itemId: { in: ['i1', 'i2', 'i3'] } },
@@ -282,7 +289,14 @@ describe('VersionContentCopier.copy', () => {
         { id: 'np2', ploCode: 'PLO2' },
         { id: 'np1', ploCode: 'PLO1' },
       ],
-      cells: [{ curriculumItemId: 'i1', ploId: 'p2', weight: dec('0.5') }],
+      cells: [
+        {
+          curriculumItemId: 'i1',
+          ploId: 'p2',
+          weight: dec('0.5'),
+          contributionLevel: 3,
+        },
+      ],
       links: [{ curriculumItemId: 'i1', ploId: 'p2', cloId: 'clo-shared' }],
     });
 
@@ -297,7 +311,14 @@ describe('VersionContentCopier.copy', () => {
       sortOrder: 2,
     });
     expect(tx.coursePLOMapping.createMany).toHaveBeenCalledWith({
-      data: [{ curriculumItemId: 'ni1', ploId: 'np2', weight: dec('0.5') }],
+      data: [
+        {
+          curriculumItemId: 'ni1',
+          ploId: 'np2',
+          weight: dec('0.5'),
+          contributionLevel: 3,
+        },
+      ],
     });
     expect(tx.cLOPLOMapping.createMany).toHaveBeenCalledWith({
       data: [{ curriculumItemId: 'ni1', ploId: 'np2', cloId: 'clo-shared' }],
@@ -308,5 +329,12 @@ describe('VersionContentCopier.copy', () => {
       tx.cLOPLOMapping.createMany,
     ].map((fn) => fn.mock.invocationCallOrder[0]);
     expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+});
+
+describe('versionCopyFields', () => {
+  it('preserves a non-default graduation GPA threshold', () => {
+    const base = { minGraduationGpa: dec('2.50') } as ProgramVersion;
+    expect(versionCopyFields(base).minGraduationGpa).toEqual(dec('2.50'));
   });
 });

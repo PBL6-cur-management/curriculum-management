@@ -23,6 +23,7 @@ import {
 import { APPROVAL_ERRORS } from './approval.errors.js';
 import {
   facultyLeadershipGrants,
+  grantCovers,
   grantFor,
   usableGrants,
 } from './delegation-authority.js';
@@ -89,15 +90,13 @@ export class ApprovalRecorder {
   ): Promise<ActionableRow[]> {
     const level = levelOfStatus(request.status);
     if (level === null) return [];
-    if (
-      activeRoleCode !== null &&
-      level !== approvalLevelForRole(activeRoleCode)
-    )
-      return [];
+    const ownLevel =
+      activeRoleCode === null || level === approvalLevelForRole(activeRoleCode);
     if (await blocksSelfApproval(db, request.createdById, userId)) return [];
     const isFinalLevel = level === APPROVAL_LEVEL.ACADEMIC_OFFICE;
     if (isFinalLevel) {
-      if (!(await isAcademicOfficeHolder(db, userId, today))) return [];
+      if (!ownLevel || !(await isAcademicOfficeHolder(db, userId, today)))
+        return [];
       const rows = await db.approvalStep.findMany({
         where: {
           changeRequestId: request.id,
@@ -111,7 +110,9 @@ export class ApprovalRecorder {
     }
     if (level === APPROVAL_LEVEL.FACULTY_LEADERSHIP) {
       const [ownScope, grants] = await Promise.all([
-        facultyLeadershipScope(db, userId, today),
+        ownLevel
+          ? facultyLeadershipScope(db, userId, today)
+          : { all: false, facultyIds: [] },
         usableGrants(db, userId, today),
       ]);
       const facultyGrants = await facultyLeadershipGrants(db, grants, today);
@@ -141,19 +142,23 @@ export class ApprovalRecorder {
       });
     }
     const grants = await usableGrants(db, userId, today);
-    const delegators = grants.map((grant) => grant.delegatorId);
+    const approverIds = grants
+      .filter((grant) => grantCovers(grant, level))
+      .map((grant) => grant.delegatorId);
+    if (ownLevel) approverIds.unshift(userId);
+    if (!approverIds.length) return [];
     const rows = await db.approvalStep.findMany({
       where: {
         changeRequestId: request.id,
         submissionRound: request.submissionRound,
         approvalLevel: level,
         action: ApprovalAction.PENDING,
-        approverId: { in: [userId, ...delegators] },
+        approverId: { in: approverIds },
       },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
     return rows.flatMap((row): ActionableRow[] => {
-      if (row.approverId === userId) {
+      if (ownLevel && row.approverId === userId) {
         return [{ ...row, viaDelegationId: null }];
       }
       const grant = grantFor(grants, row.approverId, level);

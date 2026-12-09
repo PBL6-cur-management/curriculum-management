@@ -8,7 +8,9 @@ import {
   type AttachmentFileType,
 } from '../../generated/prisma/client.js';
 import type { AccessContext } from '../../shared/authz/access-context.js';
-import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
+import { ApprovalRecorder } from '../../shared/change-requests/approval-recorder.js';
+import { COMMON_ERRORS } from '../../shared/exception/error-codes.js';
+import { todayDate } from '../../shared/time/today.js';
 import { REQUEST_DRAFT_ERRORS } from '../../shared/change-requests/change-request.errors.js';
 import { AppException } from '../../shared/exception/app.exception.js';
 import {
@@ -38,6 +40,7 @@ export class ChangeRequestDocumentsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly files: FileStorageService,
+    private readonly recorder: ApprovalRecorder,
   ) {}
 
   async upload(
@@ -47,18 +50,24 @@ export class ChangeRequestDocumentsService {
     access: AccessContext,
   ): Promise<ChangeRequestDocumentDto> {
     const request = await findVisibleRequest(this.prisma, requestId, access);
-    const isFinalApprovalDoc =
-      dto.documentType === ChangeDocumentType.APPROVAL_DECISION &&
-      (access.has(PERMISSIONS.VERSION_PUBLISH) || access.hasRole('R1'));
-    const finalUploadStatuses: readonly ChangeRequestStatus[] = [
-      ChangeRequestStatus.PENDING_ACADEMIC_OFFICE,
-      ChangeRequestStatus.APPROVED,
-      ChangeRequestStatus.EFFECTIVE,
-    ];
-    if (isFinalApprovalDoc) {
-      if (!finalUploadStatuses.includes(request.status)) {
-        throw new AppException(DOCUMENT_ERRORS.REQUEST_CLOSED);
-      }
+    if (dto.documentType === ChangeDocumentType.APPROVAL_DECISION) {
+      const canUpload =
+        request.status === ChangeRequestStatus.PENDING_ACADEMIC_OFFICE
+          ? (
+              await this.recorder.actionableRows(
+                this.prisma,
+                request,
+                access.userId,
+                todayDate(),
+                access.activeRoleCode,
+              )
+            ).length > 0
+          : (request.status === ChangeRequestStatus.APPROVED ||
+              request.status === ChangeRequestStatus.EFFECTIVE) &&
+            (access.activeRoleCode === null ||
+              access.activeRoleCode === 'R1') &&
+            access.hasRole('R1');
+      if (!canUpload) throw new AppException(COMMON_ERRORS.PERMISSION_DENIED);
     } else {
       if (request.createdById !== access.userId) {
         throw new AppException(REQUEST_DRAFT_ERRORS.NOT_CREATOR);

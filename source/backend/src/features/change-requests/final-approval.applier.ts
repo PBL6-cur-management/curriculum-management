@@ -157,8 +157,7 @@ export class FinalApprovalApplier {
       context.now,
       {
         effectiveSemesterId: context.semester.id,
-        documentNumber:
-          context.dto.decisionNumber || request.basisDocumentNumber || null,
+        documentNumber: context.dto.decisionNumber ?? null,
         signedDate: fromIsoDay(context.dto.signedDate),
       },
     );

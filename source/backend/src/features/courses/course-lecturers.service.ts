@@ -1,10 +1,15 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import {
+  CourseStatus,
   SubjectGroupMemberRole,
   UserStatus,
 } from '../../generated/prisma/client.js';
 import type { AccessContext } from '../../shared/authz/access-context.js';
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
+import {
+  courseDetailScopeWhere,
+  resolveRoleResourceScope,
+} from '../../shared/authz/role-resource-scope.js';
 import { AppException } from '../../shared/exception/app.exception.js';
 import { COMMON_ERRORS } from '../../shared/exception/error-codes.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
@@ -69,9 +74,18 @@ export class CourseLecturersService {
     return coord !== null;
   }
 
-  async list(courseId: string): Promise<CourseLecturerDto[]> {
+  async list(
+    courseId: string,
+    access?: AccessContext,
+  ): Promise<CourseLecturerDto[]> {
+    const scope =
+      access && access.activeRoleCode !== null
+        ? courseDetailScopeWhere(
+            await resolveRoleResourceScope(this.prisma, access),
+          )
+        : undefined;
     const course = await this.prisma.course.findUnique({
-      where: { id: courseId },
+      where: { id: courseId, ...(scope && { AND: [scope] }) },
       select: { id: true },
     });
     if (!course) {
@@ -96,6 +110,7 @@ export class CourseLecturersService {
       where: {
         status: UserStatus.ACTIVE,
         student: null,
+        courseTeachingAssignments: { none: { courseId } },
         ...(search && {
           OR: [
             { fullName: { contains: search, mode: 'insensitive' } },
@@ -219,10 +234,13 @@ export class CourseLecturersService {
   ) {
     const course = await this.prisma.course.findUnique({
       where: { id: courseId },
-      select: { id: true, ownerGroupId: true },
+      select: { id: true, ownerGroupId: true, status: true },
     });
     if (!course) {
       throw new AppException(COURSE_ERRORS.COURSE_NOT_FOUND);
+    }
+    if (course.status === CourseStatus.CANCELLED) {
+      throw new AppException(COURSE_ERRORS.COURSE_CANCELLED);
     }
     if (!(await this.canManage(course, access))) {
       throw new AppException({

@@ -6,6 +6,10 @@ import {
 } from '../../generated/prisma/client.js';
 import type { AccessContext } from '../../shared/authz/access-context.js';
 import type { PermissionCode } from '../../shared/authz/permission-codes.js';
+import {
+  programScopeWhere,
+  resolveRoleResourceScope,
+} from '../../shared/authz/role-resource-scope.js';
 import { AppException } from '../../shared/exception/app.exception.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
 import { programTarget } from '../../shared/programs/program-target.js';
@@ -80,10 +84,15 @@ export class ReportSourceReader {
     permission: PermissionCode,
     options: { issuedOnly?: boolean } = {},
   ): Promise<ReportVersion> {
+    const scope =
+      access.activeRoleCode !== null
+        ? programScopeWhere(await resolveRoleResourceScope(this.prisma, access))
+        : undefined;
     const row = await this.prisma.programVersion.findFirst({
       where: {
         id: versionId,
         sourceRequestId: null,
+        ...(scope && { program: scope }),
         NOT: {
           correctionOfId: { not: null },
           status: ProgramVersionStatus.DRAFT,

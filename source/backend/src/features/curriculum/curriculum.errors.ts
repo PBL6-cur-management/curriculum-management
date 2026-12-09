@@ -80,6 +80,12 @@ export const CURRICULUM_ERRORS = {
     code: 'ITEM_TRACK_MISMATCH',
     message: 'Học phần không cùng chuyên ngành/định hướng với nhóm tự chọn',
   },
+  GROUP_TRACK_CHANGE_NOT_EMPTY: {
+    status: HttpStatus.CONFLICT,
+    code: 'GROUP_TRACK_CHANGE_NOT_EMPTY',
+    message:
+      'Gỡ các học phần khỏi nhóm tự chọn trước khi đổi chuyên ngành/định hướng của nhóm.',
+  },
   ITEM_NOT_IN_VERSION: {
     status: HttpStatus.BAD_REQUEST,
     code: 'ITEM_NOT_IN_VERSION',

@@ -19,7 +19,7 @@ import {
   CURRICULUM_CONSTRAINT,
   CURRICULUM_ERRORS,
 } from './curriculum.errors.js';
-import { TRACK_ERRORS } from './program-tracks.service.js';
+import { assertTrackInVersion } from './program-track-access.js';
 import {
   CreateCurriculumItemDto,
   UpdateCurriculumItemDto,
@@ -64,18 +64,10 @@ export class CurriculumService {
     }
     assertSemesterInRange(version, dto.plannedSemester);
     const trackId = dto.trackId ?? null;
-    if (trackId) {
-      const track = await this.prisma.programTrack.findFirst({
-        where: { id: trackId, versionId },
-        select: { id: true },
-      });
-      if (!track) {
-        throw new AppException(TRACK_ERRORS.TRACK_NOT_FOUND);
-      }
-    }
     await this.assertCourseNotListed(versionId, course, trackId);
     const item = await this.prisma
       .$transaction(async (tx) => {
+        await assertTrackInVersion(tx, trackId, versionId);
         const created = await tx.curriculumItem.create({
           data: {
             versionId,
@@ -133,11 +125,21 @@ export class CurriculumService {
       assertSemesterInRange(item.version, moveTo);
     }
     await this.prisma.$transaction(async (tx) => {
+      await assertTrackInVersion(tx, dto.trackId ?? null, item.versionId);
+      const current =
+        dto.trackId === undefined
+          ? null
+          : await tx.curriculumItem.findUniqueOrThrow({
+              where: { id: itemId },
+              select: { trackId: true },
+            });
+      const trackChanged = current !== null && dto.trackId !== current.trackId;
       await tx.curriculumItem.update({
         where: { id: itemId },
         data: {
           plannedSemester: dto.plannedSemester,
           trackId: dto.trackId,
+          ...(trackChanged && { electiveGroupId: null }),
           blockSymbol: dto.blockSymbol,
           isElective: dto.isElective,
           htDa: dto.htDa,

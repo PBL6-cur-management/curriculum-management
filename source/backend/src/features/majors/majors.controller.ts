@@ -56,8 +56,11 @@ export class MajorsController {
   @RequirePermission(PERMISSIONS.PROGRAM_VIEW)
   @ApiOperation({ summary: 'Chi tiết ngành đào tạo' })
   @ApiOkResponse({ type: MajorDto })
-  detail(@Param('majorId') majorId: string): Promise<MajorDto> {
-    return this.majors.detail(majorId);
+  detail(
+    @Param('majorId') majorId: string,
+    @CurrentAccess() access: AccessContext,
+  ): Promise<MajorDto> {
+    return this.majors.detail(majorId, access);
   }
 
   @Post()

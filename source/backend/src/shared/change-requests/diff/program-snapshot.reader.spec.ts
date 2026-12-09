@@ -209,3 +209,43 @@ describe('readProgramSnapshot — ProgramTrack support', () => {
     });
   });
 });
+
+it.each(['isCore', 'contributionLevel'])(
+  'shows a single change to %s in the program diff',
+  async (field) => {
+    const version = (changed: boolean) =>
+      makeVersion({
+        curriculumItems: [
+          makeItem({
+            isCore: changed && field === 'isCore',
+            ploMappings: [
+              {
+                id: 'm',
+                plo: { ploCode: 'PLO1' },
+                weight: null,
+                cloLinks: [],
+                contributionLevel:
+                  changed && field === 'contributionLevel' ? 'M' : null,
+              },
+            ],
+          }),
+        ],
+      });
+    const db = {
+      programVersion: {
+        findUniqueOrThrow: vi
+          .fn()
+          .mockResolvedValueOnce(version(false))
+          .mockResolvedValueOnce(version(true)),
+      },
+    } as unknown as PrismaService;
+    const before = await readProgramSnapshot(db, 'base');
+    const after = await readProgramSnapshot(db, 'copy');
+    const diff = diffSnapshots(before, after, 'base');
+    expect(diff).toHaveLength(1);
+    const fields = toDiffSections(diff)[0].rows[0].fields;
+    expect(fields).toHaveLength(1);
+    expect(fields[0].name).toBe(field);
+    expect(fields[0].label).not.toBe(field);
+  },
+);

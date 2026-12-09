@@ -26,8 +26,15 @@ const SEARCH_RESULT = {
       credits: '3',
       status: 'ACTIVE',
     },
+    {
+      id: 'c-PHY101',
+      courseCode: 'PHY101',
+      courseName: 'Vật lý 1',
+      credits: '3',
+      status: 'ACTIVE',
+    },
   ],
-  total: 2,
+  total: 3,
   page: 1,
   pageSize: 20,
 };
@@ -112,6 +119,48 @@ describe('CurriculumItemModal', () => {
     expect(await screen.findByText(/NEW01 — Học phần mới/)).toBeInTheDocument();
     expect(screen.queryByText(/MAT101 — Giải tích 1/)).not.toBeInTheDocument();
   });
+
+  it('offers a course in another track only and clears it when changing to a conflicting track', async () => {
+    const trackA = trackFixture();
+    const trackB = trackFixture({
+      id: 't-khdl',
+      trackCode: 'KHDL',
+      trackName: 'Khoa học dữ liệu',
+    });
+    renderModal(
+      null,
+      undefined,
+      fixture({
+        tracks: [trackA, trackB],
+        items: [
+          item('MAT101', 'Giải tích 1', { track: trackA }),
+          item('PHY101', 'Vật lý 1'),
+        ],
+      }),
+    );
+    const courseField = screen.getByLabelText('Học phần');
+    const trackField = screen.getByLabelText('Định hướng / Chuyên ngành');
+    const trackCourse = /MAT101 — Giải tích 1/;
+    const commonCourse = /PHY101 — Vật lý 1/;
+
+    fireEvent.mouseDown(courseField);
+    expect(await screen.findByText(/NEW01 — Học phần mới/)).toBeInTheDocument();
+    expect(screen.queryByText(trackCourse)).not.toBeInTheDocument();
+
+    fireEvent.mouseDown(trackField);
+    fireEvent.click(await screen.findByText('KHDL — Khoa học dữ liệu'));
+    fireEvent.mouseDown(courseField);
+    const sharedCourse = await screen.findByText(trackCourse);
+    expect(screen.queryByText(commonCourse)).not.toBeInTheDocument();
+    fireEvent.click(sharedCourse);
+
+    fireEvent.mouseDown(trackField);
+    fireEvent.click(await screen.findByText('CNPM — Công nghệ phần mềm'));
+    fireEvent.mouseDown(courseField);
+    expect(await screen.findByText(/NEW01 — Học phần mới/)).toBeInTheDocument();
+    expect(screen.queryByText(trackCourse)).not.toBeInTheDocument();
+    expect(screen.queryByText(commonCourse)).not.toBeInTheDocument();
+  }, 10_000);
 
   it('posts a new row with the course, the semester and the Excel columns', async () => {
     const { writes, onClose } = renderModal(null);

@@ -10,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { PERMISSIONS } from './permission-codes.js';
 import { ScopeService } from './scope.service.js';
 import { ScopeSourceReader } from './scope-source.reader.js';
+import type { ScopeTarget } from './access-context.js';
 
 const permissionRows = [
   {
@@ -79,7 +80,10 @@ describe('ScopeService', () => {
     const access = await service.loadAccess('user-1', 'R3');
 
     expect(access.activeRoleCode).toBe('R4');
-    expect(access.allRoles.map(({ roleCode }) => roleCode)).toEqual(['R4', 'R5']);
+    expect(access.allRoles.map(({ roleCode }) => roleCode)).toEqual([
+      'R4',
+      'R5',
+    ]);
     expect(access.assignments.map(({ roleCode }) => roleCode)).toEqual(['R4']);
     expect(access.heldPermissions()).toEqual([PERMISSIONS.COURSE_VIEW]);
   });
@@ -157,5 +161,48 @@ describe('ScopeService', () => {
         where: { scopeSource: { not: ScopeSource.NONE } },
       }),
     );
+  });
+
+  it('loads derived targets concurrently and preserves role order despite completion order', async () => {
+    const roles = [
+      { roleCode: 'R4', scopeSource: ScopeSource.SUBJECT_GROUP_COORDINATOR },
+      { roleCode: 'R3', scopeSource: ScopeSource.PROGRAM_DIRECTOR },
+      { roleCode: 'R6', scopeSource: ScopeSource.OWN_ENROLLMENT },
+    ].map((role) => ({
+      ...role,
+      id: `role-${role.roleCode}`,
+      roleName: role.roleCode,
+      rolePermissions: permissionRows,
+    }));
+    roleFindMany.mockResolvedValue(roles);
+    const resolvers: ((target: ScopeTarget) => void)[] = [];
+    const targets = vi
+      .spyOn(sourceReader, 'activeTargets')
+      .mockImplementation(
+        () => new Promise<ScopeTarget>((resolve) => resolvers.push(resolve)),
+      );
+    const pending = service.loadAccess('user-1');
+    await vi.waitFor(() => expect(targets).toHaveBeenCalledTimes(3));
+    expect(targets.mock.calls.map(([source]) => source)).toEqual(
+      roles.map((r) => r.scopeSource),
+    );
+    resolvers[2]({});
+    resolvers[1]({ programIds: ['program'] });
+    resolvers[0]({ subjectGroupIds: ['group'] });
+
+    const access = await pending;
+    expect(access.assignments.map((a) => a.roleCode)).toEqual(['R4', 'R3']);
+    expect(access.assignments[0]).toMatchObject({
+      assignmentId: null,
+      scopeType: ScopeType.ASSIGNMENT,
+      scopeUnit: null,
+      scope: { all: false, subjectGroupIds: new Set(['group']) },
+      permissions: new Map([
+        [PERMISSIONS.COURSE_VIEW, { mode: 'DIRECT', scope: 'SCOPED' }],
+      ]),
+    });
+    expect(access.assignments[1].scope).toMatchObject({
+      programIds: new Set(['program']),
+    });
   });
 });

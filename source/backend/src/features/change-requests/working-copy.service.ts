@@ -47,13 +47,15 @@ export class WorkingCopyService {
     }
   }
 
-  // Cascades take the copy's rows; a syllabus copy never has attachments (BE-02).
   async discard(
     tx: Prisma.TransactionClient,
     requestId: string,
   ): Promise<void> {
     await tx.programVersion.deleteMany({
       where: { sourceRequestId: requestId },
+    });
+    await tx.syllabusAttachment.deleteMany({
+      where: { syllabus: { sourceRequestId: requestId } },
     });
     await tx.syllabus.deleteMany({ where: { sourceRequestId: requestId } });
   }

@@ -322,7 +322,7 @@ export function BulkAssignCohortProgramsModal({
             <Select<number>
               allowClear
               style={{ width: 220 }}
-              placeholder="Lọc theo 1 năm trước (clone)"
+              placeholder="Lọc theo năm áp dụng trước"
               value={referenceYear}
               onChange={(year) => {
                 setReferenceYear(year);
