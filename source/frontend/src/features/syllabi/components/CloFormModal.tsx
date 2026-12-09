@@ -25,7 +25,6 @@ interface CloFormModalProps {
 interface CloFormValues {
   cloCode?: string;
   description: string;
-  englishDescription?: string | null;
   cognitiveLevel?: string | null;
   knowledgeLevel?: string | null;
   skillLevel?: string | null;
@@ -53,7 +52,7 @@ export function CloFormModal({
     const body = {
       ...(manualCode ? { cloCode: manualCode } : {}),
       description: values.description.trim(),
-      englishDescription: values.englishDescription?.trim() || null,
+      englishDescription: clo?.englishDescription ?? null,
       cognitiveLevel: values.cognitiveLevel?.trim() || null,
       knowledgeLevel: values.knowledgeLevel?.trim() || null,
       skillLevel: values.skillLevel?.trim() || null,
@@ -88,7 +87,6 @@ export function CloFormModal({
         initialValues={{
           cloCode: clo?.cloCode,
           description: clo?.description,
-          englishDescription: clo?.englishDescription,
           cognitiveLevel: clo?.cognitiveLevel,
           knowledgeLevel: clo?.knowledgeLevel,
           skillLevel: clo?.skillLevel,
@@ -102,7 +100,13 @@ export function CloFormModal({
           label="Mã CLO"
           rules={[
             ...(clo
-              ? [{ required: true, whitespace: true, message: CLO_CODE_REQUIRED }]
+              ? [
+                  {
+                    required: true,
+                    whitespace: true,
+                    message: CLO_CODE_REQUIRED,
+                  },
+                ]
               : []),
             { max: CLO_CODE_MAX },
           ]}
@@ -118,7 +122,7 @@ export function CloFormModal({
         </Form.Item>
         <Form.Item
           name="description"
-          label="Mô tả (tiếng Việt)"
+          label="Mô tả"
           rules={[
             {
               required: true,
@@ -127,13 +131,6 @@ export function CloFormModal({
             },
             { max: CLO_TEXT_MAX },
           ]}
-        >
-          <Input.TextArea rows={3} />
-        </Form.Item>
-        <Form.Item
-          name="englishDescription"
-          label="Mô tả (tiếng Anh)"
-          rules={[{ max: CLO_TEXT_MAX }]}
         >
           <Input.TextArea rows={3} />
         </Form.Item>

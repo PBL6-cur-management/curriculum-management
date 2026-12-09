@@ -21,7 +21,6 @@ interface PloFormModalProps {
 interface PloFormValues {
   ploCode?: string;
   description: string;
-  englishDescription?: string | null;
   competencyGroup?: string | null;
 }
 
@@ -36,7 +35,7 @@ export function PloFormModal({ versionId, plo, onClose }: PloFormModalProps) {
     const body = {
       ...(manualCode ? { ploCode: manualCode } : {}),
       description: values.description.trim(),
-      englishDescription: values.englishDescription?.trim() || null,
+      englishDescription: plo?.englishDescription ?? null,
       competencyGroup: values.competencyGroup?.trim() || null,
     };
     const options = {
@@ -67,7 +66,6 @@ export function PloFormModal({ versionId, plo, onClose }: PloFormModalProps) {
         initialValues={{
           ploCode: plo?.ploCode,
           description: plo?.description,
-          englishDescription: plo?.englishDescription,
           competencyGroup: plo?.competencyGroup,
         }}
         onFinish={submit}
@@ -93,7 +91,7 @@ export function PloFormModal({ versionId, plo, onClose }: PloFormModalProps) {
         </Form.Item>
         <Form.Item
           name="description"
-          label="Mô tả (tiếng Việt)"
+          label="Mô tả"
           rules={[
             {
               required: true,
@@ -102,13 +100,6 @@ export function PloFormModal({ versionId, plo, onClose }: PloFormModalProps) {
             },
             { max: PLO_FORM_LIMITS.TEXT_MAX },
           ]}
-        >
-          <Input.TextArea rows={3} />
-        </Form.Item>
-        <Form.Item
-          name="englishDescription"
-          label="Mô tả (tiếng Anh)"
-          rules={[{ max: PLO_FORM_LIMITS.TEXT_MAX }]}
         >
           <Input.TextArea rows={3} />
         </Form.Item>

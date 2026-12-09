@@ -111,6 +111,7 @@ describe('ProgramTrackBar', () => {
       data,
     );
 
+    expect(screen.queryByText(/Software Engineering/)).not.toBeInTheDocument();
     expect(screen.getByText('Công nghệ phần mềm')).toBeInTheDocument();
     expect(screen.getByText(/BB: 8 TC · TC: 6 TC/)).toBeInTheDocument();
 

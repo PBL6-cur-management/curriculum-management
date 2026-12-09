@@ -25,7 +25,6 @@ interface CourseModalValues {
   courseCode?: string;
   courseSymbol?: string;
   courseName: string;
-  englishName?: string;
   credits: string;
   courseType: CourseType;
   knowledgeBlockId?: string | null;
@@ -83,7 +82,6 @@ export function CourseFormModal({
           ? { courseSymbol: values.courseSymbol.trim() }
           : {}),
         courseName: values.courseName,
-        englishName: values.englishName,
         credits: values.credits,
         courseType: values.courseType,
         knowledgeBlockId: values.knowledgeBlockId ?? null,
@@ -99,9 +97,7 @@ export function CourseFormModal({
         },
         onError: (error: unknown) => {
           if (!applyFieldErrors(form, error))
-            void message.error(
-              errorMessage(error, 'Không lưu được học phần.'),
-            );
+            void message.error(errorMessage(error, 'Không lưu được học phần.'));
         },
       },
     );
@@ -147,17 +143,10 @@ export function CourseFormModal({
         </Form.Item>
         <Form.Item
           name="courseName"
-          label="Tên tiếng Việt"
+          label="Tên học phần"
           rules={COURSE_RULES.courseName}
         >
           <Input placeholder="Ví dụ: Kỹ thuật lập trình" />
-        </Form.Item>
-        <Form.Item
-          name="englishName"
-          label="Tên tiếng Anh"
-          rules={COURSE_RULES.englishName}
-        >
-          <Input placeholder="Ví dụ: Programming Techniques" />
         </Form.Item>
         <Row gutter={12}>
           <Col span={10}>

@@ -221,11 +221,16 @@ describe('SyllabusEditorPage', () => {
   });
 
   it('sends only the section that changed (D7)', async () => {
-    const fetchMock = renderPage(courseSyllabus());
+    const fetchMock = renderPage(
+      courseSyllabus({
+        draft: syllabus({ englishDescription: '<p>Existing description</p>' }),
+      }),
+    );
     fireEvent.change(
       await screen.findByRole('textbox', { name: '10. Mục tiêu của học phần' }),
       { target: { value: '<p>Mục tiêu mới</p>' } },
     );
+    expect(screen.queryByLabelText(/tiếng Anh/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Lưu nội dung' }));
     await waitFor(() => expect(writes(fetchMock, 'PATCH')).toHaveLength(1));
     const [url, init] = writes(fetchMock, 'PATCH')[0] as [string, RequestInit];
@@ -378,7 +383,10 @@ describe('SyllabusEditorPage', () => {
         courseSyllabus({
           draft: syllabus({
             clos: [
-              clo('a', 1, { linkedPrograms: ['CNTT', 'KTPM'] }),
+              clo('a', 1, {
+                linkedPrograms: ['CNTT', 'KTPM'],
+                englishDescription: 'Existing CLO description',
+              }),
               clo('b', 2),
             ],
           }),
@@ -386,6 +394,10 @@ describe('SyllabusEditorPage', () => {
       );
       fireEvent.click(await screen.findByRole('tab', { name: 'CLO' }));
       expect(await screen.findByText('Mô tả a')).toBeInTheDocument();
+      expect(screen.queryByText('Mô tả (tiếng Anh)')).not.toBeInTheDocument();
+      expect(
+        screen.queryByText('Existing CLO description'),
+      ).not.toBeInTheDocument();
       const row = screen.getByText('CLO1').closest('tr')!;
       fireEvent.click(within(row).getByRole('button', { name: 'Xóa' }));
       expect(
@@ -403,7 +415,10 @@ describe('SyllabusEditorPage', () => {
       fireEvent.change(within(dialog).getByLabelText('Mã CLO'), {
         target: { value: 'clo1' },
       });
-      fireEvent.change(within(dialog).getByLabelText('Mô tả (tiếng Việt)'), {
+      expect(
+        within(dialog).queryByLabelText(/tiếng Anh/),
+      ).not.toBeInTheDocument();
+      fireEvent.change(within(dialog).getByLabelText('Mô tả'), {
         target: { value: 'Giải thích được' },
       });
       fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
@@ -419,6 +434,38 @@ describe('SyllabusEditorPage', () => {
         skillLevel: null,
         autonomyLevel: null,
         piIndicators: null,
+      });
+    });
+
+    it('preserves the hidden English description when editing a CLO', async () => {
+      const fetchMock = renderPage(
+        courseSyllabus({
+          draft: syllabus({
+            clos: [
+              clo('a', 1, { englishDescription: 'Existing CLO description' }),
+            ],
+          }),
+        }),
+      );
+      fireEvent.click(await screen.findByRole('tab', { name: 'CLO' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Sửa' }));
+      const dialog = await screen.findByRole('dialog');
+      expect(
+        within(dialog).queryByLabelText(/tiếng Anh/),
+      ).not.toBeInTheDocument();
+      fireEvent.change(within(dialog).getByLabelText('Mô tả'), {
+        target: { value: 'Mô tả cập nhật' },
+      });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+      await waitFor(() => expect(writes(fetchMock, 'PATCH')).toHaveLength(1));
+      const [url, init] = writes(fetchMock, 'PATCH')[0] as [
+        string,
+        RequestInit,
+      ];
+      expect(url).toBe('/api/clos/a');
+      expect(JSON.parse(String(init.body))).toMatchObject({
+        description: 'Mô tả cập nhật',
+        englishDescription: 'Existing CLO description',
       });
     });
   });

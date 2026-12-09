@@ -45,13 +45,6 @@ export const TRACK_NAME_RULES: Rule[] = [
   },
 ];
 
-export const TRACK_ENGLISH_NAME_RULES: Rule[] = [
-  {
-    max: CURRICULUM_FORM_LIMITS.TRACK_NAME_MAX,
-    message: `Tên tiếng Anh tối đa ${CURRICULUM_FORM_LIMITS.TRACK_NAME_MAX} ký tự.`,
-  },
-];
-
 export const TRACK_DESC_RULES: Rule[] = [
   {
     max: CURRICULUM_FORM_LIMITS.TRACK_DESC_MAX,

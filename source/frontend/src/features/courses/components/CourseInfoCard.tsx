@@ -28,11 +28,8 @@ export function CourseInfoCard({ course }: CourseInfoCardProps) {
         <Descriptions.Item label="Học phần cốt lõi">
           {course.isCore ? <Tag color="blue">Học phần cốt lõi</Tag> : 'Không'}
         </Descriptions.Item>
-        <Descriptions.Item label="Tên tiếng Việt">
+        <Descriptions.Item label="Tên học phần">
           {course.courseName}
-        </Descriptions.Item>
-        <Descriptions.Item label="Tên tiếng Anh">
-          {course.englishName ?? EMPTY}
         </Descriptions.Item>
         <Descriptions.Item label="Số tín chỉ">
           {course.credits}

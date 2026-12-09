@@ -55,7 +55,6 @@ const TIME_ALLOCATION_PLACEHOLDER = 'VD: 30 tiết hoặc 2.0 TC (30 tiết)';
 
 const NUMBERED_FIELDS_BEFORE_SIGNERS: readonly SyllabusSectionField[] = [
   'courseDescription',
-  'englishDescription',
   'objectives',
   'studentDuties',
   'assessmentMethods',

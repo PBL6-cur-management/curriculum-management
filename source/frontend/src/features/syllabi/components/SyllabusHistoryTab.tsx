@@ -11,7 +11,6 @@ import {
   REQUEST_COPY_TAB_LABEL,
   SYLLABUS_STATUS_COLORS,
   SYLLABUS_STATUS_LABELS,
-  type SyllabusLanguage,
 } from '../constants/syllabusLabels';
 import { useSyllabusHistory, useSyllabusRevision } from '../hooks/useSyllabus';
 import { formatDate } from '../utils/formatDateTime';
@@ -21,14 +20,12 @@ interface SyllabusHistoryTabProps {
   courseId: string;
   course?: SyllabusCourse;
   programsUsing?: CourseSyllabus['programsUsing'];
-  language: SyllabusLanguage;
 }
 
 export function SyllabusHistoryTab({
   courseId,
   course,
   programsUsing,
-  language,
 }: SyllabusHistoryTabProps) {
   const { data = [], isPending, isError } = useSyllabusHistory(courseId);
   const [viewingId, setViewingId] = useState<string | null>(null);
@@ -125,7 +122,6 @@ export function SyllabusHistoryTab({
             syllabus={revision.data}
             course={course}
             programsUsing={programsUsing}
-            language={language}
           />
         )}
       </Drawer>

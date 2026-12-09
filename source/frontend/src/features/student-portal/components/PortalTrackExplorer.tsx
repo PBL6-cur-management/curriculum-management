@@ -268,11 +268,6 @@ export function PortalTrackExplorer({
                 const tooltipTitle = (
                   <div>
                     <div style={{ fontWeight: 600 }}>{track.trackName}</div>
-                    {track.englishName && (
-                      <div style={{ fontSize: 12, opacity: 0.85 }}>
-                        {track.englishName}
-                      </div>
-                    )}
                     <div style={{ fontSize: 12, marginTop: 2 }}>
                       Bắt buộc {track.compulsoryCredits} TC · Tự chọn{' '}
                       {track.electiveCredits} TC

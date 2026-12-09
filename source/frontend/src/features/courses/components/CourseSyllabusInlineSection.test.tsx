@@ -57,8 +57,15 @@ it('shows an inline error with a retry action', () => {
 });
 
 it('collapses the duplicate overview when embedded, while keeping it available', async () => {
-  query.data = courseSyllabus();
+  query.data = courseSyllabus({
+    draft: syllabus({ englishDescription: '<p>Existing description</p>' }),
+  });
   renderSection();
+  expect(screen.getByText('Mô tả tiếng Việt')).toBeInTheDocument();
+  expect(screen.queryByText('Existing description')).not.toBeInTheDocument();
+  expect(screen.queryByText('English')).not.toBeInTheDocument();
+  expect(screen.queryByText('Tiếng Việt')).not.toBeInTheDocument();
+  expect(screen.queryByText('Chưa dịch')).not.toBeInTheDocument();
   expect(screen.queryByText('1. Mã học phần')).not.toBeInTheDocument();
   const overview = screen.getByRole('button', {
     name: /Thông tin chung học phần/,
@@ -75,7 +82,6 @@ it.each(['DRAFT', 'HISTORICAL'] as const)(
       <SyllabusSections
         syllabus={syllabus({ status })}
         course={courseSyllabus().course}
-        language="vi"
       />,
     );
     expect(screen.getByText('1. Mã học phần')).toBeVisible();

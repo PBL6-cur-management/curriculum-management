@@ -351,6 +351,7 @@ describe('student portal', () => {
     expect(
       await screen.findByText('Khung kiến thức chung'),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/Software Engineering/)).not.toBeInTheDocument();
     expect(screen.getByText('CNPM — Công nghệ phần mềm')).toBeInTheDocument();
     expect(screen.getByText('HTTT — Hệ thống thông tin')).toBeInTheDocument();
 

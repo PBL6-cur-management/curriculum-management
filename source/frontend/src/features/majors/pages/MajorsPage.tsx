@@ -123,15 +123,6 @@ export function MajorsPage() {
               {row.majorName}
             </Typography.Text>
           </Link>
-          {row.englishName && (
-            <Typography.Text
-              type="secondary"
-              ellipsis={{ tooltip: true }}
-              style={{ fontSize: 12 }}
-            >
-              {row.englishName}
-            </Typography.Text>
-          )}
         </Flex>
       ),
     },
