@@ -29,26 +29,26 @@
 <path data-route="true" d="M240,272 L240,326" fill="none" stroke="#DC2626" stroke-width="1.8" stroke-linejoin="round"/>
 <path data-arrowhead="true" d="M240,326 L236.5,318.0 L243.5,318.0Z" fill="#DC2626"/>
 <text x="292" y="306" font-family="Arial" font-size="13" fill="#DC2626" font-weight="500" text-anchor="middle">Sử dụng</text>
-<g data-node="Controller" data-box="96,504,288,48">
-<rect x="96" y="504" width="288" height="48" rx="9" fill="white" stroke="#CBD5E1" stroke-width="1.5"/>
-<g data-icon="api" transform="translate(112 514.0) scale(0.875)" fill="none" stroke="#DC2626" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m10 6-8 10 8 10m12-20 8 10-8 10M19 3l-6 26"/></g>
-<text x="154" y="534.0" font-family="Arial" font-size="17" fill="#DC2626" font-weight="600" text-anchor="start">Controller</text>
+<rect x="64" y="476" width="352" height="268" rx="12" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="240" y="500" font-family="Arial" font-size="15" fill="#1E293B" font-weight="600" text-anchor="middle">Luồng xử lý trong mỗi feature</text>
+<g data-node="Controller" data-box="96,516,288,48">
+<rect x="96" y="516" width="288" height="48" rx="9" fill="white" stroke="#CBD5E1" stroke-width="1.5"/>
+<g data-icon="api" transform="translate(112 526.0) scale(0.875)" fill="none" stroke="#DC2626" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m10 6-8 10 8 10m12-20 8 10-8 10M19 3l-6 26"/></g>
+<text x="154" y="546.0" font-family="Arial" font-size="17" fill="#DC2626" font-weight="600" text-anchor="start">Controller</text>
 </g>
-<g data-node="Service" data-box="96,594,288,48">
-<rect x="96" y="594" width="288" height="48" rx="9" fill="white" stroke="#CBD5E1" stroke-width="1.5"/>
-<g data-icon="layers" transform="translate(112 604.0) scale(0.875)" fill="none" stroke="#DC2626" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2 9 14-7 14 7-14 7Zm0 7 14 7 14-7M2 23l14 7 14-7"/></g>
-<text x="154" y="624.0" font-family="Arial" font-size="17" fill="#DC2626" font-weight="600" text-anchor="start">Service</text>
+<g data-node="Service" data-box="96,600,288,48">
+<rect x="96" y="600" width="288" height="48" rx="9" fill="white" stroke="#CBD5E1" stroke-width="1.5"/>
+<g data-icon="layers" transform="translate(112 610.0) scale(0.875)" fill="none" stroke="#DC2626" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2 9 14-7 14 7-14 7Zm0 7 14 7 14-7M2 23l14 7 14-7"/></g>
+<text x="154" y="630.0" font-family="Arial" font-size="17" fill="#DC2626" font-weight="600" text-anchor="start">Service</text>
 </g>
 <g data-node="Prisma ORM" data-box="96,684,288,48">
 <rect x="96" y="684" width="288" height="48" rx="9" fill="white" stroke="#CBD5E1" stroke-width="1.5"/>
 <g data-icon="prisma" transform="translate(112 694.0) scale(0.875)" fill="none" stroke="#DC2626" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 29 27 5 31 2 24Z"/><path d="m12 2 9 26-16 3"/></g>
 <text x="154" y="714.0" font-family="Arial" font-size="17" fill="#DC2626" font-weight="600" text-anchor="start">Prisma ORM</text>
 </g>
-<path data-route="true" d="M240,456 L240,504" fill="none" stroke="#DC2626" stroke-width="1.8" stroke-linejoin="round"/>
-<path data-arrowhead="true" d="M240,504 L236.5,496.0 L243.5,496.0Z" fill="#DC2626"/>
-<path data-route="true" d="M240,552 L240,594" fill="none" stroke="#DC2626" stroke-width="1.8" stroke-linejoin="round"/>
-<path data-arrowhead="true" d="M240,594 L236.5,586.0 L243.5,586.0Z" fill="#DC2626"/>
-<path data-route="true" d="M240,642 L240,684" fill="none" stroke="#DC2626" stroke-width="1.8" stroke-linejoin="round"/>
+<path data-route="true" d="M240,564 L240,600" fill="none" stroke="#DC2626" stroke-width="1.8" stroke-linejoin="round"/>
+<path data-arrowhead="true" d="M240,600 L236.5,592.0 L243.5,592.0Z" fill="#DC2626"/>
+<path data-route="true" d="M240,648 L240,684" fill="none" stroke="#DC2626" stroke-width="1.8" stroke-linejoin="round"/>
 <path data-arrowhead="true" d="M240,684 L236.5,676.0 L243.5,676.0Z" fill="#DC2626"/>
 <g data-node="features/" data-box="504,160,384,180">
 <rect x="504" y="160" width="384" height="180" rx="10" fill="white" stroke="#0F4C81" stroke-width="1.5"/>

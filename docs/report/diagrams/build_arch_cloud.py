@@ -127,7 +127,7 @@ class Figure:
             self.add(text(tx, ty, title, 17, color if color != BORDER else INK, 650))
 
     def node(self, x, y, w, h, title, lines=(), glyph=None, color=BLUE, fill="white",
-             dashed=False, title_size=17, body_size=14, centered=False):
+             dashed=False, title_size=17, body_size=14, centered=False, body_color=GRAY):
         self.boxes.append((title, (x, y, w, h)))
         self.add(f'<g data-node="{escape(title, quote=True)}" data-box="{x},{y},{w},{h}">',
                  rect(x, y, w, h, fill, color if not dashed else LINE, 10, dashed))
@@ -140,7 +140,7 @@ class Figure:
                 self.add(text(x+w/2, ty+i*23, line, title_size, color, 650, "middle"))
             ty += (len(title_lines)-1)*23
             for i, line in enumerate(lines):
-                self.add(text(x+w/2, ty+27+i*23, line, body_size, GRAY, anchor="middle"))
+                self.add(text(x+w/2, ty+27+i*23, line, body_size, body_color, anchor="middle"))
         else:
             tx = x+20
             if glyph:
@@ -148,7 +148,7 @@ class Figure:
                 tx = x+62
             self.add(text(tx, y+39, title, title_size, color, 650))
             for i, line in enumerate(lines):
-                self.add(text(x+20, y+72+i*23, line, body_size, GRAY))
+                self.add(text(x+20, y+72+i*23, line, body_size, body_color))
         self.add('</g>')
 
     def compact(self, x, y, w, h, title, glyph, color=BLUE, size=16, fill="white"):
@@ -281,8 +281,7 @@ def containers():
     f.node(800, 68, 340, 94, "Mobile Android dDUT", ["Flutter 3.50 · BLoC · Dio"], "mobile", TEAL, title_size=19, body_size=15)
     f.node(80, 304, 290, 90, "Caddy Reverse Proxy", ["HTTPS + React SPA"], "lock", title_size=18)
     f.node(650, 304, 530, 162, "NestJS 12 API", ["33 Modules · 292 Endpoints", "BullMQ · Chromium"], "nestjs", RED, title_size=21, body_size=16)
-    f.node(150, 426, 250, 58, "migrate", [], "prisma", AMBER, title_size=17)
-    f.add(text(421, 462, "Prisma deploy · one-shot", 13, AMBER))
+    f.node(80, 410, 290, 80, "migrate", ["Prisma deploy · one-shot"], "prisma", AMBER, title_size=17)
     f.cylinder(440, 614, 260, 134, "PostgreSQL 18", ["68 bảng · Session", "ICU vi-VN"], "postgres", BLUE)
     f.cylinder(780, 614, 220, 134, "Redis 8", ["BullMQ Queue · AOF"], "redis", RED)
     f.node(1060, 614, 212, 134, "File Storage", ["Volume", "ĐCCT ký · Văn bản duyệt"], "folder", TEAL, title_size=17, body_size=13)
@@ -298,7 +297,7 @@ def containers():
     f.label(940, 537, "BullMQ", RED)
     f.arrow([(1090, 466), (1090, 614)], TEAL)
     f.label(1183, 537, "Tệp đính kèm", TEAL)
-    f.arrow([(250, 484), (250, 578), (510, 578), (510, 614)], AMBER)
+    f.arrow([(250, 490), (250, 578), (510, 578), (510, 614)], AMBER)
     f.label(364, 598, "DDL", AMBER)
     return f
 
@@ -318,9 +317,11 @@ def modules():
     f.node(48, 326, 384, 130, "shared/", ["auth · authz · prisma", "queue · session"], "layers", RED, title_size=20)
     f.arrow([(240, 272), (240, 326)], RED)
     f.label(292, 306, "Sử dụng", RED)
-    for y, title, glyph in [(504, "Controller", "api"), (594, "Service", "layers"), (684, "Prisma ORM", "prisma")]:
+    f.frame(64, 476, 352, 268, color=BORDER, fill="#F8FAFC", dashed=True)
+    f.add(text(240, 500, "Luồng xử lý trong mỗi feature", 15, INK, 600, "middle"))
+    for y, title, glyph in [(516, "Controller", "api"), (600, "Service", "layers"), (684, "Prisma ORM", "prisma")]:
         f.compact(96, y, 288, 48, title, glyph, RED, 17)
-    for a, b in [(456, 504), (552, 594), (642, 684)]:
+    for a, b in [(564, 600), (648, 684)]:
         f.arrow([(240, a), (240, b)], RED)
     f.node(504, 160, 384, 180, "features/", ["29 modules · 77 pages", "api · hooks · components", "pages · schema"], "package", BLUE, title_size=20, body_size=16)
     f.node(504, 394, 384, 138, "shared/", ["design-system · layout", "api/schema.d.ts"], "layers", BLUE, title_size=20, body_size=16)
@@ -351,41 +352,45 @@ def cloud():
             BLUE, glyph="network", title_x=344, title_y=121)
     f.frame(652, 152, 876, 260, "Instance Pool", AMBER, "#FFFBF3", "server")
     f.frame(632, 540, 896, 364, "Main VM (VM1 · Primary Node · 10.0.1.3)", BLUE, ICE, "server")
-    f.node(24, 152, 236, 98, "Giảng viên & Cán bộ", ["Web React"], "users", title_size=15, body_size=15)
-    f.node(24, 296, 236, 98, "Sinh viên", ["Mobile dDUT"], "users", TEAL, title_size=18, body_size=15)
+    f.node(40, 152, 220, 98, "Giảng viên & Cán bộ", ["Web React"], "users", title_size=15, body_size=15)
+    f.node(40, 296, 220, 98, "Sinh viên", ["Mobile dDUT"], "users", TEAL, title_size=18, body_size=15)
     f.node(24, 490, 236, 128, "AWS Route 53 DNS", ["ctdt.oguri-lab.io.vn"], "network", AMBER, title_size=16, body_size=15)
-    f.arrow([(260, 201), (280, 201), (280, 466)], BLUE, head=False)
+    # DNS resolution is separate from the clients' direct HTTPS connection.
+    f.arrow([(40, 201), (24, 201), (24, 466), (142, 466), (142, 490)], AMBER, dashed=True)
+    f.arrow([(40, 345), (24, 345)], AMBER, dashed=True, head=False)
+    f.junction(24, 345, AMBER)
+    f.label(132, 454, "DNS query", AMBER, 13)
+    f.arrow([(260, 201), (280, 201), (280, 450), (356, 450)], BLUE)
     f.arrow([(260, 345), (280, 345)], BLUE, head=False)
     f.junction(280, 345, BLUE)
-    f.arrow([(280, 466), (142, 466), (142, 490)], BLUE)
     f.node(356, 414, 220, 216, "OCI Flexible\nLoad Balancer", ["ALB · 10–100 Mbps · TLS", "LEAST_CONNECTIONS", "/api/health"],
-           "balance", BLUE, title_size=18, body_size=12, centered=True)
-    f.arrow([(260, 554), (356, 554)], BLUE)
-    f.add(rect(283, 526, 50, 20, "white", "none", 4))
-    f.label(308, 540, "HTTPS", BLUE, 12)
-    f.node(688, 216, 264, 140, "API VM 2", ["NestJS · :8080", "QUEUE_WORKERS_ENABLED=false"],
-           "server", BLUE, title_size=20, body_size=12)
+           "balance", BLUE, title_size=18, body_size=13, centered=True, body_color="#334155")
+    # Paint the halo after the OCI/VCN boundaries so neither cuts the label.
+    f.add(rect(282, 421, 56, 22, fill="white", stroke="none", radius=4))
+    f.label(310, 438, "HTTPS", BLUE, 12)
+    f.node(688, 216, 264, 140, "API VM 2", ["Caddy :8080 → NestJS :3000", "QUEUE_WORKERS_ENABLED=false"],
+           "server", BLUE, title_size=20, body_size=13, body_color="#334155")
     f.add(icon("nestjs", 900, 232, 30, RED))
-    f.node(976, 216, 248, 140, "API VM 3–4", ["Scale-out khi tải cao", "NestJS · :8080"],
+    f.node(976, 216, 248, 140, "API VM 3–4", ["Scale-out khi tải cao", "Caddy :8080 → NestJS :3000"],
            "server", GRAY, fill="#F8FAFC", dashed=True, title_size=19, body_size=14)
     f.node(1248, 216, 256, 168, "Autoscaling Policy", ["CPU > 70% → +1 VM", "CPU < 30% → -1 VM", "Min 1 · Max 3 VMs · Cooldown 300s"],
-           "scale", AMBER, title_size=16, body_size=12.5)
+           "scale", AMBER, title_size=16, body_size=13.5, body_color="#334155")
     f.arrow([(576, 490), (620, 490), (620, 286), (688, 286)], AMBER)
     f.label(976, 184, "/api/* → 2 API VMs mặc định", AMBER, 14, "start")
     f.arrow([(1224, 286), (1248, 286)], AMBER, dashed=True, head=False)
-    f.node(660, 650, 172, 120, "Caddy", [":443 & :8080", "React SPA"], "lock", BLUE, title_size=19, body_size=14)
-    f.node(876, 650, 188, 120, "API VM 1", ["NestJS · :8080", "Primary API"], "nestjs", RED, title_size=19, body_size=14)
-    f.node(1140, 610, 164, 100, "PostgreSQL 18", [":5432 · 68 bảng", "+ Session"],
-           "postgres", BLUE, title_size=13, body_size=12)
+    f.node(660, 650, 172, 120, "Caddy", [":443 & :8080", "React SPA · Proxy"], "lock", BLUE, title_size=19, body_size=14)
+    f.node(876, 650, 188, 120, "API VM 1", ["NestJS · :3000", "Primary API"], "nestjs", RED, title_size=19, body_size=14)
+    f.node(1140, 610, 164, 108, "PostgreSQL 18", [":5432 · 68 bảng", "+ Session"],
+           "postgres", BLUE, title_size=13, body_size=13, body_color="#334155")
     f.node(1140, 750, 164, 100, "Redis 8", [":6379 · AOF"], "redis", RED, title_size=16, body_size=13)
     f.node(1360, 610, 144, 100, "NFS", ["/srv/ctdt/files", ":2049"], "folder", TEAL, title_size=17, body_size=12)
-    f.node(1360, 750, 144, 100, "BullMQ", ["Worker", "Duy nhất 1 worker"], "worker", GREEN, title_size=15, body_size=12)
+    f.node(1360, 750, 144, 108, "BullMQ", ["Worker", "Duy nhất 1 worker"], "worker", GREEN, title_size=15, body_size=12)
     f.arrow([(576, 610), (608, 610), (608, 710), (660, 710)], BLUE)
     f.label(356, 671, "/* (Web SPA) & /api/*", BLUE, 14, "start")
     f.arrow([(832, 710), (876, 710)], BLUE)
     f.arrow([(1064, 684), (1100, 684), (1100, 660), (1140, 660)], BLUE)
     f.arrow([(1064, 738), (1100, 738), (1100, 798), (1140, 798)], RED)
-    f.arrow([(1222, 850), (1222, 876), (1432, 876), (1432, 850)], GREEN)
+    f.arrow([(1222, 850), (1222, 876), (1432, 876), (1432, 858)], GREEN)
     f.label(1327, 868, "BullMQ", GREEN, 12)
     # Two disjoint corridors, routed above VM1 and down its right-hand gaps.
     f.arrow([(820, 356), (820, 462), (1328, 462), (1328, 798)], BLUE, head=False)
@@ -418,7 +423,7 @@ def cicd():
         f.arrow([(x, 140), (x+80, 140)], BLUE)
     f.arrow([(1350, 192), (1350, 256), (180, 256), (180, 376)], BLUE)
     f.node(60, 376, 270, 126, "5. Build Image", ["Prisma Migrate"], "docker", BLUE, title_size=19, body_size=17)
-    f.node(390, 376, 340, 126, "6. Swap Caddy & API", ["Rolling Pool Sync"], "sync", BLUE, title_size=19, body_size=17)
+    f.node(390, 376, 340, 126, "6. Swap Caddy & API", ["ci-pool.sh (bản scale-out)"], "sync", BLUE, title_size=19, body_size=17)
     f.node(790, 376, 240, 126, "7. Healthcheck", ["/api/health"], "health", BLUE, title_size=18, body_size=16)
     f.arrow([(330, 439), (390, 439)], BLUE)
     f.arrow([(730, 439), (790, 439)], BLUE)
@@ -435,9 +440,8 @@ def cicd():
     f.label(1165, 385, "OK", GREEN, 14)
     f.arrow([(1125, 471), (1125, 540), (1200, 540)], RED)
     f.label(1165, 527, "FAIL", RED, 14)
-    f.compact(60, 550, 670, 52, "Sao lưu tự động 02:00", "clock", TEAL, 17, "#F0FDFA")
-    f.add(text(405, 582, "pg_dump + files · 30 bộ", 15, TEAL))
-    f.arrow([(195, 502), (195, 550)], TEAL, dashed=True)
+    f.compact(60, 550, 900, 52, "Sao lưu tự động 02:00", "clock", TEAL, 17, "#F0FDFA")
+    f.add(text(405, 582, "F-26 · pg_dump + files · 30 bộ · Cron độc lập", 15, TEAL))
     return f
 
 

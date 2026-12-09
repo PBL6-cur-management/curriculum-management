@@ -1,79 +1,80 @@
 <?xml version='1.0' encoding='utf-8'?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="349" viewBox="0 0 1320 349" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="390" viewBox="0 0 1200 390" role="img">
   <title>Xác thực phiên và phân quyền RBAC</title>
-  <rect x="0" y="0" width="1320" height="349" rx="0" fill="#FFFFFF" stroke="none" />
-  <polyline points="101,54 176,54" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
-  <polygon points="168,50 176,54 168,58" fill="#0F4C81" stroke="none" />
-  <polyline points="247,54 362,54" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
-  <polygon points="354,50 362,54 354,58" fill="#0F4C81" stroke="none" />
-  <polyline points="433,54 536,54" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
-  <polygon points="528,50 536,54 528,58" fill="#0F4C81" stroke="none" />
-  <polyline points="607,54 705,54" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
-  <polygon points="697,50 705,54 697,58" fill="#0F4C81" stroke="none" />
-  <polyline points="776,54 885,54" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
-  <polygon points="877,50 885,54 877,58" fill="#0F4C81" stroke="none" />
-  <polyline points="956,54 1075,54" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
-  <polygon points="1067,50 1075,54 1067,58" fill="#0F4C81" stroke="none" />
-  <polyline points="1146,54 1211,54" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
-  <polygon points="1203,50 1211,54 1203,58" fill="#0F4C81" stroke="none" />
+  <rect x="0" y="0" width="1200" height="390" rx="0" fill="#FFFFFF" stroke="none" />
+  <polyline points="93,54 145,54" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polygon points="137,50 145,54 137,58" fill="#0F4C81" stroke="none" />
+  <polyline points="216,54 303,54" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polygon points="295,50 303,54 295,58" fill="#0F4C81" stroke="none" />
+  <polyline points="374,54 431,54" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polygon points="423,50 431,54 423,58" fill="#0F4C81" stroke="none" />
+  <polyline points="502,54 582,54" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polygon points="574,50 582,54 574,58" fill="#0F4C81" stroke="none" />
+  <polyline points="653,54 747,54" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polygon points="739,50 747,54 739,58" fill="#0F4C81" stroke="none" />
+  <polyline points="818,54 911,54" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polygon points="903,50 911,54 903,58" fill="#0F4C81" stroke="none" />
+  <polyline points="982,54 1080,54" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polygon points="1072,50 1080,54 1072,58" fill="#0F4C81" stroke="none" />
   <rect x="24" y="34" width="48" height="36" rx="3" fill="#EFF5FF" stroke="#0F4C81" />
   <polyline points="24,43 72,43" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
   <rect x="62" y="48" width="19" height="30" rx="3" fill="#FFFFFF" stroke="#0F4C81" />
   <polyline points="68,72 75,72" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
-  <circle cx="211" cy="49" r="25" fill="#EFF5FF" stroke="#B8CDE0" />
-  <rect x="203" y="35" width="16" height="23" rx="8" fill="#FFFFFF" stroke="#0F4C81" />
-  <rect x="197" y="46" width="28" height="20" rx="3" fill="#D2E4F4" stroke="#0F4C81" />
-  <circle cx="211" cy="55" r="2" fill="#0F4C81" stroke="#0F4C81" />
-  <rect x="373" y="33" width="48" height="39" rx="5" fill="#EFF5FF" stroke="#0F4C81" />
-  <circle cx="383" cy="44" r="1.5" fill="#0F4C81" stroke="#0F4C81" />
-  <polyline points="390,44 410,44" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
-  <circle cx="383" cy="53" r="1.5" fill="#0F4C81" stroke="#0F4C81" />
-  <polyline points="390,53 410,53" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
-  <circle cx="383" cy="62" r="1.5" fill="#0F4C81" stroke="#0F4C81" />
-  <polyline points="390,62 410,62" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
-  <polygon points="571,24 595,32 592,58 586,68 571,78 556,68 550,58 547,32" fill="#EFF5FF" stroke="#0F4C81" />
-  <text x="571" y="57" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="700" fill="#0F4C81" text-anchor="middle">1</text>
-  <polygon points="740,24 764,32 761,58 755,68 740,78 725,68 719,58 716,32" fill="#EFF5FF" stroke="#0F4C81" />
-  <text x="740" y="57" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="700" fill="#0F4C81" text-anchor="middle">2</text>
-  <polygon points="920,24 944,32 941,58 935,68 920,78 905,68 899,58 896,32" fill="#EFF5FF" stroke="#0F4C81" />
-  <text x="920" y="57" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="700" fill="#0F4C81" text-anchor="middle">3</text>
-  <rect x="1084" y="32" width="52" height="42" rx="6" fill="#EFF5FF" stroke="#0F4C81" />
-  <text x="1110" y="58" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="16" font-weight="700" fill="#0F4C81" text-anchor="middle">{ }</text>
-  <polygon points="1220,32 1272,32 1253,53 1253,70 1240,76 1240,53" fill="#EAF7F3" stroke="#11675F" />
-  <text x="65" y="104" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="650" fill="#172D43" text-anchor="middle">Clients</text>
-  <text x="65" y="126" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="400" fill="#475569" text-anchor="middle">Web · Mobile</text>
-  <text x="211" y="104" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="650" fill="#172D43" text-anchor="middle">Caddy Reverse Proxy</text>
-  <text x="211" y="126" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="400" fill="#475569" text-anchor="middle">HTTPS / TLS</text>
-  <text x="397" y="104" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="650" fill="#172D43" text-anchor="middle">express-session</text>
-  <text x="397" y="126" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="400" fill="#475569" text-anchor="middle">Cookie ctdt.sid</text>
-  <text x="571" y="104" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="650" fill="#172D43" text-anchor="middle">1. CsrfGuard</text>
-  <text x="740" y="104" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="650" fill="#172D43" text-anchor="middle">2. AuthenticatedGuard</text>
-  <text x="920" y="104" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="650" fill="#172D43" text-anchor="middle">3. PermissionGuard</text>
-  <text x="1110" y="104" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="650" fill="#172D43" text-anchor="middle">Controller / Service</text>
-  <text x="1246" y="104" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="650" fill="#172D43" text-anchor="middle">ScopeService</text>
-  <text x="1296" y="126" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="400" fill="#475569" text-anchor="end">WHERE theo Active Role</text>
-  <polyline points="397,135 397,157" fill="none" stroke="#11675F" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
-  <polygon points="401,149 397,157 393,149" fill="#11675F" stroke="none" />
-  <rect x="373" y="166" width="48" height="32" rx="0" fill="#E3F2EF" stroke="#11675F" />
-  <ellipse cx="397" cy="198" rx="24" ry="6" fill="#E3F2EF" stroke="#11675F" />
-  <rect x="374" y="190" width="46" height="8" rx="0" fill="#E3F2EF" stroke="none" />
-  <ellipse cx="397" cy="166" rx="24" ry="6" fill="#F6FBFA" stroke="#11675F" />
-  <text x="397" y="228" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="600" fill="#11675F" text-anchor="middle">PostgreSQL Session</text>
-  <polyline points="1246,136 1246,157" fill="none" stroke="#11675F" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
-  <polygon points="1250,149 1246,157 1242,149" fill="#11675F" stroke="none" />
-  <rect x="1222" y="166" width="48" height="32" rx="0" fill="#E3F2EF" stroke="#11675F" />
-  <ellipse cx="1246" cy="198" rx="24" ry="6" fill="#E3F2EF" stroke="#11675F" />
-  <rect x="1223" y="190" width="46" height="8" rx="0" fill="#E3F2EF" stroke="none" />
-  <ellipse cx="1246" cy="166" rx="24" ry="6" fill="#F6FBFA" stroke="#11675F" />
-  <text x="1246" y="228" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="600" fill="#11675F" text-anchor="middle">PostgreSQL 18</text>
-  <polyline points="211,136 211,256 1110,256 1110,114" fill="none" stroke="#475569" stroke-width="1.6" stroke-dasharray="6 5" stroke-linejoin="round" stroke-linecap="round" />
-  <polyline points="1106,122 1110,114 1114,122" fill="none" stroke="#475569" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
-  <rect x="491" y="237" width="354" height="38" rx="19" fill="#FFFFFF" stroke="#A7B8C5" />
-  <text x="668" y="261" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="600" fill="#172D43" text-anchor="middle">X-Api-Key  (/api/v1/* · dDUT Server)</text>
-  <rect x="24" y="289" width="360" height="36" rx="18" fill="#EAF7F3" stroke="#C3DCD5" />
-  <text x="204.0" y="312" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="600" fill="#11675F" text-anchor="middle">Tầng 1: Vai trò (Active Role)</text>
-  <rect x="400" y="289" width="485" height="36" rx="18" fill="#EAF7F3" stroke="#C3DCD5" />
-  <text x="642.5" y="312" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="600" fill="#11675F" text-anchor="middle">Tầng 2: Quyền thao tác (@RequirePermission)</text>
-  <rect x="901" y="289" width="395" height="36" rx="18" fill="#EAF7F3" stroke="#C3DCD5" />
-  <text x="1098.5" y="312" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="600" fill="#11675F" text-anchor="middle">Tầng 3: Phạm vi dữ liệu (ScopeService)</text>
+  <circle cx="180" cy="49" r="25" fill="#EFF5FF" stroke="#B8CDE0" />
+  <rect x="172" y="35" width="16" height="23" rx="8" fill="#FFFFFF" stroke="#0F4C81" />
+  <rect x="166" y="46" width="28" height="20" rx="3" fill="#D2E4F4" stroke="#0F4C81" />
+  <circle cx="180" cy="55" r="2" fill="#0F4C81" stroke="#0F4C81" />
+  <rect x="314" y="33" width="48" height="39" rx="5" fill="#EFF5FF" stroke="#0F4C81" />
+  <circle cx="324" cy="44" r="1.5" fill="#0F4C81" stroke="#0F4C81" />
+  <polyline points="331,44 351,44" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <circle cx="324" cy="53" r="1.5" fill="#0F4C81" stroke="#0F4C81" />
+  <polyline points="331,53 351,53" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <circle cx="324" cy="62" r="1.5" fill="#0F4C81" stroke="#0F4C81" />
+  <polyline points="331,62 351,62" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polygon points="466,24 490,32 487,58 481,68 466,78 451,68 445,58 442,32" fill="#EFF5FF" stroke="#0F4C81" />
+  <text x="466" y="57" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="700" fill="#0F4C81" text-anchor="middle">1</text>
+  <polygon points="617,24 641,32 638,58 632,68 617,78 602,68 596,58 593,32" fill="#EFF5FF" stroke="#0F4C81" />
+  <text x="617" y="57" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="700" fill="#0F4C81" text-anchor="middle">2</text>
+  <polygon points="782,24 806,32 803,58 797,68 782,78 767,68 761,58 758,32" fill="#EFF5FF" stroke="#0F4C81" />
+  <text x="782" y="57" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="700" fill="#0F4C81" text-anchor="middle">3</text>
+  <rect x="920" y="32" width="52" height="42" rx="6" fill="#EFF5FF" stroke="#0F4C81" />
+  <text x="946" y="58" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="16" font-weight="700" fill="#0F4C81" text-anchor="middle">{ }</text>
+  <polygon points="1089,32 1141,32 1122,53 1122,70 1109,76 1109,53" fill="#EAF7F3" stroke="#11675F" />
+  <text x="57" y="107" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="650" fill="#172D43" text-anchor="middle">Clients</text>
+  <text x="57" y="132" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="13.5" font-weight="400" fill="#334155" text-anchor="middle">Web · Mobile</text>
+  <text x="180" y="107" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="650" fill="#172D43" text-anchor="middle">Caddy Reverse Proxy</text>
+  <text x="180" y="132" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="13.5" font-weight="400" fill="#334155" text-anchor="middle">HTTPS / TLS</text>
+  <text x="338" y="107" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="650" fill="#172D43" text-anchor="middle">express-session</text>
+  <text x="338" y="132" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="13.5" font-weight="400" fill="#334155" text-anchor="middle">Cookie ctdt.sid</text>
+  <text x="466" y="107" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="650" fill="#172D43" text-anchor="middle">1. CsrfGuard</text>
+  <text x="617" y="107" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="650" fill="#172D43" text-anchor="middle">2. AuthenticatedGuard</text>
+  <text x="782" y="107" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="650" fill="#172D43" text-anchor="middle">3. PermissionGuard</text>
+  <text x="946" y="107" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="650" fill="#172D43" text-anchor="middle">Controller / Service</text>
+  <text x="1115" y="107" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="650" fill="#172D43" text-anchor="middle">ScopeService</text>
+  <text x="1115" y="132" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="13.5" font-weight="400" fill="#334155" text-anchor="middle">WHERE theo Active Role</text>
+  <polyline points="338,145 338,175" fill="none" stroke="#11675F" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polygon points="342,167 338,175 334,167" fill="#11675F" stroke="none" />
+  <rect x="314" y="184" width="48" height="32" rx="0" fill="#E3F2EF" stroke="#11675F" />
+  <ellipse cx="338" cy="216" rx="24" ry="6" fill="#E3F2EF" stroke="#11675F" />
+  <rect x="315" y="208" width="46" height="8" rx="0" fill="#E3F2EF" stroke="none" />
+  <ellipse cx="338" cy="184" rx="24" ry="6" fill="#F6FBFA" stroke="#11675F" />
+  <text x="338" y="246" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="600" fill="#11675F" text-anchor="middle">PostgreSQL Session</text>
+  <polyline points="1115,145 1115,175" fill="none" stroke="#11675F" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polygon points="1119,167 1115,175 1111,167" fill="#11675F" stroke="none" />
+  <rect x="1091" y="184" width="48" height="32" rx="0" fill="#E3F2EF" stroke="#11675F" />
+  <ellipse cx="1115" cy="216" rx="24" ry="6" fill="#E3F2EF" stroke="#11675F" />
+  <rect x="1092" y="208" width="46" height="8" rx="0" fill="#E3F2EF" stroke="none" />
+  <ellipse cx="1115" cy="184" rx="24" ry="6" fill="#F6FBFA" stroke="#11675F" />
+  <text x="1115" y="246" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="600" fill="#11675F" text-anchor="middle">PostgreSQL 18</text>
+  <polyline points="180,145 180,285 423,285" fill="none" stroke="#475569" stroke-width="1.6" stroke-dasharray="6 5" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="777,285 946,285 946,121" fill="none" stroke="#475569" stroke-width="1.6" stroke-dasharray="6 5" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="942,129 946,121 950,129" fill="none" stroke="#475569" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <rect x="423" y="266" width="354" height="38" rx="19" fill="#FFFFFF" stroke="#A7B8C5" />
+  <text x="600" y="290" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="600" fill="#172D43" text-anchor="middle">X-Api-Key  (/api/v1/* · dDUT Server)</text>
+  <rect x="24" y="326" width="326" height="40" rx="20" fill="#EAF7F3" stroke="#C3DCD5" />
+  <text x="187.0" y="351" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="600" fill="#11675F" text-anchor="middle">Tầng 1: Vai trò (Active Role)</text>
+  <rect x="366" y="326" width="436" height="40" rx="20" fill="#EAF7F3" stroke="#C3DCD5" />
+  <text x="584.0" y="351" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="600" fill="#11675F" text-anchor="middle">Tầng 2: Quyền thao tác (@RequirePermission)</text>
+  <rect x="818" y="326" width="358" height="40" rx="20" fill="#EAF7F3" stroke="#C3DCD5" />
+  <text x="997.0" y="351" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="600" fill="#11675F" text-anchor="middle">Tầng 3: Phạm vi dữ liệu (ScopeService)</text>
 </svg>

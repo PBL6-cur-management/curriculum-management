@@ -33,12 +33,12 @@
 <text x="670" y="376" font-family="Arial" font-size="16" fill="#64748B" font-weight="400" text-anchor="start">33 Modules · 292 Endpoints</text>
 <text x="670" y="399" font-family="Arial" font-size="16" fill="#64748B" font-weight="400" text-anchor="start">BullMQ · Chromium</text>
 </g>
-<g data-node="migrate" data-box="150,426,250,58">
-<rect x="150" y="426" width="250" height="58" rx="10" fill="white" stroke="#B45309" stroke-width="1.5"/>
-<g data-icon="prisma" transform="translate(168 444) scale(1.0)" fill="none" stroke="#B45309" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 29 27 5 31 2 24Z"/><path d="m12 2 9 26-16 3"/></g>
-<text x="212" y="465" font-family="Arial" font-size="17" fill="#B45309" font-weight="650" text-anchor="start">migrate</text>
+<g data-node="migrate" data-box="80,410,290,80">
+<rect x="80" y="410" width="290" height="80" rx="10" fill="white" stroke="#B45309" stroke-width="1.5"/>
+<g data-icon="prisma" transform="translate(98 428) scale(1.0)" fill="none" stroke="#B45309" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 29 27 5 31 2 24Z"/><path d="m12 2 9 26-16 3"/></g>
+<text x="142" y="449" font-family="Arial" font-size="17" fill="#B45309" font-weight="650" text-anchor="start">migrate</text>
+<text x="100" y="482" font-family="Arial" font-size="14" fill="#64748B" font-weight="400" text-anchor="start">Prisma deploy · one-shot</text>
 </g>
-<text x="421" y="462" font-family="Arial" font-size="13" fill="#B45309" font-weight="400" text-anchor="start">Prisma deploy · one-shot</text>
 <g data-node="PostgreSQL 18" data-box="440,614,260,134">
 <path d="M440 629V733c0 20 260 20 260 0V629" fill="white" stroke="#0F4C81" stroke-width="1.6"/>
 <ellipse cx="570.0" cy="629" rx="130.0" ry="15" fill="#EFF7FD" stroke="#0F4C81" stroke-width="1.6"/>
@@ -79,7 +79,7 @@
 <path data-route="true" d="M1090,466 L1090,614" fill="none" stroke="#0D9488" stroke-width="1.8" stroke-linejoin="round"/>
 <path data-arrowhead="true" d="M1090,614 L1086.5,606.0 L1093.5,606.0Z" fill="#0D9488"/>
 <text x="1183" y="537" font-family="Arial" font-size="13" fill="#0D9488" font-weight="500" text-anchor="middle">Tệp đính kèm</text>
-<path data-route="true" d="M250,484 L250,578 L510,578 L510,614" fill="none" stroke="#B45309" stroke-width="1.8" stroke-linejoin="round"/>
+<path data-route="true" d="M250,490 L250,578 L510,578 L510,614" fill="none" stroke="#B45309" stroke-width="1.8" stroke-linejoin="round"/>
 <path data-arrowhead="true" d="M510,614 L506.5,606.0 L513.5,606.0Z" fill="#B45309"/>
 <text x="364" y="598" font-family="Arial" font-size="13" fill="#B45309" font-weight="500" text-anchor="middle">DDL</text>
 </g>
