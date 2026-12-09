@@ -1,7 +1,7 @@
 import { DownloadOutlined } from '@ant-design/icons';
 import { useCallback, useState } from 'react';
 import { useUrlQuery } from '../../../shared/hooks/useUrlQuery';
-import { App, Button, Flex, Result, Table, Tag, Tooltip } from 'antd';
+import { App, Button, Flex, Grid, Result, Table, Tag, Tooltip } from 'antd';
 import type { TableColumnsType, TableProps } from 'antd';
 import { Link, generatePath } from 'react-router';
 import { ROUTES } from '../../../routes';
@@ -68,6 +68,7 @@ function sortOrderOf(query: CourseQuery, key: (typeof SORT_KEYS)[number]) {
 }
 
 export function CourseListPage() {
+  const { lg } = Grid.useBreakpoint();
   const [query, setQuery] = useUrlQuery<CourseQuery>(
     INITIAL_QUERY,
     QUERY_KINDS,
@@ -104,7 +105,9 @@ export function CourseListPage() {
       title: 'Mã',
       dataIndex: 'courseCode',
       key: 'courseCode',
-      width: 88,
+      width: 96,
+      fixed: 'left',
+      onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
       sorter: true,
       sortOrder: sortOrderOf(query, 'courseCode'),
       render: (code: string, course) => (
@@ -117,7 +120,6 @@ export function CourseListPage() {
       title: 'Tên học phần',
       dataIndex: 'courseName',
       key: 'courseName',
-      width: 240,
       sorter: true,
       sortOrder: sortOrderOf(query, 'courseName'),
       render: (name: string, course) => (
@@ -140,12 +142,13 @@ export function CourseListPage() {
       title: 'Loại',
       dataIndex: 'courseType',
       width: 96,
+      responsive: ['lg'],
       render: (type: CourseType) => COURSE_TYPE_LABELS[type],
     },
     {
       title: 'Khối kiến thức',
       dataIndex: ['knowledgeBlock', 'blockName'],
-      width: 170,
+      width: lg ? 170 : 120,
       ellipsis: true,
       render: (name?: string) => formatEmpty(name, '—'),
     },
@@ -156,13 +159,15 @@ export function CourseListPage() {
         {
           title: 'Khoa',
           dataIndex: ['ownerFaculty', 'unitName'],
-          width: 155,
+          width: lg ? 155 : 115,
           ellipsis: true,
         },
         {
           title: 'Nhóm chuyên môn',
           dataIndex: ['ownerGroup', 'groupName'],
           width: 165,
+          responsive: ['lg'],
+          hidden: !lg,
           ellipsis: true,
           render: (name?: string) => formatEmpty(name, 'Chưa gán'),
         },
@@ -208,7 +213,7 @@ export function CourseListPage() {
         columns={columns}
         dataSource={data?.items ?? []}
         loading={isFetching}
-        scroll={{ x: 1080 }}
+        scroll={{ x: lg ? 1106 : 690 }}
         locale={{ emptyText: 'Chưa có học phần' }}
         pagination={{
           current: query.page,

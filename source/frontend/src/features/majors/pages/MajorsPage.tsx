@@ -102,6 +102,7 @@ export function MajorsPage() {
       dataIndex: 'majorCode',
       key: 'majorCode',
       width: 120,
+      onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
       render: (code: string, row) => (
         <Link to={generatePath(ROUTES.majorDetail, { majorId: row.id })}>
           <Typography.Text strong>{code}</Typography.Text>
@@ -111,8 +112,7 @@ export function MajorsPage() {
     {
       title: 'Tên ngành đào tạo',
       key: 'majorName',
-      width: 240,
-      ellipsis: { showTitle: false },
+      ellipsis: { showTitle: true },
       render: (_, row) => (
         <Flex vertical>
           <Link to={generatePath(ROUTES.majorDetail, { majorId: row.id })}>
@@ -143,8 +143,8 @@ export function MajorsPage() {
     {
       title: 'Khoa phụ trách',
       key: 'faculty',
-      width: 180,
-      ellipsis: { showTitle: false },
+      width: 155,
+      ellipsis: { showTitle: true },
       render: (_, row) =>
         row.faculty ? (
           <Tooltip title={row.faculty.unitName} trigger={['hover', 'focus']}>
@@ -168,7 +168,7 @@ export function MajorsPage() {
     {
       title: 'CTĐT',
       key: 'programCount',
-      width: 135,
+      width: 90,
       align: 'right',
       render: (_, row) => {
         const programsUrl = withQuery(ROUTES.programs, {
@@ -198,8 +198,9 @@ export function MajorsPage() {
     {
       title: 'Sinh viên',
       key: 'studentCount',
-      width: 90,
+      width: 100,
       align: 'right',
+      className: 'tabular',
       render: (_, row) => {
         const count = row.studentCount ?? 0;
         return count > 0 ? (
@@ -213,7 +214,7 @@ export function MajorsPage() {
       title: 'Trạng thái',
       dataIndex: 'status',
       key: 'status',
-      width: 120,
+      width: 130,
       render: (val: MajorStatus) => (
         <Tag color={MAJOR_STATUS_COLORS[val]}>{MAJOR_STATUS_LABELS[val]}</Tag>
       ),
@@ -221,7 +222,7 @@ export function MajorsPage() {
     {
       title: 'Thao tác',
       key: 'actions',
-      width: 72,
+      width: 84,
       align: 'center',
       fixed: 'right',
       render: (_: unknown, row: MajorItemExtended) => {
@@ -295,7 +296,7 @@ export function MajorsPage() {
       />
       <FilterBar>
         <Input.Search
-          placeholder="Tìm theo mã ngành hoặc tên ngành..."
+          placeholder="Tìm mã, tên ngành..."
           allowClear
           value={q}
           onChange={(e) => {
@@ -356,7 +357,7 @@ export function MajorsPage() {
         loading={majors.isPending}
         dataSource={majors.data?.items ?? []}
         columns={columns}
-        scroll={{ x: 'max-content' }}
+        scroll={{ x: 960 }}
         pagination={{
           current: page,
           pageSize,

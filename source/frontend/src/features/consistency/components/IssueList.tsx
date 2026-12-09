@@ -5,6 +5,7 @@ import {
 } from '@ant-design/icons';
 import { Flex, List, Typography } from 'antd';
 import { Link } from 'react-router';
+import { palette } from '../../../shared/design-system/tokens';
 import type { ConsistencyIssue } from '../api/consistency';
 import {
   SEVERITY_LABELS,
@@ -19,9 +20,9 @@ interface IssueListProps {
 }
 
 const ICONS = {
-  ERROR: <CloseCircleFilled style={{ color: '#ff4d4f' }} aria-hidden />,
-  HIGH: <ExclamationCircleFilled style={{ color: '#faad14' }} aria-hidden />,
-  INFO: <InfoCircleFilled style={{ color: '#1677ff' }} aria-hidden />,
+  ERROR: <CloseCircleFilled style={{ color: palette.failStrong }} aria-hidden />,
+  HIGH: <ExclamationCircleFilled style={{ color: palette.warn }} aria-hidden />,
+  INFO: <InfoCircleFilled style={{ color: palette.info }} aria-hidden />,
 } as const;
 
 // One list per severity present, Errors first (the server already sorts inside each).

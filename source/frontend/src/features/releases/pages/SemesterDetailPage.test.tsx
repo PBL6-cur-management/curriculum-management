@@ -16,7 +16,7 @@ const DETAIL: SemesterDetail = {
     releasedVersions: 1,
     cohortAssignments: 1,
     changeRequests: 1,
-    enrollmentsStarted: 42,
+    enrollmentsStarted: 1137,
   },
   releasedVersions: [
     {
@@ -73,7 +73,7 @@ describe('SemesterDetailPage', () => {
     expect(
       await screen.findByText('Học kỳ 2610 · Năm học 2026-2027'),
     ).toBeInTheDocument();
-    expect(screen.getByText('42')).toBeInTheDocument();
+    expect(screen.getByText('1.137')).toBeInTheDocument();
     expect(screen.getByText('QĐ-2026/01')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'v2.0' })).toHaveAttribute(
       'href',

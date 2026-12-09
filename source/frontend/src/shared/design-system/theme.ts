@@ -18,8 +18,8 @@ export const appTheme: ThemeConfig = {
 
     colorTextBase: palette.slate800,
     colorText: palette.slate800,
-    colorTextSecondary: palette.slate500,
-    colorTextTertiary: palette.slate400,
+    colorTextSecondary: palette.slate600,
+    colorTextTertiary: palette.slate500,
     colorTextHeading: palette.slate800,
     colorBorder: palette.slate300,
     colorBorderSecondary: palette.slate200,

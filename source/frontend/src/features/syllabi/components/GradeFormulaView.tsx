@@ -12,6 +12,7 @@ import {
   RULE_ONLY_NOTE,
 } from '../constants/gradeFormulaLabels';
 import { AssessmentCoverageAlert } from './AssessmentCoverageAlert';
+import { SectionEmptyState } from './SectionEmptyState';
 
 interface GradeFormulaViewProps {
   syllabus: Syllabus;
@@ -21,9 +22,8 @@ const dash = (value: string | null) => value ?? '—';
 
 export function GradeFormulaView({ syllabus }: GradeFormulaViewProps) {
   const formula = syllabus.gradingFormula;
-  // No heading while empty: a revision without a formula reads as one line under the assessment method text.
   if (formula.components.length === 0)
-    return <Typography.Text type="secondary">{NOT_DECLARED}</Typography.Text>;
+    return <SectionEmptyState description={NOT_DECLARED} />;
   const cloCodeById = new Map(
     syllabus.clos.map((clo) => [clo.id, clo.cloCode]),
   );

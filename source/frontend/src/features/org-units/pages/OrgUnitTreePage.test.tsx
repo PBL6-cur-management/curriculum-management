@@ -79,13 +79,21 @@ describe('OrgUnitTreePage', () => {
     expect(screen.getByText('Trung tâm GDQP&AN ĐHĐN')).toBeInTheDocument();
     expect(screen.getByText('Đơn vị ngoài trường')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByText('Trung tâm GDQP&AN ĐHĐN'));
+    const externalUnit = screen.getByRole('button', {
+      name: /Trung tâm GDQP&AN ĐHĐN/,
+    });
+    externalUnit.focus();
+    expect(externalUnit).toHaveFocus();
+    fireEvent.keyDown(externalUnit, { key: 'Enter' });
     expect(screen.getAllByText('Đơn vị ngoài trường').length).toBeGreaterThan(
       1,
     );
 
+    const internalUnit = screen.getByRole('button', { name: /Khoa Toán/ });
+    fireEvent.keyDown(internalUnit, { key: ' ' });
+    expect(screen.getAllByText('Khoa Toán').length).toBeGreaterThan(1);
     fireEvent.click(screen.getByText('Nội bộ'));
-    expect(screen.getByText('Khoa Toán')).toBeInTheDocument();
+    expect(screen.getAllByText('Khoa Toán').length).toBeGreaterThan(0);
     expect(
       screen.queryByText('Trung tâm GDQP&AN ĐHĐN'),
     ).not.toBeInTheDocument();

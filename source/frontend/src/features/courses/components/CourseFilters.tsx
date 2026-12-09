@@ -52,7 +52,7 @@ export function CourseFilters({ value, onChange }: CourseFiltersProps) {
     <FilterBar className="course-list-filters">
       <Input.Search
         allowClear
-        placeholder="Tìm theo mã hoặc tên học phần"
+        placeholder="Tìm mã, tên học phần..."
         value={search}
         onChange={(event) => setSearch(event.target.value)}
       />

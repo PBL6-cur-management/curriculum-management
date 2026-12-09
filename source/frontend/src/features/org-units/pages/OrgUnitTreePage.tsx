@@ -1,5 +1,15 @@
 import { useMemo, useState } from 'react';
-import { Button, Card, Col, Flex, Result, Row, Segmented, Tag, Tree } from 'antd';
+import {
+  Button,
+  Card,
+  Col,
+  Flex,
+  Result,
+  Row,
+  Segmented,
+  Tag,
+  Tree,
+} from 'antd';
 import type { DataNode } from 'antd/es/tree';
 import { Link, generatePath } from 'react-router';
 import { ROUTES } from '../../../routes';
@@ -28,8 +38,7 @@ function filterUnitsByScope(
   scope: OrgUnitScopeFilter,
 ): OrgUnit[] {
   if (scope === 'ALL') return [...allUnits];
-  if (scope === 'INTERNAL')
-    return allUnits.filter((unit) => !unit.isExternal);
+  if (scope === 'INTERNAL') return allUnits.filter((unit) => !unit.isExternal);
   const byId = new Map(allUnits.map((unit) => [unit.id, unit]));
   const kept = new Set<string>();
   for (const unit of allUnits) {
@@ -37,7 +46,9 @@ function filterUnitsByScope(
     let current: OrgUnit | undefined = unit;
     while (current && !kept.has(current.id)) {
       kept.add(current.id);
-      current = current.parentUnitId ? byId.get(current.parentUnitId) : undefined;
+      current = current.parentUnitId
+        ? byId.get(current.parentUnitId)
+        : undefined;
     }
   }
   return allUnits.filter((unit) => kept.has(unit.id));
@@ -65,9 +76,22 @@ function toDataNode(
   return {
     key: node.key,
     title: (
-      <span onClick={() => select(node.unit)}>
+      <span
+        role="button"
+        tabIndex={0}
+        onClick={() => select(node.unit)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            event.stopPropagation();
+            select(node.unit);
+          }
+        }}
+      >
         {node.unit.unitName}{' '}
-        <span style={typeLabelStyle}>{UNIT_TYPE_LABELS[node.unit.unitType]}</span>
+        <span style={typeLabelStyle}>
+          {UNIT_TYPE_LABELS[node.unit.unitType]}
+        </span>
         {node.unit.isExternal && (
           <Tag color="orange">{EXTERNAL_UNIT_TAG_LABEL}</Tag>
         )}
@@ -175,7 +199,10 @@ export function OrgUnitTreePage() {
               <OrgUnitPersonnelSection unit={currentSelected} />
             </Flex>
           ) : (
-            <Card>Chọn một đơn vị để xem thông tin, lãnh đạo và danh sách giảng viên.</Card>
+            <Card>
+              Chọn một đơn vị để xem thông tin, lãnh đạo và danh sách giảng
+              viên.
+            </Card>
           )}
         </Col>
       </Row>

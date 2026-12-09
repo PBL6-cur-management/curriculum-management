@@ -29,7 +29,7 @@ export interface AppMenuItem {
   requiresApprover?: boolean;
   // Other pages that belong to this leaf (its section tabs), selected with it.
   also?: readonly string[];
-  // A group open on arrival whatever the page: the two core jobs stay one click away.
+  // Fallback group on arrival when no group contains the current page.
   defaultOpen?: boolean;
   // Top level only: one glyph per entry so the eye finds a group without reading.
   icon?: ReactNode;
@@ -160,7 +160,7 @@ export const APP_MENU: readonly AppMenuItem[] = [
       },
       {
         path: ROUTES.knowledgeBlocks,
-        label: 'Khối kiến thức & Duyệt Cấp 2',
+        label: 'Khối kiến thức & Duyệt C2',
         permission: PERMISSIONS.orgUnitManage,
       },
       {
@@ -269,19 +269,19 @@ export function selectedMenuPath(
   );
 }
 
-// The core groups plus the group that holds the selected leaf, so its submenu is open on arrival.
+// Open the selected leaf's group, falling back to the default group (accordion).
 export function openMenuGroups(
   items: readonly AppMenuItem[],
   selectedPath: string,
 ): string[] {
-  return items
-    .filter((item) =>
-      item.children
-        ? item.defaultOpen ||
-          leaves(item.children).some((leaf) => leaf.path === selectedPath)
-        : false,
-    )
-    .map(groupKey);
+  const selectedGroup = items.find(
+    (item) =>
+      item.children &&
+      leaves(item.children).some((leaf) => leaf.path === selectedPath),
+  );
+  const group =
+    selectedGroup ?? items.find((item) => item.children && item.defaultOpen);
+  return group ? [groupKey(group)] : [];
 }
 
 // Các trang người dùng mở được, phẳng hóa (dùng cho lối tắt ở trang chính).

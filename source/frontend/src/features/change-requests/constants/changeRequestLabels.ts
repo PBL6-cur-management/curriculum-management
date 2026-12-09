@@ -15,6 +15,15 @@ export const REQUEST_TYPE_LABELS: Record<ChangeRequestType, string> = {
   ORGANIZATION: 'Tổ chức (thành viên nhóm, Giám đốc CTĐT)',
 };
 export const UNSUPPORTED_TYPE_HINT = 'Chưa hỗ trợ';
+export const REQUEST_TYPE_SHORT_LABELS: Record<ChangeRequestType, string> = {
+  COURSE_RELATION: 'Thông tin / quan hệ HP',
+  SYLLABUS_CONTENT: 'Nội dung đề cương',
+  OUTCOME: 'Chuẩn đầu ra',
+  GRADING_FORMULA: 'Công thức điểm',
+  CURRICULUM: 'Khung CTĐT',
+  PROGRAM_INFO: 'Thông tin CTĐT',
+  ORGANIZATION: 'Tổ chức',
+};
 export const ORIGIN_LABELS: Record<RequestOrigin, string> = {
   UNIVERSITY: 'Theo yêu cầu của Trường',
   FACULTY: 'Khoa đề xuất',

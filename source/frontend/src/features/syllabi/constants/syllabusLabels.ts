@@ -79,6 +79,8 @@ export const CONTENT_TAB_DISABLED_TOOLTIP =
 export const LEAVE_TAB_TITLE = 'Có thay đổi chưa lưu';
 export const LEAVE_TAB_BODY =
   'Chuyển tab sẽ bỏ các thay đổi chưa lưu ở tab này.';
+export const LEAVE_PAGE_BODY =
+  'Rời trang sẽ bỏ các thay đổi chưa lưu trong đề cương. Bạn có muốn tiếp tục?';
 export const LEAVE_TAB_OK = 'Bỏ thay đổi';
 export const LEAVE_TAB_CANCEL = 'Ở lại';
 export const SYLLABUS_LINK = 'Đề cương';

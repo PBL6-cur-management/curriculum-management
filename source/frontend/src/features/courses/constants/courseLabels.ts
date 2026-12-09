@@ -20,6 +20,7 @@ export const COURSE_STATUS_COLORS: Record<CourseStatus, string> = {
   CANCELLED: 'default',
 };
 export const FOREIGN_COURSE_LABEL = 'Khoa khác';
+export const PRIMARY_LECTURER_TAG_TEXT_COLOR = '#b45309';
 export const COURSE_ACTION_LABELS: Record<CourseAction, string> = {
   discontinue: 'Ngừng mở lớp',
   reopen: 'Mở lại',

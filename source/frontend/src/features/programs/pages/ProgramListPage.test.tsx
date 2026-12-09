@@ -423,7 +423,7 @@ describe('ProgramListPage', () => {
     await screen.findByText('Kỹ thuật máy tính');
     const before = programRequests(fetchMock).length;
     fireEvent.change(
-      screen.getByPlaceholderText('Tìm theo mã hoặc tên chương trình'),
+      screen.getByPlaceholderText('Tìm mã, tên CTĐT...'),
       { target: { value: '1024' } },
     );
     expect(programRequests(fetchMock)).toHaveLength(before);
