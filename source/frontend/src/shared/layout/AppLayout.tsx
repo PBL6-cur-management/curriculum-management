@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useState } from 'react';
 import {
+  CheckOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
@@ -10,16 +11,14 @@ import {
   App,
   Avatar,
   Button,
+  Dropdown,
   Flex,
   Layout,
   Menu,
-  Modal,
-  Select,
   Skeleton,
-  Tag,
   Tooltip,
-  Typography,
 } from 'antd';
+import type { MenuProps } from 'antd';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { ROUTES } from '../../routes';
 import { useLogout } from '../auth/useLogout';
@@ -50,16 +49,21 @@ export function AppLayout() {
   const accountName = me?.fullName || 'Tài khoản của tôi';
   const availableRoles = me?.availableRoles ?? [];
   const hasMultipleRoles = availableRoles.length > 1;
-  const needsRoleSelection = hasMultipleRoles && !me?.activeRoleCode;
+  const activeRoleCode =
+    me?.activeRoleCode ??
+    availableRoles[0]?.roleCode ??
+    me?.roles[0]?.roleCode ??
+    null;
   const activeRoleLabel =
-    availableRoles.find((r) => r.roleCode === me?.activeRoleCode)?.roleName ??
+    availableRoles.find((r) => r.roleCode === activeRoleCode)?.roleName ??
     me?.roles[0]?.roleName ??
     null;
   const toggleLabel = collapsed
     ? 'Mở thanh điều hướng'
     : 'Thu gọn thanh điều hướng';
 
-  const handleSwitchRole = (roleCode: string, redirectHome = false) => {
+  const handleSwitchRole = (roleCode: string) => {
+    if (roleCode === activeRoleCode) return;
     selectRole.mutate(roleCode, {
       onSuccess: (updated) => {
         const picked = updated.availableRoles.find(
@@ -68,15 +72,38 @@ export function AppLayout() {
         void message.success(
           `Đã chuyển sang vai trò ${picked?.roleName ?? roleCode}.`,
         );
-        if (redirectHome) {
-          void navigate(ROUTES.home, { replace: true });
-        }
+        void navigate(ROUTES.home, { replace: true });
       },
       onError: (err) => {
         void message.error(errorMessage(err, 'Không chuyển được vai trò.'));
       },
     });
   };
+
+  const roleMenuItems: MenuProps['items'] = [
+    {
+      type: 'group',
+      label: 'Chuyển vai trò làm việc',
+      children: availableRoles.map((role) => {
+        const isActive = role.roleCode === activeRoleCode;
+        return {
+          key: role.roleCode,
+          onClick: () => handleSwitchRole(role.roleCode),
+          label: (
+            <div className={styles.roleMenuOption}>
+              <span
+                className={`${styles.roleMenuCode} ${isActive ? styles.roleMenuCodeActive : ''}`}
+              >
+                {role.roleCode}
+              </span>
+              <span className={styles.roleMenuName}>{role.roleName}</span>
+              {isActive && <CheckOutlined className={styles.roleMenuCheck} />}
+            </div>
+          ),
+        };
+      }),
+    },
+  ];
 
   return (
     <Layout hasSider style={{ minHeight: '100vh' }}>
@@ -148,36 +175,6 @@ export function AppLayout() {
           </nav>
 
           <div className={styles.footer}>
-            {hasMultipleRoles && !collapsed && (
-              <div style={{ marginBottom: 8 }}>
-                <Typography.Text
-                  type="secondary"
-                  style={{ fontSize: 11, display: 'block', marginBottom: 4 }}
-                >
-                  <SwapOutlined /> Vai trò đang làm việc
-                </Typography.Text>
-                <Select
-                  size="small"
-                  style={{ width: '100%' }}
-                  aria-label="Chuyển đổi vai trò"
-                  value={me?.activeRoleCode ?? undefined}
-                  placeholder="Chọn vai trò"
-                  loading={selectRole.isPending}
-                  onChange={(code: string) => handleSwitchRole(code, true)}
-                  options={availableRoles.map((r) => ({
-                    value: r.roleCode,
-                    label: r.roleName,
-                  }))}
-                />
-              </div>
-            )}
-            {!hasMultipleRoles && activeRoleLabel && !collapsed && (
-              <div style={{ marginBottom: 6 }}>
-                <Tag color="blue" style={{ marginInlineEnd: 0, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {activeRoleLabel}
-                </Tag>
-              </div>
-            )}
             <div className={styles.accountRow}>
               <Tooltip
                 title={accountName}
@@ -201,6 +198,49 @@ export function AppLayout() {
               </Tooltip>
               <NotificationBell />
             </div>
+            {hasMultipleRoles && activeRoleCode && (
+              <Dropdown
+                menu={{ items: roleMenuItems }}
+                trigger={['click']}
+                placement="topLeft"
+              >
+                <Tooltip
+                  title={
+                    collapsed
+                      ? `Đổi vai trò · ${activeRoleLabel ?? activeRoleCode}`
+                      : activeRoleLabel
+                  }
+                  placement="right"
+                >
+                  <button
+                    type="button"
+                    className={styles.roleSwitcher}
+                    disabled={selectRole.isPending}
+                    aria-label="Chuyển đổi vai trò"
+                  >
+                    <span className={styles.roleBadge}>{activeRoleCode}</span>
+                    {!collapsed && (
+                      <>
+                        <span className={styles.roleLabel}>
+                          {activeRoleLabel ?? activeRoleCode}
+                        </span>
+                        <SwapOutlined className={styles.roleSwapIcon} />
+                      </>
+                    )}
+                  </button>
+                </Tooltip>
+              </Dropdown>
+            )}
+            {!hasMultipleRoles && activeRoleLabel && !collapsed && (
+              <Tooltip title={activeRoleLabel} placement="right">
+                <div className={styles.roleReadonly}>
+                  {activeRoleCode && (
+                    <span className={styles.roleBadge}>{activeRoleCode}</span>
+                  )}
+                  <span className={styles.roleLabel}>{activeRoleLabel}</span>
+                </div>
+              </Tooltip>
+            )}
             <Tooltip
               title={collapsed ? 'Đăng xuất' : undefined}
               placement="right"
@@ -226,39 +266,6 @@ export function AppLayout() {
           <Outlet />
         </Suspense>
       </Layout.Content>
-      <Modal
-        open={needsRoleSelection}
-        title="Chọn vai trò làm việc"
-        footer={null}
-        closable={false}
-        maskClosable={false}
-        width={460}
-      >
-        <Flex vertical gap="middle">
-          <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
-            Tài khoản của bạn được phân công nhiều vai trò. Chọn một vai trò để
-            hệ thống hiển thị đúng chức năng và quyền hạn tương ứng (bạn có thể
-            chuyển đổi lại bất cứ lúc nào ở thanh bên trái).
-          </Typography.Paragraph>
-          <Flex vertical gap="small">
-            {availableRoles.map((role) => (
-              <Button
-                key={role.roleCode}
-                size="large"
-                block
-                loading={selectRole.isPending}
-                onClick={() => handleSwitchRole(role.roleCode, false)}
-                style={{ textAlign: 'left', height: 'auto', padding: '10px 16px' }}
-              >
-                <Flex justify="space-between" align="center">
-                  <Typography.Text strong>{role.roleName}</Typography.Text>
-                  <Tag>{role.roleCode}</Tag>
-                </Flex>
-              </Button>
-            ))}
-          </Flex>
-        </Flex>
-      </Modal>
     </Layout>
   );
 }
