@@ -54,6 +54,44 @@ function renderPage(
 afterEach(() => vi.unstubAllGlobals());
 
 describe('SyllabusPage', () => {
+  it('shows compact inline empty states for missing section content without empty tables or illustrations', async () => {
+    renderPage(
+      courseSyllabus({
+        draft: syllabus({
+          objectives: '<p><br></p>',
+          primaryReferences: '<p>&nbsp;</p>',
+        }),
+        programsUsing: [],
+      }),
+    );
+    await screen.findByRole('heading', {
+      name: '11. Chuẩn đầu ra của học phần (CLO)',
+    });
+    for (const [heading, message] of [
+      ['10. Mục tiêu của học phần', 'Chưa có nội dung'],
+      ['11. Chuẩn đầu ra của học phần (CLO)', 'Chưa có CLO'],
+      [
+        '14. Đánh giá học phần',
+        'Chưa khai báo công thức điểm cho bản đề cương này.',
+      ],
+      ['15. Kế hoạch giảng dạy và học', 'Chưa có dòng nội dung theo tuần'],
+      ['19. Cấp phê duyệt', 'Chưa có thông tin cấp phê duyệt'],
+    ]) {
+      const section = screen
+        .getByRole('heading', { name: heading })
+        .closest('section')!;
+      expect(within(section).getByText(message)).toBeInTheDocument();
+      expect(within(section).queryByRole('table')).not.toBeInTheDocument();
+      expect(section.querySelector('svg')).toBeNull();
+    }
+    const references = screen
+      .getByText('16.1. Sách, bài giảng, giáo trình chính')
+      .closest('div')!;
+    expect(
+      within(references).getByText('Chưa có nội dung'),
+    ).toBeInTheDocument();
+  });
+
   it.each([
     { flags: [false, false], label: 'Bắt buộc' },
     { flags: [true, true], label: 'Tự chọn' },

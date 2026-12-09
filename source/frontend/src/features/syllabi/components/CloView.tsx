@@ -2,14 +2,14 @@ import { Flex, Table, Typography } from 'antd';
 import type { TableColumnsType } from 'antd';
 import type { Clo } from '../api/syllabi';
 import { NO_CLOS } from '../constants/syllabusLabels';
+import { SectionEmptyState } from './SectionEmptyState';
 
 interface CloViewProps {
   clos: Clo[];
 }
 
 export function CloView({ clos }: CloViewProps) {
-  if (clos.length === 0)
-    return <Typography.Text type="secondary">{NO_CLOS}</Typography.Text>;
+  if (clos.length === 0) return <SectionEmptyState description={NO_CLOS} />;
   const hasCognitiveLevel = clos.some((clo) => Boolean(clo.cognitiveLevel));
   const columns: TableColumnsType<Clo> = [
     {

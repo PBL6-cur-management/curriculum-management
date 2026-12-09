@@ -1,4 +1,4 @@
-import { Button, Flex, Result } from 'antd';
+import { Button, Flex, Result, Tooltip, Typography } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { useCallback } from 'react';
 import { useUrlQuery } from '../../../shared/hooks/useUrlQuery';
@@ -17,16 +17,12 @@ import { TargetCell } from '../components/TargetCell';
 import {
   NO_MATCHING_REQUESTS,
   NO_REQUESTS,
-  ORIGIN_LABELS,
-  REQUEST_TYPE_LABELS,
+  APPROVAL_LEVEL_LABELS,
+  REQUEST_TYPE_SHORT_LABELS,
 } from '../constants/changeRequestLabels';
 import { useChangeRequests } from '../hooks/useChangeRequests';
-import { formatDateTime } from '../utils/format';
-import {
-  DataTable,
-  formatEmpty,
-  PageHeader,
-} from '../../../shared/design-system';
+import { DataTable, PageHeader } from '../../../shared/design-system';
+import styles from './ChangeRequestListPage.module.css';
 
 const INITIAL_QUERY: ChangeRequestQuery = {
   page: 1,
@@ -47,12 +43,21 @@ const QUERY_KINDS = {
   minDaysWaiting: 'number',
 } as const;
 
-const NOT_WAITING = 'Không chờ';
+const APPROVAL_LEVELS: Partial<
+  Record<ChangeRequestSummary['status'], 1 | 2 | 3 | 4>
+> = {
+  PENDING_COORDINATOR: 1,
+  PENDING_DIRECTOR: 2,
+  PENDING_FACULTY_LEADERSHIP: 3,
+  PENDING_ACADEMIC_OFFICE: 4,
+};
 
 const COLUMNS: TableColumnsType<ChangeRequestSummary> = [
   {
     title: 'Mã',
     dataIndex: 'requestCode',
+    width: 120,
+    onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
     render: (code: string, request) => (
       <Link
         to={generatePath(ROUTES.changeRequestDetail, { requestId: request.id })}
@@ -64,42 +69,76 @@ const COLUMNS: TableColumnsType<ChangeRequestSummary> = [
   {
     title: 'Loại',
     dataIndex: 'requestType',
+    width: 130,
     render: (type: ChangeRequestSummary['requestType']) =>
-      REQUEST_TYPE_LABELS[type],
+      REQUEST_TYPE_SHORT_LABELS[type],
   },
   {
     title: 'Đối tượng',
     dataIndex: 'target',
+    width: 220,
     render: (target: ChangeRequestSummary['target']) => (
       <TargetCell target={target} />
     ),
   },
-  { title: 'Tiêu đề', dataIndex: 'title' },
   {
-    title: 'Nguồn',
-    dataIndex: 'origin',
-    render: (origin: ChangeRequestSummary['origin']) => ORIGIN_LABELS[origin],
+    title: 'Tiêu đề',
+    dataIndex: 'title',
+    width: 240,
+    ellipsis: { showTitle: true },
   },
-  { title: 'Người tạo', dataIndex: ['createdBy', 'fullName'] },
   {
     title: 'Trạng thái',
+    width: 145,
+    className: styles.status,
     render: (_value, request) => (
-      <>
+      <Flex vertical gap={4}>
         <RequestStatusTag status={request.status} />
-        {request.submissionRound > 1 && ` lần ${request.submissionRound}`}
-      </>
+        {request.submissionRound > 1 && (
+          <Typography.Text type="secondary">
+            lần {request.submissionRound}
+          </Typography.Text>
+        )}
+      </Flex>
     ),
   },
   {
-    title: 'Số ngày chờ',
-    dataIndex: 'daysWaiting',
-    // Null while the request is not waiting on any approver (draft, closed).
-    render: (days: number | null) => formatEmpty(days, NOT_WAITING),
+    title: 'Cấp duyệt',
+    width: 110,
+    onCell: () => ({ style: { fontVariantNumeric: 'tabular-nums' } }),
+    render: (_value, request) => {
+      const level = APPROVAL_LEVELS[request.status];
+      return (
+        <Flex vertical gap={4}>
+          {level && (
+            <Tooltip title={APPROVAL_LEVEL_LABELS[level]}>
+              <span>Cấp {level}</span>
+            </Tooltip>
+          )}
+          <Typography.Text type="secondary">
+            {request.daysWaiting === null ? (
+              'Không chờ'
+            ) : (
+              <>
+                <span>{request.daysWaiting}</span> ngày chờ
+              </>
+            )}
+          </Typography.Text>
+        </Flex>
+      );
+    },
   },
   {
-    title: 'Cập nhật',
-    dataIndex: 'updatedAt',
-    render: (iso: string) => formatDateTime(iso),
+    title: 'Thao tác',
+    width: 84,
+    render: (_value, request) => (
+      <Link
+        to={generatePath(ROUTES.changeRequestDetail, { requestId: request.id })}
+        aria-label={`Xem đề xuất ${request.requestCode}`}
+      >
+        Xem
+      </Link>
+    ),
   },
 ];
 
@@ -144,6 +183,8 @@ export function ChangeRequestListPage() {
       <DataTable<ChangeRequestSummary>
         rowKey="id"
         columns={COLUMNS}
+        tableLayout="fixed"
+        scroll={{ x: 1040 }}
         dataSource={data?.items ?? []}
         total={data?.total ?? 0}
         page={query.page ?? 1}

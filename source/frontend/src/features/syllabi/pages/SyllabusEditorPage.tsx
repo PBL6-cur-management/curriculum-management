@@ -1,6 +1,12 @@
 import { App, Flex, Result, Tabs, Tooltip } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
-import { generatePath, Link, useParams, useSearchParams } from 'react-router';
+import {
+  generatePath,
+  Link,
+  useBlocker,
+  useParams,
+  useSearchParams,
+} from 'react-router';
 import { ROUTES } from '../../../routes';
 import { ApiError } from '../../../shared/api/client';
 import {
@@ -23,6 +29,7 @@ import {
   LEAVE_TAB_CANCEL,
   LEAVE_TAB_OK,
   LEAVE_TAB_TITLE,
+  LEAVE_PAGE_BODY,
   NOT_DIRECTLY_EDITABLE,
 } from '../constants/syllabusLabels';
 import { useCourseSyllabus } from '../hooks/useSyllabus';
@@ -98,8 +105,22 @@ export function SyllabusEditorPage() {
   const requestedTab = searchParams.get(TAB_PARAM) ?? EDITOR_TABS[0].key;
   const [chosenTab, setChosenTab] = useState(requestedTab);
   const [dirty, setDirty] = useState(false);
+  const blocker = useBlocker(dirty);
   const onDirtyChange = useCallback((value: boolean) => setDirty(value), []);
   const { data, isPending, error } = useCourseSyllabus(courseId, requestId);
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return;
+    const confirmation = modal.confirm({
+      title: LEAVE_TAB_TITLE,
+      content: LEAVE_PAGE_BODY,
+      okText: LEAVE_TAB_OK,
+      cancelText: LEAVE_TAB_CANCEL,
+      okButtonProps: { danger: true },
+      onOk: () => blocker.proceed(),
+      onCancel: () => blocker.reset(),
+    });
+    return () => confirmation.destroy();
+  }, [blocker, modal]);
   useEffect(() => {
     if (!dirty) return;
     const warnBeforeUnload = (event: BeforeUnloadEvent) => {

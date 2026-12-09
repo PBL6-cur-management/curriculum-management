@@ -1,0 +1,16 @@
+.list-filters.program-list-filters {
+  gap: 8px;
+}
+
+.list-filters.program-list-filters > * {
+  flex: 1 1 115px;
+  min-width: 0;
+}
+
+.list-filters.program-list-filters > .ant-input-search {
+  flex-basis: 180px;
+}
+
+.list-filters.program-list-filters > .ant-picker {
+  flex-basis: 130px;
+}

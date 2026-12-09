@@ -1,4 +1,4 @@
-import { Table, Typography } from 'antd';
+import { Table } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { RichTextView } from '../../../shared/components/rich-text/RichTextView';
 import type { Clo, WeeklyContent } from '../api/syllabi';
@@ -8,6 +8,7 @@ import {
   WEEKLY_CLO_COLUMN,
 } from '../constants/syllabusLabels';
 import { CloCodes } from './CloCodes';
+import { SectionEmptyState } from './SectionEmptyState';
 
 interface WeeklyContentViewProps {
   weeks: WeeklyContent[];
@@ -62,8 +63,7 @@ const columnsFor = (clos: Clo[]): TableColumnsType<WeeklyContent> => [
 ];
 
 export function WeeklyContentView({ weeks, clos }: WeeklyContentViewProps) {
-  if (weeks.length === 0)
-    return <Typography.Text type="secondary">{NO_WEEKS}</Typography.Text>;
+  if (weeks.length === 0) return <SectionEmptyState description={NO_WEEKS} />;
   return (
     <Table<WeeklyContent>
       size="small"

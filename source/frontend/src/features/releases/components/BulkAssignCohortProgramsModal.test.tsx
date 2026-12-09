@@ -5,6 +5,22 @@ import { BulkAssignCohortProgramsModal } from './BulkAssignCohortProgramsModal';
 
 afterEach(() => vi.unstubAllGlobals());
 
+it('explains missing selections inside the dialog without submitting', async () => {
+  const { writes } = renderReleasePage({
+    path: '/',
+    entry: '/',
+    element: <BulkAssignCohortProgramsModal open onClose={vi.fn()} />,
+    reads: { '/api/cohorts': [], '/api/semesters': [] },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Áp dụng (0 CTĐT)' }));
+  const warning = await screen.findByText(
+    /Chọn khóa tuyển sinh\. Chọn học kỳ áp dụng/,
+  );
+  expect(screen.getByRole('dialog')).toContainElement(warning);
+  expect(warning).toHaveTextContent('Chọn ít nhất 1 chương trình đào tạo');
+  expect(writes).toHaveLength(0);
+});
+
 it('excludes manually selected versions that become ineligible in an earlier semester', async () => {
   const earlierSemester = {
     ...SEMESTER,

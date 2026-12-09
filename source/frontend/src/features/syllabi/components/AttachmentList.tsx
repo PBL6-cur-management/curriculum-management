@@ -11,6 +11,7 @@ import {
 import { useDownloadAttachment } from '../hooks/useSyllabus';
 import { formatDateTime } from '../utils/formatDateTime';
 import { formatSize } from '../utils/formatSize';
+import { SectionEmptyState } from './SectionEmptyState';
 
 interface AttachmentListProps {
   attachments: SyllabusAttachment[];
@@ -22,7 +23,7 @@ export function AttachmentList({ attachments, onDelete }: AttachmentListProps) {
   const { message } = App.useApp();
   const download = useDownloadAttachment();
   if (attachments.length === 0)
-    return <Typography.Text type="secondary">{NO_ATTACHMENTS}</Typography.Text>;
+    return <SectionEmptyState description={NO_ATTACHMENTS} />;
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       {MATERIAL_KIND_ORDER.map((materialKind) => {

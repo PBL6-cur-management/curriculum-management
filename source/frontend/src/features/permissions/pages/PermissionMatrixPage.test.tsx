@@ -248,8 +248,9 @@ describe('PermissionMatrixPage', () => {
     );
 
     // Edit custom role
+    fireEvent.click(screen.getByRole('button', { name: 'Thao tác vai trò' }));
     fireEvent.click(
-      screen.getByRole('button', { name: 'Sửa thông tin CVHT' }),
+      await screen.findByRole('menuitem', { name: 'Sửa thông tin' }),
     );
     const nameInput = await screen.findByDisplayValue('Cố vấn học tập');
     fireEvent.change(nameInput, {
@@ -266,7 +267,8 @@ describe('PermissionMatrixPage', () => {
     );
 
     // Delete custom role -> friendly API error when active users exist
-    fireEvent.click(screen.getByRole('button', { name: 'Xóa CVHT' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thao tác vai trò' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Xóa' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Xóa vai trò' }));
     expect(
       (
@@ -278,8 +280,16 @@ describe('PermissionMatrixPage', () => {
 
     // Retry delete succeeds
     deleteFails = false;
-    fireEvent.click(screen.getByRole('button', { name: 'Xóa CVHT' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Xóa vai trò' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thao tác vai trò' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Xóa' }));
+    await vi.waitFor(async () => {
+      const buttons = screen.getAllByRole('button', { name: 'Xóa vai trò' });
+      expect(buttons.length).toBeGreaterThan(0);
+    });
+    const confirmButtons = screen.getAllByRole('button', {
+      name: 'Xóa vai trò',
+    });
+    fireEvent.click(confirmButtons[confirmButtons.length - 1]!);
     await vi.waitFor(() =>
       expect(
         fetchMock.mock.calls.filter(

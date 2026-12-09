@@ -38,6 +38,7 @@
 
 .editor:focus-within {
   border-color: var(--ctdt-color-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ctdt-color-primary) 20%, transparent);
 }
 
 .editorBody {

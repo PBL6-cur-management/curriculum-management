@@ -10,7 +10,7 @@ import {
   App,
 } from 'antd';
 import { useState } from 'react';
-import { generatePath, Link, useParams } from 'react-router';
+import { generatePath, Link, useNavigate, useParams } from 'react-router';
 import { ROUTES } from '../../../routes';
 import { ApiError } from '../../../shared/api/client';
 import { RequestStatusTag } from '../../../shared/change-requests/RequestStatusTag';
@@ -43,6 +43,7 @@ import {
 import { formatDateTime } from '../utils/format';
 import {
   BackLink,
+  EmptyState,
   PageHeader,
   PageSkeleton,
 } from '../../../shared/design-system';
@@ -60,6 +61,7 @@ function targetLink(request: ChangeRequestDetail): string | null {
 // MH-41: the request as everyone with visibility reads it, with the approval panel for whoever may decide.
 export function ChangeRequestDetailPage() {
   const { requestId = '' } = useParams();
+  const navigate = useNavigate();
   const { message } = App.useApp();
   const { data: request, isPending, error } = useChangeRequest(requestId);
   const withdraw = useWithdrawChangeRequest(requestId);
@@ -68,7 +70,13 @@ export function ChangeRequestDetailPage() {
   if (!request) {
     if (error instanceof ApiError && error.status === 403)
       return <Result status="403" title="Bạn không có quyền xem đề xuất này" />;
-    return <Result status="404" title="Không tìm thấy đề xuất" />;
+    return (
+      <EmptyState
+        description="Không tìm thấy đề xuất"
+        actionLabel="Quay lại danh sách đề xuất"
+        onAction={() => navigate(ROUTES.changeRequests)}
+      />
+    );
   }
   const link = targetLink(request);
   return (

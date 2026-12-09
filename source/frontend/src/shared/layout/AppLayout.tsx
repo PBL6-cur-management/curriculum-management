@@ -37,6 +37,7 @@ import { rememberLocation } from './navigationMemory';
 
 export function AppLayout() {
   const [collapsed, setCollapsed] = useState(false);
+  const [roleMenuOpen, setRoleMenuOpen] = useState(false);
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const { message } = App.useApp();
@@ -46,6 +47,16 @@ export function AppLayout() {
   const logoutMutation = useLogout();
   const selectRole = useSelectActiveRole();
   const selectedPath = selectedMenuPath(APP_MENU, pathname);
+  const [{ path: menuPath, openKeys }, setMenuState] = useState(() => ({
+    path: selectedPath,
+    openKeys: openMenuGroups(APP_MENU, selectedPath),
+  }));
+  if (menuPath !== selectedPath) {
+    setMenuState({
+      path: selectedPath,
+      openKeys: openMenuGroups(APP_MENU, selectedPath),
+    });
+  }
   const accountName = me?.fullName || 'Tài khoản của tôi';
   const availableRoles = me?.availableRoles ?? [];
   const hasMultipleRoles = availableRoles.length > 1;
@@ -58,6 +69,8 @@ export function AppLayout() {
     availableRoles.find((r) => r.roleCode === activeRoleCode)?.roleName ??
     me?.roles[0]?.roleName ??
     null;
+  const activeRoleTriggerLabel =
+    activeRoleCode === 'R1' ? 'Phòng Đào tạo & BĐCL' : activeRoleLabel;
   const toggleLabel = collapsed
     ? 'Mở thanh điều hướng'
     : 'Thu gọn thanh điều hướng';
@@ -120,23 +133,28 @@ export function AppLayout() {
       >
         <div className={styles.sidebarInner} data-collapsed={collapsed}>
           <div className={styles.brandRow}>
-            {!collapsed && (
-              <Link
-                className={styles.brand}
-                to={ROUTES.home}
-                aria-label="Trang chính"
-              >
-                <span className={styles.logoFrame}>
-                  <img src="/logo-dut.webp" alt="" width={40} height={40} />
-                </span>
+            <Link
+              className={styles.brand}
+              to={ROUTES.home}
+              aria-label="Trang chính"
+            >
+              <span className={styles.logoFrame}>
+                <img
+                  src="/logo-dut.webp"
+                  alt=""
+                  width={collapsed ? 32 : 40}
+                  height={collapsed ? 32 : 40}
+                />
+              </span>
+              {!collapsed && (
                 <span className={styles.brandText}>
                   <span className={styles.brandTitle}>Quản lý</span>
                   <span className={styles.brandSubtitle}>
                     Chương trình đào tạo
                   </span>
                 </span>
-              </Link>
-            )}
+              )}
+            </Link>
             <Tooltip title={toggleLabel} placement="right">
               <Button
                 className={styles.collapseButton}
@@ -158,7 +176,15 @@ export function AppLayout() {
             <Menu
               mode="inline"
               selectedKeys={[selectedPath]}
-              defaultOpenKeys={openMenuGroups(APP_MENU, selectedPath)}
+              openKeys={openKeys}
+              onOpenChange={(keys) => {
+                const openedKey = keys.find((key) => !openKeys.includes(key));
+                setMenuState({
+                  path: selectedPath,
+                  openKeys: openedKey ? [openedKey] : [],
+                });
+              }}
+              inlineIndent={16}
               style={{ borderInlineEnd: 'none' }}
               items={toMenuItems(
                 APP_MENU,
@@ -195,9 +221,14 @@ export function AppLayout() {
             </div>
             {hasMultipleRoles && activeRoleCode && (
               <Dropdown
-                menu={{ items: roleMenuItems }}
+                menu={{
+                  items: roleMenuItems,
+                  onClick: () => setRoleMenuOpen(false),
+                }}
                 trigger={['click']}
                 placement="topLeft"
+                open={roleMenuOpen}
+                onOpenChange={setRoleMenuOpen}
               >
                 <Tooltip
                   title={
@@ -206,18 +237,21 @@ export function AppLayout() {
                       : activeRoleLabel
                   }
                   placement="right"
+                  open={roleMenuOpen ? false : undefined}
                 >
                   <button
                     type="button"
                     className={styles.roleSwitcher}
                     disabled={selectRole.isPending}
                     aria-label="Chuyển đổi vai trò"
+                    aria-expanded={roleMenuOpen}
+                    aria-haspopup="menu"
                   >
                     <span className={styles.roleBadge}>{activeRoleCode}</span>
                     {!collapsed && (
                       <>
                         <span className={styles.roleLabel}>
-                          {activeRoleLabel ?? activeRoleCode}
+                          {activeRoleTriggerLabel ?? activeRoleCode}
                         </span>
                         <SwapOutlined className={styles.roleSwapIcon} />
                       </>
@@ -241,7 +275,9 @@ export function AppLayout() {
                     <span className={styles.roleBadge}>{activeRoleCode}</span>
                   )}
                   {!collapsed && (
-                    <span className={styles.roleLabel}>{activeRoleLabel}</span>
+                    <span className={styles.roleLabel}>
+                      {activeRoleTriggerLabel}
+                    </span>
                   )}
                 </div>
               </Tooltip>
