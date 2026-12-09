@@ -1,0 +1,161 @@
+<svg role="img" xmlns="http://www.w3.org/2000/svg" width="1360" height="860" viewBox="0 0 1360 860">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#334155"/></marker>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#1D4ED8"/></marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#0F766E"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#B45309"/></marker>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#B91C1C"/></marker>
+    <marker id="arr-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#64748B"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1360" height="860" fill="#FFFFFF"/>
+<text x="28" y="36" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="22" font-weight="700" text-anchor="start" fill="#0F172A">09a  /  ERD Cụm 1: Tổ chức, Học phần, ĐCCT và CTĐT – Chuẩn đầu ra</text>
+<text x="28" y="62" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#475569">PK: khóa chính · FK: khóa ngoại · UK: duy nhất · Kiểu dữ liệu rút gọn</text>
+<text x="28" y="96" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="700" text-anchor="start" fill="#475569">01 · Tổ chức &amp; phân công</text>
+<g data-node="OrgUnit" data-box="28,134,296,82"><rect x="28" y="134" width="296" height="82" rx="5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2"/>
+<rect x="28" y="134" width="296" height="24" rx="5" fill="#F1F5F9"/>
+<line x1="28" y1="158" x2="324" y2="158" stroke="#CBD5E1" stroke-width="1"/>
+<text x="38" y="150" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">OrgUnit</text>
+<text x="38" y="174" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">PK id : cuid</text>
+<text x="38" y="190" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">UK code : varchar</text>
+<text x="38" y="206" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">FK parentId : cuid?</text></g>
+<g data-node="User" data-box="364,134,296,82"><rect x="364" y="134" width="296" height="82" rx="5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2"/>
+<rect x="364" y="134" width="296" height="24" rx="5" fill="#F1F5F9"/>
+<line x1="364" y1="158" x2="660" y2="158" stroke="#CBD5E1" stroke-width="1"/>
+<text x="374" y="150" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">User</text>
+<text x="374" y="174" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">PK id : cuid</text>
+<text x="374" y="190" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">FK orgUnitId : cuid</text>
+<text x="374" y="206" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">status : enum</text></g>
+<g data-node="RoleAssignment" data-box="700,134,296,82"><rect x="700" y="134" width="296" height="82" rx="5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2"/>
+<rect x="700" y="134" width="296" height="24" rx="5" fill="#F1F5F9"/>
+<line x1="700" y1="158" x2="996" y2="158" stroke="#CBD5E1" stroke-width="1"/>
+<text x="710" y="150" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">RoleAssignment</text>
+<text x="710" y="174" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">PK id : cuid</text>
+<text x="710" y="190" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">FK userId / roleId : cuid</text>
+<text x="710" y="206" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">revokedAt : datetime?</text></g>
+<g data-node="SubjectGroup" data-box="1036,134,296,82"><rect x="1036" y="134" width="296" height="82" rx="5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2"/>
+<rect x="1036" y="134" width="296" height="24" rx="5" fill="#F1F5F9"/>
+<line x1="1036" y1="158" x2="1332" y2="158" stroke="#CBD5E1" stroke-width="1"/>
+<text x="1046" y="150" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">SubjectGroup</text>
+<text x="1046" y="174" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">PK id : cuid</text>
+<text x="1046" y="190" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">FK orgUnitId : cuid</text>
+<text x="1046" y="206" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">UK code : varchar</text></g>
+<path d="M 324 180 L 364 180" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
+<g data-label="1:N"><rect x="326.4" y="155.0" width="35.2" height="22" rx="4" fill="#FFFFFF"/>
+<text x="344" y="170.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#334155">1:N</text>
+</g>
+<path d="M 660 180 L 700 180" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
+<g data-label="1:N"><rect x="662.4" y="155.0" width="35.2" height="22" rx="4" fill="#FFFFFF"/>
+<text x="680" y="170.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#334155">1:N</text>
+</g>
+<path d="M 176 134 L 176 112 L 1184 112 L 1184 134" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
+<g data-label="1:N"><rect x="832.4" y="101.0" width="35.2" height="22" rx="4" fill="#FFFFFF"/>
+<text x="850" y="116.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#334155">1:N</text>
+</g>
+<text x="28" y="280" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="700" text-anchor="start" fill="#475569">02 · Học phần &amp; đề cương chi tiết</text>
+<g data-node="KnowledgeBlock" data-box="28,324,296,82"><rect x="28" y="324" width="296" height="82" rx="5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2"/>
+<rect x="28" y="324" width="296" height="24" rx="5" fill="#F1F5F9"/>
+<line x1="28" y1="348" x2="324" y2="348" stroke="#CBD5E1" stroke-width="1"/>
+<text x="38" y="340" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">KnowledgeBlock</text>
+<text x="38" y="364" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">PK id : cuid</text>
+<text x="38" y="380" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">UK code : varchar</text>
+<text x="38" y="396" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">requiresLevel2 : boolean</text></g>
+<g data-node="Course" data-box="364,324,296,82"><rect x="364" y="324" width="296" height="82" rx="5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2"/>
+<rect x="364" y="324" width="296" height="24" rx="5" fill="#F1F5F9"/>
+<line x1="364" y1="348" x2="660" y2="348" stroke="#CBD5E1" stroke-width="1"/>
+<text x="374" y="340" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">Course</text>
+<text x="374" y="364" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">PK id : cuid</text>
+<text x="374" y="380" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">FK kbId / groupId : cuid</text>
+<text x="374" y="396" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">isCore : boolean</text></g>
+<g data-node="CourseLecturer" data-box="700,324,296,82"><rect x="700" y="324" width="296" height="82" rx="5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2"/>
+<rect x="700" y="324" width="296" height="24" rx="5" fill="#F1F5F9"/>
+<line x1="700" y1="348" x2="996" y2="348" stroke="#CBD5E1" stroke-width="1"/>
+<text x="710" y="340" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">CourseLecturer</text>
+<text x="710" y="364" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">PK id : cuid</text>
+<text x="710" y="380" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">FK courseId / userId : cuid</text>
+<text x="710" y="396" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">isPrimary : boolean</text></g>
+<g data-node="Syllabus" data-box="1036,324,296,82"><rect x="1036" y="324" width="296" height="82" rx="5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2"/>
+<rect x="1036" y="324" width="296" height="24" rx="5" fill="#F1F5F9"/>
+<line x1="1036" y1="348" x2="1332" y2="348" stroke="#CBD5E1" stroke-width="1"/>
+<text x="1046" y="340" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">Syllabus</text>
+<text x="1046" y="364" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">PK id : cuid</text>
+<text x="1046" y="380" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">FK courseId : cuid</text>
+<text x="1046" y="396" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">version : int · 20 mục</text></g>
+<g data-node="CLO" data-box="1036,466,296,82"><rect x="1036" y="466" width="296" height="82" rx="5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2"/>
+<rect x="1036" y="466" width="296" height="24" rx="5" fill="#F1F5F9"/>
+<line x1="1036" y1="490" x2="1332" y2="490" stroke="#CBD5E1" stroke-width="1"/>
+<text x="1046" y="482" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">CLO</text>
+<text x="1046" y="506" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">PK id : cuid</text>
+<text x="1046" y="522" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">FK syllabusId : cuid</text>
+<text x="1046" y="538" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">code : varchar · bloom : enum</text></g>
+<path d="M 324 370 L 364 370" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
+<g data-label="1:N"><rect x="326.4" y="345.0" width="35.2" height="22" rx="4" fill="#FFFFFF"/>
+<text x="344" y="360.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#334155">1:N</text>
+</g>
+<path d="M 660 370 L 700 370" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
+<g data-label="1:N"><rect x="662.4" y="345.0" width="35.2" height="22" rx="4" fill="#FFFFFF"/>
+<text x="680" y="360.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#334155">1:N</text>
+</g>
+<path d="M 512 324 L 512 300 L 1184 300 L 1184 324" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
+<g data-label="1:N"><rect x="832.4" y="289.0" width="35.2" height="22" rx="4" fill="#FFFFFF"/>
+<text x="850" y="304.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#334155">1:N</text>
+</g>
+<path d="M 1184 406 L 1184 466" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
+<g data-label="1:N"><rect x="1192.4" y="425.0" width="35.2" height="22" rx="4" fill="#FFFFFF"/>
+<text x="1210" y="440.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#334155">1:N</text>
+</g>
+<text x="28" y="580" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="700" text-anchor="start" fill="#475569">03 · CTĐT &amp; ánh xạ PLO–CLO</text>
+<g data-node="Major" data-box="28,600,296,82"><rect x="28" y="600" width="296" height="82" rx="5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2"/>
+<rect x="28" y="600" width="296" height="24" rx="5" fill="#F1F5F9"/>
+<line x1="28" y1="624" x2="324" y2="624" stroke="#CBD5E1" stroke-width="1"/>
+<text x="38" y="616" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">Major</text>
+<text x="38" y="640" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">PK id : cuid</text>
+<text x="38" y="656" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">FK orgUnitId : cuid</text>
+<text x="38" y="672" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">UK code : varchar</text></g>
+<g data-node="Program" data-box="364,600,296,82"><rect x="364" y="600" width="296" height="82" rx="5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2"/>
+<rect x="364" y="600" width="296" height="24" rx="5" fill="#F1F5F9"/>
+<line x1="364" y1="624" x2="660" y2="624" stroke="#CBD5E1" stroke-width="1"/>
+<text x="374" y="616" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">Program</text>
+<text x="374" y="640" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">PK id : cuid</text>
+<text x="374" y="656" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">FK majorId : cuid</text>
+<text x="374" y="672" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">UK code : varchar</text></g>
+<g data-node="ProgramVersion" data-box="700,600,296,82"><rect x="700" y="600" width="296" height="82" rx="5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2"/>
+<rect x="700" y="600" width="296" height="24" rx="5" fill="#F1F5F9"/>
+<line x1="700" y1="624" x2="996" y2="624" stroke="#CBD5E1" stroke-width="1"/>
+<text x="710" y="616" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">ProgramVersion</text>
+<text x="710" y="640" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">PK id : cuid</text>
+<text x="710" y="656" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">FK programId : cuid</text>
+<text x="710" y="672" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">status : enum</text></g>
+<g data-node="CurriculumItem" data-box="1036,600,296,82"><rect x="1036" y="600" width="296" height="82" rx="5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2"/>
+<rect x="1036" y="600" width="296" height="24" rx="5" fill="#F1F5F9"/>
+<line x1="1036" y1="624" x2="1332" y2="624" stroke="#CBD5E1" stroke-width="1"/>
+<text x="1046" y="616" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">CurriculumItem</text>
+<text x="1046" y="640" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">PK id : cuid</text>
+<text x="1046" y="656" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">FK versionId / courseId : cuid</text>
+<text x="1046" y="672" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">FK trackId : cuid?</text></g>
+<g data-node="PLO / CLOPLOMapping" data-box="1036,732,296,82"><rect x="1036" y="732" width="296" height="82" rx="5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2"/>
+<rect x="1036" y="732" width="296" height="24" rx="5" fill="#F1F5F9"/>
+<line x1="1036" y1="756" x2="1332" y2="756" stroke="#CBD5E1" stroke-width="1"/>
+<text x="1046" y="748" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">PLO / CLOPLOMapping</text>
+<text x="1046" y="772" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">PK id · FK versionId : cuid</text>
+<text x="1046" y="788" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">FK cloId / ploId : cuid</text>
+<text x="1046" y="804" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">level : enum I / T / U</text></g>
+<path d="M 324 646 L 364 646" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
+<g data-label="1:N"><rect x="326.4" y="621.0" width="35.2" height="22" rx="4" fill="#FFFFFF"/>
+<text x="344" y="636.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#334155">1:N</text>
+</g>
+<path d="M 660 646 L 700 646" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
+<g data-label="1:N"><rect x="662.4" y="621.0" width="35.2" height="22" rx="4" fill="#FFFFFF"/>
+<text x="680" y="636.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#334155">1:N</text>
+</g>
+<path d="M 996 646 L 1036 646" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
+<g data-label="1:N"><rect x="998.4" y="621.0" width="35.2" height="22" rx="4" fill="#FFFFFF"/>
+<text x="1016" y="636.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#334155">1:N</text>
+</g>
+<path d="M 848 682 L 848 778 L 1036 778" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
+<g data-label="1:N"><rect x="930.4" y="755.0" width="35.2" height="22" rx="4" fill="#FFFFFF"/>
+<text x="948" y="770.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#334155">1:N</text>
+</g>
+<text x="28" y="784" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="start" fill="#475569">FK trong ô thể hiện các tham chiếu liên cụm.</text>
+<text x="28" y="806" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="start" fill="#475569">PLO và CLOPLOMapping được ghép trong cùng ô; các đường nối biểu diễn quan hệ 1:N chủ đạo.</text>
+<text x="28" y="844" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="10" font-weight="400" text-anchor="start" fill="#64748B">PBL6 · Khoa CNTT · Trường Đại học Bách khoa, ĐH Đà Nẵng</text>
+</svg>
