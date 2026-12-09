@@ -1,0 +1,233 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="850" viewBox="0 0 1360 850">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#334155"/></marker>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#1D4ED8"/></marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#0F766E"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#B45309"/></marker>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#B91C1C"/></marker>
+    <marker id="arr-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#64748B"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1360" height="850" fill="#FFFFFF"/>
+<text x="28" y="34" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="22" font-weight="700" text-anchor="start" fill="#0F172A">03  /  Phân rã chức năng &amp; phạm vi vai trò</text>
+<text x="28" y="59" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#475569">Mỗi ô là một phân hệ · Mũi tên ngang nối vai trò với quyền trong phân hệ</text>
+<rect x="28" y="82" width="204" height="56" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="28" y="82" width="5" height="56" rx="2" fill="#1E293B"/>
+<text x="132.0" y="106.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R1</text>
+<text x="132.0" y="122.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">Phòng ĐT &amp; BĐCL</text>
+<rect x="248" y="82" width="204" height="56" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="248" y="82" width="5" height="56" rx="2" fill="#1E293B"/>
+<text x="352.0" y="106.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R2</text>
+<text x="352.0" y="122.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">Ban Lãnh đạo Khoa</text>
+<rect x="468" y="82" width="204" height="56" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="468" y="82" width="5" height="56" rx="2" fill="#1E293B"/>
+<text x="572.0" y="106.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R3</text>
+<text x="572.0" y="122.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">Giám đốc CTĐT</text>
+<rect x="688" y="82" width="204" height="56" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="688" y="82" width="5" height="56" rx="2" fill="#1E293B"/>
+<text x="792.0" y="106.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R4</text>
+<text x="792.0" y="122.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">Điều phối NCM</text>
+<rect x="908" y="82" width="204" height="56" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="908" y="82" width="5" height="56" rx="2" fill="#1E293B"/>
+<text x="1012.0" y="106.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R5</text>
+<text x="1012.0" y="122.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">Giảng viên</text>
+<rect x="1128" y="82" width="204" height="56" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="1128" y="82" width="5" height="56" rx="2" fill="#1E293B"/>
+<text x="1232.0" y="106.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R6</text>
+<text x="1232.0" y="122.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">Sinh viên</text>
+<rect x="28" y="166" width="420" height="288" rx="8" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3" />
+<text x="42" y="188" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#475569"></text>
+<text x="46" y="195" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="17" font-weight="700" text-anchor="start" fill="#0F172A">01  Tổ chức &amp; quyền</text>
+<text x="46" y="218" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#475569">Đơn vị · Tài khoản · Vai trò</text>
+<rect x="46" y="239" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="46" y="239" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="71.0" y="255.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R1</text>
+<path d="M 92 251 L 136 251" fill="none" stroke="#1D4ED8" stroke-width="1.4"  marker-end="url(#arr-blue)"/>
+<text x="152" y="255" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#0F172A">Quản trị</text>
+<rect x="46" y="272" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="46" y="272" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="71.0" y="288.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R2</text>
+<text x="152" y="288" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#64748B">—</text>
+<rect x="46" y="305" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="46" y="305" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="71.0" y="321.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R3</text>
+<text x="152" y="321" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#64748B">—</text>
+<rect x="46" y="338" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="46" y="338" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="71.0" y="354.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R4</text>
+<text x="152" y="354" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#64748B">—</text>
+<rect x="46" y="371" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="46" y="371" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="71.0" y="387.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R5</text>
+<text x="152" y="387" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#64748B">—</text>
+<rect x="46" y="404" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="46" y="404" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="71.0" y="420.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R6</text>
+<text x="152" y="420" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#64748B">—</text>
+<rect x="470" y="166" width="420" height="288" rx="8" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3" />
+<text x="484" y="188" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#475569"></text>
+<text x="488" y="195" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="17" font-weight="700" text-anchor="start" fill="#0F172A">02  Học phần &amp; ĐCCT</text>
+<text x="488" y="218" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#475569">Danh mục · Đề cương 20 mục</text>
+<rect x="488" y="239" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="488" y="239" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="513.0" y="255.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R1</text>
+<path d="M 534 251 L 578 251" fill="none" stroke="#1D4ED8" stroke-width="1.4"  marker-end="url(#arr-blue)"/>
+<text x="594" y="255" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#0F172A">Quản lý</text>
+<rect x="488" y="272" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="488" y="272" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="513.0" y="288.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R2</text>
+<path d="M 534 284 L 578 284" fill="none" stroke="#1D4ED8" stroke-width="1.4"  marker-end="url(#arr-blue)"/>
+<text x="594" y="288" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#0F172A">Xem theo khoa</text>
+<rect x="488" y="305" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="488" y="305" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="513.0" y="321.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R3</text>
+<path d="M 534 317 L 578 317" fill="none" stroke="#1D4ED8" stroke-width="1.4"  marker-end="url(#arr-blue)"/>
+<text x="594" y="321" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#0F172A">Đề xuất CTĐT</text>
+<rect x="488" y="338" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="488" y="338" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="513.0" y="354.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R4</text>
+<path d="M 534 350 L 578 350" fill="none" stroke="#1D4ED8" stroke-width="1.4"  marker-end="url(#arr-blue)"/>
+<text x="594" y="354" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#0F172A">Đề xuất NCM</text>
+<rect x="488" y="371" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="488" y="371" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="513.0" y="387.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R5</text>
+<path d="M 534 383 L 578 383" fill="none" stroke="#1D4ED8" stroke-width="1.4"  marker-end="url(#arr-blue)"/>
+<text x="594" y="387" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#0F172A">Đề xuất học phần</text>
+<rect x="488" y="404" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="488" y="404" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="513.0" y="420.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R6</text>
+<path d="M 534 416 L 578 416" fill="none" stroke="#1D4ED8" stroke-width="1.4"  marker-end="url(#arr-blue)"/>
+<text x="594" y="420" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#0F172A">Tra cứu</text>
+<rect x="912" y="166" width="420" height="288" rx="8" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3" />
+<text x="926" y="188" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#475569"></text>
+<text x="930" y="195" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="17" font-weight="700" text-anchor="start" fill="#0F172A">03  CTĐT &amp; đầu ra</text>
+<text x="930" y="218" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#475569">Thiết kế · PLO–CLO · Cây HP</text>
+<rect x="930" y="239" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="930" y="239" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="955.0" y="255.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R1</text>
+<path d="M 976 251 L 1020 251" fill="none" stroke="#1D4ED8" stroke-width="1.4"  marker-end="url(#arr-blue)"/>
+<text x="1036" y="255" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#0F172A">Quản lý</text>
+<rect x="930" y="272" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="930" y="272" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="955.0" y="288.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R2</text>
+<path d="M 976 284 L 1020 284" fill="none" stroke="#1D4ED8" stroke-width="1.4"  marker-end="url(#arr-blue)"/>
+<text x="1036" y="288" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#0F172A">Xem theo khoa</text>
+<rect x="930" y="305" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="930" y="305" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="955.0" y="321.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R3</text>
+<path d="M 976 317 L 1020 317" fill="none" stroke="#1D4ED8" stroke-width="1.4"  marker-end="url(#arr-blue)"/>
+<text x="1036" y="321" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#0F172A">Thiết kế CTĐT</text>
+<rect x="930" y="338" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="930" y="338" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="955.0" y="354.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R4</text>
+<path d="M 976 350 L 1020 350" fill="none" stroke="#1D4ED8" stroke-width="1.4"  marker-end="url(#arr-blue)"/>
+<text x="1036" y="354" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#0F172A">Đề xuất CLO</text>
+<rect x="930" y="371" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="930" y="371" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="955.0" y="387.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R5</text>
+<path d="M 976 383 L 1020 383" fill="none" stroke="#1D4ED8" stroke-width="1.4"  marker-end="url(#arr-blue)"/>
+<text x="1036" y="387" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#0F172A">Đề xuất CLO</text>
+<rect x="930" y="404" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="930" y="404" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="955.0" y="420.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R6</text>
+<path d="M 976 416 L 1020 416" fill="none" stroke="#1D4ED8" stroke-width="1.4"  marker-end="url(#arr-blue)"/>
+<text x="1036" y="420" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#0F172A">Xem theo khóa</text>
+<rect x="28" y="480" width="420" height="288" rx="8" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3" />
+<text x="42" y="502" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#475569"></text>
+<text x="46" y="509" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="17" font-weight="700" text-anchor="start" fill="#0F172A">04  Đề xuất &amp; duyệt</text>
+<text x="46" y="532" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#475569">Luồng phê duyệt 4 cấp</text>
+<rect x="46" y="553" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="46" y="553" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="71.0" y="569.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R1</text>
+<path d="M 92 565 L 136 565" fill="none" stroke="#1D4ED8" stroke-width="1.4"  marker-end="url(#arr-blue)"/>
+<text x="152" y="569" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#0F172A">Duyệt cấp 4</text>
+<rect x="46" y="586" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="46" y="586" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="71.0" y="602.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R2</text>
+<path d="M 92 598 L 136 598" fill="none" stroke="#1D4ED8" stroke-width="1.4"  marker-end="url(#arr-blue)"/>
+<text x="152" y="602" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#0F172A">Duyệt cấp 3</text>
+<rect x="46" y="619" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="46" y="619" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="71.0" y="635.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R3</text>
+<path d="M 92 631 L 136 631" fill="none" stroke="#1D4ED8" stroke-width="1.4"  marker-end="url(#arr-blue)"/>
+<text x="152" y="635" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#0F172A">Duyệt cấp 2</text>
+<rect x="46" y="652" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="46" y="652" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="71.0" y="668.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R4</text>
+<path d="M 92 664 L 136 664" fill="none" stroke="#1D4ED8" stroke-width="1.4"  marker-end="url(#arr-blue)"/>
+<text x="152" y="668" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#0F172A">Duyệt cấp 1</text>
+<rect x="46" y="685" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="46" y="685" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="71.0" y="701.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R5</text>
+<path d="M 92 697 L 136 697" fill="none" stroke="#1D4ED8" stroke-width="1.4"  marker-end="url(#arr-blue)"/>
+<text x="152" y="701" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#0F172A">Tạo đề xuất</text>
+<rect x="46" y="718" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="46" y="718" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="71.0" y="734.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R6</text>
+<text x="152" y="734" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#64748B">—</text>
+<rect x="470" y="480" width="420" height="288" rx="8" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3" />
+<text x="484" y="502" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#475569"></text>
+<text x="488" y="509" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="17" font-weight="700" text-anchor="start" fill="#0F172A">05  Phiên bản &amp; khóa</text>
+<text x="488" y="532" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#475569">Ban hành · Lịch sử · Gán khóa</text>
+<rect x="488" y="553" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="488" y="553" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="513.0" y="569.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R1</text>
+<path d="M 534 565 L 578 565" fill="none" stroke="#1D4ED8" stroke-width="1.4"  marker-end="url(#arr-blue)"/>
+<text x="594" y="569" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#0F172A">Ban hành / gán khóa</text>
+<rect x="488" y="586" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="488" y="586" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="513.0" y="602.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R2</text>
+<path d="M 534 598 L 578 598" fill="none" stroke="#1D4ED8" stroke-width="1.4"  marker-end="url(#arr-blue)"/>
+<text x="594" y="602" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#0F172A">Xem / so sánh</text>
+<rect x="488" y="619" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="488" y="619" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="513.0" y="635.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R3</text>
+<path d="M 534 631 L 578 631" fill="none" stroke="#1D4ED8" stroke-width="1.4"  marker-end="url(#arr-blue)"/>
+<text x="594" y="635" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#0F172A">Xem / so sánh</text>
+<rect x="488" y="652" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="488" y="652" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="513.0" y="668.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R4</text>
+<path d="M 534 664 L 578 664" fill="none" stroke="#1D4ED8" stroke-width="1.4"  marker-end="url(#arr-blue)"/>
+<text x="594" y="668" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#0F172A">Xem / so sánh</text>
+<rect x="488" y="685" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="488" y="685" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="513.0" y="701.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R5</text>
+<path d="M 534 697 L 578 697" fill="none" stroke="#1D4ED8" stroke-width="1.4"  marker-end="url(#arr-blue)"/>
+<text x="594" y="701" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#0F172A">Xem / so sánh</text>
+<rect x="488" y="718" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="488" y="718" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="513.0" y="734.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R6</text>
+<path d="M 534 730 L 578 730" fill="none" stroke="#1D4ED8" stroke-width="1.4"  marker-end="url(#arr-blue)"/>
+<text x="594" y="734" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#0F172A">Xem theo khóa</text>
+<rect x="912" y="480" width="420" height="288" rx="8" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3" />
+<text x="926" y="502" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#475569"></text>
+<text x="930" y="509" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="17" font-weight="700" text-anchor="start" fill="#0F172A">06  Cổng sinh viên</text>
+<text x="930" y="532" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#475569">Xét tốt nghiệp · Web + di động dDUT</text>
+<rect x="930" y="553" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="930" y="553" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="955.0" y="569.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R1</text>
+<path d="M 976 565 L 1020 565" fill="none" stroke="#1D4ED8" stroke-width="1.4"  marker-end="url(#arr-blue)"/>
+<text x="1036" y="569" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#0F172A">Xét theo lô</text>
+<rect x="930" y="586" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="930" y="586" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="955.0" y="602.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R2</text>
+<text x="1036" y="602" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#64748B">—</text>
+<rect x="930" y="619" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="930" y="619" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="955.0" y="635.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R3</text>
+<path d="M 976 631 L 1020 631" fill="none" stroke="#1D4ED8" stroke-width="1.4"  marker-end="url(#arr-blue)"/>
+<text x="1036" y="635" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#0F172A">Tra cứu CTĐT</text>
+<rect x="930" y="652" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="930" y="652" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="955.0" y="668.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R4</text>
+<text x="1036" y="668" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#64748B">—</text>
+<rect x="930" y="685" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="930" y="685" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="955.0" y="701.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R5</text>
+<text x="1036" y="701" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#64748B">—</text>
+<rect x="930" y="718" width="46" height="24" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="930" y="718" width="5" height="24" rx="2" fill="#1E293B"/>
+<text x="955.0" y="734.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R6</text>
+<path d="M 976 730 L 1020 730" fill="none" stroke="#1D4ED8" stroke-width="1.4"  marker-end="url(#arr-blue)"/>
+<text x="1036" y="734" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#0F172A">Tra cứu cá nhân</text>
+<text x="28" y="820" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="start" fill="#475569">— Không thuộc phạm vi · Quyền ghi áp dụng theo phân công; thay đổi dữ liệu đã ban hành phải qua đề xuất.</text>
+</svg>
