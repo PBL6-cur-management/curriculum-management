@@ -21,14 +21,12 @@ Hệ thống quản lý tập trung toàn bộ vòng đời **Chương trình đ
 
 ---
 
-## 2. Đăng nhập & Chọn vai trò làm việc (Active Role)
+## 2. Đăng nhập & Chuyển đổi vai trò làm việc (Active Role)
 
-1. Truy cập địa chỉ hệ thống và đăng nhập bằng **Tên đăng nhập** (mã cán bộ hoặc tài khoản được cấp) và **Mật khẩu**.
+1. Truy cập địa chỉ hệ thống và đăng nhập bằng **Tên đăng nhập** (mã cán bộ hoặc tài khoản được cấp) và **Mật khẩu** — hệ thống đưa bạn vào thẳng giao diện làm việc với vai trò mặc định.
 2. **Nếu tài khoản giữ nhiều vai trò** (ví dụ vừa là *Ban lãnh đạo Khoa* vừa là *Giám đốc CTĐT* và *Giảng viên*):
-   - Ngay sau khi xác thực, hệ thống hiển thị màn hình **Chọn vai trò đăng nhập**.
-   - Chọn **1 vai trò** để làm việc; toàn bộ thanh menu, phạm vi danh sách học phần/CTĐT và nút thao tác sẽ được áp dụng chính xác theo vai trò đó.
-3. **Chuyển đổi vai trò nhanh trong phiên làm việc:**
-   - Tại góc dưới bên trái thanh Sidebar, chọn mục **Vai trò đang làm việc** để chuyển sang vai trò khác bất cứ lúc nào mà không cần đăng xuất.
+   - Tại góc dưới bên trái thanh **Sidebar**, chọn mục **Vai trò đang làm việc** để chuyển đổi qua lại giữa các vai trò bất cứ lúc nào mà không cần đăng xuất.
+   - Khi chuyển vai trò, toàn bộ thanh menu, phạm vi danh sách học phần/CTĐT và nút thao tác sẽ tự động cập nhật chính xác theo vai trò đang chọn.
 
 ![Màn hình chọn vai trò làm việc khi đăng nhập](releases/assets/v1.1.0/screen-00-active-role-picker.png)
 
