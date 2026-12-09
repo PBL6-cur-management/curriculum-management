@@ -13,17 +13,17 @@
 <rect x="632" y="540" width="896" height="364" rx="12" fill="#EFF7FD" stroke="#0F4C81" stroke-width="1.5"/>
 <g data-icon="server" transform="translate(656 549) scale(0.875)" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="24" height="28" rx="3"/><path d="M4 11h24M4 21h24M16 7h7M16 16h7M16 26h7"/><circle cx="9" cy="6.5" r="1" fill="#0F4C81"/><circle cx="9" cy="16" r="1" fill="#0F4C81"/><circle cx="9" cy="26" r="1" fill="#0F4C81"/></g>
 <text x="696" y="571" font-family="Arial" font-size="17" fill="#0F4C81" font-weight="650" text-anchor="start">Main VM (VM1 · Primary Node · 10.0.1.3)</text>
-<g data-node="Giảng viên &amp; Cán bộ" data-box="24,152,236,98">
-<rect x="24" y="152" width="236" height="98" rx="10" fill="white" stroke="#0F4C81" stroke-width="1.5"/>
-<g data-icon="users" transform="translate(42 170) scale(1.0)" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="9" r="4"/><circle cx="6" cy="12" r="3"/><circle cx="26" cy="12" r="3"/><path d="M8 28v-5a8 8 0 0 1 16 0v5ZM2 26v-5a5 5 0 0 1 5-5m23 10v-5a5 5 0 0 0-5-5"/></g>
-<text x="86" y="191" font-family="Arial" font-size="15" fill="#0F4C81" font-weight="650" text-anchor="start">Giảng viên &amp; Cán bộ</text>
-<text x="44" y="224" font-family="Arial" font-size="15" fill="#64748B" font-weight="400" text-anchor="start">Web React</text>
+<g data-node="Giảng viên &amp; Cán bộ" data-box="40,152,220,98">
+<rect x="40" y="152" width="220" height="98" rx="10" fill="white" stroke="#0F4C81" stroke-width="1.5"/>
+<g data-icon="users" transform="translate(58 170) scale(1.0)" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="9" r="4"/><circle cx="6" cy="12" r="3"/><circle cx="26" cy="12" r="3"/><path d="M8 28v-5a8 8 0 0 1 16 0v5ZM2 26v-5a5 5 0 0 1 5-5m23 10v-5a5 5 0 0 0-5-5"/></g>
+<text x="102" y="191" font-family="Arial" font-size="15" fill="#0F4C81" font-weight="650" text-anchor="start">Giảng viên &amp; Cán bộ</text>
+<text x="60" y="224" font-family="Arial" font-size="15" fill="#64748B" font-weight="400" text-anchor="start">Web React</text>
 </g>
-<g data-node="Sinh viên" data-box="24,296,236,98">
-<rect x="24" y="296" width="236" height="98" rx="10" fill="white" stroke="#0D9488" stroke-width="1.5"/>
-<g data-icon="users" transform="translate(42 314) scale(1.0)" fill="none" stroke="#0D9488" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="9" r="4"/><circle cx="6" cy="12" r="3"/><circle cx="26" cy="12" r="3"/><path d="M8 28v-5a8 8 0 0 1 16 0v5ZM2 26v-5a5 5 0 0 1 5-5m23 10v-5a5 5 0 0 0-5-5"/></g>
-<text x="86" y="335" font-family="Arial" font-size="18" fill="#0D9488" font-weight="650" text-anchor="start">Sinh viên</text>
-<text x="44" y="368" font-family="Arial" font-size="15" fill="#64748B" font-weight="400" text-anchor="start">Mobile dDUT</text>
+<g data-node="Sinh viên" data-box="40,296,220,98">
+<rect x="40" y="296" width="220" height="98" rx="10" fill="white" stroke="#0D9488" stroke-width="1.5"/>
+<g data-icon="users" transform="translate(58 314) scale(1.0)" fill="none" stroke="#0D9488" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="9" r="4"/><circle cx="6" cy="12" r="3"/><circle cx="26" cy="12" r="3"/><path d="M8 28v-5a8 8 0 0 1 16 0v5ZM2 26v-5a5 5 0 0 1 5-5m23 10v-5a5 5 0 0 0-5-5"/></g>
+<text x="102" y="335" font-family="Arial" font-size="18" fill="#0D9488" font-weight="650" text-anchor="start">Sinh viên</text>
+<text x="60" y="368" font-family="Arial" font-size="15" fill="#64748B" font-weight="400" text-anchor="start">Mobile dDUT</text>
 </g>
 <g data-node="AWS Route 53 DNS" data-box="24,490,236,128">
 <rect x="24" y="490" width="236" height="128" rx="10" fill="white" stroke="#B45309" stroke-width="1.5"/>
@@ -31,31 +31,33 @@
 <text x="86" y="529" font-family="Arial" font-size="16" fill="#B45309" font-weight="650" text-anchor="start">AWS Route 53 DNS</text>
 <text x="44" y="562" font-family="Arial" font-size="15" fill="#64748B" font-weight="400" text-anchor="start">ctdt.oguri-lab.io.vn</text>
 </g>
-<path data-route="true" d="M260,201 L280,201 L280,466" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linejoin="round"/>
+<path data-route="true" d="M40,201 L24,201 L24,466 L142,466 L142,490" fill="none" stroke="#B45309" stroke-width="1.8" stroke-linejoin="round" stroke-dasharray="5 5"/>
+<path data-arrowhead="true" d="M142,490 L138.5,482.0 L145.5,482.0Z" fill="#B45309"/>
+<path data-route="true" d="M40,345 L24,345" fill="none" stroke="#B45309" stroke-width="1.8" stroke-linejoin="round" stroke-dasharray="5 5"/>
+<circle cx="24" cy="345" r="3" fill="#B45309"/>
+<text x="132" y="454" font-family="Arial" font-size="13" fill="#B45309" font-weight="500" text-anchor="middle">DNS query</text>
+<path data-route="true" d="M260,201 L280,201 L280,450 L356,450" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linejoin="round"/>
+<path data-arrowhead="true" d="M356,450 L348.0,453.5 L348.0,446.5Z" fill="#0F4C81"/>
 <path data-route="true" d="M260,345 L280,345" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linejoin="round"/>
 <circle cx="280" cy="345" r="3" fill="#0F4C81"/>
-<path data-route="true" d="M280,466 L142,466 L142,490" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linejoin="round"/>
-<path data-arrowhead="true" d="M142,490 L138.5,482.0 L145.5,482.0Z" fill="#0F4C81"/>
 <g data-node="OCI Flexible
 Load Balancer" data-box="356,414,220,216">
 <rect x="356" y="414" width="220" height="216" rx="10" fill="white" stroke="#0F4C81" stroke-width="1.5"/>
 <g data-icon="balance" transform="translate(444.0 430) scale(1.375)" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 16h9m-4-4 4 4-4 4m4-4h7V6h11m-5-4 5 4-5 4M18 16v10h11m-5-4 5 4-5 4"/></g>
 <text x="466.0" y="498" font-family="Arial" font-size="18" fill="#0F4C81" font-weight="650" text-anchor="middle">OCI Flexible</text>
 <text x="466.0" y="521" font-family="Arial" font-size="18" fill="#0F4C81" font-weight="650" text-anchor="middle">Load Balancer</text>
-<text x="466.0" y="548" font-family="Arial" font-size="12" fill="#64748B" font-weight="400" text-anchor="middle">ALB · 10–100 Mbps · TLS</text>
-<text x="466.0" y="571" font-family="Arial" font-size="12" fill="#64748B" font-weight="400" text-anchor="middle">LEAST_CONNECTIONS</text>
-<text x="466.0" y="594" font-family="Arial" font-size="12" fill="#64748B" font-weight="400" text-anchor="middle">/api/health</text>
+<text x="466.0" y="548" font-family="Arial" font-size="13" fill="#334155" font-weight="400" text-anchor="middle">ALB · 10–100 Mbps · TLS</text>
+<text x="466.0" y="571" font-family="Arial" font-size="13" fill="#334155" font-weight="400" text-anchor="middle">LEAST_CONNECTIONS</text>
+<text x="466.0" y="594" font-family="Arial" font-size="13" fill="#334155" font-weight="400" text-anchor="middle">/api/health</text>
 </g>
-<path data-route="true" d="M260,554 L356,554" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linejoin="round"/>
-<path data-arrowhead="true" d="M356,554 L348.0,557.5 L348.0,550.5Z" fill="#0F4C81"/>
-<rect x="283" y="526" width="50" height="20" rx="4" fill="white" stroke="none" stroke-width="1.5"/>
-<text x="308" y="540" font-family="Arial" font-size="12" fill="#0F4C81" font-weight="500" text-anchor="middle">HTTPS</text>
+<rect x="282" y="421" width="56" height="22" rx="4" fill="white" stroke="none" stroke-width="1.5"/>
+<text x="310" y="438" font-family="Arial" font-size="12" fill="#0F4C81" font-weight="500" text-anchor="middle">HTTPS</text>
 <g data-node="API VM 2" data-box="688,216,264,140">
 <rect x="688" y="216" width="264" height="140" rx="10" fill="white" stroke="#0F4C81" stroke-width="1.5"/>
 <g data-icon="server" transform="translate(706 234) scale(1.0)" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="24" height="28" rx="3"/><path d="M4 11h24M4 21h24M16 7h7M16 16h7M16 26h7"/><circle cx="9" cy="6.5" r="1" fill="#0F4C81"/><circle cx="9" cy="16" r="1" fill="#0F4C81"/><circle cx="9" cy="26" r="1" fill="#0F4C81"/></g>
 <text x="750" y="255" font-family="Arial" font-size="20" fill="#0F4C81" font-weight="650" text-anchor="start">API VM 2</text>
-<text x="708" y="288" font-family="Arial" font-size="12" fill="#64748B" font-weight="400" text-anchor="start">NestJS · :8080</text>
-<text x="708" y="311" font-family="Arial" font-size="12" fill="#64748B" font-weight="400" text-anchor="start">QUEUE_WORKERS_ENABLED=false</text>
+<text x="708" y="288" font-family="Arial" font-size="13" fill="#334155" font-weight="400" text-anchor="start">Caddy :8080 → NestJS :3000</text>
+<text x="708" y="311" font-family="Arial" font-size="13" fill="#334155" font-weight="400" text-anchor="start">QUEUE_WORKERS_ENABLED=false</text>
 </g>
 <g data-icon="nestjs" transform="translate(900 232) scale(0.9375)" fill="none" stroke="#DC2626" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M27 9c-1-4-5-6-9-5l-1-3-3 4C7 5 3 9 3 15c0 4 2 6 6 7l-2 4 6-1c4 5 12 4 15-2-3 2-6 1-7-1 7-1 10-7 8-12l-3 4-3-2Z" fill="#DC2626" stroke="none"/><path d="m9 12 4-2-1 4m5 3c3 1 5 0 7-2" stroke="#FFFFFF" stroke-width="1.4"/></g>
 <g data-node="API VM 3–4" data-box="976,216,248,140">
@@ -63,15 +65,15 @@ Load Balancer" data-box="356,414,220,216">
 <g data-icon="server" transform="translate(994 234) scale(1.0)" fill="none" stroke="#64748B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="24" height="28" rx="3"/><path d="M4 11h24M4 21h24M16 7h7M16 16h7M16 26h7"/><circle cx="9" cy="6.5" r="1" fill="#64748B"/><circle cx="9" cy="16" r="1" fill="#64748B"/><circle cx="9" cy="26" r="1" fill="#64748B"/></g>
 <text x="1038" y="255" font-family="Arial" font-size="19" fill="#64748B" font-weight="650" text-anchor="start">API VM 3–4</text>
 <text x="996" y="288" font-family="Arial" font-size="14" fill="#64748B" font-weight="400" text-anchor="start">Scale-out khi tải cao</text>
-<text x="996" y="311" font-family="Arial" font-size="14" fill="#64748B" font-weight="400" text-anchor="start">NestJS · :8080</text>
+<text x="996" y="311" font-family="Arial" font-size="14" fill="#64748B" font-weight="400" text-anchor="start">Caddy :8080 → NestJS :3000</text>
 </g>
 <g data-node="Autoscaling Policy" data-box="1248,216,256,168">
 <rect x="1248" y="216" width="256" height="168" rx="10" fill="white" stroke="#B45309" stroke-width="1.5"/>
 <g data-icon="scale" transform="translate(1266 234) scale(1.0)" fill="none" stroke="#B45309" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14V3h11M3 3l10 10m16 5v11H18m11 0L19 19M18 3h11v11M29 3 19 13M3 18v11h11M3 29l10-10"/></g>
 <text x="1310" y="255" font-family="Arial" font-size="16" fill="#B45309" font-weight="650" text-anchor="start">Autoscaling Policy</text>
-<text x="1268" y="288" font-family="Arial" font-size="12.5" fill="#64748B" font-weight="400" text-anchor="start">CPU &gt; 70% → +1 VM</text>
-<text x="1268" y="311" font-family="Arial" font-size="12.5" fill="#64748B" font-weight="400" text-anchor="start">CPU &lt; 30% → -1 VM</text>
-<text x="1268" y="334" font-family="Arial" font-size="12.5" fill="#64748B" font-weight="400" text-anchor="start">Min 1 · Max 3 VMs · Cooldown 300s</text>
+<text x="1268" y="288" font-family="Arial" font-size="13.5" fill="#334155" font-weight="400" text-anchor="start">CPU &gt; 70% → +1 VM</text>
+<text x="1268" y="311" font-family="Arial" font-size="13.5" fill="#334155" font-weight="400" text-anchor="start">CPU &lt; 30% → -1 VM</text>
+<text x="1268" y="334" font-family="Arial" font-size="13.5" fill="#334155" font-weight="400" text-anchor="start">Min 1 · Max 3 VMs · Cooldown 300s</text>
 </g>
 <path data-route="true" d="M576,490 L620,490 L620,286 L688,286" fill="none" stroke="#B45309" stroke-width="1.8" stroke-linejoin="round"/>
 <path data-arrowhead="true" d="M688,286 L680.0,289.5 L680.0,282.5Z" fill="#B45309"/>
@@ -82,21 +84,21 @@ Load Balancer" data-box="356,414,220,216">
 <g data-icon="lock" transform="translate(678 668) scale(1.0)" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="13" width="22" height="17" rx="3"/><path d="M10 13V8a6 6 0 0 1 12 0v5m-6 7v4"/><circle cx="16" cy="19" r="1.4" fill="#0F4C81"/></g>
 <text x="722" y="689" font-family="Arial" font-size="19" fill="#0F4C81" font-weight="650" text-anchor="start">Caddy</text>
 <text x="680" y="722" font-family="Arial" font-size="14" fill="#64748B" font-weight="400" text-anchor="start">:443 &amp; :8080</text>
-<text x="680" y="745" font-family="Arial" font-size="14" fill="#64748B" font-weight="400" text-anchor="start">React SPA</text>
+<text x="680" y="745" font-family="Arial" font-size="14" fill="#64748B" font-weight="400" text-anchor="start">React SPA · Proxy</text>
 </g>
 <g data-node="API VM 1" data-box="876,650,188,120">
 <rect x="876" y="650" width="188" height="120" rx="10" fill="white" stroke="#DC2626" stroke-width="1.5"/>
 <g data-icon="nestjs" transform="translate(894 668) scale(1.0)" fill="none" stroke="#DC2626" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M27 9c-1-4-5-6-9-5l-1-3-3 4C7 5 3 9 3 15c0 4 2 6 6 7l-2 4 6-1c4 5 12 4 15-2-3 2-6 1-7-1 7-1 10-7 8-12l-3 4-3-2Z" fill="#DC2626" stroke="none"/><path d="m9 12 4-2-1 4m5 3c3 1 5 0 7-2" stroke="#FFFFFF" stroke-width="1.4"/></g>
 <text x="938" y="689" font-family="Arial" font-size="19" fill="#DC2626" font-weight="650" text-anchor="start">API VM 1</text>
-<text x="896" y="722" font-family="Arial" font-size="14" fill="#64748B" font-weight="400" text-anchor="start">NestJS · :8080</text>
+<text x="896" y="722" font-family="Arial" font-size="14" fill="#64748B" font-weight="400" text-anchor="start">NestJS · :3000</text>
 <text x="896" y="745" font-family="Arial" font-size="14" fill="#64748B" font-weight="400" text-anchor="start">Primary API</text>
 </g>
-<g data-node="PostgreSQL 18" data-box="1140,610,164,100">
-<rect x="1140" y="610" width="164" height="100" rx="10" fill="white" stroke="#0F4C81" stroke-width="1.5"/>
+<g data-node="PostgreSQL 18" data-box="1140,610,164,108">
+<rect x="1140" y="610" width="164" height="108" rx="10" fill="white" stroke="#0F4C81" stroke-width="1.5"/>
 <g data-icon="postgres" transform="translate(1158 628) scale(1.0)" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 25C4 23 2 14 4 7 6 1 12 2 16 4 22 1 29 3 29 10c0 7-3 13-7 13l-1 6c-1 3-6 2-6-1l1-11M9 8c-3 5-1 12 3 12l4-3m7-9c2 4 1 9-2 11m-5-2 4 2 1-7c-1-5-6-6-9-3m-3 16c4 1 6-1 6-4"/><circle cx="12" cy="12" r=".8" fill="#0F4C81"/><circle cx="22" cy="11" r=".8" fill="#0F4C81"/></g>
 <text x="1202" y="649" font-family="Arial" font-size="13" fill="#0F4C81" font-weight="650" text-anchor="start">PostgreSQL 18</text>
-<text x="1160" y="682" font-family="Arial" font-size="12" fill="#64748B" font-weight="400" text-anchor="start">:5432 · 68 bảng</text>
-<text x="1160" y="705" font-family="Arial" font-size="12" fill="#64748B" font-weight="400" text-anchor="start">+ Session</text>
+<text x="1160" y="682" font-family="Arial" font-size="13" fill="#334155" font-weight="400" text-anchor="start">:5432 · 68 bảng</text>
+<text x="1160" y="705" font-family="Arial" font-size="13" fill="#334155" font-weight="400" text-anchor="start">+ Session</text>
 </g>
 <g data-node="Redis 8" data-box="1140,750,164,100">
 <rect x="1140" y="750" width="164" height="100" rx="10" fill="white" stroke="#DC2626" stroke-width="1.5"/>
@@ -111,8 +113,8 @@ Load Balancer" data-box="356,414,220,216">
 <text x="1380" y="682" font-family="Arial" font-size="12" fill="#64748B" font-weight="400" text-anchor="start">/srv/ctdt/files</text>
 <text x="1380" y="705" font-family="Arial" font-size="12" fill="#64748B" font-weight="400" text-anchor="start">:2049</text>
 </g>
-<g data-node="BullMQ" data-box="1360,750,144,100">
-<rect x="1360" y="750" width="144" height="100" rx="10" fill="white" stroke="#15803D" stroke-width="1.5"/>
+<g data-node="BullMQ" data-box="1360,750,144,108">
+<rect x="1360" y="750" width="144" height="108" rx="10" fill="white" stroke="#15803D" stroke-width="1.5"/>
 <g data-icon="worker" transform="translate(1378 768) scale(1.0)" fill="none" stroke="#15803D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m16 1 13 7v16l-13 7L3 24V8Z"/><path d="M10 22V11l12 11V11" stroke-width="2.6"/></g>
 <text x="1422" y="789" font-family="Arial" font-size="15" fill="#15803D" font-weight="650" text-anchor="start">BullMQ</text>
 <text x="1380" y="822" font-family="Arial" font-size="12" fill="#64748B" font-weight="400" text-anchor="start">Worker</text>
@@ -127,8 +129,8 @@ Load Balancer" data-box="356,414,220,216">
 <path data-arrowhead="true" d="M1140,660 L1132.0,663.5 L1132.0,656.5Z" fill="#0F4C81"/>
 <path data-route="true" d="M1064,738 L1100,738 L1100,798 L1140,798" fill="none" stroke="#DC2626" stroke-width="1.8" stroke-linejoin="round"/>
 <path data-arrowhead="true" d="M1140,798 L1132.0,801.5 L1132.0,794.5Z" fill="#DC2626"/>
-<path data-route="true" d="M1222,850 L1222,876 L1432,876 L1432,850" fill="none" stroke="#15803D" stroke-width="1.8" stroke-linejoin="round"/>
-<path data-arrowhead="true" d="M1432,850 L1435.5,858.0 L1428.5,858.0Z" fill="#15803D"/>
+<path data-route="true" d="M1222,850 L1222,876 L1432,876 L1432,858" fill="none" stroke="#15803D" stroke-width="1.8" stroke-linejoin="round"/>
+<path data-arrowhead="true" d="M1432,858 L1435.5,866.0 L1428.5,866.0Z" fill="#15803D"/>
 <text x="1327" y="868" font-family="Arial" font-size="12" fill="#15803D" font-weight="500" text-anchor="middle">BullMQ</text>
 <path data-route="true" d="M820,356 L820,462 L1328,462 L1328,798" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linejoin="round"/>
 <path data-route="true" d="M1328,660 L1304,660" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linejoin="round"/>

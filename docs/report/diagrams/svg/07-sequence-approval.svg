@@ -29,23 +29,29 @@
   <rect x="24" y="183" width="1272" height="745" rx="0" fill="none" stroke="#586B7C" />
   <polygon points="24,183 74,183 74,198 64,208 24,208" fill="#EDF2F6" stroke="#586B7C" />
   <text x="46" y="200" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="700" fill="#586B7C" text-anchor="middle">alt</text>
-  <text x="140" y="201" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#586B7C" text-anchor="start" paint-order="stroke" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round">[Đề xuất được phê duyệt]</text>
+  <rect x="136" y="185" width="212.0" height="21" rx="3" fill="#FFFFFF" stroke="none" />
+  <text x="140" y="201" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#586B7C" text-anchor="start">[Đề xuất được phê duyệt]</text>
   <polyline points="24,788 1296,788" fill="none" stroke="#475569" stroke-width="1.2" stroke-dasharray="7 5" stroke-linejoin="round" stroke-linecap="round" />
-  <text x="142" y="806" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="start" paint-order="stroke" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round">[Có quyết định hoàn trả]</text>
+  <rect x="138" y="790" width="212.0" height="21" rx="3" fill="#FFFFFF" stroke="none" />
+  <text x="142" y="806" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="start">[Có quyết định hoàn trả]</text>
   <rect x="265" y="213" width="369" height="93" rx="0" fill="none" stroke="#586B7C" />
   <polygon points="265,213 315,213 315,228 305,238 265,238" fill="#EDF2F6" stroke="#586B7C" />
   <text x="287" y="230" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="700" fill="#586B7C" text-anchor="middle">opt</text>
-  <text x="346" y="231" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#586B7C" text-anchor="start" paint-order="stroke" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round">[Nhánh Học phần / ĐCCT]</text>
+  <rect x="342" y="215" width="203.5" height="21" rx="3" fill="#FFFFFF" stroke="none" />
+  <text x="346" y="231" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#586B7C" text-anchor="start">[Nhánh Học phần / ĐCCT]</text>
   <rect x="265" y="311" width="601" height="213" rx="0" fill="none" stroke="#586B7C" />
   <polygon points="265,311 315,311 315,326 305,336 265,336" fill="#EDF2F6" stroke="#586B7C" />
   <text x="287" y="328" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="700" fill="#586B7C" text-anchor="middle">alt</text>
-  <text x="346" y="329" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#586B7C" text-anchor="start" paint-order="stroke" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round">[Khối bắt buộc duyệt Cấp 2]</text>
+  <rect x="342" y="313" width="237.5" height="21" rx="3" fill="#FFFFFF" stroke="none" />
+  <text x="346" y="329" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#586B7C" text-anchor="start">[Khối bắt buộc duyệt Cấp 2]</text>
   <polyline points="265,422 866,422" fill="none" stroke="#475569" stroke-width="1.2" stroke-dasharray="7 5" stroke-linejoin="round" stroke-linecap="round" />
-  <text x="342" y="447" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="start" paint-order="stroke" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round">[Khối GDĐC miễn duyệt Cấp 2]</text>
+  <rect x="342" y="431" width="246.0" height="21" rx="3" fill="#FFFFFF" stroke="none" />
+  <text x="346" y="447" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="start">[Khối GDĐC miễn duyệt Cấp 2]</text>
   <rect x="40" y="814" width="1240" height="106" rx="0" fill="none" stroke="#A92E45" />
   <polygon points="40,814 90,814 90,829 80,839 40,839" fill="#FFF1F3" stroke="#A92E45" />
   <text x="62" y="831" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="700" fill="#A92E45" text-anchor="middle">opt</text>
-  <text x="140" y="832" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#A92E45" text-anchor="start" paint-order="stroke" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round">[Hoàn trả tại bất kỳ cấp nào]</text>
+  <rect x="136" y="816" width="254.5" height="21" rx="3" fill="#FFFFFF" stroke="none" />
+  <text x="140" y="832" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#A92E45" text-anchor="start">[Hoàn trả tại bất kỳ cấp nào]</text>
   <rect x="111" y="102" width="12" height="24" rx="0" fill="#E3EDFF" stroke="#1E40AF" />
   <rect x="328" y="116" width="12" height="664" rx="0" fill="#E3EDFF" stroke="#1E40AF" />
   <rect x="545" y="262" width="12" height="33" rx="0" fill="#E3EDFF" stroke="#1E40AF" />
@@ -58,54 +64,69 @@
   <rect x="111" y="898" width="12" height="20" rx="0" fill="#E3EDFF" stroke="#1E40AF" />
   <polyline points="123,116 328,116" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
   <polygon points="320,112 328,116 320,120" fill="#0F4C81" stroke="none" />
-  <text x="225.5" y="108" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round">1. Tạo và gửi đề xuất</text>
+  <rect x="132.25" y="92" width="186.5" height="21" rx="3" fill="#FFFFFF" stroke="none" />
+  <text x="225.5" y="108" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="middle">1. Tạo và gửi đề xuất</text>
   <polyline points="340,150 396,150 396,168 346,168" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
   <polygon points="354,172 346,168 354,164" fill="#0F4C81" stroke="none" />
   <rect x="335" y="168" width="11" height="11" rx="0" fill="#D4E3FB" stroke="#1E40AF" />
-  <text x="352" y="143" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="start" paint-order="stroke" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round">&amp; xác định tuyến duyệt</text>
-  <text x="352" y="126" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="start" paint-order="stroke" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round">2. Tạo working copy</text>
+  <rect x="348" y="110" width="195.0" height="38" rx="3" fill="#FFFFFF" stroke="none" />
+  <text x="352" y="143" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="start">&amp; xác định tuyến duyệt</text>
+  <text x="352" y="126" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="start">2. Tạo working copy</text>
   <polyline points="340,262 545,262" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
   <polygon points="537,258 545,262 537,266" fill="#0F4C81" stroke="none" />
-  <text x="442.5" y="254" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round">3a. Giao duyệt Cấp 1</text>
+  <rect x="353.5" y="238" width="178.0" height="21" rx="3" fill="#FFFFFF" stroke="none" />
+  <text x="442.5" y="254" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="middle">3a. Giao duyệt Cấp 1</text>
   <polyline points="545,295 340,295" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-dasharray="6 5" stroke-linejoin="round" stroke-linecap="round" />
   <polyline points="348,299 340,295 348,291" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
-  <text x="442.5" y="287" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round">3b. Duyệt Cấp 1</text>
+  <rect x="374.75" y="271" width="135.5" height="21" rx="3" fill="#FFFFFF" stroke="none" />
+  <text x="442.5" y="287" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="middle">3b. Duyệt Cấp 1</text>
   <polyline points="340,370 762,370" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
   <polygon points="754,366 762,370 754,374" fill="#0F4C81" stroke="none" />
-  <text x="659" y="362" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round">các GĐ CTĐT</text>
-  <text x="659" y="345" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round">4a. Giao song song</text>
+  <rect x="578.5" y="329" width="161.0" height="38" rx="3" fill="#FFFFFF" stroke="none" />
+  <text x="659" y="362" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="middle">các GĐ CTĐT</text>
+  <text x="659" y="345" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="middle">4a. Giao song song</text>
   <polyline points="762,405 340,405" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-dasharray="6 5" stroke-linejoin="round" stroke-linecap="round" />
   <polyline points="348,409 340,405 348,401" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
-  <text x="659" y="397" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round">4b. Tất cả R3 đồng thuận</text>
+  <rect x="553.0" y="381" width="212.0" height="21" rx="3" fill="#FFFFFF" stroke="none" />
+  <text x="659" y="397" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="middle">4b. Tất cả R3 đồng thuận</text>
   <polyline points="340,481 396,481 396,499 346,499" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
   <polygon points="354,503 346,499 354,495" fill="#0F4C81" stroke="none" />
   <rect x="335" y="499" width="11" height="11" rx="0" fill="#D4E3FB" stroke="#1E40AF" />
-  <text x="352" y="474" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="start" paint-order="stroke" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round">4c. Bỏ qua Cấp 2</text>
+  <rect x="348" y="458" width="144.0" height="21" rx="3" fill="#FFFFFF" stroke="none" />
+  <text x="352" y="474" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="start">4c. Bỏ qua Cấp 2</text>
   <polyline points="340,560 979,560" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
   <polygon points="971,556 979,560 971,564" fill="#0F4C81" stroke="none" />
-  <text x="659.5" y="552" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round">5a. Giao nhóm lãnh đạo Khoa</text>
+  <rect x="540.75" y="536" width="237.5" height="21" rx="3" fill="#FFFFFF" stroke="none" />
+  <text x="659.5" y="552" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="middle">5a. Giao nhóm lãnh đạo Khoa</text>
   <polyline points="979,599 340,599" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-dasharray="6 5" stroke-linejoin="round" stroke-linecap="round" />
   <polyline points="348,603 340,599 348,595" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
-  <text x="659.5" y="591" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round">5b. Duyệt Cấp 3</text>
+  <rect x="591.75" y="575" width="135.5" height="21" rx="3" fill="#FFFFFF" stroke="none" />
+  <text x="659.5" y="591" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="middle">5b. Duyệt Cấp 3</text>
   <polyline points="340,640 1196,640" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
   <polygon points="1188,636 1196,640 1188,644" fill="#0F4C81" stroke="none" />
-  <text x="875" y="632" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round">6a. Chuyển duyệt cuối</text>
+  <rect x="781.75" y="616" width="186.5" height="21" rx="3" fill="#FFFFFF" stroke="none" />
+  <text x="875" y="632" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="middle">6a. Chuyển duyệt cuối</text>
   <polyline points="1196,680 340,680" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-dasharray="6 5" stroke-linejoin="round" stroke-linecap="round" />
   <polyline points="348,684 340,680 348,676" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
-  <text x="875" y="672" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round">6b. Duyệt cuối + văn bản ký</text>
+  <rect x="756.25" y="656" width="237.5" height="21" rx="3" fill="#FFFFFF" stroke="none" />
+  <text x="875" y="672" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="middle">6b. Duyệt cuối + văn bản ký</text>
   <polyline points="340,721 396,721 396,739 346,739" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
   <polygon points="354,743 346,739 354,735" fill="#0F4C81" stroke="none" />
   <rect x="335" y="739" width="11" height="11" rx="0" fill="#D4E3FB" stroke="#1E40AF" />
-  <text x="352" y="714" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="start" paint-order="stroke" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round">&amp; phát hành phiên bản</text>
-  <text x="352" y="697" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="start" paint-order="stroke" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round">7. Transaction áp dụng</text>
+  <rect x="348" y="681" width="195.0" height="38" rx="3" fill="#FFFFFF" stroke="none" />
+  <text x="352" y="714" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="start">&amp; phát hành phiên bản</text>
+  <text x="352" y="697" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="start">7. Transaction áp dụng</text>
   <polyline points="328,771 123,771" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-dasharray="6 5" stroke-linejoin="round" stroke-linecap="round" />
   <polyline points="131,775 123,771 131,767" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
-  <text x="225.5" y="763" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round">8. Thông báo hoàn tất</text>
+  <rect x="132.25" y="747" width="186.5" height="21" rx="3" fill="#FFFFFF" stroke="none" />
+  <text x="225.5" y="763" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#172D43" text-anchor="middle">8. Thông báo hoàn tất</text>
   <polyline points="979,855 340,855" fill="none" stroke="#A92E45" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
   <polygon points="348,859 340,855 348,851" fill="#A92E45" stroke="none" />
-  <text x="659.5" y="847" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#A92E45" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round">Hoàn trả kèm lý do</text>
+  <rect x="579.0" y="831" width="161.0" height="21" rx="3" fill="#FFFFFF" stroke="none" />
+  <text x="659.5" y="847" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#A92E45" text-anchor="middle">Hoàn trả kèm lý do</text>
   <polyline points="328,901 123,901" fill="none" stroke="#A92E45" stroke-width="1.6" stroke-dasharray="6 5" stroke-linejoin="round" stroke-linecap="round" />
   <polyline points="131,905 123,901 131,897" fill="none" stroke="#A92E45" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
-  <text x="225.5" y="893" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#A92E45" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round">&amp; báo chỉnh sửa</text>
-  <text x="225.5" y="876" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#A92E45" text-anchor="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round">Chuyển RETURNED</text>
+  <rect x="157.75" y="860" width="135.5" height="38" rx="3" fill="#FFFFFF" stroke="none" />
+  <text x="225.5" y="893" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#A92E45" text-anchor="middle">&amp; báo chỉnh sửa</text>
+  <text x="225.5" y="876" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="500" fill="#A92E45" text-anchor="middle">Đưa về DRAFT</text>
 </svg>

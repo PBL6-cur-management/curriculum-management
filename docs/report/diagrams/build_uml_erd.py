@@ -119,52 +119,51 @@ def cylinder(g, x, y):
 
 
 def auth():
-    g = canvas(1320, 349, "Xác thực phiên và phân quyền RBAC")
-    stations = [65, 211, 397, 571, 740, 920, 1110, 1246]
+    g = canvas(1200, 390, "Xác thực phiên và phân quyền RBAC")
+    stations = [57, 180, 338, 466, 617, 782, 946, 1115]
+    _, proxy, session, _, _, _, controller, scope = stations
     for left, right in zip(stations, stations[1:]):
         arrow(g, [(left+36, 54), (right-35, 54)], NAVY)
     rect(g, 24, 34, 48, 36, PALE, NAVY, 3)
     line(g, [(24, 43), (72, 43)], NAVY)
     rect(g, 62, 48, 19, 30, WHITE, NAVY, 3)
     line(g, [(68, 72), (75, 72)], NAVY)
-    circle(g, 211, 49, 25, PALE, "#B8CDE0")
-    rect(g, 203, 35, 16, 23, WHITE, NAVY, 8)
-    rect(g, 197, 46, 28, 20, "#D2E4F4", NAVY, 3)
-    circle(g, 211, 55, 2, NAVY, NAVY)
-    rect(g, 373, 33, 48, 39, PALE, NAVY, 5)
+    circle(g, proxy, 49, 25, PALE, "#B8CDE0")
+    rect(g, proxy-8, 35, 16, 23, WHITE, NAVY, 8)
+    rect(g, proxy-14, 46, 28, 20, "#D2E4F4", NAVY, 3)
+    circle(g, proxy, 55, 2, NAVY, NAVY)
+    rect(g, session-24, 33, 48, 39, PALE, NAVY, 5)
     for y in (44, 53, 62):
-        circle(g, 383, y, 1.5, NAVY, NAVY)
-        line(g, [(390, y), (410, y)], NAVY)
+        circle(g, session-14, y, 1.5, NAVY, NAVY)
+        line(g, [(session-7, y), (session+13, y)], NAVY)
     for n, x in enumerate(stations[3:6], 1):
         polygon(g, [(x, 24), (x+24, 32), (x+21, 58), (x+15, 68),
                     (x, 78), (x-15, 68), (x-21, 58), (x-24, 32)], PALE, NAVY)
         label(g, x, 57, str(n), 16, 700, NAVY)
-    rect(g, 1084, 32, 52, 42, PALE, NAVY, 6)
-    label(g, 1110, 58, "{ }", 16, 700, NAVY, mono=True)
-    polygon(g, [(1220, 32), (1272, 32), (1253, 53), (1253, 70),
-                (1240, 76), (1240, 53)], MINT, TEAL)
+    rect(g, controller-26, 32, 52, 42, PALE, NAVY, 6)
+    label(g, controller, 58, "{ }", 16, 700, NAVY, mono=True)
+    polygon(g, [(scope-26, 32), (scope+26, 32), (scope+7, 53), (scope+7, 70),
+                (scope-6, 76), (scope-6, 53)], MINT, TEAL)
     for x, name, detail in zip(stations,
             ["Clients", "Caddy Reverse Proxy", "express-session", "1. CsrfGuard",
              "2. AuthenticatedGuard", "3. PermissionGuard", "Controller / Service", "ScopeService"],
             ["Web · Mobile", "HTTPS / TLS", "Cookie ctdt.sid", "", "", "", "", "WHERE theo Active Role"]):
-        label(g, x, 104, name, 15, 650)
+        label(g, x, 107, name, 15, 650)
         if detail:
-            label(g, 1296 if x == stations[-1] else x, 126, detail, 13, color=SLATE,
-                  anchor="end" if x == stations[-1] else "middle")
-    arrow(g, [(397, 135), (397, 157)], TEAL)
-    cylinder(g, 397, 160)
-    label(g, 397, 228, "PostgreSQL Session", 14, 600, TEAL)
-    arrow(g, [(1246, 136), (1246, 157)], TEAL)
-    cylinder(g, 1246, 160)
-    label(g, 1246, 228, "PostgreSQL 18", 14, 600, TEAL)
-    arrow(g, [(211, 136), (211, 256), (1110, 256), (1110, 114)], SLATE, True)
-    rect(g, 491, 237, 354, 38, WHITE, "#A7B8C5", 19)
-    label(g, 668, 261, "X-Api-Key  (/api/v1/* · dDUT Server)", 15, 600)
-    for x, w, s in [(24, 360, "Tầng 1: Vai trò (Active Role)"),
-                    (400, 485, "Tầng 2: Quyền thao tác (@RequirePermission)"),
-                    (901, 395, "Tầng 3: Phạm vi dữ liệu (ScopeService)")]:
-        rect(g, x, 289, w, 36, MINT, "#C3DCD5", 18)
-        label(g, x+w/2, 312, s, 15, 600, TEAL)
+            label(g, x, 132, detail, 13.5, color="#334155")
+    for x, database in [(session, "PostgreSQL Session"), (scope, "PostgreSQL 18")]:
+        arrow(g, [(x, 145), (x, 175)], TEAL)
+        cylinder(g, x, 178)
+        label(g, x, 246, database, 14, 600, TEAL)
+    line(g, [(proxy, 145), (proxy, 285), (423, 285)], SLATE, dash="6 5")
+    arrow(g, [(777, 285), (controller, 285), (controller, 121)], SLATE, True)
+    rect(g, 423, 266, 354, 38, WHITE, "#A7B8C5", 19)
+    label(g, 600, 290, "X-Api-Key  (/api/v1/* · dDUT Server)", 15, 600)
+    for x, w, s in [(24, 326, "Tầng 1: Vai trò (Active Role)"),
+                    (366, 436, "Tầng 2: Quyền thao tác (@RequirePermission)"),
+                    (818, 358, "Tầng 3: Phạm vi dữ liệu (ScopeService)")]:
+        rect(g, x, 326, w, 40, MINT, "#C3DCD5", 20)
+        label(g, x+w/2, 351, s, 15, 600, TEAL)
     return g
 
 def usecases():
@@ -226,8 +225,13 @@ def sequence():
         caption(346 if x == 265 else 140, y+18, guard, "start", c)
 
     def caption(x, y, s, anchor="middle", c=INK):
-        label(g, x, y, s, 15, 500, c, anchor, paint_order="stroke",
-              stroke=WHITE, stroke_width=5, stroke_linejoin="round")
+        lines = s.split("\n")
+        w = max(len(part) for part in lines)*8.5 + 8
+        left = x-4 if anchor == "start" else x-w/2
+        top = y-16-17*(len(lines)-1)
+        rect(g, left, top, w, y+5-top, WHITE, "none", 3)
+        for i, part in enumerate(reversed(lines)):
+            label(g, x, y-17*i, part, 15, 500, c, anchor)
 
     # The lower return trace is a sibling operand, so a released proposal
     # cannot subsequently receive a return in the same interaction.
@@ -237,7 +241,7 @@ def sequence():
     frame(265, 634, 213, 306, "opt", "[Nhánh Học phần / ĐCCT]")
     frame(265, 866, 311, 524, "alt", "[Khối bắt buộc duyệt Cấp 2]")
     line(g, [(265, 422), (866, 422)], SLATE, 1.2, "7 5")
-    caption(342, 447, "[Khối GDĐC miễn duyệt Cấp 2]", "start")
+    caption(346, 447, "[Khối GDĐC miễn duyệt Cấp 2]", "start")
     frame(40, 1280, 814, 920, "opt", "[Hoàn trả tại bất kỳ cấp nào]", True)
     for idx, top, bottom in [(0, 102, 126), (1, 116, 780), (2, 262, 295),
                              (3, 370, 405), (4, 560, 599), (5, 640, 680),
@@ -248,15 +252,13 @@ def sequence():
         sign = 1 if b > a else -1
         start, end = xs[a]+6*sign, xs[b]-6*sign
         arrow(g, [(start,y), (end,y)], c, dashed)
-        for i, part in enumerate(reversed(s.split("\n"))):
-            caption(tx if tx else (start+end)/2, y-8-17*i, part, c=RED if c == RED else INK)
+        caption(tx if tx is not None else (start+end)/2, y-8, s, c=RED if c == RED else INK)
 
     def selfcall(y, s):
         x = xs[1]+6
         arrow(g, [(x,y), (x+56,y), (x+56,y+18), (x+6,y+18)], NAVY)
         rect(g, x-5, y+18, 11, 11, "#D4E3FB", BLUE)
-        for i, part in enumerate(reversed(s.split("\n"))):
-            caption(x+12, y-7-17*i, part, "start")
+        caption(x+12, y-7, s, "start")
 
     msg(0, 1, 116, "1. Tạo và gửi đề xuất")
     selfcall(150, "2. Tạo working copy\n& xác định tuyến duyệt")
@@ -272,54 +274,61 @@ def sequence():
     selfcall(721, "7. Transaction áp dụng\n& phát hành phiên bản")
     msg(1, 0, 771, "8. Thông báo hoàn tất", True)
     msg(4, 1, 855, "Hoàn trả kèm lý do", c=RED)
-    msg(1, 0, 901, "Chuyển RETURNED\n& báo chỉnh sửa", True, RED)
+    msg(1, 0, 901, "Đưa về DRAFT\n& báo chỉnh sửa", True, RED)
     return g
 
 
 def states():
-    g = canvas(1240, 612, "Vòng đời phiên bản CTĐT và đề xuất thay đổi")
-    for y, h, name in [(24, 190, "Phiên bản CTĐT (ProgramVersion)"),
-                       (232, 356, "Đề xuất thay đổi (ChangeRequest)")]:
+    g = canvas(1240, 650, "Vòng đời phiên bản CTĐT và đề xuất thay đổi")
+    for y, h, name in [(24, 210, "Phiên bản CTĐT — ProgramVersionStatus"),
+                       (252, 374, "Đề xuất thay đổi — ChangeRequestStatus")]:
         rect(g, 24, y, 1192, h, WHITE, "#B3C2CF", 9)
         label(g, 47, y+31, name, 16, 700, anchor="start")
 
-    def state(x, y, value, fill):
-        rect(g, x-88, y-23, 176, 46, fill, "#8295A7", 23)
+    def state(x, y, value, fill, w=150):
+        rect(g, x-w/2, y-23, w, 46, fill, "#8295A7", 9)
         label(g, x, y+5, value, 15, 650)
 
     def final(x, y):
         circle(g, x, y, 11, WHITE, INK, stroke_width=1.8)
         circle(g, x, y, 7, INK, "none")
 
-    for y, mid, last, first_event, second_event in [
-        (103, "RELEASED", "HISTORICAL", "Ban hành", "Thay thế bởi bản mới"),
-        (324, "PENDING (Cấp 1–4)", "APPROVED", "Gửi duyệt", "Phê duyệt cuối")]:
-        circle(g, 68, y, 8, "#111827", "none")
-        state(235, y, "DRAFT", PALE)
-        state(605, y, mid, MINT if y == 103 else "#FFF5DD")
-        state(979, y, last, "#F0F3F6" if y == 103 else MINT)
-        final(1168, y)
-        for x1, x2 in [(76,147), (323,517), (693,891), (1067,1157)]:
-            arrow(g, [(x1,y), (x2,y)])
-        label(g, 420, y-10, first_event)
-        label(g, 792, y-10, second_event)
-    arrow(g, [(605,126), (605,175), (235,175), (235,126)])
-    label(g, 420, 165, "Nhân bản tạo nháp mới")
-    state(235, 495, "CANCELLED", "#F0F3F6")
-    state(605, 495, "RETURNED", ROSE)
-    arrow(g, [(235,347), (235,472)])
-    label(g, 221, 411, "Hủy nháp", anchor="end")
-    arrow(g, [(535,347), (535,386), (296,386), (296,476)])
-    label(g, 422, 376, "Rút đề xuất")
-    arrow(g, [(582,347), (582,472)], RED)
-    label(g, 570, 440, "Hoàn trả", color=RED, anchor="end")
-    arrow(g, [(638,472), (638,347)])
-    label(g, 651, 411, "Chỉnh sửa & gửi lại", anchor="start")
-    arrow(g, [(517,495), (323,495)])
-    label(g, 420, 485, "Hủy đề xuất")
-    final(68, 495)
-    arrow(g, [(147,495), (79,495)])
-    label(g, 48, 562, "Bỏ qua Cấp 1 với nhánh CTĐT; miễn Cấp 2 với khối GDĐC",
+    for y, pending, accepted, last, approval, completion in [
+        (105, "PENDING", "ACTIVE", "HISTORICAL", "Phê duyệt cuối", "Thay thế bản mới"),
+        (351, "PENDING_L1..L4", "APPROVED", "EFFECTIVE", "Duyệt cuối", "Áp dụng")]:
+        circle(g, 55, y, 8, INK, "none")
+        state(160, y, "DRAFT", PALE)
+        state(460, y, pending, "#FFF5DD")
+        state(770, y, accepted, MINT)
+        state(1080, y, last, MINT if last == "EFFECTIVE" else "#F0F3F6")
+        final(1188, y)
+        for start, end, event in [(63, 85, ""), (235, 385, "Gửi duyệt"),
+                                  (535, 695, approval), (845, 1005, completion),
+                                  (1155, 1177, "")]:
+            arrow(g, [(start, y), (end, y)])
+            if event:
+                label(g, (start+end)/2, y-10, event)
+
+    arrow(g, [(460,128), (460,164), (188,164), (188,128)], RED)
+    label(g, 324, 154, "Hoàn trả", color=RED)
+    arrow(g, [(770,128), (770,207), (132,207), (132,128)])
+    label(g, 451, 197, "Nhân bản tạo nháp mới")
+
+    arrow(g, [(425,374), (425,429), (188,429), (188,374)], RED)
+    label(g, 307, 419, "Hoàn trả (RETURN)", color=RED)
+    state(194, 515, "WITHDRAWN / REJECTED", ROSE, 246)
+    arrow(g, [(132,374), (132,492)])
+    label(g, 120, 444, "Rút đề xuất", anchor="end")
+    arrow(g, [(490,374), (490,515), (317,515)])
+    label(g, 404, 505, "Rút / Từ chối")
+    arrow(g, [(194,538), (194,559)])
+    final(194, 570)
+
+    for i, status in enumerate(["PENDING_COORDINATOR", "PENDING_DIRECTOR",
+                                "PENDING_FACULTY_LEADERSHIP", "PENDING_ACADEMIC_OFFICE"], 1):
+        label(g, 645, 411+i*22, f"Cấp {i}", 13.5, 600, SLATE, "start")
+        label(g, 701, 411+i*22, status, 13.5, color=SLATE, anchor="start", mono=True)
+    label(g, 48, 607, "Nhánh CTĐT đi Cấp 3 → Cấp 4 (bỏ Cấp 1–2); khối GDĐC miễn Cấp 2",
           14, color=SLATE, anchor="start")
     return g
 
@@ -333,7 +342,7 @@ def key(g, x, y, code):
     label(g, x+14.5, y+14, code, 13, 700, fg, mono=True)
 
 
-def table(g, x, y, name, fields, w=296):
+def table(g, x, y, name, fields, w=296, compact=False):
     h = 34 + 27*len(fields)
     rect(g, x, y, w, h, WHITE, "none")
     rect(g, x, y, w, 34, NAVY, "none")
@@ -343,9 +352,10 @@ def table(g, x, y, name, fields, w=296):
         if i % 2 == 0:
             rect(g, x, row, w, 27, "#F2F6FA", "none")
         if badge:
-            key(g, x+8, row+4, badge)
-        label(g, x+45, row+18, field, 14, anchor="start", mono=True)
-        label(g, x+w-9, row+18, typ, 13, color=SLATE, anchor="end", mono=True)
+            key(g, x+(6 if compact else 8), row+4, badge)
+        field_offset = (40 if badge else 10) if compact else 45
+        label(g, x+field_offset, row+18, field, 13 if compact else 14, anchor="start", mono=True)
+        label(g, x+w-(7 if compact else 9), row+18, typ, 13, color=SLATE, anchor="end", mono=True)
     rect(g, x, y, w, h, "none", "#94A3B8")
 
 
@@ -361,25 +371,31 @@ def relation(g, seq):
     line(g, [(x-7*dy,y+7*dx), (x-13*dx,y-13*dy), (x+7*dy,y-7*dx)])
 
 
-def legend(g, y):
-    rect(g, 778, y, 558, 38, "#F8FAFC", "#CBD5DF", 6)
-    for x, badge, s in [(790,"PK","Khóa chính"), (917,"FK","Khóa ngoại"), (1044,"UK","Duy nhất")]:
-        key(g, x, y+9, badge)
-        label(g, x+35, y+24, s, 13, anchor="start")
-    relation(g, [(1158,y+19), (1204,y+19)])
-    label(g, 1216, y+24, "Quan hệ 1:N", 14, anchor="start")
+def legend(g, y, x=778, text_size=None):
+    rect(g, x, y, 558, 38, "#F8FAFC", "#CBD5DF", 6)
+    for offset, badge, s in [(12,"PK","Khóa chính"), (139,"FK","Khóa ngoại"), (266,"UK","Duy nhất")]:
+        key(g, x+offset, y+9, badge)
+        label(g, x+offset+35, y+24, s, text_size or 13, anchor="start")
+    relation(g, [(x+380,y+19), (x+426,y+19)])
+    label(g, x+438, y+24, "Quan hệ 1:N", text_size or 14, anchor="start")
 
 
 ID = ("PK", "id", "cuid")
 
 
 def academic():
-    g = canvas(1360, 872, "Quan hệ tổ chức, học phần, đề cương và chuẩn đầu ra")
-    cols = [24, 356, 688, 1020]
+    g = canvas(1240, 872, "Quan hệ tổ chức, học phần, đề cương và chuẩn đầu ra")
+    cols = [24, 324, 624, 924]
+    w = 264
+    org, course, version, syllabus = [x+w//2 for x in cols]
+    right = cols[-1]+w
+
+    def entity(x, y, name, fields):
+        table(g, x, y, name, [ID, *fields], w, compact=True)
 
     def row(y, definitions):
         for x, (name, fields) in zip(cols, definitions):
-            table(g, x, y, name, [ID, *fields])
+            entity(x, y, name, fields)
 
     row(48, [
         ("OrgUnit", [("UK","unitCode","String"), ("FK","parentUnitId","String?")]),
@@ -391,29 +407,29 @@ def academic():
         ("Course", [("FK","knowledgeBlockId","String?"), ("FK","ownerGroupId","String?")]),
         ("CourseLecturer", [("FK","courseId","String"), ("FK","lecturerId","String")]),
         ("Syllabus", [("FK","courseId","String"), ("","revisionNumber","Int?")])])
-    table(g, cols[3], 365, "CLO", [ID, ("FK","syllabusId","String"), ("","cloCode","String")])
+    entity(cols[3], 365, "CLO", [("FK","syllabusId","String"), ("","cloCode","String")])
     row(515, [
         ("Major", [("FK","facultyId","String?"), ("UK","majorCode","String")]),
         ("Program", [("FK","majorId","String?"), ("UK","programCode","String")]),
         ("ProgramVersion", [("FK","programId","String"), ("","status","enum")]),
         ("CurriculumItem", [("FK","versionId","String"), ("FK","courseId","String")])])
-    table(g, cols[1], 662, "PLO", [ID, ("FK","versionId","String"), ("","ploCode","String")])
-    table(g, cols[2], 662, "CoursePLOMapping", [ID, ("FK","curriculumItemId","String"),
+    entity(cols[1], 662, "PLO", [("FK","versionId","String"), ("","ploCode","String")])
+    entity(cols[2], 662, "CoursePLOMapping", [("FK","curriculumItemId","String"),
         ("FK","ploId","String"), ("","contributionLevel","String?")])
-    table(g, cols[3], 662, "CLOPLOMapping", [ID, ("FK","curriculumItemId","String"),
+    entity(cols[3], 662, "CLOPLOMapping", [("FK","curriculumItemId","String"),
         ("FK","ploId","String"), ("FK","cloId","String")])
     for y, gaps in [(108, (0,1)), (278, (0,1)), (575, (0,1,2)), (738, (1,2))]:
         for i in gaps:
-            relation(g, [(cols[i]+296,y), (cols[i+1],y)])
+            relation(g, [(cols[i]+w,y), (cols[i+1],y)])
     for route in [
-            [(172,48),(172,24),(1168,24),(1168,48)],
-            [(504,218),(504,189),(1168,189),(1168,218)],
-            [(1168,333),(1168,365)],
-            [(1316,423),(1336,423),(1336,761),(1316,761)],
-            [(835,630),(835,645),(504,645),(504,662)],
-            [(1168,630),(1168,645),(907,645),(907,662)]]:
+            [(org,48),(org,24),(syllabus,24),(syllabus,48)],
+            [(course,218),(course,189),(syllabus,189),(syllabus,218)],
+            [(syllabus,333),(syllabus,365)],
+            [(right,423),(right+20,423),(right+20,761),(right,761)],
+            [(version,630),(version,645),(course,645),(course,662)],
+            [(syllabus,630),(syllabus,645),(version+64,645),(version+64,662)]]:
         relation(g, route)
-    legend(g, 810)
+    legend(g, 810, x=650, text_size=13.5)
     return g
 
 
