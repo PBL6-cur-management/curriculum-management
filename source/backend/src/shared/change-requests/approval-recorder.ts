@@ -14,7 +14,7 @@ import {
   facultyLeadershipScope,
   facultyLeadershipStepScope,
 } from './faculty-leadership.js';
-import { levelOfStatus } from './approval-rules.js';
+import { approvalLevelForRole, levelOfStatus } from './approval-rules.js';
 import {
   APPROVAL_LEVEL,
   PENDING_STATUS_BY_LEVEL,
@@ -85,9 +85,15 @@ export class ApprovalRecorder {
     request: DecisionSubject,
     userId: string,
     today: Date,
+    activeRoleCode: string | null = null,
   ): Promise<ActionableRow[]> {
     const level = levelOfStatus(request.status);
     if (level === null) return [];
+    if (
+      activeRoleCode !== null &&
+      level !== approvalLevelForRole(activeRoleCode)
+    )
+      return [];
     if (await blocksSelfApproval(db, request.createdById, userId)) return [];
     const isFinalLevel = level === APPROVAL_LEVEL.ACADEMIC_OFFICE;
     if (isFinalLevel) {

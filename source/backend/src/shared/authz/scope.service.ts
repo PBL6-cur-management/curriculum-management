@@ -72,14 +72,16 @@ export class ScopeService {
     ]);
     const allAssignments = [...manual, ...derived];
     const allRoles = distinctRoles(allAssignments);
-    if (
-      activeRoleCode &&
-      allRoles.some((role) => role.roleCode === activeRoleCode)
-    ) {
+    if (activeRoleCode && allRoles.length > 0) {
+      const effectiveRole = allRoles.some(
+        (role) => role.roleCode === activeRoleCode,
+      )
+        ? activeRoleCode
+        : allRoles[0]!.roleCode;
       const filtered = allAssignments.filter(
-        (assignment) => assignment.roleCode === activeRoleCode,
+        (assignment) => assignment.roleCode === effectiveRole,
       );
-      return new AccessContext(userId, filtered, activeRoleCode, allRoles);
+      return new AccessContext(userId, filtered, effectiveRole, allRoles);
     }
     const singleRole = allRoles.length === 1 ? allRoles[0]!.roleCode : null;
     return new AccessContext(userId, allAssignments, singleRole, allRoles);

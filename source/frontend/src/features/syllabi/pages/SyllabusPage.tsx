@@ -157,6 +157,8 @@ export function SyllabusPage() {
               children: (
                 <SyllabusHistoryTab
                   courseId={data.course.id}
+                  course={data.course}
+                  programsUsing={data.programsUsing}
                   language={language}
                 />
               ),

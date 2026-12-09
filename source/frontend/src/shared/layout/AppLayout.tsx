@@ -127,12 +127,7 @@ export function AppLayout() {
                 aria-label="Trang chính"
               >
                 <span className={styles.logoFrame}>
-                  <img
-                    src="/logo-dut.webp"
-                    alt=""
-                    width={40}
-                    height={40}
-                  />
+                  <img src="/logo-dut.webp" alt="" width={40} height={40} />
                 </span>
                 <span className={styles.brandText}>
                   <span className={styles.brandTitle}>Quản lý</span>
@@ -231,13 +226,23 @@ export function AppLayout() {
                 </Tooltip>
               </Dropdown>
             )}
-            {!hasMultipleRoles && activeRoleLabel && !collapsed && (
-              <Tooltip title={activeRoleLabel} placement="right">
-                <div className={styles.roleReadonly}>
+            {!hasMultipleRoles && activeRoleLabel && (
+              <Tooltip
+                title={activeRoleLabel}
+                placement="right"
+                trigger={['hover', 'focus']}
+              >
+                <div
+                  className={styles.roleReadonly}
+                  tabIndex={collapsed ? 0 : undefined}
+                  aria-label={activeRoleLabel}
+                >
                   {activeRoleCode && (
                     <span className={styles.roleBadge}>{activeRoleCode}</span>
                   )}
-                  <span className={styles.roleLabel}>{activeRoleLabel}</span>
+                  {!collapsed && (
+                    <span className={styles.roleLabel}>{activeRoleLabel}</span>
+                  )}
                 </div>
               </Tooltip>
             )}

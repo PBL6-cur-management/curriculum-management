@@ -15,7 +15,7 @@ describe('AppLayout', () => {
       if (endpoint === '/api/auth/me')
         return Response.json({
           fullName: accountName,
-          roles: [],
+          roles: [{ roleCode: 'R5', roleName: 'Giảng viên' }],
           permissions: [],
         });
       if (endpoint === '/api/notifications/unread-count')
@@ -54,6 +54,7 @@ describe('AppLayout', () => {
 
     const expand = screen.getByRole('button', { name: 'Mở thanh điều hướng' });
     expect(expand).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByLabelText('Giảng viên')).toHaveTextContent('R5');
     expect(expand).toHaveAttribute(
       'aria-controls',
       screen.getByRole('navigation').id,

@@ -161,4 +161,15 @@ describe('GradeFormulaTab', () => {
       await screen.findByText('Xóa thành phần đã lưu?'),
     ).toBeInTheDocument();
   });
+
+  it('validates optional itemWeight with percent rules when filled', async () => {
+    const fetchMock = renderTab();
+    fireEvent.change(screen.getAllByLabelText('Trọng số bài ĐG (%)')[0]!, {
+      target: { value: '150' },
+    });
+    expect(
+      await screen.findByText(/lớn hơn 0 và không quá 100/),
+    ).toBeInTheDocument();
+    expect(puts(fetchMock)).toHaveLength(0);
+  });
 });

@@ -41,7 +41,7 @@ export const SECTION_LABELS: Record<SyllabusSectionField, string> = {
   englishDescription: '9. Mô tả tóm tắt học phần (tiếng Anh)',
   objectives: '10. Mục tiêu của học phần',
   studentDuties: '13. Nhiệm vụ của sinh viên',
-  teachingMethods: 'Phương pháp giảng dạy',
+  teachingMethods: 'Phương pháp giảng dạy (bổ sung — mẫu cũ)',
   assessmentMethods: '14. Mô tả đánh giá học phần',
   primaryReferences: '16.1. Sách, bài giảng, giáo trình chính',
   references: '16.2. Sách, tài liệu tham khảo',
@@ -123,7 +123,7 @@ export const COGNITIVE_LEVEL_SUGGESTIONS = [
 ] as const;
 export const CLO_TAB_DISABLED_TOOLTIP =
   'Bạn không có quyền sửa CLO của bản đề cương này.';
-export const WEEKLY_CLO_COLUMN = 'CLO';
+export const WEEKLY_CLO_COLUMN = 'CĐR học phần';
 export const cloDeleteConfirm = (
   programs: readonly string[],
   assessmentLinkCount = 0,

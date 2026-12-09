@@ -1,6 +1,14 @@
-import { App, Card, Descriptions, Flex, Space, Table, Tag, Typography } from 'antd';
-import { generatePath, Link } from 'react-router';
-import { ROUTES } from '../../../routes';
+import {
+  App,
+  Card,
+  Collapse,
+  Descriptions,
+  Flex,
+  Space,
+  Table,
+  Tag,
+  Typography,
+} from 'antd';
 import { RichTextView } from '../../../shared/components/rich-text/RichTextView';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import type {
@@ -28,12 +36,14 @@ import { AttachmentUploader } from './AttachmentUploader';
 import { CloView } from './CloView';
 import { GradeFormulaView } from './GradeFormulaView';
 import { WeeklyContentView } from './WeeklyContentView';
+import { SyllabusCloPloMatrixSection } from './SyllabusCloPloMatrixSection';
 
 interface SyllabusSectionsProps {
   syllabus: Syllabus;
   course?: SyllabusCourse;
   programsUsing?: CourseSyllabus['programsUsing'];
   language: SyllabusLanguage;
+  embedded?: boolean;
   // Set when the caller may add files (signed files on published revisions, or attachments on a CR working copy).
   attachTo?: {
     courseId: string;
@@ -60,7 +70,9 @@ function Section({ title, children, untranslated = false }: SectionProps) {
   );
 }
 
-const TIME_ALLOCATION_LABELS: Array<[keyof NonNullable<Syllabus['timeAllocation']>, string]> = [
+const TIME_ALLOCATION_LABELS: Array<
+  [keyof NonNullable<Syllabus['timeAllocation']>, string]
+> = [
   ['theory', 'Lý thuyết'],
   ['pbl', 'Dự án PBL'],
   ['practice', 'Thực hành/Thí nghiệm'],
@@ -69,12 +81,21 @@ const TIME_ALLOCATION_LABELS: Array<[keyof NonNullable<Syllabus['timeAllocation'
   ['selfStudy', 'Tự học'],
 ];
 
+const formatTimeAllocationValue = (value: string | number): string => {
+  const text = String(value).trim();
+  return /^\d+(?:[.,]\d+)?$/.test(text) ? `${text} tiết` : text;
+};
+
+const hasVisibleRichText = (html: string | null | undefined): boolean =>
+  Boolean(html && html.replace(/<[^>]*>/g, '').trim() !== '');
+
 // The course name, the description and each CLO have an English field (FR-48); the other sections show Vietnamese in both modes.
 export function SyllabusSections({
   syllabus,
   course,
   programsUsing = [],
   language,
+  embedded = false,
   attachTo,
 }: SyllabusSectionsProps) {
   const { message } = App.useApp();
@@ -89,13 +110,88 @@ export function SyllabusSections({
       <RichTextView html={syllabus[field]} emptyText={EMPTY_SECTION} />
     </Section>
   );
-  const timeEntries = TIME_ALLOCATION_LABELS.filter(
-    ([key]) =>
-      syllabus.timeAllocation &&
-      syllabus.timeAllocation[key] !== undefined &&
-      syllabus.timeAllocation[key] !== null,
-  );
+  const timeEntries = TIME_ALLOCATION_LABELS.filter(([key]) => {
+    const val = syllabus.timeAllocation?.[key];
+    return val !== undefined && val !== null && String(val).trim() !== '';
+  });
   const signers = syllabus.approvalSigners;
+  const courseOverviewTitle =
+    'Thông tin chung học phần (Mục 1 – 8 theo Mẫu ĐCCT 2026)';
+  const courseOverview = course && (
+    <Descriptions bordered size="small" column={{ xs: 1, md: 2 }}>
+      <Descriptions.Item label="1. Mã học phần">
+        {course.courseCode}
+      </Descriptions.Item>
+      <Descriptions.Item label="2. Ký hiệu học phần">
+        {course.courseSymbol ?? '—'}
+      </Descriptions.Item>
+      <Descriptions.Item label="3. Số tín chỉ" span={2}>
+        {course.credits} TC
+      </Descriptions.Item>
+      <Descriptions.Item label="4. Phân bố thời gian" span={2}>
+        {timeEntries.length > 0 ? (
+          <Space wrap size="small">
+            {timeEntries.map(([key, label]) => (
+              <Tag key={key}>
+                {label}:{' '}
+                {formatTimeAllocationValue(syllabus.timeAllocation![key]!)}
+              </Tag>
+            ))}
+          </Space>
+        ) : (
+          <Typography.Text type="secondary">
+            Chưa khai báo phân bố thời gian
+          </Typography.Text>
+        )}
+      </Descriptions.Item>
+      <Descriptions.Item label="5. Giảng viên phụ trách chính">
+        {course.primaryLecturerName ?? 'Chưa gán'}
+      </Descriptions.Item>
+      <Descriptions.Item label="Giảng viên cùng giảng dạy">
+        {course.coLecturerNames.length > 0
+          ? course.coLecturerNames.join(', ')
+          : '—'}
+      </Descriptions.Item>
+      <Descriptions.Item label="Nhóm chuyên môn phụ trách">
+        {course.ownerGroupName ?? '—'}
+      </Descriptions.Item>
+      <Descriptions.Item label="Khoa phụ trách">
+        {course.ownerFacultyName ?? '—'}
+      </Descriptions.Item>
+      <Descriptions.Item label="6. Điều kiện tham gia học phần" span={2}>
+        <Flex vertical gap="small">
+          <Typography.Text>
+            Tiên quyết: {course.prerequisites?.join(', ') || 'Không có'}
+          </Typography.Text>
+          <Typography.Text>
+            Học trước: {course.priorCourses?.join(', ') || 'Không có'}
+          </Typography.Text>
+          <Typography.Text>
+            Song hành: {course.corequisites?.join(', ') || 'Không có'}
+          </Typography.Text>
+        </Flex>
+      </Descriptions.Item>
+      <Descriptions.Item label="7. Loại học phần" span={2}>
+        {programsUsing.some((program) => program.isElective === true)
+          ? programsUsing.some((program) => program.isElective === false)
+            ? 'Bắt buộc / Tự chọn (tùy CTĐT)'
+            : programsUsing.every((program) => program.isElective === true)
+              ? 'Tự chọn'
+              : 'Chưa xác định loại học phần theo CTĐT.'
+          : programsUsing.length > 0 &&
+              programsUsing.every((program) => program.isElective === false)
+            ? 'Bắt buộc'
+            : 'Chưa xác định loại học phần theo CTĐT.'}
+      </Descriptions.Item>
+      <Descriptions.Item label="8. Thuộc khối kiến thức" span={2}>
+        {course.knowledgeBlockName ? (
+          <Tag color="blue">{course.knowledgeBlockName}</Tag>
+        ) : (
+          'Chưa phân khối'
+        )}
+      </Descriptions.Item>
+    </Descriptions>
+  );
   return (
     <Flex vertical gap="middle">
       <Typography.Text type="secondary">
@@ -113,64 +209,23 @@ export function SyllabusSections({
           ` · Ngày phê duyệt: ${formatDate(syllabus.signedDate)}`}
       </Typography.Text>
 
-      {course && (
-        <Card size="small" title="Thông tin chung học phần (Mục 1 – 8 theo Mẫu ĐCCT 2026)">
-          <Descriptions bordered size="small" column={{ xs: 1, md: 2 }}>
-            <Descriptions.Item label="1. Mã học phần">
-              {course.courseCode}
-            </Descriptions.Item>
-            <Descriptions.Item label="2. Ký hiệu học phần">
-              {course.courseSymbol ?? '—'}
-            </Descriptions.Item>
-            <Descriptions.Item label="3. Số tín chỉ">
-              {course.credits} TC
-            </Descriptions.Item>
-            <Descriptions.Item label="8. Thuộc khối kiến thức">
-              {course.knowledgeBlockName ? (
-                <Tag color="blue">{course.knowledgeBlockName}</Tag>
-              ) : (
-                'Chưa phân khối'
-              )}
-            </Descriptions.Item>
-            <Descriptions.Item label="4. Phân bố thời gian" span={2}>
-              {timeEntries.length > 0 ? (
-                <Space wrap size="small">
-                  {timeEntries.map(([key, label]) => (
-                    <Tag key={key}>
-                      {label}: {syllabus.timeAllocation?.[key]} tiết
-                    </Tag>
-                  ))}
-                </Space>
-              ) : (
-                <Typography.Text type="secondary">
-                  Chưa khai báo phân bố thời gian
-                </Typography.Text>
-              )}
-            </Descriptions.Item>
-            <Descriptions.Item label="5. Giảng viên phụ trách chính">
-              {course.primaryLecturerName ?? 'Chưa gán'}
-            </Descriptions.Item>
-            <Descriptions.Item label="Giảng viên cùng giảng dạy">
-              {course.coLecturerNames.length > 0
-                ? course.coLecturerNames.join(', ')
-                : '—'}
-            </Descriptions.Item>
-            <Descriptions.Item label="Nhóm chuyên môn phụ trách">
-              {course.ownerGroupName ?? '—'}
-            </Descriptions.Item>
-            <Descriptions.Item label="Khoa phụ trách">
-              {course.ownerFacultyName ?? '—'}
-            </Descriptions.Item>
-            <Descriptions.Item label="6 & 7. Điều kiện tham gia & Loại HP" span={2}>
-              Xem chi tiết học phần tiên quyết / học trước / song hành tại trang{' '}
-              <Link to={generatePath(ROUTES.courseDetail, { courseId: course.id })}>
-                Thông tin học phần
-              </Link>
-              . Loại học phần (Bắt buộc / Tự chọn) được xác định theo từng CTĐT áp dụng.
-            </Descriptions.Item>
-          </Descriptions>
-        </Card>
-      )}
+      {course &&
+        (embedded ? (
+          <Collapse
+            size="small"
+            items={[
+              {
+                key: 'course-overview',
+                label: courseOverviewTitle,
+                children: courseOverview,
+              },
+            ]}
+          />
+        ) : (
+          <Card size="small" title={courseOverviewTitle}>
+            {courseOverview}
+          </Card>
+        ))}
 
       <Section
         title={SECTION_LABELS.courseDescription}
@@ -183,24 +238,10 @@ export function SyllabusSections({
         <CloView clos={syllabus.clos} language={language} />
       </Section>
       <Section title="12. Mối liên hệ của CĐR học phần (CLOs) đến CĐR Chương trình đào tạo (PLOs)">
-        {programsUsing.length > 0 ? (
-          <Flex vertical gap={6}>
-            <Typography.Text type="secondary">
-              Mức đóng góp học phần và ánh xạ CLO–PLO (mức I / T / U) được quản lý theo từng chương trình đào tạo sử dụng học phần này:
-            </Typography.Text>
-            <Space wrap>
-              {programsUsing.map((prog) => (
-                <Tag key={prog.programId} color="geekblue">
-                  {prog.programCode} — {prog.programName}
-                </Tag>
-              ))}
-            </Space>
-          </Flex>
-        ) : (
-          <Typography.Text type="secondary">
-            Học phần chưa gắn vào chương trình đào tạo nào có ma trận CLO–PLO.
-          </Typography.Text>
-        )}
+        <SyllabusCloPloMatrixSection
+          syllabus={syllabus}
+          programsUsing={programsUsing}
+        />
       </Section>
       {plain('studentDuties')}
       <Section title="14. Đánh giá học phần">
@@ -220,7 +261,7 @@ export function SyllabusSections({
           clos={syllabus.clos}
         />
       </Section>
-      {syllabus.teachingMethods && plain('teachingMethods')}
+      {hasVisibleRichText(syllabus.teachingMethods) && plain('teachingMethods')}
       <Section title="16. Tài liệu học tập">
         <Flex vertical gap="small">
           <div>
@@ -233,7 +274,9 @@ export function SyllabusSections({
             />
           </div>
           <div>
-            <Typography.Text strong>{SECTION_LABELS.references}</Typography.Text>
+            <Typography.Text strong>
+              {SECTION_LABELS.references}
+            </Typography.Text>
             <RichTextView
               html={syllabus.references}
               emptyText={EMPTY_SECTION}

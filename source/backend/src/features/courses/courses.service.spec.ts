@@ -258,6 +258,26 @@ describe('CoursesService', () => {
     });
   });
 
+  it.each(['detail', 'history'] as const)(
+    'scopes %s to the active lecturer’s assigned courses',
+    async (method) => {
+      const lecturer = new AccessContext('lecturer', [], 'R5');
+      course.findUnique.mockResolvedValue(null);
+
+      await expect(service[method]('course', lecturer)).rejects.toMatchObject({
+        code: 'COURSE_NOT_FOUND',
+      });
+      expect(course.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            id: 'course',
+            AND: [{ lecturers: { some: { lecturerId: 'lecturer' } } }],
+          },
+        }),
+      );
+    },
+  );
+
   describe('detail', () => {
     it('does not reveal a cancelled course to callers without course.edit', async () => {
       course.findUnique.mockResolvedValue(

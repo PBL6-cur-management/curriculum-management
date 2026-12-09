@@ -88,6 +88,34 @@ const writes = (fetchMock: ReturnType<typeof vi.fn>, method: string) =>
 afterEach(() => vi.unstubAllGlobals());
 
 describe('SyllabusEditorPage', () => {
+  it('warns before unloading only while content has unsaved changes', async () => {
+    renderPage(courseSyllabus());
+    const objectives = await screen.findByRole('textbox', {
+      name: '10. Mục tiêu của học phần',
+    });
+    const unload = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(unload()).toBe(false);
+    expect(
+      screen.getAllByRole('button', { name: 'Lưu nội dung' }),
+    ).toHaveLength(1);
+    fireEvent.change(objectives, { target: { value: '<p>Mục tiêu mới</p>' } });
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Có thay đổi chưa lưu',
+    );
+    expect(unload()).toBe(true);
+    fireEvent.change(objectives, { target: { value: '' } });
+    expect(unload()).toBe(false);
+    fireEvent.change(objectives, { target: { value: '<p>Mục tiêu mới</p>' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu nội dung' }));
+    await screen.findByText('Đã lưu.');
+    await waitFor(() => expect(unload()).toBe(false));
+    expect(screen.queryByText('Có thay đổi chưa lưu')).not.toBeInTheDocument();
+  });
+
   it('edits the copy of a request: banner, attachments tab enabled, back link keeps the request, opens the tab asked for', async () => {
     const fetchMock = renderPage(
       courseSyllabus({
@@ -106,9 +134,10 @@ describe('SyllabusEditorPage', () => {
       await screen.findByRole('tab', { name: /Tệp đính kèm/ }),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Bạn đang xem bản nháp/)).not.toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: 'Về đề xuất' }),
-    ).toHaveAttribute('href', '/change-requests/r1/edit');
+    expect(screen.getByRole('link', { name: 'Về đề xuất' })).toHaveAttribute(
+      'href',
+      '/change-requests/r1/edit',
+    );
     expect(screen.getByRole('tab', { selected: true })).toHaveTextContent(
       /CLO|Chuẩn đầu ra/,
     );
@@ -172,11 +201,11 @@ describe('SyllabusEditorPage', () => {
     ).not.toBeInTheDocument();
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
       'Nội dung',
-      '15. Kế hoạch giảng dạy và học',
-      'Tệp đính kèm',
       'CLO',
       'Công thức điểm',
       'Ánh xạ đánh giá–CLO',
+      '15. Kế hoạch giảng dạy và học',
+      'Tệp đính kèm',
     ]);
   });
 
@@ -205,6 +234,34 @@ describe('SyllabusEditorPage', () => {
       objectives: '<p>Mục tiêu mới</p>',
     });
     expect(await screen.findByText('Đã lưu.')).toBeInTheDocument();
+  });
+
+  it('saves timeAllocation strings including TC/tiết text and warns before switching tabs when dirty', async () => {
+    const fetchMock = renderPage(courseSyllabus());
+    const theoryInput = await screen.findByLabelText('Lý thuyết');
+    const practiceInput = screen.getByLabelText('Thực hành/Thí nghiệm');
+    fireEvent.change(theoryInput, {
+      target: { value: ' 2.0 TC (30 tiết) ' },
+    });
+    fireEvent.change(practiceInput, {
+      target: { value: '15 tiết' },
+    });
+
+    fireEvent.click(screen.getByRole('tab', { name: 'CLO' }));
+    expect(
+      await screen.findByRole('dialog', { name: 'Có thay đổi chưa lưu' }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Ở lại' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu nội dung' }));
+    await waitFor(() => expect(writes(fetchMock, 'PATCH')).toHaveLength(1));
+    const [, init] = writes(fetchMock, 'PATCH')[0] as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toEqual({
+      timeAllocation: {
+        theory: '2.0 TC (30 tiết)',
+        practice: '15 tiết',
+      },
+    });
   });
 
   it('refuses a week without content and sends nothing', async () => {

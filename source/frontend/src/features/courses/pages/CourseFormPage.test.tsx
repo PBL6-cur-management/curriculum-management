@@ -42,6 +42,7 @@ const course = {
     status: 'ACTIVE',
   },
   isForeign: false,
+  knowledgeBlock: { id: 'kb1', blockName: 'Cơ sở ngành', blockCode: 'CSN' },
   programsUsing: [],
   editPath: 'DIRECT',
   canChangeStatus: true,
@@ -68,6 +69,7 @@ function renderForm(
   path: string,
   write: () => Response = () => json(course, 201),
   detail: object = course,
+  detailStatus = 200,
 ) {
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
@@ -76,9 +78,11 @@ function renderForm(
     return Promise.resolve(
       url.includes('/subject-groups')
         ? json(groups)
-        : url.startsWith('/api/courses/')
-          ? json(detail)
-          : json([]),
+        : url.includes('/knowledge-blocks')
+          ? json([{ id: 'kb1', blockName: 'Cơ sở ngành', blockCode: 'CSN' }])
+          : url.startsWith('/api/courses/')
+            ? json(detail, detailStatus)
+            : json([]),
     );
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -114,11 +118,68 @@ async function pickType(label: string) {
   fireEvent.click(await screen.findByText(label));
 }
 
+async function pickKnowledgeBlock() {
+  fireEvent.mouseDown(screen.getByLabelText('Khối kiến thức'));
+  fireEvent.click(await screen.findByText('Cơ sở ngành (CSN)'));
+}
+
 describe('CourseFormPage', () => {
   beforeEach(() => {
     allowed.clear();
     allowed.add('course.edit');
     allowed.add('subjectGroup.view');
+  });
+
+  it.each([
+    [403, 'Bạn không có quyền sửa học phần này'],
+    [404, 'Không tìm thấy học phần'],
+    [500, 'Không tải được thông tin học phần'],
+  ])('blocks editing after a %s response', async (status, title) => {
+    const fetchMock = renderForm('/courses/c1/edit', undefined, {}, status);
+    expect(await screen.findByText(title)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Mã học phần')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Lưu' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Về danh mục học phần' }),
+    ).toBeInTheDocument();
+    expect(writes(fetchMock)).toHaveLength(0);
+  });
+
+  it('directs a released course to a prefilled change request', async () => {
+    renderForm('/courses/c1/edit', undefined, {
+      ...course,
+      editPath: 'VIA_REQUEST',
+    });
+    expect(
+      await screen.findByText('Học phần đã thuộc phiên bản ban hành'),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText('Mã học phần')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Về chi tiết học phần' }),
+    ).toHaveAttribute('href', '/courses/c1');
+    expect(
+      screen.getByRole('link', { name: 'Tạo đề xuất thay đổi' }),
+    ).toHaveAttribute(
+      'href',
+      '/change-requests/new?type=COURSE_RELATION&targetType=COURSE&targetId=c1',
+    );
+  });
+
+  it('blocks an explicit null edit path', async () => {
+    renderForm('/courses/c1/edit', undefined, { ...course, editPath: null });
+    expect(
+      await screen.findByText('Bạn không có quyền sửa trực tiếp học phần này'),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText('Mã học phần')).not.toBeInTheDocument();
+  });
+
+  it('keeps compatibility with course data that omits editPath', async () => {
+    const { editPath: _editPath, ...legacyCourse } = course;
+    renderForm('/courses/c1/edit', undefined, legacyCourse);
+    expect(await screen.findByLabelText('Mã học phần')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Lưu' })).toBeInTheDocument();
   });
 
   it('names the missing required fields without sending a request', async () => {
@@ -128,6 +189,7 @@ describe('CourseFormPage', () => {
       await screen.findByText('Nhập tên tiếng Việt của học phần.'),
     ).toBeInTheDocument();
     expect(screen.getByText('Chọn loại học phần.')).toBeInTheDocument();
+    expect(screen.getByText('Chọn khối kiến thức.')).toBeInTheDocument();
     expect(screen.getByText('Chọn khoa phụ trách.')).toBeInTheDocument();
     expect(writes(fetchMock)).toHaveLength(0);
   });
@@ -157,6 +219,7 @@ describe('CourseFormPage', () => {
       target: { value: 'f1' },
     });
     await pickType('Lý thuyết');
+    await pickKnowledgeBlock();
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     await waitFor(() => expect(writes(fetchMock)).toHaveLength(1));
     const [url, init] = writes(fetchMock)[0];
@@ -167,6 +230,7 @@ describe('CourseFormPage', () => {
       credits: '2.5',
       courseType: 'THEORY',
       ownerFacultyId: 'f1',
+      knowledgeBlockId: 'kb1',
     });
     expect(await screen.findByText('Chi tiết học phần')).toBeInTheDocument();
   });
@@ -195,6 +259,7 @@ describe('CourseFormPage', () => {
       target: { value: 'f1' },
     });
     await pickType('Lý thuyết');
+    await pickKnowledgeBlock();
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     expect(
       await screen.findByText('Mã học phần đã tồn tại.'),

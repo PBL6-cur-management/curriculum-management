@@ -48,12 +48,12 @@ function renderPage(
 }
 
 async function fillAndSubmit() {
-  fireEvent.change(await screen.findByLabelText('Số quyết định'), {
+  fireEvent.change(await screen.findByLabelText('Văn bản phê duyệt'), {
     target: { value: 'QĐ-100/2026' },
   });
   fireEvent.mouseDown(screen.getByLabelText('Học kỳ hiệu lực'));
   fireEvent.click(await screen.findByText('2026-2027-2 · 2027-01-18'));
-  const date = screen.getByLabelText('Ngày ký');
+  const date = screen.getByLabelText('Ngày phê duyệt');
   fireEvent.mouseDown(date);
   fireEvent.change(date, { target: { value: '01/09/2026' } });
   fireEvent.keyDown(date, { key: 'Enter' });

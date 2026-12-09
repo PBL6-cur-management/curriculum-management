@@ -22,7 +22,7 @@ function makeAccess(
 function createPrismaMock() {
   const prisma = {
     course: { findUnique: vi.fn() },
-    user: { findUnique: vi.fn() },
+    user: { findUnique: vi.fn(), findMany: vi.fn().mockResolvedValue([]) },
     subjectGroupMember: { findFirst: vi.fn() },
     courseLecturer: {
       findMany: vi.fn(),
@@ -40,6 +40,126 @@ function createPrismaMock() {
 }
 
 describe('CourseLecturersService', () => {
+  describe('searchCandidates', () => {
+    it.each(['R1', 'R4'])(
+      'allows %s to search active non-students using only public fields',
+      async (role) => {
+        const prisma = createPrismaMock();
+        prisma.course.findUnique.mockResolvedValue({
+          id: 'c1',
+          ownerGroupId: 'g1',
+        });
+        prisma.subjectGroupMember.findFirst.mockResolvedValue({
+          id: 'membership',
+        });
+        const candidates = [
+          {
+            id: 'u2',
+            userCode: 'GV02',
+            fullName: 'Nguyễn Văn A',
+            username: 'nguyenvana',
+            email: null,
+            orgUnit: null,
+          },
+        ];
+        prisma.user.findMany.mockResolvedValue(candidates);
+        const service = new CourseLecturersService(prisma as never);
+
+        await expect(
+          service.searchCandidates(
+            'c1',
+            '  Nguyen  ',
+            makeAccess('manager', [role]),
+          ),
+        ).resolves.toEqual(candidates);
+        expect(prisma.user.findMany).toHaveBeenCalledWith({
+          where: {
+            status: UserStatus.ACTIVE,
+            student: null,
+            OR: ['fullName', 'userCode', 'username', 'email'].map((field) => ({
+              [field]: { contains: 'Nguyen', mode: 'insensitive' },
+            })),
+          },
+          select: {
+            id: true,
+            userCode: true,
+            fullName: true,
+            username: true,
+            email: true,
+            orgUnit: { select: { id: true, unitCode: true, unitName: true } },
+          },
+          orderBy: { fullName: 'asc' },
+          take: 30,
+        });
+        if (role === 'R4') {
+          expect(prisma.subjectGroupMember.findFirst).toHaveBeenCalledWith(
+            expect.objectContaining({
+              where: expect.objectContaining({
+                subjectGroupId: 'g1',
+                lecturerId: 'manager',
+                memberRole: 'COORDINATOR',
+              }),
+            }),
+          );
+        }
+      },
+    );
+
+    it.each([undefined, '', '   '])(
+      'omits search conditions for a blank query (%s)',
+      async (q) => {
+        const prisma = createPrismaMock();
+        prisma.course.findUnique.mockResolvedValue({
+          id: 'c1',
+          ownerGroupId: null,
+        });
+        const service = new CourseLecturersService(prisma as never);
+        await service.searchCandidates('c1', q, makeAccess('office', ['R1']));
+        expect(prisma.user.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { status: UserStatus.ACTIVE, student: null },
+          }),
+        );
+      },
+    );
+
+    it('rejects a missing course before querying candidates', async () => {
+      const prisma = createPrismaMock();
+      prisma.course.findUnique.mockResolvedValue(null);
+      const service = new CourseLecturersService(prisma as never);
+      await expect(
+        service.searchCandidates(
+          'missing',
+          undefined,
+          makeAccess('office', ['R1']),
+        ),
+      ).rejects.toMatchObject({ code: 'COURSE_NOT_FOUND' });
+      expect(prisma.user.findMany).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['R5', 'g1'],
+      ['R4', 'g1'],
+      ['R4', null],
+    ])(
+      'rejects an unauthorized %s for owner group %s',
+      async (role, ownerGroupId) => {
+        const prisma = createPrismaMock();
+        prisma.course.findUnique.mockResolvedValue({ id: 'c1', ownerGroupId });
+        prisma.subjectGroupMember.findFirst.mockResolvedValue(null);
+        const service = new CourseLecturersService(prisma as never);
+        await expect(
+          service.searchCandidates(
+            'c1',
+            undefined,
+            makeAccess('outsider', [role!]),
+          ),
+        ).rejects.toMatchObject({ code: 'PERMISSION_DENIED' });
+        expect(prisma.user.findMany).not.toHaveBeenCalled();
+      },
+    );
+  });
+
   it('demotes existing primary lecturer when adding a new primary lecturer', async () => {
     const prisma = createPrismaMock();
     prisma.course.findUnique.mockResolvedValue({

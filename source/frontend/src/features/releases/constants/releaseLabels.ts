@@ -2,7 +2,7 @@ export const SEMESTER_FORM_TITLE = 'Thêm học kỳ';
 export const COHORT_FORM_TITLE = 'Thêm khóa tuyển sinh';
 export const RELEASE_CONFIRM_TITLE = 'Ban hành phiên bản này?';
 export const RELEASE_CONFIRM_BODY =
-  'Sau khi ban hành, phiên bản, khung chương trình, đề cương và số quyết định không sửa trực tiếp được nữa; mọi thay đổi sau đó đi qua đề xuất hoặc đính chính.';
+  'Sau khi ban hành, phiên bản, khung chương trình, đề cương và văn bản phê duyệt không sửa trực tiếp được nữa; mọi thay đổi sau đó đi qua đề xuất hoặc đính chính.';
 export const CORRECTION_CONFIRM_TITLE = 'Ban hành đính chính?';
 export const CORRECTION_CONFIRM_BODY =
   'Bản đính chính thành phiên bản mới (số phụ tăng thêm 1); phiên bản bị đính chính chuyển sang Lịch sử.';

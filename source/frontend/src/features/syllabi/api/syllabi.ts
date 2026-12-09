@@ -7,7 +7,19 @@ import {
 } from '../../../shared/api/client';
 import type { components } from '../../../shared/api/schema';
 
-export type CourseSyllabus = components['schemas']['CourseSyllabusDto'];
+// Optional additions keep older responses and generated schemas compatible.
+export type CourseUsage = components['schemas']['CourseUsageDto'] & {
+  curriculumItemId?: string;
+  versionId?: string;
+  isElective?: boolean;
+};
+export type CourseSyllabus = Omit<
+  components['schemas']['CourseSyllabusDto'],
+  'course' | 'programsUsing'
+> & {
+  course: SyllabusCourse;
+  programsUsing: CourseUsage[];
+};
 export type Syllabus = components['schemas']['SyllabusDto'];
 export type SyllabusHistoryItem =
   components['schemas']['SyllabusHistoryItemDto'];
@@ -39,7 +51,11 @@ export type SyllabusTimeAllocation =
   components['schemas']['SyllabusTimeAllocationDto'];
 export type SyllabusApprovalSigners =
   components['schemas']['SyllabusApprovalSignersDto'];
-export type SyllabusCourse = components['schemas']['SyllabusCourseDto'];
+export type SyllabusCourse = components['schemas']['SyllabusCourseDto'] & {
+  prerequisites?: string[];
+  priorCourses?: string[];
+  corequisites?: string[];
+};
 export type SyllabusSectionField =
   | 'courseDescription'
   | 'englishDescription'

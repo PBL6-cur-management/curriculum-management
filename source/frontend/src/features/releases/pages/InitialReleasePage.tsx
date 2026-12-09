@@ -139,12 +139,12 @@ export function InitialReleasePage() {
         </Form.Item>
         <Form.Item
           name="decisionNumber"
-          label="Số quyết định"
+          label="Văn bản phê duyệt"
           rules={[
             {
               required: true,
               whitespace: true,
-              message: 'Nhập số quyết định.',
+              message: 'Nhập văn bản phê duyệt.',
             },
             { max: DECISION_NUMBER_MAX },
           ]}
@@ -153,8 +153,8 @@ export function InitialReleasePage() {
         </Form.Item>
         <Form.Item
           name="signedDate"
-          label="Ngày ký"
-          rules={[{ required: true, message: 'Chọn ngày ký.' }]}
+          label="Ngày phê duyệt"
+          rules={[{ required: true, message: 'Chọn ngày phê duyệt.' }]}
         >
           <DatePicker format="DD/MM/YYYY" />
         </Form.Item>
@@ -190,7 +190,7 @@ export function InitialReleasePage() {
         <Typography.Paragraph>{RELEASE_CONFIRM_BODY}</Typography.Paragraph>
         {confirming && (
           <Typography.Paragraph>
-            Phiên bản <strong>{confirming.versionNumber}</strong>, quyết định{' '}
+            Phiên bản <strong>{confirming.versionNumber}</strong>, văn bản phê duyệt{' '}
             <strong>{confirming.decisionNumber}</strong>.
           </Typography.Paragraph>
         )}

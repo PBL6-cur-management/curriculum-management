@@ -1,5 +1,6 @@
 import { CheckOutlined } from '@ant-design/icons';
 import { App, Checkbox, Typography } from 'antd';
+import { palette } from '../../../shared/design-system/tokens';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import type { CoursePloCell } from '../api/outcomes';
 import { cellClearConfirm } from '../constants/outcomeLabels';
@@ -10,11 +11,18 @@ interface WeightCellProps {
   ploId: string;
   cell: CoursePloCell | undefined;
   canEdit: boolean;
+  ariaLabel: string;
 }
 
 // UAT2-09: Course–PLO matrix uses simple checkboxes (contribution depends on course credits, no manual weight).
 // Unmapped cells show '—' in read-only mode to match DUT's existing PLO matrix conventions.
-export function WeightCell({ itemId, ploId, cell, canEdit }: WeightCellProps) {
+export function WeightCell({
+  itemId,
+  ploId,
+  cell,
+  canEdit,
+  ariaLabel,
+}: WeightCellProps) {
   const { message, modal } = App.useApp();
   const setWeight = useSetPloWeight();
   const removeWeight = useRemovePloWeight();
@@ -58,7 +66,7 @@ export function WeightCell({ itemId, ploId, cell, canEdit }: WeightCellProps) {
       return <Typography.Text type="secondary">—</Typography.Text>;
     }
     return (
-      <Typography.Text strong style={{ color: '#059669' }}>
+      <Typography.Text strong style={{ color: palette.passStrong }}>
         {cell?.contributionLevel ? cell.contributionLevel : <CheckOutlined />}
       </Typography.Text>
     );
@@ -68,7 +76,7 @@ export function WeightCell({ itemId, ploId, cell, canEdit }: WeightCellProps) {
     <Checkbox
       checked={checked}
       disabled={busy}
-      aria-label={checked ? 'Đã ánh xạ PLO' : 'Chọn ánh xạ PLO'}
+      aria-label={ariaLabel}
       onChange={(event) => handleToggle(event.target.checked)}
     />
   );

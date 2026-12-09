@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, IsString } from 'class-validator';
 import {
+  CourseRelationType,
   CourseStatus,
   SyllabusStatus,
   type Prisma,
@@ -62,6 +63,9 @@ export class SyllabusCourseDto {
   primaryLecturerName!: string | null;
   @ApiProperty({ type: [String] })
   coLecturerNames!: string[];
+  @ApiProperty({ type: [String] }) prerequisites!: string[];
+  @ApiProperty({ type: [String] }) priorCourses!: string[];
+  @ApiProperty({ type: [String] }) corequisites!: string[];
 }
 
 const NULLABLE_HTML = {
@@ -227,6 +231,14 @@ export function toSyllabusCourseDto(row: SyllabusCourseRow): SyllabusCourseDto {
   const coLecturers = lecturers
     .filter((l) => !l.isPrimary)
     .map((l) => l.lecturer.fullName);
+  const relations = row.relationsAsSource ?? [];
+  const formatRelations = (type: CourseRelationType): string[] =>
+    relations
+      .filter(({ relationType }) => relationType === type)
+      .map(
+        ({ targetCourse }) =>
+          `${targetCourse.courseCode} — ${targetCourse.courseName}`,
+      );
   return {
     id: row.id,
     courseCode: row.courseCode,
@@ -240,6 +252,9 @@ export function toSyllabusCourseDto(row: SyllabusCourseRow): SyllabusCourseDto {
     ownerGroupName: row.ownerGroup?.groupName ?? null,
     primaryLecturerName: primary?.lecturer.fullName ?? null,
     coLecturerNames: coLecturers,
+    prerequisites: formatRelations(CourseRelationType.PREREQUISITE),
+    priorCourses: formatRelations(CourseRelationType.PRIOR),
+    corequisites: formatRelations(CourseRelationType.COREQUISITE),
   };
 }
 

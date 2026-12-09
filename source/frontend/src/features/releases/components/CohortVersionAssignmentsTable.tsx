@@ -42,7 +42,7 @@ export function CohortVersionAssignmentsTable({
           ),
         },
         {
-          title: 'Số quyết định',
+          title: 'Văn bản phê duyệt',
           render: (_, row) => formatDecisionNumber(row.version.decisionNumber),
         },
         {

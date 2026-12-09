@@ -42,7 +42,7 @@ interface BlockFormValues {
 }
 
 export function KnowledgeBlocksPage() {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const blocks = useKnowledgeBlocks();
   const createBlock = useCreateKnowledgeBlock();
   const updateBlock = useUpdateKnowledgeBlock();
@@ -107,6 +107,38 @@ export function KnowledgeBlocksPage() {
     }
   };
 
+  function confirmBlockRouting(
+    block: KnowledgeBlockItem,
+    requiresDirectorApproval: boolean,
+  ) {
+    const rule = requiresDirectorApproval ? 'qua Cấp 2' : 'bỏ qua Cấp 2';
+    modal.confirm({
+      title: `Áp dụng quy định ${rule} cho toàn khối ${block.blockName}?`,
+      content: `Thao tác này đổi mặc định của khối thành “${rule}” và xóa tất cả ngoại lệ theo từng học phần trong khối. Mọi học phần sẽ dùng mặc định mới.`,
+      okText: 'Áp dụng cho toàn khối',
+      cancelText: 'Hủy',
+      onOk: async () => {
+        try {
+          await setBlockRouting.mutateAsync({
+            id: block.id,
+            requiresDirectorApproval,
+            resetCourseOverrides: true,
+          });
+          void message.success(
+            `Đã cập nhật mặc định và xóa các ngoại lệ của khối ${block.blockName}.`,
+          );
+        } catch (error) {
+          void message.error(
+            errorMessage(
+              error,
+              'Không cập nhật được quy định duyệt cho toàn khối.',
+            ),
+          );
+        }
+      },
+    });
+  }
+
   const blockColumns: TableColumnsType<KnowledgeBlockItem> = [
     {
       title: 'Mã khối',
@@ -151,7 +183,9 @@ export function KnowledgeBlocksPage() {
             }
           />
           <Tag color={row.requiresDirectorApproval ? 'blue' : 'default'}>
-            {row.requiresDirectorApproval ? 'Bắt buộc qua Cấp 2' : 'Bỏ qua Cấp 2'}
+            {row.requiresDirectorApproval
+              ? 'Bắt buộc qua Cấp 2'
+              : 'Bỏ qua Cấp 2'}
           </Tag>
         </Space>
       ),
@@ -223,7 +257,9 @@ export function KnowledgeBlocksPage() {
       width: 165,
       render: (_v, row) => (
         <Tag color={row.effectiveRequiresDirector ? 'blue' : 'gold'}>
-          {row.effectiveRequiresDirector ? 'Qua GĐ CTĐT (Cấp 2)' : 'Bỏ qua Cấp 2'}
+          {row.effectiveRequiresDirector
+            ? 'Qua GĐ CTĐT (Cấp 2)'
+            : 'Bỏ qua Cấp 2'}
         </Tag>
       ),
     },
@@ -248,7 +284,9 @@ export function KnowledgeBlocksPage() {
               { courseId: row.id, override: next },
               {
                 onSuccess: () =>
-                  void message.success(`Đã cập nhật ngoại lệ cho ${row.courseCode}.`),
+                  void message.success(
+                    `Đã cập nhật ngoại lệ cho ${row.courseCode}.`,
+                  ),
                 onError: (err) =>
                   void message.error(
                     errorMessage(err, 'Không cập nhật được ngoại lệ.'),
@@ -269,7 +307,9 @@ export function KnowledgeBlocksPage() {
     },
   ];
 
-  const selectedBlock = (blocks.data ?? []).find((b) => b.id === selectedBlockId);
+  const selectedBlock = (blocks.data ?? []).find(
+    (b) => b.id === selectedBlockId,
+  );
 
   return (
     <Flex vertical gap="middle">
@@ -286,16 +326,32 @@ export function KnowledgeBlocksPage() {
         type="info"
         showIcon
         title="Nguyên tắc áp dụng cấu hình Cấp 2 (Giám đốc CTĐT)"
-        description="Mặc định mọi khối kiến thức và học phần đều đi qua Giám đốc CTĐT (Cấp 2). Phòng Đào tạo và Bảo đảm chất lượng có thể tắt nhanh theo từng khối (ví dụ Giáo dục đại cương) và cấu hình ngoại lệ riêng cho từng học phần cụ thể. Giảng viên không tự chọn bước duyệt khi tạo đề xuất."
+        description="Học phần áp dụng quy định Cấp 2 của khối kiến thức, trừ khi có ngoại lệ riêng. Khối Giáo dục đại cương mặc định bỏ qua Cấp 2. Phòng Đào tạo và Bảo đảm chất lượng có thể thay đổi mặc định của khối hoặc đặt ngoại lệ cho từng học phần."
       />
+      {blocks.isError && (
+        <Alert
+          type="error"
+          showIcon
+          title="Không tải được danh mục khối kiến thức."
+          action={
+            <Button
+              loading={blocks.isFetching}
+              onClick={() => void blocks.refetch()}
+            >
+              Thử lại
+            </Button>
+          }
+        />
+      )}
       <Card>
         <Tabs
           items={[
             {
               key: 'blocks',
               label: 'Danh mục Khối kiến thức',
-              children: (
+              children: blocks.isError ? null : (
                 <Table<KnowledgeBlockItem>
+                  scroll={{ x: 'max-content' }}
                   rowKey="id"
                   size="small"
                   loading={blocks.isPending}
@@ -323,7 +379,10 @@ export function KnowledgeBlocksPage() {
                             value: b.id,
                             label: `${b.blockName} (${b.courseCount} HP)`,
                           })),
-                          { value: '__UNASSIGNED__', label: 'Chưa gán khối kiến thức' },
+                          {
+                            value: '__UNASSIGNED__',
+                            label: 'Chưa gán khối kiến thức',
+                          },
                         ]}
                       />
                       <Input.Search
@@ -341,24 +400,18 @@ export function KnowledgeBlocksPage() {
                         </Typography.Text>
                         <Button
                           size="small"
+                          disabled={blocks.isError || setBlockRouting.isPending}
                           onClick={() =>
-                            setBlockRouting.mutate({
-                              id: selectedBlock.id,
-                              requiresDirectorApproval: true,
-                              resetCourseOverrides: true,
-                            })
+                            confirmBlockRouting(selectedBlock, true)
                           }
                         >
                           Bật tất cả (qua Cấp 2)
                         </Button>
                         <Button
                           size="small"
+                          disabled={blocks.isError || setBlockRouting.isPending}
                           onClick={() =>
-                            setBlockRouting.mutate({
-                              id: selectedBlock.id,
-                              requiresDirectorApproval: false,
-                              resetCourseOverrides: true,
-                            })
+                            confirmBlockRouting(selectedBlock, false)
                           }
                         >
                           Tắt tất cả (bỏ qua Cấp 2)
@@ -366,14 +419,31 @@ export function KnowledgeBlocksPage() {
                       </Space>
                     )}
                   </Flex>
-                  <Table<DirectorRoutingCourse>
-                    rowKey="id"
-                    size="small"
-                    loading={routingCourses.isPending}
-                    columns={routingColumns}
-                    dataSource={routingCourses.data ?? []}
-                    pagination={{ pageSize: 20, showSizeChanger: true }}
-                  />
+                  {routingCourses.isError ? (
+                    <Alert
+                      type="error"
+                      showIcon
+                      title="Không tải được danh sách học phần."
+                      action={
+                        <Button
+                          loading={routingCourses.isFetching}
+                          onClick={() => void routingCourses.refetch()}
+                        >
+                          Thử lại
+                        </Button>
+                      }
+                    />
+                  ) : (
+                    <Table<DirectorRoutingCourse>
+                      scroll={{ x: 'max-content' }}
+                      rowKey="id"
+                      size="small"
+                      loading={routingCourses.isPending}
+                      columns={routingColumns}
+                      dataSource={routingCourses.data ?? []}
+                      pagination={{ pageSize: 20, showSizeChanger: true }}
+                    />
+                  )}
                 </Flex>
               ),
             },
@@ -401,7 +471,10 @@ export function KnowledgeBlocksPage() {
             label="Mã khối kiến thức"
             rules={[{ required: true, message: 'Nhập mã khối kiến thức.' }]}
           >
-            <Input disabled={Boolean(editing)} placeholder="Ví dụ: GDDC, CSN, CN" />
+            <Input
+              disabled={Boolean(editing)}
+              placeholder="Ví dụ: GDDC, CSN, CN"
+            />
           </Form.Item>
           <Form.Item
             name="blockName"

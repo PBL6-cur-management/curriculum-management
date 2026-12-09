@@ -1,4 +1,13 @@
-import { Card, Empty, Flex, Segmented, Skeleton, Tabs } from 'antd';
+import {
+  Alert,
+  Button,
+  Card,
+  Empty,
+  Flex,
+  Segmented,
+  Skeleton,
+  Tabs,
+} from 'antd';
 import { useState } from 'react';
 import type { Syllabus } from '../../syllabi/api/syllabi';
 import { SyllabusActions } from '../../syllabi/components/SyllabusActions';
@@ -17,8 +26,24 @@ export function CourseSyllabusInlineSection({
 }: {
   courseId: string;
 }) {
-  const { data, isPending } = useCourseSyllabus(courseId);
+  const { data, isPending, isError, error, refetch } =
+    useCourseSyllabus(courseId);
   const [language, setLanguage] = useState<SyllabusLanguage>('vi');
+
+  if (isError || error) {
+    return (
+      <Alert
+        type="error"
+        showIcon
+        title="Không tải được đề cương chi tiết học phần."
+        action={
+          <Button size="small" onClick={() => void refetch()}>
+            Thử lại
+          </Button>
+        }
+      />
+    );
+  }
 
   if (isPending) {
     return (
@@ -33,7 +58,8 @@ export function CourseSyllabusInlineSection({
   }
 
   const revisions = [data.published, data.draft].filter(
-    (revision): revision is Syllabus => revision !== null && revision !== undefined,
+    (revision): revision is Syllabus =>
+      revision !== null && revision !== undefined,
   );
 
   const renderRevision = (revision: Syllabus) => {
@@ -41,6 +67,7 @@ export function CourseSyllabusInlineSection({
       data.canAttachToPublished && revision.status !== 'DRAFT';
     return (
       <SyllabusSections
+        embedded
         syllabus={revision}
         course={data.course}
         programsUsing={data.programsUsing}

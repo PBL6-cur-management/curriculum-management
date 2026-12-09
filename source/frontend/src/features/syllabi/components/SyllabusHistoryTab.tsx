@@ -1,7 +1,11 @@
 import { Button, Drawer, Result, Skeleton, Table, Tag } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { useState } from 'react';
-import type { SyllabusHistoryItem } from '../api/syllabi';
+import type {
+  CourseSyllabus,
+  SyllabusCourse,
+  SyllabusHistoryItem,
+} from '../api/syllabi';
 import {
   NO_HISTORY,
   REQUEST_COPY_TAB_LABEL,
@@ -15,11 +19,15 @@ import { SyllabusSections } from './SyllabusSections';
 
 interface SyllabusHistoryTabProps {
   courseId: string;
+  course?: SyllabusCourse;
+  programsUsing?: CourseSyllabus['programsUsing'];
   language: SyllabusLanguage;
 }
 
 export function SyllabusHistoryTab({
   courseId,
+  course,
+  programsUsing,
   language,
 }: SyllabusHistoryTabProps) {
   const { data = [], isPending, isError } = useSyllabusHistory(courseId);
@@ -66,7 +74,7 @@ export function SyllabusHistoryTab({
       render: (doc: string | null) => doc ?? '—',
     },
     {
-      title: 'Ngày ký',
+      title: 'Ngày phê duyệt',
       dataIndex: 'signedDate',
       render: (iso: string | null) => (iso ? formatDate(iso) : '—'),
     },
@@ -83,11 +91,7 @@ export function SyllabusHistoryTab({
       title: 'Thao tác',
       key: 'actions',
       render: (_value, row) => (
-        <Button
-          type="link"
-          size="small"
-          onClick={() => setViewingId(row.id)}
-        >
+        <Button type="link" size="small" onClick={() => setViewingId(row.id)}>
           Xem chi tiết
         </Button>
       ),
@@ -117,7 +121,12 @@ export function SyllabusHistoryTab({
         ) : revision.isError || !revision.data ? (
           <Result status="error" title="Không tải được phiên bản đề cương" />
         ) : (
-          <SyllabusSections syllabus={revision.data} language={language} />
+          <SyllabusSections
+            syllabus={revision.data}
+            course={course}
+            programsUsing={programsUsing}
+            language={language}
+          />
         )}
       </Drawer>
     </>

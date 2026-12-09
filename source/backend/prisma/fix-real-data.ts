@@ -31,7 +31,6 @@ const PLACEHOLDER_NAME_RE =
 const PLACEHOLDER_CODES = new Set(['10632', '11714', '11547', '11372', '99999']);
 const RETIRED_UNITS = new Set(['990', '999']);
 const FAKE_DEMO_USER_CODES = new Set([
-  'LDK-DTVT',
   'LDK-KTR',
   'DP-DTVT-DT',
   'DP-DTVT-VT',

@@ -119,12 +119,9 @@ describe('FinalApprovalPage', () => {
 
   it('sends the decision after the confirmation and returns to the request (US-072)', async () => {
     const { writes } = renderPage(preview());
-    fireEvent.change(
-      await screen.findByLabelText('Văn bản phê duyệt'),
-      {
-        target: { value: 'QĐ-123/ĐHBK' },
-      },
-    );
+    fireEvent.change(await screen.findByLabelText('Văn bản phê duyệt'), {
+      target: { value: 'QĐ-123/ĐHBK' },
+    });
     fireEvent.mouseDown(screen.getByLabelText('Học kỳ hiệu lực'));
     fireEvent.click(await screen.findByText('2026-2027-2 · 2027-01-18'));
     const date = screen.getByLabelText('Ngày phê duyệt');
@@ -148,6 +145,66 @@ describe('FinalApprovalPage', () => {
       signedDate: '2026-09-01',
       effectiveSemesterId: 's1',
     });
+  });
+
+  it('locks confirmation during upload and reuses the document after an approval failure', async () => {
+    let attempts = 0;
+    const { writes } = renderPage(
+      preview({ effectiveSemester: SEMESTER }),
+      ({ url }) => {
+        if (url.endsWith('/final-approve') && ++attempts === 1) {
+          return Response.json(
+            { message: 'Không thể ban hành' },
+            { status: 409 },
+          );
+        }
+      },
+    );
+    const date = await screen.findByLabelText('Ngày phê duyệt');
+    fireEvent.mouseDown(date);
+    fireEvent.change(date, { target: { value: '01/09/2026' } });
+    fireEvent.keyDown(date, { key: 'Enter' });
+    const file = new File(['decision'], 'quyet-dinh.pdf', {
+      type: 'application/pdf',
+    });
+    fireEvent.change(document.querySelector('input[type="file"]')!, {
+      target: { files: [file] },
+    });
+    await screen.findByText('Chờ tải lên khi xác nhận phê duyệt');
+
+    const approveButton = screen.getByRole('button', {
+      name: 'Phê duyệt cuối',
+    });
+    fireEvent.click(approveButton);
+    const dialog = await screen.findByRole('dialog');
+    const confirm = within(dialog).getByRole('button', {
+      name: 'Phê duyệt cuối',
+    });
+    let finishUpload!: (value: Response) => void;
+    const uploadResponse = new Promise<Response>((resolve) => {
+      finishUpload = resolve;
+    });
+    const upload = vi.fn(() => uploadResponse);
+    vi.mocked(fetch).mockImplementationOnce(upload);
+    fireEvent.click(confirm);
+    expect(confirm).toBeDisabled();
+    fireEvent.click(confirm);
+    expect(upload).toHaveBeenCalledOnce();
+    expect(attempts).toBe(0);
+    finishUpload(Response.json({ id: 'doc1' }));
+    await screen.findByText('Không thể ban hành');
+    await waitFor(() =>
+      expect(approveButton).not.toHaveClass('ant-btn-loading'),
+    );
+    fireEvent.click(approveButton);
+    const retry = await screen.findByRole('dialog');
+    fireEvent.click(
+      within(retry).getByRole('button', { name: /Phê duyệt cuối/ }),
+    );
+    await screen.findByText('Chi tiết đề xuất');
+    expect(writes.map(({ url }) => url)).toEqual(
+      Array(2).fill('/api/change-requests/r1/final-approve'),
+    );
   });
 
   it('cannot be approved while the base has moved', async () => {
@@ -256,12 +313,9 @@ describe('FinalApprovalPage', () => {
         targetCohorts: [COHORT],
       }),
     );
-    fireEvent.change(
-      await screen.findByLabelText('Văn bản phê duyệt'),
-      {
-        target: { value: 'QĐ-456/ĐHBK' },
-      },
-    );
+    fireEvent.change(await screen.findByLabelText('Văn bản phê duyệt'), {
+      target: { value: 'QĐ-456/ĐHBK' },
+    });
     const date = screen.getByLabelText('Ngày phê duyệt');
     fireEvent.mouseDown(date);
     fireEvent.change(date, { target: { value: '01/09/2026' } });

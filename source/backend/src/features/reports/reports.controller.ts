@@ -139,10 +139,11 @@ export class ReportsController {
   @ApiProduces(XLSX_MIME)
   @ApiOkResponse(BINARY)
   async coursesSummaryExport(
+    @CurrentAccess() access: AccessContext,
     @Query('facultyId') facultyId: string | undefined,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const file = await this.workbooks.coursesSummaryFile(facultyId);
+    const file = await this.workbooks.coursesSummaryFile(access, facultyId);
     return sendFile(response, file.body, file.fileName, file.mime);
   }
 }

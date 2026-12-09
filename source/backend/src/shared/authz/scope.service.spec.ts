@@ -7,6 +7,7 @@ import {
   ScopeType,
 } from '../../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { PERMISSIONS } from './permission-codes.js';
 import { ScopeService } from './scope.service.js';
 import { ScopeSourceReader } from './scope-source.reader.js';
 
@@ -52,6 +53,35 @@ describe('ScopeService', () => {
         }),
       }),
     );
+  });
+
+  it('uses only the first remaining role when the active role was revoked', async () => {
+    roleAssignmentFindMany.mockResolvedValue(
+      [
+        { roleCode: 'R5', permissionCode: PERMISSIONS.COURSE_EDIT },
+        { roleCode: 'R4', permissionCode: PERMISSIONS.COURSE_VIEW },
+      ].map(({ roleCode, permissionCode }) => ({
+        id: `assignment-${roleCode}`,
+        scopeType: ScopeType.SYSTEM,
+        scopeUnit: null,
+        role: {
+          id: `role-${roleCode}`,
+          roleCode,
+          roleName: roleCode,
+          scopeSource: ScopeSource.NONE,
+          rolePermissions: [
+            { ...permissionRows[0], permission: { permissionCode } },
+          ],
+        },
+      })),
+    );
+
+    const access = await service.loadAccess('user-1', 'R3');
+
+    expect(access.activeRoleCode).toBe('R4');
+    expect(access.allRoles.map(({ roleCode }) => roleCode)).toEqual(['R4', 'R5']);
+    expect(access.assignments.map(({ roleCode }) => roleCode)).toEqual(['R4']);
+    expect(access.heldPermissions()).toEqual([PERMISSIONS.COURSE_VIEW]);
   });
 
   it('expands a UNIT assignment to active descendants and itself', async () => {

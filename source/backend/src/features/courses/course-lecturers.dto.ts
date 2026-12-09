@@ -2,6 +2,16 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsBoolean, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import { OrgUnitRefDto } from '../../shared/dtos/ref.dto.js';
 
+export class CourseLecturerCandidateDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() userCode!: string;
+  @ApiProperty() fullName!: string;
+  @ApiProperty() username!: string;
+  @ApiProperty({ type: String, nullable: true }) email!: string | null;
+  @ApiProperty({ type: OrgUnitRefDto, nullable: true })
+  orgUnit!: OrgUnitRefDto | null;
+}
+
 export class CourseLecturerDto {
   @ApiProperty() id!: string;
   @ApiProperty() courseId!: string;

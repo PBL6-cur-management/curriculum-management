@@ -51,7 +51,7 @@ interface WorkflowStepNode {
   shortSubtitle: string;
   role: string;
   icon: ReactNode;
-  accent: 'brand' | 'info' | 'purple' | 'pass' | 'warn';
+  accent: 'brand' | 'info' | 'pass' | 'warn';
   systemStatus?: ChangeRequestStatus;
   customStatusLabel?: string;
   customStatusColor?: string;
@@ -60,6 +60,9 @@ interface WorkflowStepNode {
   businessNotes: readonly string[];
   hasBranchIndicators?: boolean;
 }
+
+const DIRECTOR_ROUTING_NOTE =
+  'Phòng Đào tạo và Bảo đảm chất lượng cấu hình Cấp 2 theo khối kiến thức. Khối Giáo dục đại cương mặc định bỏ qua Cấp 2. Ngoại lệ của từng học phần được ưu tiên hơn mặc định của khối.';
 
 const COURSE_STEPS: readonly WorkflowStepNode[] = [
   {
@@ -99,7 +102,7 @@ const COURSE_STEPS: readonly WorkflowStepNode[] = [
       { label: 'Đồng ý', color: 'success' },
       { label: 'Trả lại', color: 'warning' },
       { label: 'Từ chối', color: 'error' },
-      { label: 'Duyệt thay (R1)', color: 'purple' },
+      { label: 'Duyệt thay (R1)', color: 'processing' },
     ],
     businessNotes: [
       'Kiểm tra nội dung chuyên môn, CLO, tài liệu học tập và công thức đánh giá.',
@@ -112,20 +115,21 @@ const COURSE_STEPS: readonly WorkflowStepNode[] = [
     id: 'course-l2',
     levelLabel: 'Cấp 2 · Song song',
     title: 'Giám đốc CTĐT (Song song)',
-    shortSubtitle: 'Mọi CTĐT đang dùng học phần cùng đồng thuận',
+    shortSubtitle: 'Khi học phần yêu cầu Cấp 2, mọi CTĐT đang dùng học phần cùng duyệt',
     role: 'Giám đốc Chương trình đào tạo (R3)',
     icon: <ApartmentOutlined />,
     accent: 'info',
     systemStatus: 'PENDING_DIRECTOR',
     entryCondition:
-      'Đã qua Cấp 1; hệ thống tự động xác định tất cả CTĐT đang sử dụng học phần này.',
+      'Sau Cấp 1, nếu quy định của học phần yêu cầu Cấp 2, hệ thống chuyển đề xuất đến các Giám đốc CTĐT liên quan. Nếu được miễn, đề xuất chuyển thẳng đến Cấp 3.',
     actions: [
       { label: 'Đồng ý', color: 'success' },
       { label: 'Trả lại', color: 'warning' },
       { label: 'Từ chối', color: 'error' },
-      { label: 'Duyệt thay (R1)', color: 'purple' },
+      { label: 'Duyệt thay (R1)', color: 'processing' },
     ],
     businessNotes: [
+      DIRECTOR_ROUTING_NOTE,
       'Cơ chế duyệt song song: nếu học phần dùng chung ở 3 CTĐT, cả 3 Giám đốc CTĐT đều nhận tác vụ độc lập.',
       'Chỉ cần 1 Giám đốc CTĐT Trả lại hoặc Từ chối, toàn bộ bước song song dừng ngay để tránh xung đột.',
       'Tất cả Giám đốc CTĐT đều Đồng ý mới mở khóa sang Cấp 3.',
@@ -139,15 +143,15 @@ const COURSE_STEPS: readonly WorkflowStepNode[] = [
     shortSubtitle: 'Đại diện lãnh đạo khoa quản lý học phần phê duyệt',
     role: 'Ban lãnh đạo khoa (R2 — Pool)',
     icon: <AuditOutlined />,
-    accent: 'purple',
+    accent: 'brand',
     systemStatus: 'PENDING_FACULTY_LEADERSHIP',
     entryCondition:
-      'Toàn bộ Giám đốc CTĐT ở Cấp 2 đã đồng ý; đề xuất vào hàng chờ chung (Pool) của Khoa.',
+      'Đề xuất vào hàng chờ chung của Khoa khi tất cả Giám đốc CTĐT đã đồng ý hoặc học phần được miễn Cấp 2.',
     actions: [
       { label: 'Đồng ý', color: 'success' },
       { label: 'Trả lại', color: 'warning' },
       { label: 'Từ chối', color: 'error' },
-      { label: 'Duyệt thay (R1)', color: 'purple' },
+      { label: 'Duyệt thay (R1)', color: 'processing' },
     ],
     businessNotes: [
       'Cơ chế Pool: bất kỳ thành viên nào thuộc Ban lãnh đạo khoa (Trưởng khoa / Phó Trưởng khoa) xử lý là hoàn tất Cấp 3.',
@@ -159,7 +163,7 @@ const COURSE_STEPS: readonly WorkflowStepNode[] = [
     id: 'course-l4',
     levelLabel: 'Cấp 4 · Ban hành',
     title: 'Phòng Đào tạo và Bảo đảm chất lượng (Ban hành)',
-    shortSubtitle: 'Phê duyệt cuối, cấp số quyết định & chọn học kỳ hiệu lực',
+    shortSubtitle: 'Phê duyệt cuối và chọn học kỳ hiệu lực',
     role: 'Phòng Đào tạo và Bảo đảm chất lượng (R1 — Pool)',
     icon: <BankOutlined />,
     accent: 'brand',
@@ -172,7 +176,7 @@ const COURSE_STEPS: readonly WorkflowStepNode[] = [
       { label: 'Từ chối', color: 'error' },
     ],
     businessNotes: [
-      'Nhập số quyết định, ngày ký và học kỳ bắt đầu có hiệu lực.',
+      'Chọn ngày phê duyệt và học kỳ hiệu lực. Nhập văn bản phê duyệt nếu có.',
       'Với đề cương môn dùng chung, hệ thống áp dụng nguyên tử (All-or-Nothing) cho mọi CTĐT bị ảnh hưởng.',
       'Không thể hoàn tác sau khi ban hành; sai sót sau ban hành được xử lý bằng Đính chính.',
     ],
@@ -188,7 +192,7 @@ const COURSE_STEPS: readonly WorkflowStepNode[] = [
     accent: 'pass',
     systemStatus: 'EFFECTIVE',
     entryCondition:
-      'Phòng Đào tạo và Bảo đảm chất lượng đã hoàn tất phê duyệt cuối và phát hành số quyết định.',
+      'Phòng Đào tạo và Bảo đảm chất lượng đã hoàn tất phê duyệt cuối.',
     actions: [
       { label: 'Tự kích hoạt theo ngày bắt đầu học kỳ', color: 'success' },
     ],
@@ -229,7 +233,7 @@ const PROGRAM_STEPS: readonly WorkflowStepNode[] = [
     shortSubtitle: 'Hội đồng / Lãnh đạo khoa thẩm định khung CTĐT mới',
     role: 'Ban lãnh đạo khoa (R2 — Pool)',
     icon: <AuditOutlined />,
-    accent: 'purple',
+    accent: 'brand',
     systemStatus: 'PENDING_FACULTY_LEADERSHIP',
     entryCondition:
       'Giám đốc CTĐT gửi đề xuất kèm biên bản họp hội đồng khoa / tờ trình.',
@@ -237,7 +241,7 @@ const PROGRAM_STEPS: readonly WorkflowStepNode[] = [
       { label: 'Đồng ý', color: 'success' },
       { label: 'Trả lại', color: 'warning' },
       { label: 'Từ chối', color: 'error' },
-      { label: 'Duyệt thay (R1)', color: 'purple' },
+      { label: 'Duyệt thay (R1)', color: 'processing' },
     ],
     businessNotes: [
       'Bất kỳ lãnh đạo nào trong Pool của Khoa chủ quản đều có thể xem bảng Diff và phê duyệt.',
@@ -288,6 +292,19 @@ const PROGRAM_STEPS: readonly WorkflowStepNode[] = [
 ];
 
 const SPECIAL_STEPS: readonly WorkflowStepNode[] = [
+  {
+    id: 'special-director-exempt',
+    levelLabel: 'Miễn Cấp 2',
+    title: 'Bỏ qua Giám đốc CTĐT',
+    shortSubtitle: 'Theo khối kiến thức hoặc ngoại lệ của học phần',
+    role: 'Phòng Đào tạo và Bảo đảm chất lượng (R1)',
+    icon: <ApartmentOutlined />,
+    accent: 'info',
+    customStatusLabel: 'Bỏ qua Cấp 2',
+    entryCondition: 'Quy định có hiệu lực của học phần cho phép bỏ qua Cấp 2.',
+    actions: [{ label: 'Chuyển từ Cấp 1 đến Cấp 3', color: 'processing' }],
+    businessNotes: [DIRECTOR_ROUTING_NOTE],
+  },
   {
     id: 'special-external',
     levelLabel: 'Tuyến rút gọn',
@@ -342,9 +359,9 @@ const SPECIAL_STEPS: readonly WorkflowStepNode[] = [
       'Phòng Đào tạo và Bảo đảm chất lượng xử lý khi cấp duyệt bị kẹt / vắng mặt đột xuất',
     role: 'Phòng Đào tạo và Bảo đảm chất lượng (R1)',
     icon: <SwapOutlined />,
-    accent: 'purple',
+    accent: 'brand',
     customStatusLabel: 'Phòng Đào tạo và Bảo đảm chất lượng duyệt thay',
-    customStatusColor: 'purple',
+    customStatusColor: 'processing',
     entryCondition:
       'Đề xuất đang chờ ở Cấp 1, Cấp 2 hoặc Cấp 3 nhưng người duyệt vắng mặt dài ngày và không có ủy quyền.',
     actions: [
@@ -689,6 +706,9 @@ export function ApprovalWorkflowPage() {
                   <li key={note}>{note}</li>
                 ))}
               </ul>
+              {(selectedStep.id === 'course-l2' || selectedStep.id === 'special-director-exempt') && (
+                <Link to={ROUTES.knowledgeBlocks}>Cấu hình Cấp 2 theo khối kiến thức</Link>
+              )}
             </div>
 
             <Divider style={{ margin: 0 }} />
