@@ -1,131 +1,232 @@
-<svg role="img" xmlns="http://www.w3.org/2000/svg" width="1360" height="820" viewBox="0 0 1360 820">
-  <defs>
-    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#334155"/></marker>
-    <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#1D4ED8"/></marker>
-    <marker id="arr-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#0F766E"/></marker>
-    <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#B45309"/></marker>
-    <marker id="arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#B91C1C"/></marker>
-    <marker id="arr-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#64748B"/></marker>
-  </defs>
-  <rect x="0" y="0" width="1360" height="820" fill="#FFFFFF"/>
-<text x="28" y="36" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="22" font-weight="700" text-anchor="start" fill="#0F172A">09b  /  ERD Cụm 2: Đề xuất – Phê duyệt, Khóa học, Sinh viên và Xét tốt nghiệp</text>
-<text x="28" y="62" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#475569">PK: khóa chính · FK: khóa ngoại · UK: duy nhất</text>
-<text x="28" y="102" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="700" text-anchor="start" fill="#475569">01 · Đề xuất &amp; phê duyệt</text>
-<g data-node="ChangeRequest" data-box="28,152,286,82"><rect x="28" y="152" width="286" height="82" rx="5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2"/>
-<rect x="28" y="152" width="286" height="24" rx="5" fill="#F1F5F9"/>
-<line x1="28" y1="176" x2="314" y2="176" stroke="#CBD5E1" stroke-width="1"/>
-<text x="38" y="168" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">ChangeRequest</text>
-<text x="38" y="192" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">PK id : cuid</text>
-<text x="38" y="208" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">FK proposerId : cuid</text>
-<text x="38" y="224" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">type / status : enum</text></g>
-<g data-node="ChangeItem" data-box="476,132,286,82"><rect x="476" y="132" width="286" height="82" rx="5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2"/>
-<rect x="476" y="132" width="286" height="24" rx="5" fill="#F1F5F9"/>
-<line x1="476" y1="156" x2="762" y2="156" stroke="#CBD5E1" stroke-width="1"/>
-<text x="486" y="148" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">ChangeItem</text>
-<text x="486" y="172" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">PK id : cuid</text>
-<text x="486" y="188" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">FK requestId : cuid</text>
-<text x="486" y="204" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">targetId : cuid</text></g>
-<g data-node="ApprovalStep" data-box="476,280,286,82"><rect x="476" y="280" width="286" height="82" rx="5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2"/>
-<rect x="476" y="280" width="286" height="24" rx="5" fill="#F1F5F9"/>
-<line x1="476" y1="304" x2="762" y2="304" stroke="#CBD5E1" stroke-width="1"/>
-<text x="486" y="296" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">ApprovalStep</text>
-<text x="486" y="320" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">PK id : cuid</text>
-<text x="486" y="336" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">FK requestId : cuid</text>
-<text x="486" y="352" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">level : int 1..4 · status : enum</text></g>
-<g data-node="ApprovalDelegation" data-box="1046,152,286,82"><rect x="1046" y="152" width="286" height="82" rx="5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2"/>
-<rect x="1046" y="152" width="286" height="24" rx="5" fill="#F1F5F9"/>
-<line x1="1046" y1="176" x2="1332" y2="176" stroke="#CBD5E1" stroke-width="1"/>
-<text x="1056" y="168" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">ApprovalDelegation</text>
-<text x="1056" y="192" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">PK id : cuid</text>
-<text x="1056" y="208" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">FK fromUserId / toUserId : cuid</text>
-<text x="1056" y="224" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">validTo : datetime</text></g>
-<g data-node="User" data-box="828,152,168,66"><rect x="828" y="152" width="168" height="66" rx="5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2"/>
-<rect x="828" y="152" width="168" height="24" rx="5" fill="#F1F5F9"/>
-<line x1="828" y1="176" x2="996" y2="176" stroke="#CBD5E1" stroke-width="1"/>
-<text x="838" y="168" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">User</text>
-<text x="838" y="192" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">PK id : cuid</text>
-<text x="838" y="208" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">status : enum</text></g>
-<path d="M 996 176 L 1046 176" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<g data-label="1:N"><rect x="1002.4" y="151.0" width="35.2" height="22" rx="4" fill="#FFFFFF"/>
-<text x="1020" y="166.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#334155">1:N</text>
-</g>
-<path d="M 996 210 L 1046 210" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<g data-label="1:N"><rect x="1002.4" y="215.0" width="35.2" height="22" rx="4" fill="#FFFFFF"/>
-<text x="1020" y="230.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#334155">1:N</text>
-</g>
-<path d="M 314 174 L 476 174" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<g data-label="1:N"><rect x="376.4" y="149.0" width="35.2" height="22" rx="4" fill="#FFFFFF"/>
-<text x="394" y="164.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#334155">1:N</text>
-</g>
-<path d="M 314 210 L 390 210 L 390 322 L 476 322" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<g data-label="1:N"><rect x="414.4" y="297.0" width="35.2" height="22" rx="4" fill="#FFFFFF"/>
-<text x="432" y="312.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#334155">1:N</text>
-</g>
-<text x="814" y="282" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="start" fill="#475569">Ủy quyền theo người dùng và thời hạn.</text>
-<text x="814" y="306" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="start" fill="#475569">fromUserId, toUserId → User (N:1).</text>
-<text x="28" y="416" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="700" text-anchor="start" fill="#475569">02 · Khóa học &amp; CTĐT áp dụng</text>
-<g data-node="Cohort" data-box="28,450,286,82"><rect x="28" y="450" width="286" height="82" rx="5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2"/>
-<rect x="28" y="450" width="286" height="24" rx="5" fill="#F1F5F9"/>
-<line x1="28" y1="474" x2="314" y2="474" stroke="#CBD5E1" stroke-width="1"/>
-<text x="38" y="466" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">Cohort</text>
-<text x="38" y="490" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">PK id : cuid</text>
-<text x="38" y="506" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">UK code : varchar</text>
-<text x="38" y="522" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">intakeYear : int</text></g>
-<g data-node="CohortVersion" data-box="476,450,286,82"><rect x="476" y="450" width="286" height="82" rx="5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2"/>
-<rect x="476" y="450" width="286" height="24" rx="5" fill="#F1F5F9"/>
-<line x1="476" y1="474" x2="762" y2="474" stroke="#CBD5E1" stroke-width="1"/>
-<text x="486" y="466" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">CohortVersion</text>
-<text x="486" y="490" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">PK id : cuid</text>
-<text x="486" y="506" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">FK cohortId / versionId : cuid</text>
-<text x="486" y="522" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">FK semesterId : cuid</text></g>
-<path d="M 314 492 L 476 492" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<g data-label="1:N"><rect x="376.4" y="467.0" width="35.2" height="22" rx="4" fill="#FFFFFF"/>
-<text x="394" y="482.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#334155">1:N</text>
-</g>
-<g data-node="ProgramEnrollment" data-box="1046,450,286,82"><rect x="1046" y="450" width="286" height="82" rx="5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2"/>
-<rect x="1046" y="450" width="286" height="24" rx="5" fill="#F1F5F9"/>
-<line x1="1046" y1="474" x2="1332" y2="474" stroke="#CBD5E1" stroke-width="1"/>
-<text x="1056" y="466" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">ProgramEnrollment</text>
-<text x="1056" y="490" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">PK id : cuid</text>
-<text x="1056" y="506" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">FK studentId / programId : cuid</text>
-<text x="1056" y="522" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">FK trackId : cuid?</text></g>
-<text x="28" y="602" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="700" text-anchor="start" fill="#475569">03 · Sinh viên &amp; xét tốt nghiệp</text>
-<g data-node="Student" data-box="28,644,286,82"><rect x="28" y="644" width="286" height="82" rx="5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2"/>
-<rect x="28" y="644" width="286" height="24" rx="5" fill="#F1F5F9"/>
-<line x1="28" y1="668" x2="314" y2="668" stroke="#CBD5E1" stroke-width="1"/>
-<text x="38" y="660" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">Student</text>
-<text x="38" y="684" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">PK id : cuid</text>
-<text x="38" y="700" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">FK userId / cohortId : cuid</text>
-<text x="38" y="716" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">UK code : varchar</text></g>
-<g data-node="AcademicResult" data-box="476,644,286,82"><rect x="476" y="644" width="286" height="82" rx="5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2"/>
-<rect x="476" y="644" width="286" height="24" rx="5" fill="#F1F5F9"/>
-<line x1="476" y1="668" x2="762" y2="668" stroke="#CBD5E1" stroke-width="1"/>
-<text x="486" y="660" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">AcademicResult</text>
-<text x="486" y="684" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">PK id : cuid</text>
-<text x="486" y="700" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">FK studentId / courseId : cuid</text>
-<text x="486" y="716" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">score4 : decimal · status : enum</text></g>
-<g data-node="GraduationAudit" data-box="1046,644,286,82"><rect x="1046" y="644" width="286" height="82" rx="5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2"/>
-<rect x="1046" y="644" width="286" height="24" rx="5" fill="#F1F5F9"/>
-<line x1="1046" y1="668" x2="1332" y2="668" stroke="#CBD5E1" stroke-width="1"/>
-<text x="1056" y="660" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">GraduationAudit</text>
-<text x="1056" y="684" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">PK id : cuid</text>
-<text x="1056" y="700" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">FK studentId / versionId : cuid</text>
-<text x="1056" y="716" font-family="Consolas, 'Cascadia Mono', monospace" font-size="10.5" fill="#475569">outcome : enum</text></g>
-<path d="M 314 686 L 476 686" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<g data-label="1:N"><rect x="376.4" y="661.0" width="35.2" height="22" rx="4" fill="#FFFFFF"/>
-<text x="394" y="676.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#334155">1:N</text>
-</g>
-<path d="M 314 714 L 380 714 L 380 758 L 1190 758 L 1190 726" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<g data-label="1:N"><rect x="914.4" y="747.0" width="35.2" height="22" rx="4" fill="#FFFFFF"/>
-<text x="932" y="762.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#334155">1:N</text>
-</g>
-<path d="M 292 644 L 292 574 L 906 574 L 906 492 L 1046 492" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<g data-label="1:N"><rect x="812.4" y="563.0" width="35.2" height="22" rx="4" fill="#FFFFFF"/>
-<text x="830" y="578.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#334155">1:N</text>
-</g>
-<path d="M 172 532 L 172 562 L 260 562 L 260 644" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<g data-label="1:N"><rect x="200.4" y="551.0" width="35.2" height="22" rx="4" fill="#FFFFFF"/>
-<text x="218" y="566.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#334155">1:N</text>
-</g>
-<text x="28" y="804" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="10" font-weight="400" text-anchor="start" fill="#64748B">PBL6 · Khoa CNTT · Trường Đại học Bách khoa, ĐH Đà Nẵng</text>
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="674" viewBox="0 0 1360 674" role="img">
+  <title>Quan hệ quy trình duyệt, khóa học, sinh viên và xét tốt nghiệp</title>
+  <rect x="0" y="0" width="1360" height="674" rx="0" fill="#FFFFFF" stroke="none" />
+  <rect x="24" y="40" width="296" height="115" rx="0" fill="#FFFFFF" stroke="none" />
+  <rect x="24" y="40" width="296" height="34" rx="0" fill="#0F4C81" stroke="none" />
+  <text x="36" y="63" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="700" fill="#FFFFFF" text-anchor="start">ChangeRequest</text>
+  <rect x="24" y="74" width="296" height="27" rx="0" fill="#F2F6FA" stroke="none" />
+  <rect x="32" y="78" width="29" height="19" rx="5" fill="#FFF0C4" stroke="none" />
+  <text x="46.5" y="92" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="700" fill="#774900" text-anchor="middle">PK</text>
+  <text x="69" y="92" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">id</text>
+  <text x="311" y="92" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="400" fill="#475569" text-anchor="end">cuid</text>
+  <rect x="32" y="105" width="29" height="19" rx="5" fill="#DDF3EC" stroke="none" />
+  <text x="46.5" y="119" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="700" fill="#145F52" text-anchor="middle">UK</text>
+  <text x="69" y="119" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">requestCode</text>
+  <text x="311" y="119" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="400" fill="#475569" text-anchor="end">String</text>
+  <rect x="24" y="128" width="296" height="27" rx="0" fill="#F2F6FA" stroke="none" />
+  <text x="69" y="146" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">status</text>
+  <text x="311" y="146" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="400" fill="#475569" text-anchor="end">enum</text>
+  <rect x="24" y="40" width="296" height="115" rx="0" fill="none" stroke="#94A3B8" />
+  <rect x="444" y="24" width="296" height="115" rx="0" fill="#FFFFFF" stroke="none" />
+  <rect x="444" y="24" width="296" height="34" rx="0" fill="#0F4C81" stroke="none" />
+  <text x="456" y="47" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="700" fill="#FFFFFF" text-anchor="start">ChangeItem</text>
+  <rect x="444" y="58" width="296" height="27" rx="0" fill="#F2F6FA" stroke="none" />
+  <rect x="452" y="62" width="29" height="19" rx="5" fill="#FFF0C4" stroke="none" />
+  <text x="466.5" y="76" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="700" fill="#774900" text-anchor="middle">PK</text>
+  <text x="489" y="76" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">id</text>
+  <text x="731" y="76" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="400" fill="#475569" text-anchor="end">cuid</text>
+  <rect x="452" y="89" width="29" height="19" rx="5" fill="#E2EEFF" stroke="none" />
+  <text x="466.5" y="103" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="700" fill="#224E89" text-anchor="middle">FK</text>
+  <text x="489" y="103" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">changeRequestId</text>
+  <text x="731" y="103" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="400" fill="#475569" text-anchor="end">String</text>
+  <rect x="444" y="112" width="296" height="27" rx="0" fill="#F2F6FA" stroke="none" />
+  <text x="489" y="130" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">newValue</text>
+  <text x="731" y="130" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="400" fill="#475569" text-anchor="end">Json?</text>
+  <rect x="444" y="24" width="296" height="115" rx="0" fill="none" stroke="#94A3B8" />
+  <rect x="444" y="163" width="296" height="115" rx="0" fill="#FFFFFF" stroke="none" />
+  <rect x="444" y="163" width="296" height="34" rx="0" fill="#0F4C81" stroke="none" />
+  <text x="456" y="186" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="700" fill="#FFFFFF" text-anchor="start">ApprovalStep</text>
+  <rect x="444" y="197" width="296" height="27" rx="0" fill="#F2F6FA" stroke="none" />
+  <rect x="452" y="201" width="29" height="19" rx="5" fill="#FFF0C4" stroke="none" />
+  <text x="466.5" y="215" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="700" fill="#774900" text-anchor="middle">PK</text>
+  <text x="489" y="215" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">id</text>
+  <text x="731" y="215" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="400" fill="#475569" text-anchor="end">cuid</text>
+  <rect x="452" y="228" width="29" height="19" rx="5" fill="#E2EEFF" stroke="none" />
+  <text x="466.5" y="242" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="700" fill="#224E89" text-anchor="middle">FK</text>
+  <text x="489" y="242" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">changeRequestId</text>
+  <text x="731" y="242" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="400" fill="#475569" text-anchor="end">String</text>
+  <rect x="444" y="251" width="296" height="27" rx="0" fill="#F2F6FA" stroke="none" />
+  <text x="489" y="269" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">approvalLevel</text>
+  <text x="731" y="269" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="400" fill="#475569" text-anchor="end">Int</text>
+  <rect x="444" y="163" width="296" height="115" rx="0" fill="none" stroke="#94A3B8" />
+  <rect x="782" y="40" width="200" height="115" rx="0" fill="#FFFFFF" stroke="none" />
+  <rect x="782" y="40" width="200" height="34" rx="0" fill="#0F4C81" stroke="none" />
+  <text x="794" y="63" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="700" fill="#FFFFFF" text-anchor="start">User</text>
+  <rect x="782" y="74" width="200" height="27" rx="0" fill="#F2F6FA" stroke="none" />
+  <rect x="790" y="78" width="29" height="19" rx="5" fill="#FFF0C4" stroke="none" />
+  <text x="804.5" y="92" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="700" fill="#774900" text-anchor="middle">PK</text>
+  <text x="827" y="92" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">id</text>
+  <text x="973" y="92" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="400" fill="#475569" text-anchor="end">cuid</text>
+  <rect x="790" y="105" width="29" height="19" rx="5" fill="#DDF3EC" stroke="none" />
+  <text x="804.5" y="119" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="700" fill="#145F52" text-anchor="middle">UK</text>
+  <text x="827" y="119" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">userCode</text>
+  <text x="973" y="119" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="400" fill="#475569" text-anchor="end">String</text>
+  <rect x="782" y="128" width="200" height="27" rx="0" fill="#F2F6FA" stroke="none" />
+  <text x="827" y="146" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">status</text>
+  <text x="973" y="146" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="400" fill="#475569" text-anchor="end">enum</text>
+  <rect x="782" y="40" width="200" height="115" rx="0" fill="none" stroke="#94A3B8" />
+  <rect x="1040" y="40" width="296" height="142" rx="0" fill="#FFFFFF" stroke="none" />
+  <rect x="1040" y="40" width="296" height="34" rx="0" fill="#0F4C81" stroke="none" />
+  <text x="1052" y="63" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="700" fill="#FFFFFF" text-anchor="start">ApprovalDelegation</text>
+  <rect x="1040" y="74" width="296" height="27" rx="0" fill="#F2F6FA" stroke="none" />
+  <rect x="1048" y="78" width="29" height="19" rx="5" fill="#FFF0C4" stroke="none" />
+  <text x="1062.5" y="92" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="700" fill="#774900" text-anchor="middle">PK</text>
+  <text x="1085" y="92" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">id</text>
+  <text x="1327" y="92" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="400" fill="#475569" text-anchor="end">cuid</text>
+  <rect x="1048" y="105" width="29" height="19" rx="5" fill="#E2EEFF" stroke="none" />
+  <text x="1062.5" y="119" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="700" fill="#224E89" text-anchor="middle">FK</text>
+  <text x="1085" y="119" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">delegatorId</text>
+  <text x="1327" y="119" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="400" fill="#475569" text-anchor="end">String</text>
+  <rect x="1040" y="128" width="296" height="27" rx="0" fill="#F2F6FA" stroke="none" />
+  <rect x="1048" y="132" width="29" height="19" rx="5" fill="#E2EEFF" stroke="none" />
+  <text x="1062.5" y="146" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="700" fill="#224E89" text-anchor="middle">FK</text>
+  <text x="1085" y="146" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">delegateId</text>
+  <text x="1327" y="146" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="400" fill="#475569" text-anchor="end">String</text>
+  <text x="1085" y="173" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">validTo</text>
+  <text x="1327" y="173" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="400" fill="#475569" text-anchor="end">DateTime</text>
+  <rect x="1040" y="40" width="296" height="142" rx="0" fill="none" stroke="#94A3B8" />
+  <rect x="24" y="310" width="296" height="115" rx="0" fill="#FFFFFF" stroke="none" />
+  <rect x="24" y="310" width="296" height="34" rx="0" fill="#0F4C81" stroke="none" />
+  <text x="36" y="333" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="700" fill="#FFFFFF" text-anchor="start">Cohort</text>
+  <rect x="24" y="344" width="296" height="27" rx="0" fill="#F2F6FA" stroke="none" />
+  <rect x="32" y="348" width="29" height="19" rx="5" fill="#FFF0C4" stroke="none" />
+  <text x="46.5" y="362" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="700" fill="#774900" text-anchor="middle">PK</text>
+  <text x="69" y="362" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">id</text>
+  <text x="311" y="362" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="400" fill="#475569" text-anchor="end">cuid</text>
+  <rect x="32" y="375" width="29" height="19" rx="5" fill="#DDF3EC" stroke="none" />
+  <text x="46.5" y="389" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="700" fill="#145F52" text-anchor="middle">UK</text>
+  <text x="69" y="389" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">cohortCode</text>
+  <text x="311" y="389" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="400" fill="#475569" text-anchor="end">String</text>
+  <rect x="24" y="398" width="296" height="27" rx="0" fill="#F2F6FA" stroke="none" />
+  <text x="69" y="416" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">intakeYear</text>
+  <text x="311" y="416" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="400" fill="#475569" text-anchor="end">Int</text>
+  <rect x="24" y="310" width="296" height="115" rx="0" fill="none" stroke="#94A3B8" />
+  <rect x="444" y="310" width="296" height="115" rx="0" fill="#FFFFFF" stroke="none" />
+  <rect x="444" y="310" width="296" height="34" rx="0" fill="#0F4C81" stroke="none" />
+  <text x="456" y="333" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="700" fill="#FFFFFF" text-anchor="start">CohortVersion</text>
+  <rect x="444" y="344" width="296" height="27" rx="0" fill="#F2F6FA" stroke="none" />
+  <rect x="452" y="348" width="29" height="19" rx="5" fill="#FFF0C4" stroke="none" />
+  <text x="466.5" y="362" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="700" fill="#774900" text-anchor="middle">PK</text>
+  <text x="489" y="362" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">id</text>
+  <text x="731" y="362" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="400" fill="#475569" text-anchor="end">cuid</text>
+  <rect x="452" y="375" width="29" height="19" rx="5" fill="#E2EEFF" stroke="none" />
+  <text x="466.5" y="389" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="700" fill="#224E89" text-anchor="middle">FK</text>
+  <text x="489" y="389" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">cohortId</text>
+  <text x="731" y="389" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="400" fill="#475569" text-anchor="end">String</text>
+  <rect x="444" y="398" width="296" height="27" rx="0" fill="#F2F6FA" stroke="none" />
+  <rect x="452" y="402" width="29" height="19" rx="5" fill="#E2EEFF" stroke="none" />
+  <text x="466.5" y="416" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="700" fill="#224E89" text-anchor="middle">FK</text>
+  <text x="489" y="416" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">programVersionId</text>
+  <text x="731" y="416" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="400" fill="#475569" text-anchor="end">String</text>
+  <rect x="444" y="310" width="296" height="115" rx="0" fill="none" stroke="#94A3B8" />
+  <rect x="1040" y="310" width="296" height="115" rx="0" fill="#FFFFFF" stroke="none" />
+  <rect x="1040" y="310" width="296" height="34" rx="0" fill="#0F4C81" stroke="none" />
+  <text x="1052" y="333" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="700" fill="#FFFFFF" text-anchor="start">ProgramEnrollment</text>
+  <rect x="1040" y="344" width="296" height="27" rx="0" fill="#F2F6FA" stroke="none" />
+  <rect x="1048" y="348" width="29" height="19" rx="5" fill="#FFF0C4" stroke="none" />
+  <text x="1062.5" y="362" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="700" fill="#774900" text-anchor="middle">PK</text>
+  <text x="1085" y="362" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">id</text>
+  <text x="1327" y="362" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="400" fill="#475569" text-anchor="end">cuid</text>
+  <rect x="1048" y="375" width="29" height="19" rx="5" fill="#E2EEFF" stroke="none" />
+  <text x="1062.5" y="389" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="700" fill="#224E89" text-anchor="middle">FK</text>
+  <text x="1085" y="389" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">studentId</text>
+  <text x="1327" y="389" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="400" fill="#475569" text-anchor="end">String</text>
+  <rect x="1040" y="398" width="296" height="27" rx="0" fill="#F2F6FA" stroke="none" />
+  <rect x="1048" y="402" width="29" height="19" rx="5" fill="#E2EEFF" stroke="none" />
+  <text x="1062.5" y="416" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="700" fill="#224E89" text-anchor="middle">FK</text>
+  <text x="1085" y="416" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">appliedVersionId</text>
+  <text x="1327" y="416" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="400" fill="#475569" text-anchor="end">String</text>
+  <rect x="1040" y="310" width="296" height="115" rx="0" fill="none" stroke="#94A3B8" />
+  <rect x="24" y="477" width="296" height="115" rx="0" fill="#FFFFFF" stroke="none" />
+  <rect x="24" y="477" width="296" height="34" rx="0" fill="#0F4C81" stroke="none" />
+  <text x="36" y="500" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="700" fill="#FFFFFF" text-anchor="start">Student</text>
+  <rect x="24" y="511" width="296" height="27" rx="0" fill="#F2F6FA" stroke="none" />
+  <rect x="32" y="515" width="29" height="19" rx="5" fill="#FFF0C4" stroke="none" />
+  <text x="46.5" y="529" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="700" fill="#774900" text-anchor="middle">PK</text>
+  <text x="69" y="529" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">id</text>
+  <text x="311" y="529" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="400" fill="#475569" text-anchor="end">cuid</text>
+  <rect x="32" y="542" width="29" height="19" rx="5" fill="#E2EEFF" stroke="none" />
+  <text x="46.5" y="556" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="700" fill="#224E89" text-anchor="middle">FK</text>
+  <text x="69" y="556" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">cohortId</text>
+  <text x="311" y="556" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="400" fill="#475569" text-anchor="end">String</text>
+  <rect x="24" y="565" width="296" height="27" rx="0" fill="#F2F6FA" stroke="none" />
+  <rect x="32" y="569" width="29" height="19" rx="5" fill="#DDF3EC" stroke="none" />
+  <text x="46.5" y="583" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="700" fill="#145F52" text-anchor="middle">UK</text>
+  <text x="69" y="583" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">studentCode</text>
+  <text x="311" y="583" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="400" fill="#475569" text-anchor="end">String</text>
+  <rect x="24" y="477" width="296" height="115" rx="0" fill="none" stroke="#94A3B8" />
+  <rect x="444" y="477" width="296" height="115" rx="0" fill="#FFFFFF" stroke="none" />
+  <rect x="444" y="477" width="296" height="34" rx="0" fill="#0F4C81" stroke="none" />
+  <text x="456" y="500" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="700" fill="#FFFFFF" text-anchor="start">AcademicResult</text>
+  <rect x="444" y="511" width="296" height="27" rx="0" fill="#F2F6FA" stroke="none" />
+  <rect x="452" y="515" width="29" height="19" rx="5" fill="#FFF0C4" stroke="none" />
+  <text x="466.5" y="529" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="700" fill="#774900" text-anchor="middle">PK</text>
+  <text x="489" y="529" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">id</text>
+  <text x="731" y="529" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="400" fill="#475569" text-anchor="end">cuid</text>
+  <rect x="452" y="542" width="29" height="19" rx="5" fill="#E2EEFF" stroke="none" />
+  <text x="466.5" y="556" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="700" fill="#224E89" text-anchor="middle">FK</text>
+  <text x="489" y="556" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">studentId</text>
+  <text x="731" y="556" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="400" fill="#475569" text-anchor="end">String</text>
+  <rect x="444" y="565" width="296" height="27" rx="0" fill="#F2F6FA" stroke="none" />
+  <text x="489" y="583" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">score4</text>
+  <text x="731" y="583" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="400" fill="#475569" text-anchor="end">Decimal?</text>
+  <rect x="444" y="477" width="296" height="115" rx="0" fill="none" stroke="#94A3B8" />
+  <rect x="1040" y="477" width="296" height="115" rx="0" fill="#FFFFFF" stroke="none" />
+  <rect x="1040" y="477" width="296" height="34" rx="0" fill="#0F4C81" stroke="none" />
+  <text x="1052" y="500" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="700" fill="#FFFFFF" text-anchor="start">GraduationAudit</text>
+  <rect x="1040" y="511" width="296" height="27" rx="0" fill="#F2F6FA" stroke="none" />
+  <rect x="1048" y="515" width="29" height="19" rx="5" fill="#FFF0C4" stroke="none" />
+  <text x="1062.5" y="529" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="700" fill="#774900" text-anchor="middle">PK</text>
+  <text x="1085" y="529" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">id</text>
+  <text x="1327" y="529" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="400" fill="#475569" text-anchor="end">cuid</text>
+  <rect x="1048" y="542" width="29" height="19" rx="5" fill="#E2EEFF" stroke="none" />
+  <text x="1062.5" y="556" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="700" fill="#224E89" text-anchor="middle">FK</text>
+  <text x="1085" y="556" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">enrollmentId</text>
+  <text x="1327" y="556" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="400" fill="#475569" text-anchor="end">String</text>
+  <rect x="1040" y="565" width="296" height="27" rx="0" fill="#F2F6FA" stroke="none" />
+  <text x="1085" y="583" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">conclusion</text>
+  <text x="1327" y="583" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="400" fill="#475569" text-anchor="end">enum</text>
+  <rect x="1040" y="477" width="296" height="115" rx="0" fill="none" stroke="#94A3B8" />
+  <polyline points="320,94 444,94" fill="none" stroke="#587084" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="328,100 328,88" fill="none" stroke="#587084" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="444,101 431,94 444,87" fill="none" stroke="#587084" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="320,131 378,131 378,240 444,240" fill="none" stroke="#587084" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="328,137 328,125" fill="none" stroke="#587084" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="444,247 431,240 444,233" fill="none" stroke="#587084" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="982,114 1040,114" fill="none" stroke="#587084" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="990,120 990,108" fill="none" stroke="#587084" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="1040,121 1027,114 1040,107" fill="none" stroke="#587084" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="982,141 1040,141" fill="none" stroke="#587084" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="990,147 990,135" fill="none" stroke="#587084" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="1040,148 1027,141 1040,134" fill="none" stroke="#587084" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="320,390 444,390" fill="none" stroke="#587084" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="328,396 328,384" fill="none" stroke="#587084" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="444,397 431,390 444,383" fill="none" stroke="#587084" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="171,425 171,477" fill="none" stroke="#587084" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="165,433 177,433" fill="none" stroke="#587084" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="164,477 171,464 178,477" fill="none" stroke="#587084" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="320,551 444,551" fill="none" stroke="#587084" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="328,557 328,545" fill="none" stroke="#587084" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="444,558 431,551 444,544" fill="none" stroke="#587084" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="284,477 284,451 882,451 882,389 1040,389" fill="none" stroke="#587084" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="290,469 278,469" fill="none" stroke="#587084" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="1040,396 1027,389 1040,382" fill="none" stroke="#587084" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="1188,425 1188,477" fill="none" stroke="#587084" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="1182,433 1194,433" fill="none" stroke="#587084" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="1181,477 1188,464 1195,477" fill="none" stroke="#587084" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <rect x="778" y="612" width="558" height="38" rx="6" fill="#F8FAFC" stroke="#CBD5DF" />
+  <rect x="790" y="621" width="29" height="19" rx="5" fill="#FFF0C4" stroke="none" />
+  <text x="804.5" y="635" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="700" fill="#774900" text-anchor="middle">PK</text>
+  <text x="825" y="636" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="400" fill="#172D43" text-anchor="start">Khóa chính</text>
+  <rect x="917" y="621" width="29" height="19" rx="5" fill="#E2EEFF" stroke="none" />
+  <text x="931.5" y="635" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="700" fill="#224E89" text-anchor="middle">FK</text>
+  <text x="952" y="636" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="400" fill="#172D43" text-anchor="start">Khóa ngoại</text>
+  <rect x="1044" y="621" width="29" height="19" rx="5" fill="#DDF3EC" stroke="none" />
+  <text x="1058.5" y="635" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="13" font-weight="700" fill="#145F52" text-anchor="middle">UK</text>
+  <text x="1079" y="636" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="400" fill="#172D43" text-anchor="start">Duy nhất</text>
+  <polyline points="1158,631 1204,631" fill="none" stroke="#587084" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="1166,637 1166,625" fill="none" stroke="#587084" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="1204,638 1191,631 1204,624" fill="none" stroke="#587084" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <text x="1216" y="636" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">Quan hệ 1:N</text>
 </svg>

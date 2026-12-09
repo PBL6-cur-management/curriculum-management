@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="650" viewBox="0 0 1600 650" role="img">
+<rect width="1600" height="650" fill="#FFFFFF"/>
+<g font-family="Arial" text-rendering="optimizeLegibility">
+<rect x="24" y="24" width="1552" height="196" rx="12" fill="#F8FAFC" stroke="#0F4C81" stroke-width="1.5"/>
+<g data-icon="github" transform="translate(48 33) scale(0.875)" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 1a15 15 0 0 0-5 29v-4c-4 1-5-2-5-2-1-2-2-2-2-2-1-1 0-1 0-1 2 0 3 2 3 2 1 2 3 1 4 1 0-1 1-2 1-2-4 0-7-2-7-7 0-2 1-4 2-5 0-1-1-3 0-5 0 0 2-1 5 2a17 17 0 0 1 9 0c3-3 5-2 5-2 1 2 0 4 0 5 2 1 3 3 3 5 0 5-4 7-8 7 1 1 1 2 1 3v5A15 15 0 0 0 16 1Z" fill="#0F4C81" stroke="none"/></g>
+<text x="88" y="55" font-family="Arial" font-size="17" fill="#0F4C81" font-weight="650" text-anchor="start">GitHub Actions CI/CD</text>
+<rect x="24" y="284" width="1552" height="342" rx="12" fill="#EFF7FD" stroke="#0F4C81" stroke-width="1.5"/>
+<g data-icon="oci" transform="translate(360 300) scale(0.875)" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="7" width="30" height="18" rx="9" stroke-width="3.5"/><path d="M10 16h12" stroke-width="3"/></g>
+<text x="400" y="322" font-family="Arial" font-size="17" fill="#0F4C81" font-weight="650" text-anchor="start">Triển khai trên OCI VM &amp; Kiểm soát sự cố</text>
+<g data-node="1. Git Push / PR" data-box="60,88,300,104">
+<rect x="60" y="88" width="300" height="104" rx="10" fill="white" stroke="#0F4C81" stroke-width="1.5"/>
+<g data-icon="github" transform="translate(78 106) scale(1.0)" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 1a15 15 0 0 0-5 29v-4c-4 1-5-2-5-2-1-2-2-2-2-2-1-1 0-1 0-1 2 0 3 2 3 2 1 2 3 1 4 1 0-1 1-2 1-2-4 0-7-2-7-7 0-2 1-4 2-5 0-1-1-3 0-5 0 0 2-1 5 2a17 17 0 0 1 9 0c3-3 5-2 5-2 1 2 0 4 0 5 2 1 3 3 3 5 0 5-4 7-8 7 1 1 1 2 1 3v5A15 15 0 0 0 16 1Z" fill="#0F4C81" stroke="none"/></g>
+<text x="122" y="127" font-family="Arial" font-size="19" fill="#0F4C81" font-weight="650" text-anchor="start">1. Git Push / PR</text>
+<text x="80" y="160" font-family="Arial" font-size="16" fill="#64748B" font-weight="400" text-anchor="start">main</text>
+</g>
+<g data-node="2. paths-filter" data-box="440,88,300,104">
+<rect x="440" y="88" width="300" height="104" rx="10" fill="white" stroke="#0F4C81" stroke-width="1.5"/>
+<g data-icon="filter" transform="translate(458 106) scale(1.0)" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 2v10M4 30V20a8 8 0 0 1 8-8h8a8 8 0 0 1 8 8v10M16 12v18M1 26l3 4 3-4m6 0 3 4 3-4m6 0 3 4 3-4"/></g>
+<text x="502" y="127" font-family="Arial" font-size="19" fill="#0F4C81" font-weight="650" text-anchor="start">2. paths-filter</text>
+<text x="460" y="160" font-family="Arial" font-size="16" fill="#64748B" font-weight="400" text-anchor="start">BE / FE / TF</text>
+</g>
+<g data-node="3. Build &amp; Test" data-box="820,88,300,104">
+<rect x="820" y="88" width="300" height="104" rx="10" fill="white" stroke="#0F4C81" stroke-width="1.5"/>
+<g data-icon="check" transform="translate(838 106) scale(1.0)" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="13"/><path d="m9 16 5 5 10-11" stroke-width="2.8"/></g>
+<text x="882" y="127" font-family="Arial" font-size="19" fill="#0F4C81" font-weight="650" text-anchor="start">3. Build &amp; Test</text>
+<text x="840" y="160" font-family="Arial" font-size="16" fill="#64748B" font-weight="400" text-anchor="start">Type-check · Lint · Test</text>
+</g>
+<g data-node="4. SSH Ship" data-box="1200,88,300,104">
+<rect x="1200" y="88" width="300" height="104" rx="10" fill="white" stroke="#0F4C81" stroke-width="1.5"/>
+<g data-icon="ship" transform="translate(1218 106) scale(1.0)" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="28" height="26" rx="3"/><path d="m7 10 5 5-5 5m9 1h9"/></g>
+<text x="1262" y="127" font-family="Arial" font-size="19" fill="#0F4C81" font-weight="650" text-anchor="start">4. SSH Ship</text>
+<text x="1220" y="160" font-family="Arial" font-size="16" fill="#64748B" font-weight="400" text-anchor="start">git archive</text>
+</g>
+<path data-route="true" d="M360,140 L440,140" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linejoin="round"/>
+<path data-arrowhead="true" d="M440,140 L432.0,143.5 L432.0,136.5Z" fill="#0F4C81"/>
+<path data-route="true" d="M740,140 L820,140" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linejoin="round"/>
+<path data-arrowhead="true" d="M820,140 L812.0,143.5 L812.0,136.5Z" fill="#0F4C81"/>
+<path data-route="true" d="M1120,140 L1200,140" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linejoin="round"/>
+<path data-arrowhead="true" d="M1200,140 L1192.0,143.5 L1192.0,136.5Z" fill="#0F4C81"/>
+<path data-route="true" d="M1350,192 L1350,256 L180,256 L180,376" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linejoin="round"/>
+<path data-arrowhead="true" d="M180,376 L176.5,368.0 L183.5,368.0Z" fill="#0F4C81"/>
+<g data-node="5. Build Image" data-box="60,376,270,126">
+<rect x="60" y="376" width="270" height="126" rx="10" fill="white" stroke="#0F4C81" stroke-width="1.5"/>
+<g data-icon="docker" transform="translate(78 394) scale(1.0)" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 16h23c3 0 4-2 4-4 3 2 3 6-1 7-1 8-9 12-16 10C5 28 2 23 2 16Z"/><path d="M5 11h5v5H5Zm6 0h5v5h-5Zm6 0h5v5h-5ZM11 5h5v5h-5Zm6 0h5v5h-5Zm0-5h5v4h-5Z" fill="#0F4C81" stroke="#FFFFFF" stroke-width=".8"/><circle cx="7" cy="20" r="1" fill="#0F4C81"/></g>
+<text x="122" y="415" font-family="Arial" font-size="19" fill="#0F4C81" font-weight="650" text-anchor="start">5. Build Image</text>
+<text x="80" y="448" font-family="Arial" font-size="17" fill="#64748B" font-weight="400" text-anchor="start">Prisma Migrate</text>
+</g>
+<g data-node="6. Swap Caddy &amp; API" data-box="390,376,340,126">
+<rect x="390" y="376" width="340" height="126" rx="10" fill="white" stroke="#0F4C81" stroke-width="1.5"/>
+<g data-icon="sync" transform="translate(408 394) scale(1.0)" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12a12 12 0 0 1 21-4l3 4M29 4v8h-8M27 20A12 12 0 0 1 6 24l-3-4m0 8v-8h8"/></g>
+<text x="452" y="415" font-family="Arial" font-size="19" fill="#0F4C81" font-weight="650" text-anchor="start">6. Swap Caddy &amp; API</text>
+<text x="410" y="448" font-family="Arial" font-size="17" fill="#64748B" font-weight="400" text-anchor="start">Rolling Pool Sync</text>
+</g>
+<g data-node="7. Healthcheck" data-box="790,376,240,126">
+<rect x="790" y="376" width="240" height="126" rx="10" fill="white" stroke="#0F4C81" stroke-width="1.5"/>
+<g data-icon="health" transform="translate(808 394) scale(1.0)" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 16h6l4-10 7 21 5-11h6"/><path d="M3 8V3h5m16 0h5v5M3 24v5h5m16 0h5v-5"/></g>
+<text x="852" y="415" font-family="Arial" font-size="18" fill="#0F4C81" font-weight="650" text-anchor="start">7. Healthcheck</text>
+<text x="810" y="448" font-family="Arial" font-size="16" fill="#64748B" font-weight="400" text-anchor="start">/api/health</text>
+</g>
+<path data-route="true" d="M330,439 L390,439" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linejoin="round"/>
+<path data-arrowhead="true" d="M390,439 L382.0,442.5 L382.0,435.5Z" fill="#0F4C81"/>
+<path data-route="true" d="M730,439 L790,439" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linejoin="round"/>
+<path data-arrowhead="true" d="M790,439 L782.0,442.5 L782.0,435.5Z" fill="#0F4C81"/>
+<path d="M1125 407 1157 439 1125 471 1093 439Z" fill="white" stroke="#0F4C81" stroke-width="1.8"/>
+<text x="1125" y="445" font-family="Arial" font-size="21" fill="#0F4C81" font-weight="650" text-anchor="middle">?</text>
+<path data-route="true" d="M1030,439 L1093,439" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linejoin="round"/>
+<path data-arrowhead="true" d="M1093,439 L1085.0,442.5 L1085.0,435.5Z" fill="#0F4C81"/>
+<g data-node="Re-bake Autoscale Image" data-box="1200,352,328,92">
+<rect x="1200" y="352" width="328" height="92" rx="10" fill="#F0FDF4" stroke="#15803D" stroke-width="1.5"/>
+<g data-icon="check" transform="translate(1218 370) scale(1.0)" fill="none" stroke="#15803D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="13"/><path d="m9 16 5 5 10-11" stroke-width="2.8"/></g>
+<text x="1262" y="391" font-family="Arial" font-size="17" fill="#15803D" font-weight="650" text-anchor="start">Re-bake Autoscale Image</text>
+<text x="1220" y="424" font-family="Arial" font-size="14" fill="#64748B" font-weight="400" text-anchor="start">Ảnh mới cho Instance Pool</text>
+</g>
+<g data-node="Auto-Rollback" data-box="1200,494,328,92">
+<rect x="1200" y="494" width="328" height="92" rx="10" fill="#FFF1F2" stroke="#DC2626" stroke-width="1.5"/>
+<g data-icon="rollback" transform="translate(1218 512) scale(1.0)" fill="none" stroke="#DC2626" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10a12 12 0 1 1-3 13M1 3v10h10M1 13l7-3M16 9v8l5 3"/></g>
+<text x="1262" y="533" font-family="Arial" font-size="19" fill="#DC2626" font-weight="650" text-anchor="start">Auto-Rollback</text>
+<text x="1220" y="566" font-family="Arial" font-size="14" fill="#64748B" font-weight="400" text-anchor="start">Khôi phục bản trước · 3 releases</text>
+</g>
+<path data-route="true" d="M1125,407 L1125,398 L1200,398" fill="none" stroke="#15803D" stroke-width="1.8" stroke-linejoin="round"/>
+<path data-arrowhead="true" d="M1200,398 L1192.0,401.5 L1192.0,394.5Z" fill="#15803D"/>
+<text x="1165" y="385" font-family="Arial" font-size="14" fill="#15803D" font-weight="500" text-anchor="middle">OK</text>
+<path data-route="true" d="M1125,471 L1125,540 L1200,540" fill="none" stroke="#DC2626" stroke-width="1.8" stroke-linejoin="round"/>
+<path data-arrowhead="true" d="M1200,540 L1192.0,543.5 L1192.0,536.5Z" fill="#DC2626"/>
+<text x="1165" y="527" font-family="Arial" font-size="14" fill="#DC2626" font-weight="500" text-anchor="middle">FAIL</text>
+<g data-node="Sao lưu tự động 02:00" data-box="60,550,670,52">
+<rect x="60" y="550" width="670" height="52" rx="9" fill="#F0FDFA" stroke="#CBD5E1" stroke-width="1.5"/>
+<g data-icon="clock" transform="translate(76 562.0) scale(0.875)" fill="none" stroke="#0D9488" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="13"/><path d="M16 7v10l7 4"/></g>
+<text x="118" y="582.0" font-family="Arial" font-size="17" fill="#0D9488" font-weight="600" text-anchor="start">Sao lưu tự động 02:00</text>
+</g>
+<text x="405" y="582" font-family="Arial" font-size="15" fill="#0D9488" font-weight="400" text-anchor="start">pg_dump + files · 30 bộ</text>
+<path data-route="true" d="M195,502 L195,550" fill="none" stroke="#0D9488" stroke-width="1.8" stroke-linejoin="round" stroke-dasharray="5 5"/>
+<path data-arrowhead="true" d="M195,550 L191.5,542.0 L198.5,542.0Z" fill="#0D9488"/>
+</g>
+</svg>

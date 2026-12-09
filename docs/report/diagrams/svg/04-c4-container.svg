@@ -1,78 +1,86 @@
-<svg role="img" xmlns="http://www.w3.org/2000/svg" width="1360" height="800" viewBox="0 0 1360 800">
-  <defs>
-    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#334155"/></marker>
-    <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#1D4ED8"/></marker>
-    <marker id="arr-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#0F766E"/></marker>
-    <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#B45309"/></marker>
-    <marker id="arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#B91C1C"/></marker>
-    <marker id="arr-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#64748B"/></marker>
-  </defs>
-  <rect x="0" y="0" width="1360" height="800" fill="#FFFFFF"/>
-<text x="28" y="36" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="22" font-weight="700" text-anchor="start" fill="#0F172A">04  /  Sơ đồ kiến trúc Container (C4 Container)</text>
-<text x="28" y="62" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#475569">Ứng dụng khách → Reverse Proxy → REST API &amp; Worker → Dữ liệu</text>
-<g data-node="Web Browser" data-box="164,108,410,80"><rect x="164" y="108" width="410" height="80" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="164" y="108" width="5" height="80" rx="2" fill="#1E293B"/>
-<text x="371.0" y="144.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">Web Browser</text>
-<text x="371.0" y="160.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">React 19 · AntD 6 · G6</text></g>
-<g data-node="Mobile Android dDUT" data-box="786,108,410,80"><rect x="786" y="108" width="410" height="80" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="786" y="108" width="5" height="80" rx="2" fill="#1E293B"/>
-<text x="993.0" y="144.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">Mobile Android dDUT</text>
-<text x="993.0" y="160.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">Flutter 3.50 · BLoC · Dio</text></g>
-<rect x="28" y="270" width="1304" height="256" rx="8" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3" stroke-dasharray="6,4"/>
-<text x="42" y="516" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#475569">TẦNG XỬ LÝ</text>
-<path d="M 369 188 L 369 228" fill="none" stroke="#334155" stroke-width="1.4" />
-<path d="M 991 188 L 991 228 L 190 228" fill="none" stroke="#334155" stroke-width="1.4" />
-<path d="M 190 228 L 190 294" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<g data-label="HTTPS"><rect x="166.0" y="247.0" width="48.0" height="22" rx="4" fill="#FFFFFF"/>
-<text x="190" y="262.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#334155">HTTPS</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="800" viewBox="0 0 1320 800" role="img">
+<rect width="1320" height="800" fill="#FFFFFF"/>
+<g font-family="Arial" text-rendering="optimizeLegibility">
+<rect x="24" y="24" width="1272" height="158" rx="12" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+<text x="48" y="55" font-family="Arial" font-size="17" fill="#1E293B" font-weight="650" text-anchor="start">Ứng dụng khách</text>
+<rect x="24" y="242" width="1272" height="260" rx="12" fill="#EFF7FD" stroke="#0F4C81" stroke-width="1.5"/>
+<g data-icon="docker" transform="translate(448 254) scale(0.875)" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 16h23c3 0 4-2 4-4 3 2 3 6-1 7-1 8-9 12-16 10C5 28 2 23 2 16Z"/><path d="M5 11h5v5H5Zm6 0h5v5h-5Zm6 0h5v5h-5ZM11 5h5v5h-5Zm6 0h5v5h-5Zm0-5h5v4h-5Z" fill="#0F4C81" stroke="#FFFFFF" stroke-width=".8"/><circle cx="7" cy="20" r="1" fill="#0F4C81"/></g>
+<text x="488" y="276" font-family="Arial" font-size="17" fill="#0F4C81" font-weight="650" text-anchor="start">Tầng xử lý · Docker Compose</text>
+<rect x="24" y="558" width="1272" height="218" rx="12" fill="#F4FBFA" stroke="#0D9488" stroke-width="1.5"/>
+<text x="48" y="589" font-family="Arial" font-size="17" fill="#0D9488" font-weight="650" text-anchor="start">Tầng dữ liệu</text>
+<g data-node="Web Browser" data-box="160,68,340,94">
+<rect x="160" y="68" width="340" height="94" rx="10" fill="white" stroke="#0F4C81" stroke-width="1.5"/>
+<g data-icon="browser" transform="translate(178 86) scale(1.0)" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="28" height="24" rx="3"/><path d="M2 11h28"/><circle cx="6" cy="7.5" r=".7" fill="#0F4C81"/><circle cx="10" cy="7.5" r=".7" fill="#0F4C81"/><path d="m12 17-4 3 4 3m8-6 4 3-4 3m-3-8-2 10"/></g>
+<text x="222" y="107" font-family="Arial" font-size="19" fill="#0F4C81" font-weight="650" text-anchor="start">Web Browser</text>
+<text x="180" y="140" font-family="Arial" font-size="15" fill="#64748B" font-weight="400" text-anchor="start">React 19 · AntD 6 · G6</text>
 </g>
-<g data-node="Caddy Reverse Proxy" data-box="60,294,260,92"><rect x="60" y="294" width="260" height="92" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="60" y="294" width="5" height="92" rx="2" fill="#1E293B"/>
-<text x="192.0" y="336.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">Caddy Reverse Proxy</text>
-<text x="192.0" y="352.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">HTTPS + React SPA</text></g>
-<g data-node="NestJS 12 API" data-box="400,294,452,164"><rect x="400" y="294" width="452" height="164" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="400" y="294" width="5" height="164" rx="2" fill="#1D4ED8"/>
-<text x="628.0" y="355.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">NestJS 12 API</text>
-<text x="628.0" y="371.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">33 Modules + BullMQ + Chromium</text>
-<text x="628.0" y="386.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">292 Endpoints · Controller · Service · Prisma ORM</text>
-<text x="628.0" y="402.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">Session Cookie · RBAC · ScopeService</text></g>
-<g data-node="migrate" data-box="1000,294,300,164"><rect x="1000" y="294" width="300" height="164" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="1000" y="294" width="5" height="164" rx="2" fill="#64748B"/>
-<text x="1152.0" y="372.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">migrate</text>
-<text x="1152.0" y="388.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">Prisma deploy</text></g>
-<path d="M 320 340 L 400 340" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<g data-label="REST API"><rect x="326.4" y="329.0" width="67.2" height="22" rx="4" fill="#FFFFFF"/>
-<text x="360" y="344.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#334155">REST API</text>
+<g data-node="Mobile Android dDUT" data-box="800,68,340,94">
+<rect x="800" y="68" width="340" height="94" rx="10" fill="white" stroke="#0D9488" stroke-width="1.5"/>
+<g data-icon="mobile" transform="translate(818 86) scale(1.0)" fill="none" stroke="#0D9488" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="1.5" width="16" height="29" rx="3"/><path d="M13 5h6M9 24h14"/><circle cx="16" cy="27" r=".8" fill="#0D9488"/></g>
+<text x="862" y="107" font-family="Arial" font-size="19" fill="#0D9488" font-weight="650" text-anchor="start">Mobile Android dDUT</text>
+<text x="820" y="140" font-family="Arial" font-size="15" fill="#64748B" font-weight="400" text-anchor="start">Flutter 3.50 · BLoC · Dio</text>
 </g>
-<rect x="28" y="610" width="1304" height="148" rx="8" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3" stroke-dasharray="6,4"/>
-<text x="42" y="748" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#475569">TẦNG DỮ LIỆU</text>
-<g data-node="Redis 8" data-box="60,632,310,80"><rect x="60" y="632" width="310" height="80" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="60" y="632" width="5" height="80" rx="2" fill="#B45309"/>
-<text x="217.0" y="668.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">Redis 8</text>
-<text x="217.0" y="684.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">BullMQ Queue · AOF</text></g>
-<g data-node="File Storage (Volume)" data-box="504,632,310,80"><rect x="504" y="632" width="310" height="80" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="504" y="632" width="5" height="80" rx="2" fill="#0F766E"/>
-<text x="661.0" y="668.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">File Storage (Volume)</text>
-<text x="661.0" y="684.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">ĐCCT ký · Văn bản duyệt</text></g>
-<g data-node="PostgreSQL 18" data-box="948,632,352,80"><rect x="948" y="632" width="352" height="80" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="948" y="632" width="5" height="80" rx="2" fill="#0F766E"/>
-<text x="1126.0" y="668.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">PostgreSQL 18</text>
-<text x="1126.0" y="684.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">68 bảng · Session · ICU vi-VN</text></g>
-<path d="M 470 458 L 470 566 L 215 566 L 215 632" fill="none" stroke="#B45309" stroke-width="1.4"  marker-end="url(#arr-amber)"/>
-<g data-label="BullMQ"><rect x="302.8" y="555.0" width="54.400000000000006" height="22" rx="4" fill="#FFFFFF"/>
-<text x="330" y="570.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#B45309">BullMQ</text>
+<g data-node="Caddy Reverse Proxy" data-box="80,304,290,90">
+<rect x="80" y="304" width="290" height="90" rx="10" fill="white" stroke="#0F4C81" stroke-width="1.5"/>
+<g data-icon="lock" transform="translate(98 322) scale(1.0)" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="13" width="22" height="17" rx="3"/><path d="M10 13V8a6 6 0 0 1 12 0v5m-6 7v4"/><circle cx="16" cy="19" r="1.4" fill="#0F4C81"/></g>
+<text x="142" y="343" font-family="Arial" font-size="18" fill="#0F4C81" font-weight="650" text-anchor="start">Caddy Reverse Proxy</text>
+<text x="100" y="376" font-family="Arial" font-size="14" fill="#64748B" font-weight="400" text-anchor="start">HTTPS + React SPA</text>
 </g>
-<path d="M 659 458 L 659 632" fill="none" stroke="#0F766E" stroke-width="1.4"  marker-end="url(#arr-teal)"/>
-<g data-label="Tệp đính kèm"><rect x="612.6" y="559.0" width="92.80000000000001" height="22" rx="4" fill="#FFFFFF"/>
-<text x="659" y="574.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#0F766E">Tệp đính kèm</text>
+<g data-node="NestJS 12 API" data-box="650,304,530,162">
+<rect x="650" y="304" width="530" height="162" rx="10" fill="white" stroke="#DC2626" stroke-width="1.5"/>
+<g data-icon="nestjs" transform="translate(668 322) scale(1.0)" fill="none" stroke="#DC2626" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M27 9c-1-4-5-6-9-5l-1-3-3 4C7 5 3 9 3 15c0 4 2 6 6 7l-2 4 6-1c4 5 12 4 15-2-3 2-6 1-7-1 7-1 10-7 8-12l-3 4-3-2Z" fill="#DC2626" stroke="none"/><path d="m9 12 4-2-1 4m5 3c3 1 5 0 7-2" stroke="#FFFFFF" stroke-width="1.4"/></g>
+<text x="712" y="343" font-family="Arial" font-size="21" fill="#DC2626" font-weight="650" text-anchor="start">NestJS 12 API</text>
+<text x="670" y="376" font-family="Arial" font-size="16" fill="#64748B" font-weight="400" text-anchor="start">33 Modules · 292 Endpoints</text>
+<text x="670" y="399" font-family="Arial" font-size="16" fill="#64748B" font-weight="400" text-anchor="start">BullMQ · Chromium</text>
 </g>
-<path d="M 802 458 L 802 548 L 1124 548 L 1124 632" fill="none" stroke="#0F766E" stroke-width="1.4"  marker-end="url(#arr-teal)"/>
-<g data-label="ORM"><rect x="942.4" y="537.0" width="35.2" height="22" rx="4" fill="#FFFFFF"/>
-<text x="960" y="552.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#0F766E">ORM</text>
+<g data-node="migrate" data-box="150,426,250,58">
+<rect x="150" y="426" width="250" height="58" rx="10" fill="white" stroke="#B45309" stroke-width="1.5"/>
+<g data-icon="prisma" transform="translate(168 444) scale(1.0)" fill="none" stroke="#B45309" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 29 27 5 31 2 24Z"/><path d="m12 2 9 26-16 3"/></g>
+<text x="212" y="465" font-family="Arial" font-size="17" fill="#B45309" font-weight="650" text-anchor="start">migrate</text>
 </g>
-<path d="M 1230 458 L 1230 632" fill="none" stroke="#0F766E" stroke-width="1.4"  marker-end="url(#arr-teal)"/>
-<g data-label="DDL"><rect x="1212.4" y="559.0" width="35.2" height="22" rx="4" fill="#FFFFFF"/>
-<text x="1230" y="574.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#0F766E">DDL</text>
+<text x="421" y="462" font-family="Arial" font-size="13" fill="#B45309" font-weight="400" text-anchor="start">Prisma deploy · one-shot</text>
+<g data-node="PostgreSQL 18" data-box="440,614,260,134">
+<path d="M440 629V733c0 20 260 20 260 0V629" fill="white" stroke="#0F4C81" stroke-width="1.6"/>
+<ellipse cx="570.0" cy="629" rx="130.0" ry="15" fill="#EFF7FD" stroke="#0F4C81" stroke-width="1.6"/>
+<g data-icon="postgres" transform="translate(458 651) scale(1.0)" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 25C4 23 2 14 4 7 6 1 12 2 16 4 22 1 29 3 29 10c0 7-3 13-7 13l-1 6c-1 3-6 2-6-1l1-11M9 8c-3 5-1 12 3 12l4-3m7-9c2 4 1 9-2 11m-5-2 4 2 1-7c-1-5-6-6-9-3m-3 16c4 1 6-1 6-4"/><circle cx="12" cy="12" r=".8" fill="#0F4C81"/><circle cx="22" cy="11" r=".8" fill="#0F4C81"/></g>
+<text x="502" y="673" font-family="Arial" font-size="17" fill="#0F4C81" font-weight="650" text-anchor="start">PostgreSQL 18</text>
+<text x="460" y="702" font-family="Arial" font-size="14" fill="#64748B" font-weight="400" text-anchor="start">68 bảng · Session</text>
+<text x="460" y="724" font-family="Arial" font-size="14" fill="#64748B" font-weight="400" text-anchor="start">ICU vi-VN</text>
 </g>
-<text x="28" y="784" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="10" font-weight="400" text-anchor="start" fill="#64748B">PBL6 · Khoa CNTT · Trường Đại học Bách khoa, ĐH Đà Nẵng</text>
+<g data-node="Redis 8" data-box="780,614,220,134">
+<path d="M780 629V733c0 20 220 20 220 0V629" fill="white" stroke="#DC2626" stroke-width="1.6"/>
+<ellipse cx="890.0" cy="629" rx="110.0" ry="15" fill="#FFF1F2" stroke="#DC2626" stroke-width="1.6"/>
+<g data-icon="redis" transform="translate(798 651) scale(1.0)" fill="none" stroke="#DC2626" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2 22 14-6 14 6-14 7Zm0-7 14-6 14 6-14 7Zm0-7 14-6 14 6-14 7Z" fill="#DC2626" stroke="#FFFFFF" stroke-width="1.1"/><path d="m9 7 4-1 3 1-3 2Zm10 1 3-1 3 1-3 2" fill="#FFFFFF" stroke="none"/></g>
+<text x="842" y="673" font-family="Arial" font-size="17" fill="#DC2626" font-weight="650" text-anchor="start">Redis 8</text>
+<text x="800" y="702" font-family="Arial" font-size="14" fill="#64748B" font-weight="400" text-anchor="start">BullMQ Queue · AOF</text>
+</g>
+<g data-node="File Storage" data-box="1060,614,212,134">
+<rect x="1060" y="614" width="212" height="134" rx="10" fill="white" stroke="#0D9488" stroke-width="1.5"/>
+<g data-icon="folder" transform="translate(1078 632) scale(1.0)" fill="none" stroke="#0D9488" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10V6a3 3 0 0 1 3-3h7l4 5h11a3 3 0 0 1 3 3v16H2Zm0 2h28M9 19h14m-14 4h8"/></g>
+<text x="1122" y="653" font-family="Arial" font-size="17" fill="#0D9488" font-weight="650" text-anchor="start">File Storage</text>
+<text x="1080" y="686" font-family="Arial" font-size="13" fill="#64748B" font-weight="400" text-anchor="start">Volume</text>
+<text x="1080" y="709" font-family="Arial" font-size="13" fill="#64748B" font-weight="400" text-anchor="start">ĐCCT ký · Văn bản duyệt</text>
+</g>
+<path data-route="true" d="M330,162 L330,200 L160,200 L160,304" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linejoin="round"/>
+<path data-arrowhead="true" d="M160,304 L156.5,296.0 L163.5,296.0Z" fill="#0F4C81"/>
+<text x="214" y="191" font-family="Arial" font-size="13" fill="#0F4C81" font-weight="500" text-anchor="middle">HTTPS</text>
+<path data-route="true" d="M970,162 L970,218 L300,218 L300,304" fill="none" stroke="#0D9488" stroke-width="1.8" stroke-linejoin="round"/>
+<path data-arrowhead="true" d="M300,304 L296.5,296.0 L303.5,296.0Z" fill="#0D9488"/>
+<text x="700" y="207" font-family="Arial" font-size="13" fill="#0D9488" font-weight="500" text-anchor="middle">HTTPS</text>
+<path data-route="true" d="M370,350 L650,350" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linejoin="round"/>
+<path data-arrowhead="true" d="M650,350 L642.0,353.5 L642.0,346.5Z" fill="#0F4C81"/>
+<text x="510" y="338" font-family="Arial" font-size="14" fill="#0F4C81" font-weight="500" text-anchor="middle">REST API</text>
+<path data-route="true" d="M690,466 L690,572 L640,572 L640,614" fill="none" stroke="#0F4C81" stroke-width="1.8" stroke-linejoin="round"/>
+<path data-arrowhead="true" d="M640,614 L636.5,606.0 L643.5,606.0Z" fill="#0F4C81"/>
+<text x="712" y="532" font-family="Arial" font-size="13" fill="#0F4C81" font-weight="500" text-anchor="middle">ORM</text>
+<path data-route="true" d="M900,466 L900,614" fill="none" stroke="#DC2626" stroke-width="1.8" stroke-linejoin="round"/>
+<path data-arrowhead="true" d="M900,614 L896.5,606.0 L903.5,606.0Z" fill="#DC2626"/>
+<text x="940" y="537" font-family="Arial" font-size="13" fill="#DC2626" font-weight="500" text-anchor="middle">BullMQ</text>
+<path data-route="true" d="M1090,466 L1090,614" fill="none" stroke="#0D9488" stroke-width="1.8" stroke-linejoin="round"/>
+<path data-arrowhead="true" d="M1090,614 L1086.5,606.0 L1093.5,606.0Z" fill="#0D9488"/>
+<text x="1183" y="537" font-family="Arial" font-size="13" fill="#0D9488" font-weight="500" text-anchor="middle">Tệp đính kèm</text>
+<path data-route="true" d="M250,484 L250,578 L510,578 L510,614" fill="none" stroke="#B45309" stroke-width="1.8" stroke-linejoin="round"/>
+<path data-arrowhead="true" d="M510,614 L506.5,606.0 L513.5,606.0Z" fill="#B45309"/>
+<text x="364" y="598" font-family="Arial" font-size="13" fill="#B45309" font-weight="500" text-anchor="middle">DDL</text>
+</g>
 </svg>
