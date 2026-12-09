@@ -24,3 +24,5 @@ Microsoft/
 # Raw UAT meeting audio recordings (large binaries)
 *.m4a
 docs/uat-feedback/*.m4a
+__pycache__/
+*.pyc
