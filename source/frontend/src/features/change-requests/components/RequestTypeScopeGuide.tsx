@@ -52,7 +52,8 @@ function resolveGuide(
           'Tên chương trình đào tạo, mã ngành và tên ngành → chọn loại “Thông tin chương trình”',
           'Chuẩn đầu ra PLO và ma trận ánh xạ → chọn loại “Chuẩn đầu ra (PLO/CLO)”',
         ],
-        approvalFlow: '2 cấp: Ban lãnh đạo khoa → Phòng Đào tạo và Bảo đảm chất lượng',
+        approvalFlow:
+          '2 cấp: Ban lãnh đạo khoa → Phòng Đào tạo và Bảo đảm chất lượng',
         versionImpact: 'Ban hành phiên bản chính mới (ví dụ 1.0 → 2.0)',
       };
     case 'PROGRAM_INFO':
@@ -68,7 +69,8 @@ function resolveGuide(
           'Tổng số tín chỉ, tín chỉ bắt buộc/tự chọn và số học kỳ → chọn loại “Khung chương trình”',
           'Danh sách học phần, chuyên ngành, nhóm tự chọn → chọn loại “Khung chương trình”',
         ],
-        approvalFlow: '2 cấp: Ban lãnh đạo khoa → Phòng Đào tạo và Bảo đảm chất lượng',
+        approvalFlow:
+          '2 cấp: Ban lãnh đạo khoa → Phòng Đào tạo và Bảo đảm chất lượng',
         versionImpact: 'Ban hành phiên bản phụ mới (ví dụ 1.0 → 1.1)',
       };
     case 'OUTCOME':
@@ -86,7 +88,8 @@ function resolveGuide(
             'Thêm/xóa học phần hoặc sửa tín chỉ, số học kỳ → chọn loại “Khung chương trình”',
             'Sửa chuẩn đầu ra học phần (CLO) → chuyển đối tượng sang “Học phần”',
           ],
-          approvalFlow: '2 cấp: Ban lãnh đạo khoa → Phòng Đào tạo và Bảo đảm chất lượng',
+          approvalFlow:
+            '2 cấp: Ban lãnh đạo khoa → Phòng Đào tạo và Bảo đảm chất lượng',
           versionImpact: 'Ban hành phiên bản chính mới (ví dụ 1.0 → 2.0)',
         };
       }
@@ -170,7 +173,7 @@ function resolveGuide(
           'Điều chỉnh thuộc tính danh mục học phần và mối quan hệ học thuật với các học phần khác trong toàn trường.',
         targetLabel: TARGET_TYPE_LABELS.COURSE,
         editableItems: [
-          'Tên học phần (tiếng Việt, tiếng Anh), số tín chỉ và loại học phần',
+          'Tên học phần, số tín chỉ và loại học phần',
           'Nhóm chuyên môn phụ trách học phần',
           'Thêm, sửa, xóa quan hệ tiên quyết, học trước, song hành',
           'Thiết lập nhóm học phần tương đương / thay thế',
@@ -217,9 +220,7 @@ export function RequestTypeScopeGuide({
       >
         <Flex vertical gap={12}>
           <Flex align="center" gap={8}>
-            <CompassOutlined
-              style={{ color: palette.brand, fontSize: 16 }}
-            />
+            <CompassOutlined style={{ color: palette.brand, fontSize: 16 }} />
             <Typography.Text
               strong
               style={{ fontSize: 14, color: palette.slate800 }}
@@ -254,13 +255,17 @@ export function RequestTypeScopeGuide({
             >
               Gợi ý chọn nhanh
             </Typography.Text>
-            <Typography.Text style={{ fontSize: 12.5, color: palette.slate700 }}>
+            <Typography.Text
+              style={{ fontSize: 12.5, color: palette.slate700 }}
+            >
               <strong>Cấp Chương trình:</strong> Đổi khung môn học, chuyên
               ngành, định mức tín chỉ hoặc số học kỳ (loại Khung CTĐT); đổi tên
               CTĐT hoặc ngành (loại Thông tin CTĐT); đổi PLO & ma trận (loại
               Chuẩn đầu ra).
             </Typography.Text>
-            <Typography.Text style={{ fontSize: 12.5, color: palette.slate700 }}>
+            <Typography.Text
+              style={{ fontSize: 12.5, color: palette.slate700 }}
+            >
               <strong>Cấp Học phần:</strong> Đổi nội dung đề cương, trọng số
               điểm, CLO hoặc quan hệ tiên quyết chọn đúng loại tương ứng.
             </Typography.Text>
@@ -297,10 +302,7 @@ export function RequestTypeScopeGuide({
             >
               Phạm vi chỉnh sửa
             </Typography.Text>
-            <Tag
-              color="blue"
-              style={{ marginInlineEnd: 0, fontSize: 12 }}
-            >
+            <Tag color="blue" style={{ marginInlineEnd: 0, fontSize: 12 }}>
               {guide.targetLabel}
             </Tag>
           </Flex>
@@ -405,7 +407,9 @@ export function RequestTypeScopeGuide({
                 flexShrink: 0,
               }}
             />
-            <Typography.Text style={{ fontSize: 12.5, color: palette.slate700 }}>
+            <Typography.Text
+              style={{ fontSize: 12.5, color: palette.slate700 }}
+            >
               <strong>Luồng duyệt:</strong> {guide.approvalFlow}
             </Typography.Text>
           </Flex>
@@ -418,7 +422,9 @@ export function RequestTypeScopeGuide({
                 flexShrink: 0,
               }}
             />
-            <Typography.Text style={{ fontSize: 12.5, color: palette.slate700 }}>
+            <Typography.Text
+              style={{ fontSize: 12.5, color: palette.slate700 }}
+            >
               <strong>Hiệu lực sau duyệt:</strong> {guide.versionImpact}
             </Typography.Text>
           </Flex>

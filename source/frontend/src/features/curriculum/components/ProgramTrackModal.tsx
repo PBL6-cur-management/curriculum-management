@@ -9,7 +9,6 @@ import {
   TRACK_CODE_RULES,
   TRACK_CREDITS_RULES,
   TRACK_DESC_RULES,
-  TRACK_ENGLISH_NAME_RULES,
   TRACK_NAME_RULES,
 } from '../schema/curriculumRules';
 
@@ -23,7 +22,6 @@ interface ProgramTrackModalProps {
 interface TrackFormValues {
   trackCode?: string;
   trackName: string;
-  englishName?: string | null;
   compulsoryCredits?: string | null;
   electiveCredits?: string | null;
   sortOrder?: number | null;
@@ -51,7 +49,7 @@ export function ProgramTrackModal({
     const body = {
       ...(manualCode ? { trackCode: manualCode } : {}),
       trackName: values.trackName.trim(),
-      englishName: blankToNull(values.englishName),
+      englishName: track?.englishName ?? null,
       compulsoryCredits: blankToNull(values.compulsoryCredits),
       electiveCredits: blankToNull(values.electiveCredits),
       ...(typeof values.sortOrder === 'number'
@@ -98,7 +96,6 @@ export function ProgramTrackModal({
         initialValues={{
           trackCode: track?.trackCode,
           trackName: track?.trackName,
-          englishName: track?.englishName,
           compulsoryCredits: track?.compulsoryCredits,
           electiveCredits: track?.electiveCredits,
           sortOrder: track?.sortOrder,
@@ -140,13 +137,6 @@ export function ProgramTrackModal({
             </Form.Item>
           </Col>
         </Row>
-        <Form.Item
-          name="englishName"
-          label="Tên tiếng Anh"
-          rules={TRACK_ENGLISH_NAME_RULES}
-        >
-          <Input placeholder="Ví dụ: Software Engineering" />
-        </Form.Item>
         <Row gutter={16}>
           <Col xs={24} md={8}>
             <Form.Item

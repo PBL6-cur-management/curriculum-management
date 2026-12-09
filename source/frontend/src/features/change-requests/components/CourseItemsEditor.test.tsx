@@ -83,6 +83,8 @@ describe('CourseItemsEditor', () => {
     fireEvent.change(await screen.findByLabelText('Số tín chỉ'), {
       target: { value: '4' },
     });
+    expect(screen.queryByLabelText('Tên tiếng Anh')).not.toBeInTheDocument();
+    expect(screen.queryByText('Tên tiếng Anh')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Lưu thay đổi/ }));
     await waitFor(() => expect(writes).toHaveLength(1));
     expect(writes[0]).toMatchObject({

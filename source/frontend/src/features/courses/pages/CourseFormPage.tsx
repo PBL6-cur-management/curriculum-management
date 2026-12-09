@@ -42,7 +42,6 @@ interface CourseFormValues {
   courseCode?: string;
   courseSymbol?: string;
   courseName: string;
-  englishName?: string;
   credits: string;
   courseType: CourseType;
   knowledgeBlockId?: string | null;
@@ -60,7 +59,6 @@ function toFormValues(course: CourseDetail): CourseFormValues {
     courseCode: course.courseCode,
     courseSymbol: course.courseSymbol ?? undefined,
     courseName: course.courseName,
-    englishName: course.englishName ?? undefined,
     credits: course.credits,
     courseType: course.courseType,
     knowledgeBlockId: course.knowledgeBlock?.id ?? null,
@@ -118,7 +116,7 @@ export function CourseFormPage() {
       const body: UpdateCourseRequest = {
         courseSymbol: values.courseSymbol?.trim() || null,
         courseName: values.courseName,
-        englishName: values.englishName ?? null,
+        englishName: course?.englishName ?? null,
         credits: values.credits,
         courseType: values.courseType,
         knowledgeBlockId: values.knowledgeBlockId ?? null,
@@ -136,7 +134,6 @@ export function CourseFormPage() {
             ? { courseSymbol: values.courseSymbol.trim() }
             : {}),
           courseName: values.courseName,
-          englishName: values.englishName,
           credits: values.credits,
           courseType: values.courseType,
           knowledgeBlockId: values.knowledgeBlockId ?? null,
@@ -264,15 +261,8 @@ export function CourseFormPage() {
         </Form.Item>
         <Form.Item
           name="courseName"
-          label="Tên tiếng Việt"
+          label="Tên học phần"
           rules={COURSE_RULES.courseName}
-        >
-          <Input />
-        </Form.Item>
-        <Form.Item
-          name="englishName"
-          label="Tên tiếng Anh"
-          rules={COURSE_RULES.englishName}
         >
           <Input />
         </Form.Item>

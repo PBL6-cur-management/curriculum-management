@@ -22,15 +22,12 @@ import {
   ATTACHMENTS_SECTION_LABEL,
   CLO_SECTION_LABEL,
   EMPTY_SECTION,
-  NOT_TRANSLATED,
   REQUEST_COPY_TAB_LABEL,
   SECTION_LABELS,
   WEEKLY_SECTION_LABEL,
-  type SyllabusLanguage,
 } from '../constants/syllabusLabels';
 import { useDeleteAttachment } from '../hooks/useSyllabus';
 import { formatDate, formatDateTime } from '../utils/formatDateTime';
-import { translated } from '../utils/syllabusLanguage';
 import { AttachmentList } from './AttachmentList';
 import { AttachmentUploader } from './AttachmentUploader';
 import { CloView } from './CloView';
@@ -42,7 +39,6 @@ interface SyllabusSectionsProps {
   syllabus: Syllabus;
   course?: SyllabusCourse;
   programsUsing?: CourseSyllabus['programsUsing'];
-  language: SyllabusLanguage;
   embedded?: boolean;
   // Set when the caller may add files (signed files on published revisions, or attachments on a CR working copy).
   attachTo?: {
@@ -55,16 +51,12 @@ interface SyllabusSectionsProps {
 interface SectionProps {
   title: string;
   children: React.ReactNode;
-  untranslated?: boolean;
 }
 
-function Section({ title, children, untranslated = false }: SectionProps) {
+function Section({ title, children }: SectionProps) {
   return (
     <section>
-      <Space>
-        <Typography.Title level={5}>{title}</Typography.Title>
-        {untranslated && <Tag>{NOT_TRANSLATED}</Tag>}
-      </Space>
+      <Typography.Title level={5}>{title}</Typography.Title>
       {children}
     </section>
   );
@@ -89,22 +81,15 @@ const formatTimeAllocationValue = (value: string | number): string => {
 const hasVisibleRichText = (html: string | null | undefined): boolean =>
   Boolean(html && html.replace(/<[^>]*>/g, '').trim() !== '');
 
-// The course name, the description and each CLO have an English field (FR-48); the other sections show Vietnamese in both modes.
 export function SyllabusSections({
   syllabus,
   course,
   programsUsing = [],
-  language,
   embedded = false,
   attachTo,
 }: SyllabusSectionsProps) {
   const { message } = App.useApp();
   const removeAttachment = useDeleteAttachment(attachTo?.courseId ?? '');
-  const description = translated(
-    language,
-    syllabus.courseDescription,
-    syllabus.englishDescription,
-  );
   const plain = (field: SyllabusSectionField) => (
     <Section title={SECTION_LABELS[field]}>
       <RichTextView html={syllabus[field]} emptyText={EMPTY_SECTION} />
@@ -226,15 +211,15 @@ export function SyllabusSections({
           </Card>
         ))}
 
-      <Section
-        title={SECTION_LABELS.courseDescription}
-        untranslated={description.missing}
-      >
-        <RichTextView html={description.text} emptyText={EMPTY_SECTION} />
+      <Section title={SECTION_LABELS.courseDescription}>
+        <RichTextView
+          html={syllabus.courseDescription}
+          emptyText={EMPTY_SECTION}
+        />
       </Section>
       {plain('objectives')}
       <Section title={CLO_SECTION_LABEL}>
-        <CloView clos={syllabus.clos} language={language} />
+        <CloView clos={syllabus.clos} />
       </Section>
       <Section title="12. Mối liên hệ của CĐR học phần (CLOs) đến CĐR Chương trình đào tạo (PLOs)">
         <SyllabusCloPloMatrixSection

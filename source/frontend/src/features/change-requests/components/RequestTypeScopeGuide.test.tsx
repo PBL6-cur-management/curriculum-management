@@ -3,6 +3,19 @@ import { describe, expect, it } from 'vitest';
 import { RequestTypeScopeGuide } from './RequestTypeScopeGuide';
 
 describe('RequestTypeScopeGuide', () => {
+  it('describes course fields without bilingual names', () => {
+    render(
+      <RequestTypeScopeGuide
+        requestType="COURSE_RELATION"
+        targetType="COURSE"
+      />,
+    );
+    expect(
+      screen.getByText('Tên học phần, số tín chỉ và loại học phần'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/tiếng Anh/)).not.toBeInTheDocument();
+  });
+
   it('shows quick-pick guidance before a request type is chosen', () => {
     render(<RequestTypeScopeGuide />);
     expect(
@@ -23,17 +36,16 @@ describe('RequestTypeScopeGuide', () => {
     ).toBeInTheDocument();
 
     rerender(
-      <RequestTypeScopeGuide
-        requestType="PROGRAM_INFO"
-        targetType="PROGRAM"
-      />,
+      <RequestTypeScopeGuide requestType="PROGRAM_INFO" targetType="PROGRAM" />,
     );
     expect(
       screen.getByText('Nội dung thay đổi — Thông tin chương trình'),
     ).toBeInTheDocument();
     expect(screen.getByText('Tên chương trình đào tạo')).toBeInTheDocument();
     expect(
-      screen.getByText(/Tổng số tín chỉ, tín chỉ bắt buộc\/tự chọn và số học kỳ/),
+      screen.getByText(
+        /Tổng số tín chỉ, tín chỉ bắt buộc\/tự chọn và số học kỳ/,
+      ),
     ).toBeInTheDocument();
   });
 

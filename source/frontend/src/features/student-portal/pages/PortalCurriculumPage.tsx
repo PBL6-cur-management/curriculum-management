@@ -318,7 +318,6 @@ function Curriculum({ context, search }: CurriculumProps) {
     const groups: {
       key: string;
       title: string;
-      subtitle?: string;
       isEnrolled?: boolean;
       courses: CourseWithTerm[];
     }[] = [];
@@ -346,7 +345,6 @@ function Curriculum({ context, search }: CurriculumProps) {
       groups.push({
         key: track.id,
         title: `${track.trackCode} — ${track.trackName}`,
-        subtitle: track.englishName ?? undefined,
         isEnrolled: track.id === enrolledTrackId,
         courses,
       });

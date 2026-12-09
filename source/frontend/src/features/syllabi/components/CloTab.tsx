@@ -37,11 +37,6 @@ export function CloTab({ courseId, syllabus }: EditorTabProps) {
     { title: 'Mã', dataIndex: 'cloCode', width: 90 },
     { title: 'Mô tả', dataIndex: 'description' },
     {
-      title: 'Mô tả (tiếng Anh)',
-      dataIndex: 'englishDescription',
-      render: (value: string | null) => value ?? '—',
-    },
-    {
       title: 'Mức nhận thức',
       dataIndex: 'cognitiveLevel',
       width: 110,

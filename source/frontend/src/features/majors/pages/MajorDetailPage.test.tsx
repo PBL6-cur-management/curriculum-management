@@ -311,7 +311,7 @@ describe('MajorDetailPage', () => {
     const { writes } = renderDetailPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Sửa ngành' }));
 
-    const nameInput = await screen.findByLabelText('Tên ngành (tiếng Việt)');
+    const nameInput = await screen.findByLabelText('Tên ngành');
     fireEvent.change(nameInput, {
       target: { value: 'Công nghệ Thông tin (cập nhật)' },
     });
@@ -323,6 +323,7 @@ describe('MajorDetailPage', () => {
       url: '/api/majors/m1',
       body: expect.objectContaining({
         majorName: 'Công nghệ Thông tin (cập nhật)',
+        englishName: 'Information Technology',
       }),
     });
 

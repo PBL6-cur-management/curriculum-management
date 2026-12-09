@@ -55,7 +55,6 @@ export function MajorFormModal({
       form.setFieldsValue({
         majorCode: editing.majorCode,
         majorName: editing.majorName,
-        englishName: editing.englishName ?? '',
         degreeGroup: editing.degreeGroup ?? undefined,
         facultyId: editing.faculty?.id ?? undefined,
       });
@@ -86,7 +85,7 @@ export function MajorFormModal({
           majorId: editing.id,
           body: {
             majorName: values.majorName,
-            englishName: values.englishName || null,
+            englishName: editing.englishName ?? null,
             degreeGroup: values.degreeGroup ?? null,
             facultyId: values.facultyId ?? null,
           },
@@ -101,7 +100,7 @@ export function MajorFormModal({
       {
         majorName: values.majorName,
         ...(trimmedCode ? { majorCode: trimmedCode } : {}),
-        englishName: values.englishName || null,
+        englishName: null,
         degreeGroup: values.degreeGroup ?? null,
         facultyId: values.facultyId ?? null,
       },
@@ -163,13 +162,10 @@ export function MajorFormModal({
         </Form.Item>
         <Form.Item
           name="majorName"
-          label="Tên ngành (tiếng Việt)"
+          label="Tên ngành"
           rules={MAJOR_NAME_RULES}
         >
           <Input placeholder="Ví dụ: Công nghệ Thông tin" />
-        </Form.Item>
-        <Form.Item name="englishName" label="Tên ngành (tiếng Anh)">
-          <Input placeholder="Ví dụ: Information Technology" />
         </Form.Item>
         <Form.Item name="facultyId" label="Khoa phụ trách">
           <OrgUnitSelect

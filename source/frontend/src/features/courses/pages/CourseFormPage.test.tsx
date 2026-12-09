@@ -185,9 +185,7 @@ describe('CourseFormPage', () => {
   it('names the missing required fields without sending a request', async () => {
     const fetchMock = renderForm('/courses/new');
     fireEvent.click(await screen.findByRole('button', { name: 'Lưu' }));
-    expect(
-      await screen.findByText('Nhập tên tiếng Việt của học phần.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Nhập tên học phần.')).toBeInTheDocument();
     expect(screen.getByText('Chọn loại học phần.')).toBeInTheDocument();
     expect(screen.getByText('Chọn khối kiến thức.')).toBeInTheDocument();
     expect(screen.getByText('Chọn khoa phụ trách.')).toBeInTheDocument();
@@ -209,7 +207,8 @@ describe('CourseFormPage', () => {
     fireEvent.change(await screen.findByLabelText('Mã học phần'), {
       target: { value: 'it002' },
     });
-    fireEvent.change(screen.getByLabelText('Tên tiếng Việt'), {
+    expect(screen.queryByLabelText('Tên tiếng Anh')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Tên học phần'), {
       target: { value: 'Lập trình' },
     });
     fireEvent.change(screen.getByLabelText('Số tín chỉ'), {
@@ -249,7 +248,7 @@ describe('CourseFormPage', () => {
     fireEvent.change(await screen.findByLabelText('Mã học phần'), {
       target: { value: 'IT001' },
     });
-    fireEvent.change(screen.getByLabelText('Tên tiếng Việt'), {
+    fireEvent.change(screen.getByLabelText('Tên học phần'), {
       target: { value: 'Trùng' },
     });
     fireEvent.change(screen.getByLabelText('Số tín chỉ'), {
@@ -267,10 +266,14 @@ describe('CourseFormPage', () => {
   });
 
   it('disables the code in edit mode and patches without a courseCode', async () => {
-    const fetchMock = renderForm('/courses/c1/edit', () => json(course));
+    const fetchMock = renderForm('/courses/c1/edit', () => json(course), {
+      ...course,
+      englishName: 'Introduction to Programming',
+    });
     const code = await screen.findByLabelText('Mã học phần');
     await waitFor(() => expect(code).toHaveValue('IT001'));
     expect(code).toBeDisabled();
+    expect(screen.queryByLabelText('Tên tiếng Anh')).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Số tín chỉ'), {
       target: { value: '3' },
     });
@@ -281,7 +284,11 @@ describe('CourseFormPage', () => {
     expect(init?.method).toBe('PATCH');
     const body = JSON.parse(String(init?.body));
     expect(body).not.toHaveProperty('courseCode');
-    expect(body).toMatchObject({ credits: '3', ownerGroupId: 'g1' });
+    expect(body).toMatchObject({
+      credits: '3',
+      ownerGroupId: 'g1',
+      englishName: 'Introduction to Programming',
+    });
   });
 
   it('warns before editing a course that programs use, with their semester (US-028 AC1)', async () => {

@@ -226,11 +226,8 @@ export function ProgramTrackBar({
             Khung chung
           </TrackPill>
           {curriculum.tracks.map((track) => {
-            const tooltipTitle = track.englishName
-              ? `${track.trackName} (${track.englishName})`
-              : track.trackName;
             return (
-              <Tooltip key={track.id} title={tooltipTitle}>
+              <Tooltip key={track.id} title={track.trackName}>
                 <span>
                   <TrackPill
                     active={validValue === track.id}
@@ -278,12 +275,6 @@ export function ProgramTrackBar({
           <Flex wrap align="center" gap={6} className="tabular">
             <Typography.Text style={{ fontSize: 12.5 }}>
               <Typography.Text strong>{selectedTrack.trackName}</Typography.Text>
-              {selectedTrack.englishName && (
-                <Typography.Text type="secondary">
-                  {' '}
-                  ({selectedTrack.englishName})
-                </Typography.Text>
-              )}
             </Typography.Text>
             {creditSummary && (
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>

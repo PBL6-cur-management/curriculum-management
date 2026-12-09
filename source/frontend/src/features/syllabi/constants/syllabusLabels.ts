@@ -55,15 +55,9 @@ export const DEFAULT_ACADEMIC_ETHICS_HTML =
 export const WEEKLY_SECTION_LABEL = '15. Kế hoạch giảng dạy và học';
 export const ATTACHMENTS_SECTION_LABEL = 'Tệp đính kèm';
 export const NO_SYLLABUS = 'Học phần chưa có đề cương';
-export const NOT_TRANSLATED = 'Chưa dịch';
 export const EMPTY_SECTION = 'Chưa có nội dung';
 export const NO_ATTACHMENTS = 'Chưa có tệp đính kèm';
 export const NO_WEEKS = 'Chưa có dòng nội dung theo tuần';
-export const LANGUAGE_OPTIONS = [
-  { label: 'Tiếng Việt', value: 'vi' },
-  { label: 'English', value: 'en' },
-] as const;
-export type SyllabusLanguage = (typeof LANGUAGE_OPTIONS)[number]['value'];
 // Hint for the file picker and the pre-check only; the server decides (extension and file signature).
 export const ACCEPTED_EXTENSIONS: Record<
   AttachmentFileType,

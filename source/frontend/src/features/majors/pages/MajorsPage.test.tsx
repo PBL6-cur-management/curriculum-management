@@ -173,7 +173,7 @@ describe('MajorsPage', () => {
     fireEvent.change(await screen.findByLabelText('Mã ngành'), {
       target: { value: '7480106' },
     });
-    fireEvent.change(screen.getByLabelText('Tên ngành (tiếng Việt)'), {
+    fireEvent.change(screen.getByLabelText('Tên ngành'), {
       target: { value: 'Kỹ thuật Máy tính' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Tạo ngành' }));
@@ -197,7 +197,7 @@ describe('MajorsPage', () => {
         selector: '.ant-select-item-option-content',
       }),
     );
-    fireEvent.change(screen.getByLabelText('Tên ngành (tiếng Việt)'), {
+    fireEvent.change(screen.getByLabelText('Tên ngành'), {
       target: { value: 'Khoa học Dữ liệu' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Tạo ngành' }));
@@ -226,7 +226,7 @@ describe('MajorsPage', () => {
     fireEvent.change(screen.getByLabelText('Mã ngành'), {
       target: { value: '8480106' },
     });
-    fireEvent.change(screen.getByLabelText('Tên ngành (tiếng Việt)'), {
+    fireEvent.change(screen.getByLabelText('Tên ngành'), {
       target: { value: 'Ngành sai bậc' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Tạo ngành' }));
