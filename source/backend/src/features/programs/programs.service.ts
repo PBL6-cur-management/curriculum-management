@@ -11,6 +11,10 @@ import {
   assertSchoolWideDirect,
   editPathFor,
 } from '../../shared/authz/edit-path.js';
+import {
+  programScopeWhere,
+  resolveRoleResourceScope,
+} from '../../shared/authz/role-resource-scope.js';
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
 import {
   AUTO_CODE_RETRY_ATTEMPTS,
@@ -92,41 +96,44 @@ export class ProgramsService {
     if (!access.scopeFor(PERMISSIONS.PROGRAM_VIEW).all) {
       throw new AppException(COMMON_ERRORS.PERMISSION_DENIED);
     }
-    // UAT2-03: Non-R1 faculty staff only see programs belonging to their own faculty.
-    let scopedFacultyId = query.facultyId;
-    if (
-      !scopedFacultyId &&
-      access.activeRoleCode !== null &&
-      access.activeRoleCode !== 'R1' &&
-      this.prisma.user?.findUnique
-    ) {
-      const actor = await this.prisma.user.findUnique({
-        where: { id: access.userId },
-        select: { orgUnit: { select: { id: true, unitType: true } } },
-      });
-      if (actor?.orgUnit?.unitType === OrgUnitType.FACULTY) {
-        scopedFacultyId = actor.orgUnit.id;
-      }
-    }
-    const where: Prisma.ProgramWhereInput = {
-      ...(query.degreeLevel && { degreeLevel: query.degreeLevel }),
-      ...(query.status && { status: query.status }),
-      ...(scopedFacultyId && { facultyId: scopedFacultyId }),
-      ...(query.majorId && { majorId: query.majorId }),
-      ...releasedVersionWhere(query),
-      ...(query.q && {
-        OR: [
-          { programCode: { contains: query.q, mode: 'insensitive' } },
-          {
-            versions: {
-              some: {
-                programName: { contains: query.q, mode: 'insensitive' },
+    const resourceScope = await resolveRoleResourceScope(this.prisma, access);
+    const scopeFilter = programScopeWhere(resourceScope);
+    const releasedFilter = releasedVersionWhere(query);
+    const searchFilter: Prisma.ProgramWhereInput = query.q
+      ? {
+          OR: [
+            { programCode: { contains: query.q, mode: 'insensitive' } },
+            {
+              versions: {
+                some: {
+                  programName: { contains: query.q, mode: 'insensitive' },
+                },
               },
             },
-          },
-        ],
-      }),
-    };
+          ],
+        }
+      : {};
+    const hasScopeFilter = Object.keys(scopeFilter).length > 0;
+    const where: Prisma.ProgramWhereInput = hasScopeFilter
+      ? {
+          ...(query.degreeLevel && { degreeLevel: query.degreeLevel }),
+          ...(query.status && { status: query.status }),
+          ...(query.facultyId && { facultyId: query.facultyId }),
+          ...(query.majorId && { majorId: query.majorId }),
+          AND: [
+            scopeFilter,
+            ...(Object.keys(releasedFilter).length > 0 ? [releasedFilter] : []),
+            ...(Object.keys(searchFilter).length > 0 ? [searchFilter] : []),
+          ],
+        }
+      : {
+          ...(query.degreeLevel && { degreeLevel: query.degreeLevel }),
+          ...(query.status && { status: query.status }),
+          ...(query.facultyId && { facultyId: query.facultyId }),
+          ...(query.majorId && { majorId: query.majorId }),
+          ...releasedFilter,
+          ...searchFilter,
+        };
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.program.findMany({
         where,

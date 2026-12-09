@@ -13,6 +13,10 @@ import type {
 } from '../../shared/authz/access-context.js';
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
 import {
+  resolveRoleResourceScope,
+  subjectGroupScopeWhere,
+} from '../../shared/authz/role-resource-scope.js';
+import {
   AUTO_CODE_RETRY_ATTEMPTS,
   initialsCode,
   isPrismaUniqueViolation,
@@ -52,12 +56,27 @@ export class SubjectGroupsService {
     access: AccessContext,
   ): Promise<SubjectGroupSummaryDto[]> {
     const scope = access.scopeFor(PERMISSIONS.SUBJECT_GROUP_VIEW);
+    const roleFilter = subjectGroupScopeWhere(
+      await resolveRoleResourceScope(this.prisma, access),
+    );
+    const baseScope = scopeWhere(scope);
+    const hasRoleFilter = Object.keys(roleFilter).length > 0;
+    const where: Prisma.SubjectGroupWhereInput = hasRoleFilter
+      ? {
+          facultyId: query.facultyId,
+          status: query.status,
+          AND: [
+            ...(Object.keys(baseScope).length > 0 ? [baseScope] : []),
+            roleFilter,
+          ],
+        }
+      : {
+          facultyId: query.facultyId,
+          status: query.status,
+          ...baseScope,
+        };
     const rows = await this.prisma.subjectGroup.findMany({
-      where: {
-        facultyId: query.facultyId,
-        status: query.status,
-        ...scopeWhere(scope),
-      },
+      where,
       include: summaryInclude(todayDate()),
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });

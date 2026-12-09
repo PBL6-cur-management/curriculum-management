@@ -16,6 +16,7 @@ import { CourseInfoCard } from '../components/CourseInfoCard';
 import { CourseLecturersSection } from '../components/CourseLecturersSection';
 import { CourseRelationsSection } from '../components/CourseRelationsSection';
 import { CourseStatusActions } from '../components/CourseStatusActions';
+import { CourseSyllabusInlineSection } from '../components/CourseSyllabusInlineSection';
 import { EquivalentCoursesCard } from '../components/EquivalentCoursesCard';
 import { ProgramsUsingList } from '../../../shared/courses/ProgramsUsingList';
 import { PROGRAMS_USING_TITLE, SYLLABUS_LINK } from '../constants/courseLabels';
@@ -109,11 +110,14 @@ export function CourseDetailPage() {
         items={[
           {
             key: 'overview',
-            label: 'Thông tin chung & Giảng dạy',
+            label: 'Thông tin & Đề cương chi tiết',
             children: (
               <Flex vertical gap="middle">
                 <CourseInfoCard course={course} />
                 <CourseLecturersSection course={course} />
+                {canViewSyllabus && (
+                  <CourseSyllabusInlineSection courseId={course.id} />
+                )}
                 <CourseRelationsSection course={course} />
                 <EquivalentCoursesCard course={course} />
                 <Card title={PROGRAMS_USING_TITLE}>

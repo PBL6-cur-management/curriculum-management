@@ -17,14 +17,18 @@ export function CourseHistorySection({ courseId }: { courseId: string }) {
   const revisionColumns: TableColumnsType<RevisionItem> = [
     {
       title: 'Phiên bản ĐCCT',
-      width: 150,
+      width: 220,
       render: (_v, row) => (
-        <Flex align="center" gap={6}>
-          <Typography.Text strong>
+        <Flex align="center" gap={8} wrap="nowrap">
+          <Typography.Text strong style={{ whiteSpace: 'nowrap' }}>
             {row.revisionNumber != null ? `Lần ${row.revisionNumber}` : 'Bản nháp'}
           </Typography.Text>
           {row.isActive && (
-            <Tag color="success" icon={<CheckCircleOutlined />}>
+            <Tag
+              color="success"
+              icon={<CheckCircleOutlined />}
+              style={{ marginInlineEnd: 0, whiteSpace: 'nowrap' }}
+            >
               Đang hiệu lực
             </Tag>
           )}
@@ -34,7 +38,7 @@ export function CourseHistorySection({ courseId }: { courseId: string }) {
     {
       title: 'Trạng thái',
       dataIndex: 'status',
-      width: 130,
+      width: 140,
       render: (status: RevisionItem['status']) => {
         if (status === 'PUBLISHED') return <Tag color="green">Đang áp dụng</Tag>;
         if (status === 'HISTORICAL') return <Tag color="default">Lịch sử</Tag>;
@@ -44,22 +48,24 @@ export function CourseHistorySection({ courseId }: { courseId: string }) {
     {
       title: 'Học kỳ hiệu lực',
       dataIndex: 'effectiveSemesterCode',
-      width: 130,
+      width: 140,
       render: (v: string | null) => v ?? '—',
     },
     {
       title: 'Ngày phê duyệt',
       dataIndex: 'approvedDate',
-      width: 130,
+      width: 140,
       render: (v: string | null) => v ?? '—',
     },
     {
       title: 'Văn bản phê duyệt',
       dataIndex: 'documentNumber',
+      width: 180,
       render: (v: string | null) => v ?? '—',
     },
     {
       title: 'Đề xuất gốc',
+      minWidth: 200,
       render: (_v, row) =>
         row.originRequestId ? (
           <Link
@@ -90,17 +96,19 @@ export function CourseHistorySection({ courseId }: { courseId: string }) {
     {
       title: 'Loại thay đổi',
       dataIndex: 'requestType',
+      width: 210,
       render: (type: RequestItem['requestType']) =>
         REQUEST_TYPE_LABELS[type] ?? type,
     },
     {
       title: 'Tiêu đề',
       dataIndex: 'title',
+      minWidth: 220,
     },
     {
       title: 'Trạng thái',
       dataIndex: 'status',
-      width: 150,
+      width: 160,
       render: (status: RequestItem['status']) => (
         <Tag color={REQUEST_STATUS_COLORS[status]}>
           {REQUEST_STATUS_LABELS[status]}
@@ -110,7 +118,7 @@ export function CourseHistorySection({ courseId }: { courseId: string }) {
     {
       title: 'Người đề xuất',
       dataIndex: 'createdByName',
-      width: 160,
+      width: 170,
     },
     {
       title: 'Ngày phê duyệt',
@@ -121,7 +129,7 @@ export function CourseHistorySection({ courseId }: { courseId: string }) {
     {
       title: 'Học kỳ hiệu lực',
       dataIndex: 'effectiveSemesterCode',
-      width: 120,
+      width: 130,
       render: (v: string | null) => v ?? '—',
     },
   ];
@@ -132,7 +140,7 @@ export function CourseHistorySection({ courseId }: { courseId: string }) {
         title="Các phiên bản Đề cương chi tiết của học phần"
         extra={
           <Link to={generatePath(ROUTES.syllabus, { courseId })}>
-            Mở Đề cương chi tiết
+            Mở trang Đề cương riêng
           </Link>
         }
       >
@@ -141,6 +149,7 @@ export function CourseHistorySection({ courseId }: { courseId: string }) {
           size="small"
           loading={isPending}
           pagination={false}
+          scroll={{ x: 'max-content' }}
           columns={revisionColumns}
           dataSource={data?.revisions ?? []}
           locale={{ emptyText: 'Chưa có phiên bản đề cương chi tiết nào.' }}
@@ -152,6 +161,7 @@ export function CourseHistorySection({ courseId }: { courseId: string }) {
           size="small"
           loading={isPending}
           pagination={{ pageSize: 10 }}
+          scroll={{ x: 'max-content' }}
           columns={requestColumns}
           dataSource={data?.changeRequests ?? []}
           locale={{ emptyText: 'Chưa có đề xuất điều chỉnh nào cho học phần này.' }}
