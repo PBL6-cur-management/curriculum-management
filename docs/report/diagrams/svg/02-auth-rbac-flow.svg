@@ -1,93 +1,79 @@
-<svg role="img" xmlns="http://www.w3.org/2000/svg" width="1360" height="760" viewBox="0 0 1360 760">
-  <defs>
-    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#334155"/></marker>
-    <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#1D4ED8"/></marker>
-    <marker id="arr-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#0F766E"/></marker>
-    <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#B45309"/></marker>
-    <marker id="arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#B91C1C"/></marker>
-    <marker id="arr-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#64748B"/></marker>
-  </defs>
-  <rect x="0" y="0" width="1360" height="760" fill="#FFFFFF"/>
-<text x="28" y="36" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="22" font-weight="700" text-anchor="start" fill="#0F172A">02  /  Luồng xác thực Session Cookie &amp; phân quyền RBAC 3 tầng</text>
-<text x="28" y="62" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#475569">Session Middleware → CsrfGuard → AuthenticatedGuard → PermissionGuard → ScopeService</text>
-<g data-node="Clients" data-box="28,142,220,112"><rect x="28" y="142" width="220" height="112" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="28" y="142" width="5" height="112" rx="2" fill="#1E293B"/>
-<text x="140.0" y="185.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">Clients</text>
-<text x="140.0" y="201.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">Web React SPA</text>
-<text x="140.0" y="217.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">Mobile Flutter dDUT</text></g>
-<g data-node="Caddy Reverse Proxy" data-box="292,142,220,112"><rect x="292" y="142" width="220" height="112" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="292" y="142" width="5" height="112" rx="2" fill="#1E293B"/>
-<text x="404.0" y="194.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">Caddy Reverse Proxy</text>
-<text x="404.0" y="210.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">HTTPS / TLS 1.3</text></g>
-<g data-node="express-session" data-box="556,142,240,112"><rect x="556" y="142" width="240" height="112" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="556" y="142" width="5" height="112" rx="2" fill="#1D4ED8"/>
-<text x="678.0" y="185.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">express-session</text>
-<text x="678.0" y="201.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">Session Middleware</text>
-<text x="678.0" y="217.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">connect-pg-simple</text></g>
-<rect x="840" y="100" width="492" height="256" rx="8" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3" />
-<text x="854" y="122" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#475569">3 GLOBAL GUARDS · thứ tự thực thi</text>
-<g data-node="1 · CsrfGuard" data-box="864,142,444,52"><rect x="864" y="142" width="444" height="52" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="864" y="142" width="5" height="52" rx="2" fill="#1D4ED8"/>
-<text x="1088.0" y="164.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">1 · CsrfGuard</text>
-<text x="1088.0" y="180.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">x-requested-with</text></g>
-<path d="M 1086 194 L 1086 210" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<g data-node="2 · AuthenticatedGuard" data-box="864,210,444,52"><rect x="864" y="210" width="444" height="52" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="864" y="210" width="5" height="52" rx="2" fill="#1D4ED8"/>
-<text x="1088.0" y="232.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">2 · AuthenticatedGuard</text>
-<text x="1088.0" y="248.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">Idle 60p · ACTIVE</text></g>
-<path d="M 1086 262 L 1086 278" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<g data-node="3 · PermissionGuard" data-box="864,278,444,52"><rect x="864" y="278" width="444" height="52" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="864" y="278" width="5" height="52" rx="2" fill="#1D4ED8"/>
-<text x="1088.0" y="300.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">3 · PermissionGuard</text>
-<text x="1088.0" y="316.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">@RequirePermission · activeRoleCode</text></g>
-<path d="M 248 198 L 292 198" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<g data-label="Cookie: ctdt.sid
-x-requested-with"><rect x="78.8" y="289.5" width="118.4" height="37" rx="4" fill="#FFFFFF"/>
-<text x="138" y="304.5" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#475569">Cookie: ctdt.sid</text>
-<text x="138" y="319.5" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#475569">x-requested-with</text>
-</g>
-<path d="M 512 198 L 556 198" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<path d="M 796 168 L 864 168" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<g data-node="PostgreSQL Session" data-box="556,304,240,72"><rect x="556" y="304" width="240" height="72" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="556" y="304" width="5" height="72" rx="2" fill="#0F766E"/>
-<text x="678.0" y="336.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">PostgreSQL Session</text>
-<text x="678.0" y="352.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">Session Cookie: ctdt.sid</text></g>
-<path d="M 676 254 L 676 304" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<g data-node="/api/v1/*" data-box="28,462,286,94"><rect x="28" y="462" width="286" height="94" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="28" y="462" width="5" height="94" rx="2" fill="#64748B"/>
-<text x="173.0" y="496.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">/api/v1/*</text>
-<text x="173.0" y="512.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">X-Api-Key (dDUT Server)</text>
-<text x="173.0" y="528.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">Bỏ qua 3 Global Guards</text></g>
-<path d="M 402 254 L 402 416 L 171 416 L 171 462" fill="none" stroke="#64748B" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#arr-gray)"/>
-<g data-label="API Key bypass"><rect x="287.2" y="357.0" width="105.60000000000001" height="22" rx="4" fill="#FFFFFF"/>
-<text x="340" y="372.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#64748B">API Key bypass</text>
-</g>
-<g data-node="Controller / Service + ScopeService" data-box="410,446,446,126"><rect x="410" y="446" width="446" height="126" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="410" y="446" width="5" height="126" rx="2" fill="#1D4ED8"/>
-<text x="635.0" y="496.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">Controller / Service + ScopeService</text>
-<text x="635.0" y="512.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">WHERE theo Khoa / CTĐT / NCM / HP / SV</text>
-<text x="635.0" y="528.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">Chỉ dùng vai trò đang hoạt động</text></g>
-<path d="M 1086 330 L 1086 406 L 634 406 L 634 446" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<path d="M 314 510 L 410 510" fill="none" stroke="#64748B" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#arr-gray)"/>
-<g data-node="PostgreSQL 18" data-box="1020,466,312,86"><rect x="1020" y="466" width="312" height="86" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="1020" y="466" width="5" height="86" rx="2" fill="#0F766E"/>
-<text x="1178.0" y="505.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">PostgreSQL 18</text>
-<text x="1178.0" y="521.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">ORM Prisma · Dữ liệu nghiệp vụ</text></g>
-<path d="M 856 510 L 1020 510" fill="none" stroke="#0F766E" stroke-width="1.4"  marker-end="url(#arr-teal)"/>
-<g data-label="WHERE"><rect x="914.0" y="499.0" width="48.0" height="22" rx="4" fill="#FFFFFF"/>
-<text x="938" y="514.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#0F766E">WHERE</text>
-</g>
-<g data-node="Tầng 1 · Vai trò" data-box="28,622,412,76"><rect x="28" y="622" width="412" height="76" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="28" y="622" width="5" height="76" rx="2" fill="#0F766E"/>
-<text x="236.0" y="656.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">Tầng 1 · Vai trò</text>
-<text x="236.0" y="672.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">RoleAssignment · activeRoleCode</text></g>
-<g data-node="Tầng 2 · Quyền thao tác" data-box="474,622,412,76"><rect x="474" y="622" width="412" height="76" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="474" y="622" width="5" height="76" rx="2" fill="#0F766E"/>
-<text x="682.0" y="656.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">Tầng 2 · Quyền thao tác</text>
-<text x="682.0" y="672.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">PermissionGuard · @RequirePermission</text></g>
-<g data-node="Tầng 3 · Phạm vi dữ liệu" data-box="920,622,412,76"><rect x="920" y="622" width="412" height="76" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="920" y="622" width="5" height="76" rx="2" fill="#0F766E"/>
-<text x="1128.0" y="656.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">Tầng 3 · Phạm vi dữ liệu</text>
-<text x="1128.0" y="672.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">ScopeService · điều kiện WHERE</text></g>
-<text x="28" y="744" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="10" font-weight="400" text-anchor="start" fill="#64748B">PBL6 · Khoa CNTT · Trường Đại học Bách khoa, ĐH Đà Nẵng</text>
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="349" viewBox="0 0 1320 349" role="img">
+  <title>Xác thực phiên và phân quyền RBAC</title>
+  <rect x="0" y="0" width="1320" height="349" rx="0" fill="#FFFFFF" stroke="none" />
+  <polyline points="101,54 176,54" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polygon points="168,50 176,54 168,58" fill="#0F4C81" stroke="none" />
+  <polyline points="247,54 362,54" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polygon points="354,50 362,54 354,58" fill="#0F4C81" stroke="none" />
+  <polyline points="433,54 536,54" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polygon points="528,50 536,54 528,58" fill="#0F4C81" stroke="none" />
+  <polyline points="607,54 705,54" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polygon points="697,50 705,54 697,58" fill="#0F4C81" stroke="none" />
+  <polyline points="776,54 885,54" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polygon points="877,50 885,54 877,58" fill="#0F4C81" stroke="none" />
+  <polyline points="956,54 1075,54" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polygon points="1067,50 1075,54 1067,58" fill="#0F4C81" stroke="none" />
+  <polyline points="1146,54 1211,54" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polygon points="1203,50 1211,54 1203,58" fill="#0F4C81" stroke="none" />
+  <rect x="24" y="34" width="48" height="36" rx="3" fill="#EFF5FF" stroke="#0F4C81" />
+  <polyline points="24,43 72,43" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <rect x="62" y="48" width="19" height="30" rx="3" fill="#FFFFFF" stroke="#0F4C81" />
+  <polyline points="68,72 75,72" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <circle cx="211" cy="49" r="25" fill="#EFF5FF" stroke="#B8CDE0" />
+  <rect x="203" y="35" width="16" height="23" rx="8" fill="#FFFFFF" stroke="#0F4C81" />
+  <rect x="197" y="46" width="28" height="20" rx="3" fill="#D2E4F4" stroke="#0F4C81" />
+  <circle cx="211" cy="55" r="2" fill="#0F4C81" stroke="#0F4C81" />
+  <rect x="373" y="33" width="48" height="39" rx="5" fill="#EFF5FF" stroke="#0F4C81" />
+  <circle cx="383" cy="44" r="1.5" fill="#0F4C81" stroke="#0F4C81" />
+  <polyline points="390,44 410,44" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <circle cx="383" cy="53" r="1.5" fill="#0F4C81" stroke="#0F4C81" />
+  <polyline points="390,53 410,53" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <circle cx="383" cy="62" r="1.5" fill="#0F4C81" stroke="#0F4C81" />
+  <polyline points="390,62 410,62" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polygon points="571,24 595,32 592,58 586,68 571,78 556,68 550,58 547,32" fill="#EFF5FF" stroke="#0F4C81" />
+  <text x="571" y="57" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="700" fill="#0F4C81" text-anchor="middle">1</text>
+  <polygon points="740,24 764,32 761,58 755,68 740,78 725,68 719,58 716,32" fill="#EFF5FF" stroke="#0F4C81" />
+  <text x="740" y="57" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="700" fill="#0F4C81" text-anchor="middle">2</text>
+  <polygon points="920,24 944,32 941,58 935,68 920,78 905,68 899,58 896,32" fill="#EFF5FF" stroke="#0F4C81" />
+  <text x="920" y="57" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="700" fill="#0F4C81" text-anchor="middle">3</text>
+  <rect x="1084" y="32" width="52" height="42" rx="6" fill="#EFF5FF" stroke="#0F4C81" />
+  <text x="1110" y="58" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="16" font-weight="700" fill="#0F4C81" text-anchor="middle">{ }</text>
+  <polygon points="1220,32 1272,32 1253,53 1253,70 1240,76 1240,53" fill="#EAF7F3" stroke="#11675F" />
+  <text x="65" y="104" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="650" fill="#172D43" text-anchor="middle">Clients</text>
+  <text x="65" y="126" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="400" fill="#475569" text-anchor="middle">Web · Mobile</text>
+  <text x="211" y="104" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="650" fill="#172D43" text-anchor="middle">Caddy Reverse Proxy</text>
+  <text x="211" y="126" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="400" fill="#475569" text-anchor="middle">HTTPS / TLS</text>
+  <text x="397" y="104" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="650" fill="#172D43" text-anchor="middle">express-session</text>
+  <text x="397" y="126" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="400" fill="#475569" text-anchor="middle">Cookie ctdt.sid</text>
+  <text x="571" y="104" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="650" fill="#172D43" text-anchor="middle">1. CsrfGuard</text>
+  <text x="740" y="104" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="650" fill="#172D43" text-anchor="middle">2. AuthenticatedGuard</text>
+  <text x="920" y="104" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="650" fill="#172D43" text-anchor="middle">3. PermissionGuard</text>
+  <text x="1110" y="104" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="650" fill="#172D43" text-anchor="middle">Controller / Service</text>
+  <text x="1246" y="104" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="650" fill="#172D43" text-anchor="middle">ScopeService</text>
+  <text x="1296" y="126" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="400" fill="#475569" text-anchor="end">WHERE theo Active Role</text>
+  <polyline points="397,135 397,157" fill="none" stroke="#11675F" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polygon points="401,149 397,157 393,149" fill="#11675F" stroke="none" />
+  <rect x="373" y="166" width="48" height="32" rx="0" fill="#E3F2EF" stroke="#11675F" />
+  <ellipse cx="397" cy="198" rx="24" ry="6" fill="#E3F2EF" stroke="#11675F" />
+  <rect x="374" y="190" width="46" height="8" rx="0" fill="#E3F2EF" stroke="none" />
+  <ellipse cx="397" cy="166" rx="24" ry="6" fill="#F6FBFA" stroke="#11675F" />
+  <text x="397" y="228" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="600" fill="#11675F" text-anchor="middle">PostgreSQL Session</text>
+  <polyline points="1246,136 1246,157" fill="none" stroke="#11675F" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polygon points="1250,149 1246,157 1242,149" fill="#11675F" stroke="none" />
+  <rect x="1222" y="166" width="48" height="32" rx="0" fill="#E3F2EF" stroke="#11675F" />
+  <ellipse cx="1246" cy="198" rx="24" ry="6" fill="#E3F2EF" stroke="#11675F" />
+  <rect x="1223" y="190" width="46" height="8" rx="0" fill="#E3F2EF" stroke="none" />
+  <ellipse cx="1246" cy="166" rx="24" ry="6" fill="#F6FBFA" stroke="#11675F" />
+  <text x="1246" y="228" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="600" fill="#11675F" text-anchor="middle">PostgreSQL 18</text>
+  <polyline points="211,136 211,256 1110,256 1110,114" fill="none" stroke="#475569" stroke-width="1.6" stroke-dasharray="6 5" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="1106,122 1110,114 1114,122" fill="none" stroke="#475569" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <rect x="491" y="237" width="354" height="38" rx="19" fill="#FFFFFF" stroke="#A7B8C5" />
+  <text x="668" y="261" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="600" fill="#172D43" text-anchor="middle">X-Api-Key  (/api/v1/* · dDUT Server)</text>
+  <rect x="24" y="289" width="360" height="36" rx="18" fill="#EAF7F3" stroke="#C3DCD5" />
+  <text x="204.0" y="312" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="600" fill="#11675F" text-anchor="middle">Tầng 1: Vai trò (Active Role)</text>
+  <rect x="400" y="289" width="485" height="36" rx="18" fill="#EAF7F3" stroke="#C3DCD5" />
+  <text x="642.5" y="312" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="600" fill="#11675F" text-anchor="middle">Tầng 2: Quyền thao tác (@RequirePermission)</text>
+  <rect x="901" y="289" width="395" height="36" rx="18" fill="#EAF7F3" stroke="#C3DCD5" />
+  <text x="1098.5" y="312" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="600" fill="#11675F" text-anchor="middle">Tầng 3: Phạm vi dữ liệu (ScopeService)</text>
 </svg>
