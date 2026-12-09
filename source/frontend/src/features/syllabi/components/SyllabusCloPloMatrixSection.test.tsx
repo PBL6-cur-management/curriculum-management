@@ -25,7 +25,14 @@ const program: CourseUsage = {
 
 function renderMatrix(
   programsUsing: CourseUsage[],
-  options: { error?: boolean; empty?: boolean; fallback?: boolean } = {},
+  options: {
+    error?: boolean;
+    empty?: boolean;
+    fallback?: boolean;
+    pinnedCloId?: string;
+    weight?: string;
+    contributionLevel?: string | null;
+  } = {},
 ) {
   const fetchMock = vi.fn((input: RequestInfo | URL) =>
     Promise.resolve(
@@ -35,8 +42,12 @@ function renderMatrix(
             ? { message: 'Forbidden' }
             : String(input).includes('/curriculum-items/')
               ? {
-                  clos: options.fallback ? undefined : [clo('clo1', 1)],
-                  links: [{ cloId: 'clo1', ploId: 'plo1' }],
+                  clos: options.fallback
+                    ? undefined
+                    : [clo(options.pinnedCloId ?? 'clo1', 9)],
+                  links: [
+                    { cloId: options.pinnedCloId ?? 'clo1', ploId: 'plo1' },
+                  ],
                 }
               : {
                   plos: options.empty
@@ -50,7 +61,16 @@ function renderMatrix(
                         { id: 'plo2', ploCode: 'PLO2', description: 'Kỹ năng' },
                       ],
                   rows: [
-                    { itemId: 'i1', cells: [{ ploId: 'plo1', weight: '2' }] },
+                    {
+                      itemId: 'i1',
+                      cells: [
+                        {
+                          ploId: 'plo1',
+                          weight: options.weight ?? '0.6',
+                          contributionLevel: options.contributionLevel,
+                        },
+                      ],
+                    },
                   ],
                 },
         ),
@@ -86,7 +106,7 @@ it('renders an empty note without fetching when no program uses the course', () 
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
-it('shows course weights and CLO checks, deduplicates versions, and switches the selected matrix', async () => {
+it('shows contribution checks, deduplicates items, and switches the selected matrix', async () => {
   const fetchMock = renderMatrix([
     program,
     program,
@@ -100,7 +120,8 @@ it('shows course weights and CLO checks, deduplicates versions, and switches the
   const courseRow = (await screen.findByText('Đóng góp của Học phần')).closest(
     'tr',
   )!;
-  expect(within(courseRow).getByText('2')).toBeInTheDocument();
+  expect(within(courseRow).getByText('✓')).toBeInTheDocument();
+  expect(within(courseRow).queryByText('0.6')).not.toBeInTheDocument();
   expect(within(courseRow).getByText('—')).toBeInTheDocument();
   const cloRow = screen.getByText('CLO1').closest('tr')!;
   expect(within(cloRow).getByText('✓')).toBeInTheDocument();
@@ -130,6 +151,65 @@ it('shows course weights and CLO checks, deduplicates versions, and switches the
     'href',
     '/programs/p1/versions/v2/clo-plo-matrix',
   );
+});
+
+it.each(['I', 'T', 'U', 'ITU', 'IT', 'IU', 'TU'])(
+  'shows the contribution level %s instead of a legacy weight',
+  async (contributionLevel) => {
+    renderMatrix([program], { contributionLevel, weight: '1' });
+    const row = (await screen.findByText('Đóng góp của Học phần')).closest(
+      'tr',
+    )!;
+    expect(within(row).getByText(contributionLevel)).toBeInTheDocument();
+    expect(within(row).queryByText('1')).not.toBeInTheDocument();
+  },
+);
+
+it.each([undefined, null, '', ' '])(
+  'uses a check for an empty level (%s)',
+  async (contributionLevel) => {
+    renderMatrix([program], { contributionLevel, weight: '1' });
+    const row = (await screen.findByText('Đóng góp của Học phần')).closest(
+      'tr',
+    )!;
+    expect(within(row).getByText('✓')).toBeInTheDocument();
+    expect(within(row).queryByText('1')).not.toBeInTheDocument();
+  },
+);
+
+it('keeps alternative curriculum items in the same version selectable', async () => {
+  const fetchMock = renderMatrix([
+    program,
+    program,
+    { ...program, curriculumItemId: 'i2' },
+  ]);
+  await screen.findByText('Đóng góp của Học phần');
+  expect(screen.getByText('Chương trình đào tạo (2):')).toBeInTheDocument();
+  fireEvent.mouseDown(screen.getByRole('combobox'));
+  const options = screen.getAllByText('CNTT — Công nghệ thông tin (1.0)', {
+    selector: '.ant-select-item-option-content',
+  });
+  expect(options).toHaveLength(2);
+  fireEvent.click(options[1]);
+  await waitFor(() =>
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/curriculum-items/i2/clo-plo-matrix',
+      expect.objectContaining({ method: 'GET' }),
+    ),
+  );
+});
+
+it('keeps the displayed revision CLOs and does not reuse links by CLO code', async () => {
+  renderMatrix([program], { pinnedCloId: 'old-clo' });
+  const row = (await screen.findByText('CLO1')).closest('tr')!;
+  expect(screen.queryByText('CLO9')).not.toBeInTheDocument();
+  expect(within(row).queryByText('✓')).not.toBeInTheDocument();
+  expect(within(row).getAllByText('—')).toHaveLength(2);
+  expect(
+    screen.getByText(
+      'Chưa có liên kết CLO–PLO khớp với phiên bản đề cương đang xem.',
+    ),
+  ).toBeInTheDocument();
 });
 
 it('falls back to the syllabus CLOs when the matrix omits them', async () => {

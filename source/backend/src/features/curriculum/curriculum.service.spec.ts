@@ -82,11 +82,18 @@ const DTO = { courseId: 'c1', plannedSemester: 3, isElective: false };
 
 describe('CurriculumService', () => {
   let curriculumItem: Record<
-    'findFirst' | 'findMany' | 'create' | 'update' | 'delete' | 'aggregate',
+    | 'findFirst'
+    | 'findMany'
+    | 'findUniqueOrThrow'
+    | 'create'
+    | 'update'
+    | 'delete'
+    | 'aggregate',
     ReturnType<typeof vi.fn>
   >;
   let course: { findUnique: ReturnType<typeof vi.fn> };
   let programVersion: { findFirst: ReturnType<typeof vi.fn> };
+  let programTrack: { findFirst: ReturnType<typeof vi.fn> };
   let reader: Record<
     'findVersion' | 'findItem' | 'itemDto',
     ReturnType<typeof vi.fn>
@@ -96,6 +103,7 @@ describe('CurriculumService', () => {
 
   beforeEach(() => {
     curriculumItem = {
+      findUniqueOrThrow: vi.fn().mockResolvedValue({ trackId: 't1' }),
       findFirst: vi.fn().mockResolvedValue(null),
       findMany: vi.fn().mockResolvedValue([]),
       create: vi.fn().mockResolvedValue({ id: 'i1' }),
@@ -107,6 +115,7 @@ describe('CurriculumService', () => {
     };
     course = { findUnique: vi.fn().mockResolvedValue(COURSE) };
     programVersion = { findFirst: vi.fn().mockResolvedValue(null) };
+    programTrack = { findFirst: vi.fn().mockResolvedValue({ id: 't1' }) };
     reader = {
       findVersion: vi.fn().mockResolvedValue(VERSION),
       findItem: vi.fn(),
@@ -117,6 +126,7 @@ describe('CurriculumService', () => {
       curriculumItem,
       course,
       programVersion,
+      programTrack,
     };
     client.$transaction = (work: unknown) =>
       typeof work === 'function'
@@ -130,6 +140,23 @@ describe('CurriculumService', () => {
   });
 
   describe('createItem', () => {
+    it('checks the track belongs to the item version before creating', async () => {
+      await service.createItem('v1', { ...DTO, trackId: 't1' }, R1);
+      expect(programTrack.findFirst).toHaveBeenCalledWith({
+        where: { id: 't1', versionId: 'v1' },
+        select: { id: true },
+      });
+      expect(curriculumItem.create.mock.calls[0][0].data.trackId).toBe('t1');
+    });
+
+    it('rejects a missing track or one belonging to another version', async () => {
+      programTrack.findFirst.mockResolvedValue(null);
+      await expect(
+        service.createItem('v1', { ...DTO, trackId: 'foreign' }, R1),
+      ).rejects.toMatchObject({ code: 'TRACK_NOT_FOUND' });
+      expect(curriculumItem.create).not.toHaveBeenCalled();
+    });
+
     it('puts the row last in its semester and seeds the requisites inside the transaction', async () => {
       curriculumItem.aggregate.mockResolvedValue({ _max: { sortOrder: 4 } });
 
@@ -242,12 +269,46 @@ describe('CurriculumService', () => {
       courseId: 'c1',
       plannedSemester: 3,
       electiveGroupId: null as string | null,
+      trackId: 't1',
       version: VERSION,
       course: { courseCode: 'IT001', ownerGroupId: 'G1' },
     };
 
     beforeEach(() => {
       reader.findItem.mockResolvedValue(ITEM);
+    });
+
+    it('rejects assigning a track from another version without updating the item', async () => {
+      programTrack.findFirst.mockResolvedValue(null);
+      await expect(
+        service.updateItem('i1', { trackId: 'foreign' }, R1),
+      ).rejects.toMatchObject({ code: 'TRACK_NOT_FOUND' });
+      expect(programTrack.findFirst).toHaveBeenCalledWith({
+        where: { id: 'foreign', versionId: 'v1' },
+        select: { id: true },
+      });
+      expect(curriculumItem.update).not.toHaveBeenCalled();
+    });
+
+    it.each(['t2', null])(
+      'clears the old elective group when moving to track %s',
+      async (trackId) => {
+        reader.findItem.mockResolvedValue({ ...ITEM, electiveGroupId: 'g1' });
+        await service.updateItem('i1', { trackId }, R1);
+        expect(curriculumItem.update.mock.calls[0][0].data).toMatchObject({
+          trackId,
+          electiveGroupId: null,
+        });
+      },
+    );
+
+    it('keeps the group when the track is unchanged or omitted', async () => {
+      reader.findItem.mockResolvedValue({ ...ITEM, electiveGroupId: 'g1' });
+      await service.updateItem('i1', { trackId: 't1' }, R1);
+      await service.updateItem('i1', { note: 'Updated' }, R1);
+      for (const [call] of curriculumItem.update.mock.calls) {
+        expect(call.data).not.toHaveProperty('electiveGroupId');
+      }
     });
 
     it('refuses to make a grouped row compulsory', async () => {

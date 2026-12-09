@@ -17,8 +17,11 @@ import { OrgUnitDetailPanel } from '../components/OrgUnitDetailPanel';
 import { OrgUnitFormModal } from '../components/OrgUnitFormModal';
 import { OrgUnitPersonnelSection } from '../components/OrgUnitPersonnelSection';
 import { PageHeader, PageSkeleton } from '../../../shared/design-system';
+import { palette } from '../../../shared/design-system/tokens';
 
 type Editor = { mode: 'create' | 'edit'; parent?: OrgUnit; unit?: OrgUnit };
+
+const typeLabelStyle = { color: palette.slate600, marginInlineStart: 8 };
 
 function filterUnitsByScope(
   allUnits: readonly OrgUnit[],
@@ -53,7 +56,8 @@ function toDataNode(
             groupId: node.group.id,
           })}
         >
-          {node.group.groupName} <Tag>Nhóm chuyên môn</Tag>
+          {node.group.groupName}{' '}
+          <span style={typeLabelStyle}>Nhóm chuyên môn</span>
         </Link>
       ),
       children: [],
@@ -62,7 +66,8 @@ function toDataNode(
     key: node.key,
     title: (
       <span onClick={() => select(node.unit)}>
-        {node.unit.unitName} <Tag>{UNIT_TYPE_LABELS[node.unit.unitType]}</Tag>
+        {node.unit.unitName}{' '}
+        <span style={typeLabelStyle}>{UNIT_TYPE_LABELS[node.unit.unitType]}</span>
         {node.unit.isExternal && (
           <Tag color="orange">{EXTERNAL_UNIT_TAG_LABEL}</Tag>
         )}

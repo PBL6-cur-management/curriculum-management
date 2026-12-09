@@ -125,7 +125,6 @@ export class ApprovalQueueReader {
       access.activeRoleCode == null
         ? undefined
         : approvalLevelForRole(access.activeRoleCode);
-    if (activeLevel === null) return [];
     const today = todayDate();
     const typeFilter = query.requestType
       ? { requestType: query.requestType }
@@ -136,17 +135,27 @@ export class ApprovalQueueReader {
     const notMine = (await maySelfApprove(this.prisma, access.userId))
       ? {}
       : { createdById: { not: access.userId } };
-    const named =
+    const ownNamed =
       activeLevel === undefined ||
       activeLevel === APPROVAL_LEVEL.COORDINATOR ||
-      activeLevel === APPROVAL_LEVEL.DIRECTOR
+      activeLevel === APPROVAL_LEVEL.DIRECTOR;
+    const namedGrants = grants.filter(
+      (grant) =>
+        grant.scopeLevel === null ||
+        grant.scopeLevel === APPROVAL_LEVEL.COORDINATOR ||
+        grant.scopeLevel === APPROVAL_LEVEL.DIRECTOR,
+    );
+    const named =
+      ownNamed || namedGrants.length
         ? await this.prisma.approvalStep.findMany({
             where: {
-              ...(activeLevel !== undefined && { approvalLevel: activeLevel }),
+              ...(ownNamed &&
+                !namedGrants.length &&
+                activeLevel !== undefined && { approvalLevel: activeLevel }),
               approverId: {
                 in: [
-                  access.userId,
-                  ...grants.map((grant) => grant.delegatorId),
+                  ...(ownNamed ? [access.userId] : []),
+                  ...namedGrants.map((grant) => grant.delegatorId),
                 ],
               },
               action: ApprovalAction.PENDING,
@@ -165,39 +174,41 @@ export class ApprovalQueueReader {
           })
         : [];
     const rows = named.flatMap((step): QueueStep[] => {
-      if (activeLevel !== undefined && step.approvalLevel !== activeLevel)
-        return [];
       if (!isActionable(step, step.changeRequest)) return [];
-      if (step.approverId === access.userId) return [{ ...step, grant: null }];
+      if (step.approverId === access.userId) {
+        return activeLevel === undefined || step.approvalLevel === activeLevel
+          ? [{ ...step, grant: null }]
+          : [];
+      }
       const grant = grantFor(grants, step.approverId, step.approvalLevel);
       return grant ? [{ ...step, grant }] : [];
     });
     const [ownFacultyScope, facultyGrants] = await Promise.all([
-      facultyLeadershipScope(this.prisma, access.userId, today),
+      activeLevel === undefined ||
+      activeLevel === APPROVAL_LEVEL.FACULTY_LEADERSHIP
+        ? facultyLeadershipScope(this.prisma, access.userId, today)
+        : { all: false, facultyIds: [] },
       facultyLeadershipGrants(this.prisma, grants, today),
     ]);
     const facultyScope = facultyLeadershipStepScope([
       ownFacultyScope,
       ...facultyGrants.map(({ scope }) => scope),
     ]);
-    const facultySteps =
-      facultyScope &&
-      (activeLevel === undefined ||
-        activeLevel === APPROVAL_LEVEL.FACULTY_LEADERSHIP)
-        ? await this.prisma.approvalStep.findMany({
-            where: {
-              ...facultyScope,
-              approvalLevel: APPROVAL_LEVEL.FACULTY_LEADERSHIP,
-              action: ApprovalAction.PENDING,
-              changeRequest: {
-                status: ChangeRequestStatus.PENDING_FACULTY_LEADERSHIP,
-                ...notMine,
-                ...typeFilter,
-              },
+    const facultySteps = facultyScope
+      ? await this.prisma.approvalStep.findMany({
+          where: {
+            ...facultyScope,
+            approvalLevel: APPROVAL_LEVEL.FACULTY_LEADERSHIP,
+            action: ApprovalAction.PENDING,
+            changeRequest: {
+              status: ChangeRequestStatus.PENDING_FACULTY_LEADERSHIP,
+              ...notMine,
+              ...typeFilter,
             },
-            select: QUEUE_STEP_SELECT,
-          })
-        : [];
+          },
+          select: QUEUE_STEP_SELECT,
+        })
+      : [];
     const facultyRows = facultySteps.flatMap((step): QueueStep[] => {
       if (!isActionable(step, step.changeRequest)) return [];
       const facultyId = step.forFaculty?.id ?? null;

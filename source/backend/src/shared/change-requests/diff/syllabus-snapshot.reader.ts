@@ -42,16 +42,49 @@ export async function readSyllabusSnapshot(
       ),
     ),
     entry(
+      SNAPSHOT_ENTITY.SYLLABUS_FIELD,
+      'timeAllocation',
+      'Phân bổ thời gian',
+      row.id,
+      jsonFields(row.timeAllocation, [
+        'theory',
+        'pbl',
+        'practice',
+        'internship',
+        'project',
+        'selfStudy',
+      ]),
+    ),
+    entry(
+      SNAPSHOT_ENTITY.SYLLABUS_FIELD,
+      'approvalSigners',
+      'Người ký đề cương',
+      row.id,
+      jsonFields(row.approvalSigners, [
+        'facultyDean',
+        'programDirector',
+        'compiler',
+      ]),
+    ),
+    entry(
       SNAPSHOT_ENTITY.WEEKLY_CONTENTS,
       WEEKS_KEY,
       'Nội dung theo tuần',
       row.id,
-      { text: formatWeeks(row.weeklyContents) },
+      {
+        text: formatWeeks(row.weeklyContents),
+        teachingActivities: weekField(row.weeklyContents, 'teachingActivities'),
+        assessmentRefs: weekField(row.weeklyContents, 'assessmentRefs'),
+      },
     ),
     ...row.clos.map((clo) =>
       entry(SNAPSHOT_ENTITY.CLO, clo.cloCode, clo.cloCode, clo.id, {
         description: clo.description,
         englishDescription: clo.englishDescription,
+        knowledgeLevel: scalar(clo.knowledgeLevel),
+        skillLevel: scalar(clo.skillLevel),
+        autonomyLevel: scalar(clo.autonomyLevel),
+        piIndicators: scalar(clo.piIndicators),
         cognitiveLevel: clo.cognitiveLevel,
         sortOrder: scalar(clo.sortOrder),
       }),
@@ -70,6 +103,9 @@ export async function readSyllabusSnapshot(
         component.componentCode,
         component.id,
         {
+          assessmentItem: scalar(component.assessmentItem),
+          itemWeight: scalar(component.itemWeight),
+          rubricCriteria: scalar(component.rubricCriteria),
           componentName: component.componentName,
           weight: scalar(component.weight),
           assessmentForm: component.assessmentForm,
@@ -97,6 +133,7 @@ interface WeekText {
   weekLabel: string;
   content: string;
   teachingActivities: string | null;
+  assessmentRefs: string | null;
   cloLinks: { clo: { cloCode: string } }[];
 }
 
@@ -112,11 +149,45 @@ function formatWeeks(weeks: readonly WeekText[]): string | null {
       const parts = [
         `<p><strong>${escapeHtml(week.weekLabel)}</strong>${clos ? ` [${escapeHtml(clos)}]` : ''}</p>`,
         week.content,
-        week.teachingActivities ?? '',
       ];
       return parts.join('');
     })
     .join('');
+}
+
+function jsonFields(
+  value: Prisma.JsonValue,
+  keys: string[],
+): Record<string, string | null> {
+  const object =
+    value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  return Object.fromEntries(
+    keys.map((key) => {
+      const field = object[key];
+      return [
+        key,
+        field == null
+          ? null
+          : typeof field === 'string'
+            ? field
+            : JSON.stringify(field),
+      ];
+    }),
+  );
+}
+
+function weekField(
+  weeks: readonly WeekText[],
+  key: 'assessmentRefs' | 'teachingActivities',
+): string | null {
+  const values = weeks.flatMap((week) => {
+    const value = week[key];
+    if (value == null) return [];
+    return key === 'teachingActivities'
+      ? [`<p><strong>${escapeHtml(week.weekLabel)}</strong></p>${value}`]
+      : [`${week.weekLabel}: ${value}`];
+  });
+  return values.length ? values.join('\n') : null;
 }
 
 function escapeHtml(text: string): string {

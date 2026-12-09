@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { UserStatus } from '../../generated/prisma/client.js';
-import type { AccessContext } from '../../shared/authz/access-context.js';
+import { CourseStatus, UserStatus } from '../../generated/prisma/client.js';
+import { AccessContext } from '../../shared/authz/access-context.js';
 import {
   COURSE_LECTURER_ERRORS,
   CourseLecturersService,
@@ -40,6 +40,100 @@ function createPrismaMock() {
 }
 
 describe('CourseLecturersService', () => {
+  it.each(['search', 'add', 'update', 'remove'] as const)(
+    'rejects %s on cancelled courses even for R1',
+    async (operation) => {
+      const prisma = createPrismaMock();
+      prisma.course.findUnique.mockResolvedValue({
+        id: 'c1',
+        status: CourseStatus.CANCELLED,
+      });
+      const service = new CourseLecturersService(prisma as never);
+      const access = makeAccess('office', ['R1']);
+      const pending =
+        operation === 'search'
+          ? service.searchCandidates('c1', undefined, access)
+          : operation === 'add'
+            ? service.add('c1', { lecturerId: 'u2' }, access)
+            : operation === 'update'
+              ? service.update('c1', 'u2', { isPrimary: true }, access)
+              : service.remove('c1', 'u2', access);
+      await expect(pending).rejects.toMatchObject({ code: 'COURSE_CANCELLED' });
+      expect(prisma.user.findMany).not.toHaveBeenCalled();
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(prisma.courseLecturer.deleteMany).not.toHaveBeenCalled();
+    },
+  );
+
+  it('hides out-of-scope lecturer lists before reading assignments', async () => {
+    const prisma = createPrismaMock();
+    prisma.course.findUnique.mockResolvedValue(null);
+    const service = new CourseLecturersService(prisma as never);
+    await expect(
+      service.list('c1', new AccessContext('u5', [], 'R5')),
+    ).rejects.toMatchObject({ code: 'COURSE_NOT_FOUND' });
+    expect(prisma.course.findUnique).toHaveBeenCalledWith({
+      where: { id: 'c1', AND: [{ lecturers: { some: { lecturerId: 'u5' } } }] },
+      select: { id: true },
+    });
+    expect(prisma.courseLecturer.findMany).not.toHaveBeenCalled();
+  });
+
+  it('allows faculty deans to read lecturers of cross-faculty program courses', async () => {
+    const prisma = createPrismaMock();
+    prisma.user.findUnique.mockResolvedValue({
+      orgUnit: { id: 'DUT-106', unitType: 'FACULTY' },
+    });
+    prisma.course.findUnique.mockResolvedValue({ id: '0130011' });
+    prisma.courseLecturer.findMany.mockResolvedValue([]);
+    const service = new CourseLecturersService(prisma as never);
+    await expect(
+      service.list('0130011', new AccessContext('dean', [], 'R2')),
+    ).resolves.toEqual([]);
+    expect(prisma.course.findUnique).toHaveBeenCalledWith({
+      where: {
+        id: '0130011',
+        AND: [
+          {
+            OR: [
+              { ownerFacultyId: { in: ['DUT-106'] } },
+              {
+                curriculumItems: {
+                  some: {
+                    version: {
+                      sourceRequestId: null,
+                      status: { in: ['ACTIVE', 'PENDING', 'DRAFT'] },
+                      program: {
+                        status: 'ACTIVE',
+                        facultyId: { in: ['DUT-106'] },
+                      },
+                    },
+                  },
+                },
+              },
+            ],
+          },
+        ],
+      },
+      select: { id: true },
+    });
+  });
+
+  it.each([undefined, new AccessContext('legacy', [])])(
+    'keeps optional legacy list access working (%s)',
+    async (access) => {
+      const prisma = createPrismaMock();
+      prisma.course.findUnique.mockResolvedValue({ id: 'c1' });
+      prisma.courseLecturer.findMany.mockResolvedValue([]);
+      await expect(
+        new CourseLecturersService(prisma as never).list('c1', access),
+      ).resolves.toEqual([]);
+      expect(prisma.course.findUnique).toHaveBeenCalledWith({
+        where: { id: 'c1' },
+        select: { id: true },
+      });
+    },
+  );
   describe('searchCandidates', () => {
     it.each(['R1', 'R4'])(
       'allows %s to search active non-students using only public fields',
@@ -76,6 +170,7 @@ describe('CourseLecturersService', () => {
           where: {
             status: UserStatus.ACTIVE,
             student: null,
+            courseTeachingAssignments: { none: { courseId: 'c1' } },
             OR: ['fullName', 'userCode', 'username', 'email'].map((field) => ({
               [field]: { contains: 'Nguyen', mode: 'insensitive' },
             })),
@@ -117,7 +212,11 @@ describe('CourseLecturersService', () => {
         await service.searchCandidates('c1', q, makeAccess('office', ['R1']));
         expect(prisma.user.findMany).toHaveBeenCalledWith(
           expect.objectContaining({
-            where: { status: UserStatus.ACTIVE, student: null },
+            where: {
+              status: UserStatus.ACTIVE,
+              student: null,
+              courseTeachingAssignments: { none: { courseId: 'c1' } },
+            },
           }),
         );
       },

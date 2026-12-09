@@ -1,12 +1,12 @@
 import {
   ApprovalAction,
   ApprovalDelegationStatus,
-  ChangeRequestStatus,
   UserStatus,
   type Prisma,
 } from '../../generated/prisma/client.js';
 import { USER_REF_SELECT, type UserRefDto } from '../dtos/ref.dto.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { levelOfStatus } from './approval-rules.js';
 import { APPROVAL_LEVEL } from './approval.constants.js';
 import {
   facultyLeadershipScope,
@@ -102,55 +102,41 @@ export async function delegatedVisibleWhere(
     steps: { some: { delegation: { delegateId: userId } } },
   };
   if (grants.length === 0) return [decided];
-  const facultyGrants = await facultyLeadershipGrants(db, grants, today);
-  const facultyWhere = facultyLeadershipStepScope(
-    facultyGrants.map(({ scope }) => scope),
-  );
-  const facultyPending = ChangeRequestStatus.PENDING_FACULTY_LEADERSHIP;
-  // Use the same round on the request and its step so a returned round cannot grant access.
-  const facultyRequest =
-    facultyWhere &&
-    (await db.changeRequest.findUnique({
-      where: { id: requestId, status: facultyPending },
-      select: { submissionRound: true },
-    }));
+  const request = await db.changeRequest.findUnique({
+    where: { id: requestId },
+    select: { status: true, submissionRound: true },
+  });
+  if (!request) return [decided];
+  const level = levelOfStatus(request.status);
+  if (level === null || level === APPROVAL_LEVEL.ACADEMIC_OFFICE)
+    return [decided];
+  const covered = grants.filter((grant) => grantCovers(grant, level));
+  if (!covered.length) return [decided];
+  const scope =
+    level === APPROVAL_LEVEL.FACULTY_LEADERSHIP
+      ? facultyLeadershipStepScope(
+          (await facultyLeadershipGrants(db, covered, today)).map(
+            ({ scope }) => scope,
+          ),
+        )
+      : { approverId: { in: covered.map((grant) => grant.delegatorId) } };
+  if (!scope) return [decided];
   return [
     decided,
     {
-      status: {
-        in: [
-          ChangeRequestStatus.PENDING_COORDINATOR,
-          ChangeRequestStatus.PENDING_DIRECTOR,
-        ],
-      },
-      createdById: { not: userId },
+      status: request.status,
+      submissionRound: request.submissionRound,
+      ...(level !== APPROVAL_LEVEL.FACULTY_LEADERSHIP && {
+        createdById: { not: userId },
+      }),
       steps: {
         some: {
+          ...scope,
           action: ApprovalAction.PENDING,
-          OR: grants.map((grant) => ({
-            approverId: grant.delegatorId,
-            ...(grant.scopeLevel !== null && {
-              approvalLevel: grant.scopeLevel,
-            }),
-          })),
+          approvalLevel: level,
+          submissionRound: request.submissionRound,
         },
       },
     },
-    ...(facultyRequest && facultyWhere
-      ? [
-          {
-            status: facultyPending,
-            submissionRound: facultyRequest.submissionRound,
-            steps: {
-              some: {
-                ...facultyWhere,
-                action: ApprovalAction.PENDING,
-                approvalLevel: APPROVAL_LEVEL.FACULTY_LEADERSHIP,
-                submissionRound: facultyRequest.submissionRound,
-              },
-            },
-          },
-        ]
-      : []),
   ];
 }

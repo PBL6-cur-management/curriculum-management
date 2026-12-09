@@ -94,6 +94,102 @@ const existingRow = (
   sortOrder = 1,
 ) => ({ id, trackId, courseId, plannedSemester, sortOrder });
 
+describe('ProgramTracksService.remove', () => {
+  const track = {
+    id: 't1',
+    versionId: 'v1',
+    trackCode: 'CNPM',
+    version: VERSION,
+    _count: { enrollments: 0 },
+  };
+  let tx: {
+    curriculumItem: { findMany: Fn; findFirst: Fn; updateMany: Fn };
+    electiveGroup: { updateMany: Fn };
+    programTrack: { delete: Fn };
+  };
+  let findUnique: Fn;
+  let service: ProgramTracksService;
+
+  beforeEach(() => {
+    tx = {
+      curriculumItem: {
+        findMany: vi.fn().mockResolvedValue([{ courseId: 'c1' }]),
+        findFirst: vi.fn().mockResolvedValue(null),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+      electiveGroup: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+      programTrack: { delete: vi.fn().mockResolvedValue(track) },
+    };
+    findUnique = vi.fn().mockResolvedValue(track);
+    service = new ProgramTracksService(
+      {
+        programTrack: { findUnique },
+        programVersion: { findFirst: vi.fn().mockResolvedValue(null) },
+        $transaction: (work: (client: typeof tx) => unknown) => work(tx),
+      } as unknown as PrismaService,
+      {} as CurriculumReadService,
+    );
+  });
+
+  it('moves rows and groups to the common core before deleting the track, preserving row ids and matrices', async () => {
+    await service.remove('t1', R1);
+
+    expect(tx.curriculumItem.findMany).toHaveBeenCalledWith({
+      where: { trackId: 't1' },
+      select: { courseId: true },
+    });
+    expect(tx.curriculumItem.findFirst).toHaveBeenCalledWith({
+      where: { versionId: 'v1', trackId: null, courseId: { in: ['c1'] } },
+      select: { course: { select: { courseCode: true, courseName: true } } },
+    });
+    for (const update of [
+      tx.curriculumItem.updateMany,
+      tx.electiveGroup.updateMany,
+    ]) {
+      expect(update).toHaveBeenCalledWith({
+        where: { trackId: 't1' },
+        data: { trackId: null },
+      });
+      expect(update.mock.invocationCallOrder[0]).toBeLessThan(
+        tx.programTrack.delete.mock.invocationCallOrder[0],
+      );
+    }
+    expect(tx.programTrack.delete).toHaveBeenCalledWith({
+      where: { id: 't1' },
+    });
+  });
+
+  it('names a colliding common-core course and rejects before any writes', async () => {
+    tx.curriculumItem.findFirst.mockResolvedValue({
+      course: { courseCode: 'IT101', courseName: 'Lập trình' },
+    });
+    await expect(service.remove('t1', R1)).rejects.toMatchObject({
+      code: 'TRACK_COMMON_CORE_CONFLICT',
+      status: 409,
+      message: expect.stringContaining('IT101 — Lập trình'),
+    });
+    expect(tx.curriculumItem.updateMany).not.toHaveBeenCalled();
+    expect(tx.electiveGroup.updateMany).not.toHaveBeenCalled();
+    expect(tx.programTrack.delete).not.toHaveBeenCalled();
+  });
+
+  it('still rejects tracks with enrolled students', async () => {
+    findUnique.mockResolvedValue({ ...track, _count: { enrollments: 1 } });
+    await expect(service.remove('t1', R1)).rejects.toMatchObject({
+      code: 'TRACK_IN_USE_BY_STUDENTS',
+    });
+    expect(tx.curriculumItem.updateMany).not.toHaveBeenCalled();
+    expect(tx.programTrack.delete).not.toHaveBeenCalled();
+  });
+
+  it('does not delete the track if moving groups fails', async () => {
+    const error = new Error('group update failed');
+    tx.electiveGroup.updateMany.mockRejectedValue(error);
+    await expect(service.remove('t1', R1)).rejects.toBe(error);
+    expect(tx.programTrack.delete).not.toHaveBeenCalled();
+  });
+});
+
 describe('ProgramTracksService.bulkAssign', () => {
   let tx: {
     programTrack: { findMany: Fn };
@@ -129,9 +225,12 @@ describe('ProgramTracksService.bulkAssign', () => {
       programVersion: { findFirst: vi.fn().mockResolvedValue(null) },
       $transaction: (fn: (t: typeof tx) => unknown) => fn(tx),
     };
-    service = new ProgramTracksService(client as unknown as PrismaService, {
-      findVersion,
-    } as unknown as CurriculumReadService);
+    service = new ProgramTracksService(
+      client as unknown as PrismaService,
+      {
+        findVersion,
+      } as unknown as CurriculumReadService,
+    );
   });
 
   it('rejects non-draft versions', async () => {
@@ -154,7 +253,11 @@ describe('ProgramTracksService.bulkAssign', () => {
     await expect(
       service.bulkAssign(
         'v1',
-        { itemIds: ['i1'], trackIds: ['t1', 't2'], mode: BulkAssignTrackMode.COPY },
+        {
+          itemIds: ['i1'],
+          trackIds: ['t1', 't2'],
+          mode: BulkAssignTrackMode.COPY,
+        },
         R1,
       ),
     ).rejects.toMatchObject({ response: expect.anything() as unknown });
@@ -165,7 +268,11 @@ describe('ProgramTracksService.bulkAssign', () => {
     setup([source()], [existingRow('i1', null, 'c1')], ['t1']);
     const result = await service.bulkAssign(
       'v1',
-      { itemIds: ['i1', 'i1'], trackIds: ['t1', 't1'], mode: BulkAssignTrackMode.MOVE },
+      {
+        itemIds: ['i1', 'i1'],
+        trackIds: ['t1', 't1'],
+        mode: BulkAssignTrackMode.MOVE,
+      },
       R1,
     );
     expect(result).toEqual({ updated: 1, created: 0, skipped: 0 });
@@ -176,14 +283,15 @@ describe('ProgramTracksService.bulkAssign', () => {
   });
 
   it('MOVE to Common Core with empty trackIds sets trackId null', async () => {
-    setup(
-      [source({ trackId: 't1' })],
-      [existingRow('i1', 't1', 'c1')],
-      [],
-    );
+    setup([source({ trackId: 't1' })], [existingRow('i1', 't1', 'c1')], []);
     const result = await service.bulkAssign(
       'v1',
-      { itemIds: ['i1'], trackIds: [], mode: BulkAssignTrackMode.MOVE, isElective: true },
+      {
+        itemIds: ['i1'],
+        trackIds: [],
+        mode: BulkAssignTrackMode.MOVE,
+        isElective: true,
+      },
       R1,
     );
     expect(result).toEqual({ updated: 1, created: 0, skipped: 0 });
@@ -210,13 +318,21 @@ describe('ProgramTracksService.bulkAssign', () => {
 
   it('MOVE within same track skips or updates isElective', async () => {
     setup(
-      [source({ trackId: 't1' }), source({ id: 'i2', trackId: 't1', courseId: 'c2' })],
+      [
+        source({ trackId: 't1' }),
+        source({ id: 'i2', trackId: 't1', courseId: 'c2' }),
+      ],
       [existingRow('i1', 't1', 'c1'), existingRow('i2', 't1', 'c2')],
       ['t1'],
     );
     const same = await service.bulkAssign(
       'v1',
-      { itemIds: ['i1', 'i2'], trackIds: ['t1'], mode: BulkAssignTrackMode.MOVE, isElective: true },
+      {
+        itemIds: ['i1', 'i2'],
+        trackIds: ['t1'],
+        mode: BulkAssignTrackMode.MOVE,
+        isElective: true,
+      },
       R1,
     );
     expect(same).toEqual({ updated: 2, created: 0, skipped: 0 });
@@ -242,7 +358,12 @@ describe('ProgramTracksService.bulkAssign', () => {
     );
     await service.bulkAssign(
       'v1',
-      { itemIds: ['i1'], trackIds: ['t1'], mode: BulkAssignTrackMode.MOVE, isElective: false },
+      {
+        itemIds: ['i1'],
+        trackIds: ['t1'],
+        mode: BulkAssignTrackMode.MOVE,
+        isElective: false,
+      },
       R1,
     );
     expect(tx.curriculumItem.update).toHaveBeenCalledWith({
@@ -255,27 +376,42 @@ describe('ProgramTracksService.bulkAssign', () => {
     setup([source()], [existingRow('i1', null, 'c1', 1, 3)], ['t1', 't2']);
     const result = await service.bulkAssign(
       'v1',
-      { itemIds: ['i1'], trackIds: ['t1', 't2'], mode: BulkAssignTrackMode.MOVE },
+      {
+        itemIds: ['i1'],
+        trackIds: ['t1', 't2'],
+        mode: BulkAssignTrackMode.MOVE,
+      },
       R1,
     );
     expect(result).toEqual({ updated: 1, created: 1, skipped: 0 });
     expect(tx.curriculumItem.create).toHaveBeenCalledTimes(1);
     expect(tx.curriculumItem.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ trackId: 't2', sortOrder: 4 }) as unknown,
+        data: expect.objectContaining({
+          trackId: 't2',
+          sortOrder: 4,
+        }) as unknown,
       }),
     );
   });
 
   it('COPY clones item with requisites and PLO/CLO mappings', async () => {
     const src = source({
+      minStudiedScore: dec('5'),
+      minTransferScore: dec('6'),
+      isCore: true,
       requisites: [
-        { sourceCourseId: 'c9', relationType: 'PREREQUISITE', minScore: dec('5') },
+        {
+          sourceCourseId: 'c9',
+          relationType: 'PREREQUISITE',
+          minScore: dec('5'),
+        },
       ],
       ploMappings: [
         {
           ploId: 'p1',
           weight: dec('0.5'),
+          contributionLevel: 3,
           cloLinks: [{ ploId: 'p1', cloId: 'clo1' }],
         },
       ],
@@ -283,7 +419,12 @@ describe('ProgramTracksService.bulkAssign', () => {
     setup([src], [existingRow('i1', null, 'c1', 1, 2)], ['t1', 't2']);
     const result = await service.bulkAssign(
       'v1',
-      { itemIds: ['i1'], trackIds: ['t1', 't2'], mode: BulkAssignTrackMode.COPY, isElective: true },
+      {
+        itemIds: ['i1'],
+        trackIds: ['t1', 't2'],
+        mode: BulkAssignTrackMode.COPY,
+        isElective: true,
+      },
       R1,
     );
     expect(result).toEqual({ updated: 0, created: 2, skipped: 0 });
@@ -295,17 +436,33 @@ describe('ProgramTracksService.bulkAssign', () => {
           sortOrder: 3,
           isElective: true,
           electiveGroupId: null,
+          minStudiedScore: dec('5'),
+          minTransferScore: dec('6'),
+          isCore: true,
         }) as unknown,
       }),
     );
     expect(tx.curriculumItem.create).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({
-        data: expect.objectContaining({ trackId: 't2', sortOrder: 4 }) as unknown,
+        data: expect.objectContaining({
+          trackId: 't2',
+          sortOrder: 4,
+        }) as unknown,
       }),
     );
     expect(tx.curriculumRequisite.createMany).toHaveBeenCalledTimes(2);
     expect(tx.coursePLOMapping.createMany).toHaveBeenCalledTimes(2);
+    expect(tx.coursePLOMapping.createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          curriculumItemId: 'new',
+          ploId: 'p1',
+          weight: dec('0.5'),
+          contributionLevel: 3,
+        },
+      ],
+    });
     expect(tx.cLOPLOMapping.createMany).toHaveBeenCalledWith({
       data: [{ curriculumItemId: 'new', ploId: 'p1', cloId: 'clo1' }],
     });

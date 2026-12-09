@@ -14,6 +14,7 @@ import {
 } from '../../shared/authz/edit-path.js';
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
 import {
+  courseDetailScopeWhere,
   courseScopeWhere,
   resolveRoleResourceScope,
 } from '../../shared/authz/role-resource-scope.js';
@@ -133,7 +134,11 @@ export class CoursesService {
         this.logger.log(`Course ${row.courseCode} created by ${access.userId}`);
         return await this.toDetail(row, access);
       } catch (error) {
-        if (!manualCode && isPrismaUniqueViolation(error) && attempt < maxAttempts) {
+        if (
+          !manualCode &&
+          isPrismaUniqueViolation(error) &&
+          attempt < maxAttempts
+        ) {
           continue;
         }
         throw mapUniqueViolation(
@@ -524,7 +529,9 @@ export class CoursesService {
   ): Promise<CourseRow> {
     const scope =
       access.activeRoleCode !== null
-        ? courseScopeWhere(await resolveRoleResourceScope(this.prisma, access))
+        ? courseDetailScopeWhere(
+            await resolveRoleResourceScope(this.prisma, access),
+          )
         : undefined;
     const row = await this.findOrThrow(courseId, scope);
     if (

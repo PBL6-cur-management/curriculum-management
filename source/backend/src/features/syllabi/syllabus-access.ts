@@ -33,7 +33,7 @@ export const SYLLABUS_COURSE_SELECT = {
   ownerFaculty: { select: { unitCode: true, unitName: true } },
   ownerGroup: { select: { groupName: true } },
   knowledgeBlock: { select: { blockName: true } },
-  relationsAsSource: {
+  relationsAsTarget: {
     where: {
       relationType: {
         in: [
@@ -42,6 +42,18 @@ export const SYLLABUS_COURSE_SELECT = {
           CourseRelationType.COREQUISITE,
         ],
       },
+      sourceCourse: { status: { not: CourseStatus.CANCELLED } },
+    },
+    select: {
+      relationType: true,
+      sourceCourse: { select: { courseCode: true, courseName: true } },
+    },
+    orderBy: { sourceCourse: { courseCode: 'asc' } },
+  },
+  // Corequisites are symmetric even when the catalog stores only one direction.
+  relationsAsSource: {
+    where: {
+      relationType: CourseRelationType.COREQUISITE,
       targetCourse: { status: { not: CourseStatus.CANCELLED } },
     },
     select: {
@@ -55,7 +67,10 @@ export const SYLLABUS_COURSE_SELECT = {
       isPrimary: true,
       lecturer: { select: { fullName: true } },
     },
-    orderBy: [{ isPrimary: 'desc' as const }, { lecturer: { fullName: 'asc' as const } }],
+    orderBy: [
+      { isPrimary: 'desc' as const },
+      { lecturer: { fullName: 'asc' as const } },
+    ],
   },
 } as const satisfies Prisma.CourseSelect;
 export type SyllabusCourseRow = Prisma.CourseGetPayload<{

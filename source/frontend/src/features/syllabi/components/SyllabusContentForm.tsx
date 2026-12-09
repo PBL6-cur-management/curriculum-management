@@ -318,7 +318,7 @@ export function SyllabusContentForm({
       {renderSectionField('otherContent')}
       {renderSectionField(
         'teachingMethods',
-        'Trường tùy chọn kế thừa từ mẫu cũ; theo Mẫu ĐCCT 2026, hoạt động dạy và học được khai báo theo tuần tại mục 15.',
+        'Tùy chọn; hoạt động dạy và học chi tiết được khai báo theo tuần tại mục 15.',
       )}
 
       <Flex

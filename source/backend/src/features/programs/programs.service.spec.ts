@@ -192,6 +192,66 @@ describe('ProgramsService', () => {
     );
   });
 
+  it.each([
+    ['R2', { facultyId: { in: ['home'] } }],
+    ['R3', { id: { in: ['p1'] } }],
+    [
+      'R4',
+      {
+        versions: {
+          some: {
+            sourceRequestId: null,
+            curriculumItems: {
+              some: { course: { ownerGroupId: { in: ['g1'] } } },
+            },
+          },
+        },
+      },
+    ],
+    [
+      'R5',
+      {
+        versions: {
+          some: {
+            sourceRequestId: null,
+            curriculumItems: {
+              some: { course: { lecturers: { some: { lecturerId: 'user' } } } },
+            },
+          },
+        },
+      },
+    ],
+  ] as const)(
+    'intersects %s detail reads with role scope even with an ALL view grant',
+    async (role, expected) => {
+      const base = access(
+        [{ code: PERMISSIONS.PROGRAM_VIEW, mode: 'DIRECT', all: true }],
+        ['p1'],
+      );
+      const assignment = {
+        ...base.assignments[0],
+        scope: {
+          all: false as const,
+          orgUnitIds: new Set(['home']),
+          programIds: new Set(['p1']),
+          subjectGroupIds: new Set(['g1']),
+          studentIds: new Set<string>(),
+        },
+      };
+      const active = new AccessContext('user', [assignment], role);
+      await expect(service.detail('p1', active)).resolves.toMatchObject({
+        id: 'p1',
+      });
+      expect(program.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 'p1', AND: [expected] } }),
+      );
+      program.findUnique.mockResolvedValueOnce(null);
+      await expect(service.detail('outside', active)).rejects.toMatchObject({
+        code: 'PROGRAM_NOT_FOUND',
+      });
+    },
+  );
+
   describe('list', () => {
     it('refuses a caller whose program.view is scoped, such as a student (US-018 AC3)', async () => {
       await expect(service.list(query(), R6)).rejects.toMatchObject({

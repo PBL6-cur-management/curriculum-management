@@ -150,7 +150,11 @@ export class ProgramsService {
     programId: string,
     access: AccessContext,
   ): Promise<ProgramDetailDto> {
-    const row = await this.findOrThrow(programId);
+    const scope =
+      access.activeRoleCode !== null
+        ? programScopeWhere(await resolveRoleResourceScope(this.prisma, access))
+        : undefined;
+    const row = await findProgramOrThrow(this.prisma, programId, scope);
     access.assertCan(PERMISSIONS.PROGRAM_VIEW, programTarget(row));
     return this.toDetail(row, access);
   }
@@ -196,7 +200,11 @@ export class ProgramsService {
         this.logger.log(`Program ${programCode} created by ${access.userId}`);
         return await this.toDetail(await this.findOrThrow(program.id), access);
       } catch (error) {
-        if (!manualCode && isPrismaUniqueViolation(error) && attempt < maxAttempts) {
+        if (
+          !manualCode &&
+          isPrismaUniqueViolation(error) &&
+          attempt < maxAttempts
+        ) {
           continue;
         }
         throw mapUniqueViolation(
@@ -226,7 +234,9 @@ export class ProgramsService {
     const namePart = initialsCode(programName, 6);
     const base = `${facultyShort}-${degreeShort}-${namePart}`;
     const existing = await this.prisma.program.findMany({
-      where: { programCode: { startsWith: base.slice(0, PROGRAM_LIMITS.CODE_MAX - 3) } },
+      where: {
+        programCode: { startsWith: base.slice(0, PROGRAM_LIMITS.CODE_MAX - 3) },
+      },
       select: { programCode: true },
     });
     return uniqueCode(

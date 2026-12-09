@@ -261,6 +261,21 @@ describe('FinalApprovalApplier', () => {
       ).toEqual(['1.1', '1.1', '1.1']);
     });
 
+    it('keeps the syllabus decision number empty when only a proposal letter is numbered', async () => {
+      db.programVersion.findMany.mockResolvedValue([]);
+      await run(
+        { ...syllabusRequest, basisDocumentNumber: 'TT-15' },
+        { dto: { ...context.dto, decisionNumber: null } },
+      );
+      expect(syllabi.publishFromRequest).toHaveBeenCalledWith(
+        tx,
+        'scopy',
+        'r1',
+        NOW,
+        expect.objectContaining({ documentNumber: null }),
+      );
+    });
+
     it('publishes the revision and creates no version when no program holds the course', async () => {
       db.programVersion.findMany.mockResolvedValue([]);
 

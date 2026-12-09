@@ -1,4 +1,9 @@
-import { OrgUnitType, type Prisma } from '../../generated/prisma/client.js';
+import {
+  OrgUnitType,
+  ProgramStatus,
+  ProgramVersionStatus,
+  type Prisma,
+} from '../../generated/prisma/client.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { AccessContext } from './access-context.js';
 
@@ -180,6 +185,54 @@ export function courseScopeWhere(
     case 'EMPTY':
       return { id: { in: [] } };
   }
+}
+
+/** Faculty catalog reads stay ownership-only; detail also follows live faculty programs. */
+export function courseDetailScopeWhere(
+  scope: RoleResourceScope,
+): Prisma.CourseWhereInput {
+  if (scope.kind !== 'FACULTY') return courseScopeWhere(scope);
+  return {
+    OR: [
+      courseScopeWhere(scope),
+      {
+        curriculumItems: {
+          some: {
+            version: {
+              sourceRequestId: null,
+              status: {
+                in: [
+                  ProgramVersionStatus.ACTIVE,
+                  ProgramVersionStatus.PENDING,
+                  ProgramVersionStatus.DRAFT,
+                ],
+              },
+              program: {
+                status: ProgramStatus.ACTIVE,
+                facultyId: { in: scope.facultyIds },
+              },
+            },
+          },
+        },
+      },
+    ],
+  };
+}
+
+export function changeRequestScopeWhere(
+  scope: RoleResourceScope,
+): Prisma.ChangeRequestWhereInput {
+  if (scope.kind === 'ALL') return {};
+  if (scope.kind === 'EMPTY') return { id: { in: [] } };
+  return {
+    OR: [
+      { program: programScopeWhere(scope) },
+      { course: courseScopeWhere(scope) },
+      ...(scope.kind === 'FACULTY' || scope.kind === 'GROUPS'
+        ? [{ subjectGroup: subjectGroupScopeWhere(scope) }]
+        : []),
+    ],
+  };
 }
 
 export function subjectGroupScopeWhere(

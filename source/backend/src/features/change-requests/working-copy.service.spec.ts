@@ -50,7 +50,9 @@ describe('WorkingCopyService', () => {
     findFirst: vi.fn(),
     deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
   };
+  const attachments = { deleteMany: vi.fn() };
   const tx = {
+    syllabusAttachment: attachments,
     programVersion,
     syllabus,
   } as unknown as Prisma.TransactionClient;
@@ -163,6 +165,10 @@ describe('WorkingCopyService', () => {
     expect(programVersion.deleteMany).toHaveBeenCalledWith({
       where: { sourceRequestId: 'cr1' },
     });
+    expect(attachments.deleteMany).toHaveBeenCalledWith({
+      where: { syllabus: { sourceRequestId: 'cr1' } },
+    });
+    expect(attachments.deleteMany).toHaveBeenCalledBefore(syllabus.deleteMany);
     expect(syllabus.deleteMany).toHaveBeenCalledWith({
       where: { sourceRequestId: 'cr1' },
     });

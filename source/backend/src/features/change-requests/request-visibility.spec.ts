@@ -68,6 +68,48 @@ describe('visibleWhere', () => {
 });
 
 describe('delegated request visibility', () => {
+  it('limits named delegation visibility to the pending director step of the current round', async () => {
+    const status = ChangeRequestStatus.PENDING_DIRECTOR;
+    const db = {
+      approvalDelegation: {
+        findMany: vi.fn().mockResolvedValue([
+          { delegatorId: 'director', scopeLevel: 2 },
+          { delegatorId: 'coordinator', scopeLevel: 1 },
+        ]),
+      },
+      changeRequest: {
+        findUnique: vi.fn().mockResolvedValue({ status, submissionRound: 3 }),
+        findFirst: vi.fn().mockResolvedValue({ id: 'request' }),
+      },
+    };
+    await findVisibleRequest(
+      db as unknown as DelegatedVisibilityDb,
+      'request',
+      viewer('SCOPED'),
+    );
+    expect(db.changeRequest.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          OR: expect.arrayContaining([
+            {
+              status,
+              submissionRound: 3,
+              createdById: { not: 'u1' },
+              steps: {
+                some: {
+                  approverId: { in: ['director'] },
+                  approvalLevel: 2,
+                  submissionRound: 3,
+                  action: ApprovalAction.PENDING,
+                },
+              },
+            },
+          ]),
+        }),
+      }),
+    );
+  });
+
   it('allows a Level 3 delegate outside the faculty to open a request with a current pending step there', async () => {
     const status = ChangeRequestStatus.PENDING_FACULTY_LEADERSHIP;
     const level = APPROVAL_LEVEL.FACULTY_LEADERSHIP;
@@ -88,9 +130,7 @@ describe('delegated request visibility', () => {
           ]),
       },
       changeRequest: {
-        findUnique: vi
-          .fn()
-          .mockResolvedValue({ submissionRound: request.submissionRound }),
+        findUnique: vi.fn().mockResolvedValue(request),
         findFirst: vi.fn().mockResolvedValue(request),
       },
     };
@@ -121,7 +161,7 @@ describe('delegated request visibility', () => {
     );
     expect(db.changeRequest.findUnique).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: request.id, status },
+        where: { id: request.id },
       }),
     );
     expect(db.changeRequest.findFirst).toHaveBeenCalledWith(

@@ -13,9 +13,9 @@ interface UploadDocumentModalProps {
   onClose: () => void;
 }
 
-const TYPE_OPTIONS = (
-  Object.keys(DOCUMENT_TYPE_LABELS) as ChangeDocumentType[]
-).map((value) => ({ value, label: DOCUMENT_TYPE_LABELS[value] }));
+const TYPE_OPTIONS = (Object.keys(DOCUMENT_TYPE_LABELS) as ChangeDocumentType[])
+  .filter((value) => value !== 'APPROVAL_DECISION')
+  .map((value) => ({ value, label: DOCUMENT_TYPE_LABELS[value] }));
 
 // The file is held back (beforeUpload returns false) and posted on OK, so the document type travels with it.
 export function UploadDocumentModal({

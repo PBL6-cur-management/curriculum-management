@@ -30,6 +30,7 @@ import {
   FilterBar,
   PageHeader,
 } from '../../../shared/design-system';
+import { palette } from '../../../shared/design-system/tokens';
 
 export const PROGRAM_SEARCH_DEBOUNCE_MS = 300;
 const ALL_STATUSES = 'ALL';
@@ -152,7 +153,11 @@ export function ProgramListPage() {
           title: PROGRAM_FILTER_LABELS.DEGREE_LEVEL,
           dataIndex: 'degreeLevel',
           width: 70,
-          render: (level: DegreeLevel) => DEGREE_LEVEL_LABELS[level],
+          render: (level: DegreeLevel) => (
+            <span style={{ color: palette.slate600 }}>
+              {DEGREE_LEVEL_LABELS[level]}
+            </span>
+          ),
         },
       ],
     },

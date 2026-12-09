@@ -3,6 +3,7 @@ import {
   ChangeDocumentType,
   ChangeRequestStatus,
 } from '../../generated/prisma/client.js';
+import { ApprovalRecorder } from '../../shared/change-requests/approval-recorder.js';
 import { AccessContext } from '../../shared/authz/access-context.js';
 import type { FileStorageService } from '../../shared/files/file-storage.service.js';
 import type { PrismaService } from '../../shared/prisma/prisma.service.js';
@@ -59,10 +60,54 @@ describe('ChangeRequestDocumentsService', () => {
     service = new ChangeRequestDocumentsService(
       prisma as unknown as PrismaService,
       files as unknown as FileStorageService,
+      new ApprovalRecorder(),
     );
   });
 
   describe('upload', () => {
+    it('refuses an approval decision from the draft creator before writing the file', async () => {
+      await expect(
+        service.upload(
+          'cr1',
+          { documentType: ChangeDocumentType.APPROVAL_DECISION },
+          file(),
+          ACCESS,
+        ),
+      ).rejects.toMatchObject({ code: 'PERMISSION_DENIED' });
+      expect(files.write).not.toHaveBeenCalled();
+      expect(prisma.changeRequestDocument.create).not.toHaveBeenCalled();
+    });
+    it('requires an actionable final step for an upload in the academic-office queue', async () => {
+      prisma.changeRequest.findFirst.mockResolvedValue(
+        request({
+          createdById: 'lecturer',
+          status: ChangeRequestStatus.PENDING_ACADEMIC_OFFICE,
+          submissionRound: 2,
+        }),
+      );
+      const office = new AccessContext('office', [], 'R1');
+      const db = {
+        ...prisma,
+        roleAssignment: {
+          findFirst: vi.fn().mockResolvedValue({ id: 'office-role' }),
+        },
+        approvalStep: { findMany: vi.fn().mockResolvedValue([]) },
+      };
+      const documents = new ChangeRequestDocumentsService(
+        db as unknown as PrismaService,
+        files as unknown as FileStorageService,
+        new ApprovalRecorder(),
+      );
+      const decision = { documentType: ChangeDocumentType.APPROVAL_DECISION };
+      await expect(
+        documents.upload('cr1', decision, file(), office),
+      ).rejects.toMatchObject({ code: 'PERMISSION_DENIED' });
+      db.approvalStep.findMany.mockResolvedValue([{ id: 'step' }]);
+      await expect(
+        documents.upload('cr1', decision, file(), office),
+      ).resolves.toMatchObject({ seenInRound: 2 });
+    });
+
     it('is for the creator, while the request is open, with a file of an accepted type', async () => {
       prisma.changeRequest.findFirst.mockResolvedValue(
         request({ createdById: 'other' }),

@@ -32,6 +32,7 @@ import {
   PageHeader,
   RowActionMenu,
 } from '../../../shared/design-system';
+import { palette } from '../../../shared/design-system/tokens';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import { OrgUnitSelect } from '../../../shared/org-units/OrgUnitSelect';
 import type { MajorItemExtended, MajorStatus } from '../api/majors';
@@ -141,7 +142,9 @@ export function MajorsPage() {
       width: 115,
       render: (val: string | null) =>
         val ? (
-          <Tag>{DEGREE_GROUP_SHORT_LABELS[val] ?? val}</Tag>
+          <span style={{ color: palette.slate600 }}>
+            {DEGREE_GROUP_SHORT_LABELS[val] ?? val}
+          </span>
         ) : (
           <Typography.Text type="secondary">—</Typography.Text>
         ),
@@ -183,7 +186,7 @@ export function MajorsPage() {
         });
         if (row.programCount === 0) {
           return (
-            <Link to={programsUrl}>
+            <Link to={programsUrl} className="tabular">
               <Typography.Text type="secondary">0</Typography.Text>
             </Link>
           );
@@ -194,10 +197,8 @@ export function MajorsPage() {
             : `${row.programCount}`;
         return (
           <Tooltip title="Xem danh sách chương trình đào tạo thuộc ngành này">
-            <Link to={programsUrl}>
-              <Tag color="blue" style={{ marginInlineEnd: 0 }}>
-                {label}
-              </Tag>
+            <Link to={programsUrl} className="tabular">
+              {label}
             </Link>
           </Tooltip>
         );

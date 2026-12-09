@@ -89,6 +89,18 @@ const semesterOptions = (count: number) =>
     label: `Học kỳ ${index + 1}`,
   }));
 
+function excludedCourseIds(
+  items: CurriculumItem[],
+  targetTrackId: string | null,
+) {
+  return items
+    .filter(
+      ({ track }) =>
+        targetTrackId === null || track === null || track.id === targetTrackId,
+    )
+    .map(({ course }) => course.id);
+}
+
 export function CurriculumItemModal({
   curriculum,
   item,
@@ -96,10 +108,10 @@ export function CurriculumItemModal({
 }: CurriculumItemModalProps) {
   const { message } = App.useApp();
   const [form] = Form.useForm<CurriculumItemFormValues>();
+  const trackId = Form.useWatch('trackId', form) ?? null;
   const create = useCreateItem(curriculum.version.id);
   const update = useUpdateItem(curriculum.version.id);
   const pending = create.isPending || update.isPending;
-  const listedCourseIds = curriculum.items.map((row) => row.course.id);
   const trackOptions = curriculum.tracks.map((track) => ({
     value: track.id,
     label: `${track.trackCode} — ${track.trackName}`,
@@ -153,7 +165,10 @@ export function CurriculumItemModal({
             label="Học phần"
             rules={[{ required: true, message: 'Chọn học phần.' }]}
           >
-            <CourseSelect excludeIds={listedCourseIds} allCatalog />
+            <CourseSelect
+              excludeIds={excludedCourseIds(curriculum.items, trackId)}
+              allCatalog
+            />
           </Form.Item>
         )}
         <Form.Item
@@ -168,6 +183,18 @@ export function CurriculumItemModal({
             allowClear
             placeholder="Khung chung (tất cả định hướng)"
             options={trackOptions}
+            onChange={(nextTrackId: string | undefined) => {
+              const courseId = form.getFieldValue('courseId');
+              if (
+                courseId &&
+                excludedCourseIds(
+                  curriculum.items,
+                  nextTrackId ?? null,
+                ).includes(courseId)
+              ) {
+                form.setFieldValue('courseId', undefined);
+              }
+            }}
           />
         </Form.Item>
         <Form.Item

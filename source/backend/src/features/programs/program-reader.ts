@@ -13,9 +13,10 @@ type ProgramReadClient = Pick<
 export async function findProgramOrThrow(
   client: ProgramReadClient,
   programId: string,
+  scope?: Prisma.ProgramWhereInput,
 ): Promise<ProgramRow> {
   const row = await client.program.findUnique({
-    where: { id: programId },
+    where: { id: programId, ...(scope && { AND: [scope] }) },
     include: programInclude(todayDate()),
   });
   if (!row) {

@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { AccessContext } from '../../shared/authz/access-context.js';
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
@@ -15,6 +15,7 @@ import { mapUniqueViolation } from '../../shared/prisma/unique-violation.js';
 import { programTarget } from '../../shared/programs/program-target.js';
 import { assertCurriculumWrite, VERSION_SELECT } from './curriculum-access.js';
 import { CurriculumReadService } from './curriculum-read.service.js';
+import { TRACK_ERRORS } from './program-track-access.js';
 import {
   BulkAssignTrackMode,
   TRACK_INCLUDE,
@@ -27,28 +28,7 @@ import {
   type UpdateProgramTrackDto,
 } from './program-track.dto.js';
 
-export const TRACK_ERRORS = {
-  TRACK_NOT_FOUND: {
-    status: HttpStatus.NOT_FOUND,
-    code: 'TRACK_NOT_FOUND',
-    message: 'Không tìm thấy chuyên ngành / định hướng trong phiên bản này.',
-  },
-  TRACK_CODE_TAKEN: {
-    status: HttpStatus.CONFLICT,
-    code: 'TRACK_CODE_TAKEN',
-    message: 'Mã định hướng đã tồn tại trong phiên bản CTĐT này.',
-  },
-  TRACK_IN_USE_BY_STUDENTS: {
-    status: HttpStatus.CONFLICT,
-    code: 'TRACK_IN_USE_BY_STUDENTS',
-    message: 'Không thể xóa định hướng đang có sinh viên theo học.',
-  },
-  TRACK_COMPULSORY_CREDITS_EXCEEDED: {
-    status: HttpStatus.UNPROCESSABLE_ENTITY,
-    code: 'TRACK_COMPULSORY_CREDITS_EXCEEDED',
-    message: 'Số tín chỉ bắt buộc của chuyên ngành vượt quá định mức.',
-  },
-} as const;
+export { TRACK_ERRORS } from './program-track-access.js';
 
 @Injectable()
 export class ProgramTracksService {
@@ -118,7 +98,11 @@ export class ProgramTracksService {
         );
         return toProgramTrackDto(created);
       } catch (error) {
-        if (!manualCode && isPrismaUniqueViolation(error) && attempt < maxAttempts) {
+        if (
+          !manualCode &&
+          isPrismaUniqueViolation(error) &&
+          attempt < maxAttempts
+        ) {
           continue;
         }
         throw mapUniqueViolation(
@@ -170,8 +154,12 @@ export class ProgramTracksService {
         data: {
           ...(dto.trackCode ? { trackCode: dto.trackCode } : {}),
           ...(dto.trackName !== undefined && { trackName: dto.trackName }),
-          ...(dto.englishName !== undefined && { englishName: dto.englishName }),
-          ...(dto.description !== undefined && { description: dto.description }),
+          ...(dto.englishName !== undefined && {
+            englishName: dto.englishName,
+          }),
+          ...(dto.description !== undefined && {
+            description: dto.description,
+          }),
           ...(dto.sortOrder !== undefined && { sortOrder: dto.sortOrder }),
           ...(dto.compulsoryCredits !== undefined && {
             compulsoryCredits: dto.compulsoryCredits,
@@ -211,7 +199,36 @@ export class ProgramTracksService {
     if (existing._count.enrollments > 0) {
       throw new AppException(TRACK_ERRORS.TRACK_IN_USE_BY_STUDENTS);
     }
-    await this.prisma.programTrack.delete({ where: { id: trackId } });
+    await this.prisma.$transaction(async (tx) => {
+      const items = await tx.curriculumItem.findMany({
+        where: { trackId },
+        select: { courseId: true },
+      });
+      const collision = await tx.curriculumItem.findFirst({
+        where: {
+          versionId: existing.versionId,
+          trackId: null,
+          courseId: { in: items.map((item) => item.courseId) },
+        },
+        select: { course: { select: { courseCode: true, courseName: true } } },
+      });
+      if (collision) {
+        throw new AppException({
+          ...TRACK_ERRORS.TRACK_COMMON_CORE_CONFLICT,
+          message: `Không thể xóa định hướng: học phần ${collision.course.courseCode} — ${collision.course.courseName} đã tồn tại trong khung chung.`,
+        });
+      }
+      // Keep row ids and their requisites/PLO/CLO mappings before the track's cascades run.
+      await tx.curriculumItem.updateMany({
+        where: { trackId },
+        data: { trackId: null },
+      });
+      await tx.electiveGroup.updateMany({
+        where: { trackId },
+        data: { trackId: null },
+      });
+      await tx.programTrack.delete({ where: { id: trackId } });
+    });
     this.logger.log(
       `Track ${existing.trackCode} removed from version ${existing.versionId} by ${access.userId}`,
     );
@@ -271,12 +288,19 @@ export class ProgramTracksService {
 
       const pairKey = (trackId: string | null, courseId: string): string =>
         `${trackId ?? ''}|${courseId}`;
-      const taken = new Set(existing.map((e) => pairKey(e.trackId, e.courseId)));
+      const taken = new Set(
+        existing.map((e) => pairKey(e.trackId, e.courseId)),
+      );
 
       // Enforce compulsory credit caps on target tracks before mutating.
       const cappedTracks = foundTracks.filter(
-        (t): t is { id: string; trackCode?: string; compulsoryCredits: Prisma.Decimal } =>
-          t.compulsoryCredits !== null && t.compulsoryCredits !== undefined,
+        (
+          t,
+        ): t is {
+          id: string;
+          trackCode?: string;
+          compulsoryCredits: Prisma.Decimal;
+        } => t.compulsoryCredits !== null && t.compulsoryCredits !== undefined,
       );
       if (cappedTracks.length > 0) {
         const zero = new Prisma.Decimal(0);
@@ -284,7 +308,9 @@ export class ProgramTracksService {
         const projectedBB = new Map<string, Prisma.Decimal>();
         for (const e of existing) {
           if (e.trackId && !e.isElective && e.course?.credits !== undefined) {
-            const next = (currentBB.get(e.trackId) ?? zero).add(e.course.credits);
+            const next = (currentBB.get(e.trackId) ?? zero).add(
+              e.course.credits,
+            );
             currentBB.set(e.trackId, next);
             projectedBB.set(e.trackId, next);
           }
@@ -346,7 +372,8 @@ export class ProgramTracksService {
         );
       }
 
-      const targets: (string | null)[] = trackIds.length > 0 ? trackIds : [null];
+      const targets: (string | null)[] =
+        trackIds.length > 0 ? trackIds : [null];
       const counts = { updated: 0, created: 0, skipped: 0 };
 
       const clone = async (
@@ -369,9 +396,12 @@ export class ProgramTracksService {
             courseId: source.courseId,
             blockSymbol: source.blockSymbol,
             isElective: dto.isElective ?? source.isElective,
+            isCore: source.isCore,
             electiveGroupId: null,
             htDa: source.htDa,
             tqDa: source.tqDa,
+            minStudiedScore: source.minStudiedScore,
+            minTransferScore: source.minTransferScore,
             note: source.note,
           },
           select: { id: true },
@@ -392,6 +422,7 @@ export class ProgramTracksService {
               curriculumItemId: created.id,
               ploId: m.ploId,
               weight: m.weight,
+              contributionLevel: m.contributionLevel,
             })),
           });
           const cloRows = source.ploMappings.flatMap((m) =>
@@ -458,4 +489,5 @@ export class ProgramTracksService {
       `Bulk-assign in version ${versionId}: ${JSON.stringify(result)} by ${access.userId}`,
     );
     return result;
-  }}
+  }
+}

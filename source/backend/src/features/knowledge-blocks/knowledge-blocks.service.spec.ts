@@ -29,6 +29,42 @@ function createPrismaMock() {
 }
 
 describe('KnowledgeBlocksService', () => {
+  it.each(['blockName', 'requiresDirectorApproval', 'sortOrder'])(
+    'rejects explicit null for %s on PATCH',
+    async (field) => {
+      const prisma = createPrismaMock();
+      const service = new KnowledgeBlocksService(prisma as never);
+      await expect(
+        service.update('kb-1', { [field]: null }, 'u1'),
+      ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+      expect(prisma.knowledgeBlock.update).not.toHaveBeenCalled();
+    },
+  );
+
+  it('requires the course override property and accepts explicit null to clear it', async () => {
+    const prisma = createPrismaMock();
+    const service = new KnowledgeBlocksService(prisma as never);
+    await expect(
+      service.setCourseDirectorOverride('c1', {} as never, 'u1'),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    expect(prisma.course.update).not.toHaveBeenCalled();
+    prisma.course.findUnique.mockResolvedValue({ id: 'c1' });
+    prisma.course.update.mockResolvedValue({
+      credits: new Prisma.Decimal(1),
+      ownerFaculty: { unitName: 'CNTT' },
+    });
+    await service.setCourseDirectorOverride(
+      'c1',
+      { requiresDirectorApprovalOverride: null },
+      'u1',
+    );
+    expect(prisma.course.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { requiresDirectorApprovalOverride: null },
+      }),
+    );
+  });
+
   it('lists knowledge blocks with course counts', async () => {
     const prisma = createPrismaMock();
     prisma.knowledgeBlock.findMany.mockResolvedValue([
