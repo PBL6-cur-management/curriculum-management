@@ -391,6 +391,17 @@ function FormulaEditor({
                       <Form.Item
                         name={[field.name, 'itemWeight']}
                         style={{ margin: 0 }}
+                        rules={[
+                          {
+                            validator: (_rule, value: string) =>
+                              normalizeDecimalInput(value) === null ||
+                              isValidPercent(value)
+                                ? Promise.resolve()
+                                : Promise.reject(
+                                    new Error(FORMULA_ERRORS.weight),
+                                  ),
+                          },
+                        ]}
                       >
                         <Input
                           inputMode="decimal"

@@ -3,11 +3,27 @@ import {
   type ChangeRequestStatus,
 } from '../../generated/prisma/client.js';
 import {
+  APPROVAL_LEVEL,
   APPROVAL_STEP_KIND,
   PENDING_STATUS_BY_LEVEL,
   type ApprovalLevel,
   type ApprovalStepKind,
 } from './approval.constants.js';
+
+export function approvalLevelForRole(roleCode: string): ApprovalLevel | null {
+  switch (roleCode) {
+    case 'R4':
+      return APPROVAL_LEVEL.COORDINATOR;
+    case 'R3':
+      return APPROVAL_LEVEL.DIRECTOR;
+    case 'R2':
+      return APPROVAL_LEVEL.FACULTY_LEADERSHIP;
+    case 'R1':
+      return APPROVAL_LEVEL.ACADEMIC_OFFICE;
+    default:
+      return null;
+  }
+}
 
 export function levelOfStatus(
   status: ChangeRequestStatus,

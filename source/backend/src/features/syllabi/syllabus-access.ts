@@ -1,4 +1,5 @@
 import {
+  CourseRelationType,
   CourseStatus,
   SyllabusStatus,
   type Prisma,
@@ -32,6 +33,23 @@ export const SYLLABUS_COURSE_SELECT = {
   ownerFaculty: { select: { unitCode: true, unitName: true } },
   ownerGroup: { select: { groupName: true } },
   knowledgeBlock: { select: { blockName: true } },
+  relationsAsSource: {
+    where: {
+      relationType: {
+        in: [
+          CourseRelationType.PREREQUISITE,
+          CourseRelationType.PRIOR,
+          CourseRelationType.COREQUISITE,
+        ],
+      },
+      targetCourse: { status: { not: CourseStatus.CANCELLED } },
+    },
+    select: {
+      relationType: true,
+      targetCourse: { select: { courseCode: true, courseName: true } },
+    },
+    orderBy: { targetCourse: { courseCode: 'asc' } },
+  },
   lecturers: {
     select: {
       isPrimary: true,

@@ -118,6 +118,24 @@ export class ChangeRequestsService {
       throw new AppException(RELEASE_ERRORS.COHORTS_NOT_ALLOWED);
     }
     const target = await this.targets.resolve(dto.targetType, dto.targetId);
+    const key = targetKey(target);
+    if (access.activeRoleCode === 'R5' && key.courseId !== null) {
+      const assignment = await this.prisma.courseLecturer.findUnique({
+        where: {
+          courseId_lecturerId: {
+            courseId: key.courseId,
+            lecturerId: access.userId,
+          },
+        },
+      });
+      if (!assignment) {
+        throw new AppException({
+          ...COMMON_ERRORS.PERMISSION_DENIED,
+          message:
+            'Bạn chỉ được tạo đề xuất cho học phần mình tham gia giảng dạy.',
+        });
+      }
+    }
     await assertCanCreate(
       this.prisma,
       access,
@@ -136,7 +154,7 @@ export class ChangeRequestsService {
           requestType: dto.requestType,
           targetType: dto.targetType,
           targetCode: target.code,
-          ...targetKey(target),
+          ...key,
           createdById: access.userId,
           title: dto.title,
           reason: dto.reason,

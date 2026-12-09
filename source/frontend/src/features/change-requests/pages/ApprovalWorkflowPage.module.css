@@ -116,12 +116,6 @@
   color: var(--wf-info);
 }
 
-.accent_purple .nodeIcon,
-.inspectorIcon.accent_purple {
-  background: #f5f3ff;
-  color: #6d28d9;
-}
-
 .accent_pass .nodeIcon,
 .inspectorIcon.accent_pass {
   background: var(--wf-pass-soft);
@@ -198,8 +192,8 @@
 }
 
 .branchChipOverride {
-  background: #f5f3ff;
-  color: #6d28d9;
+  background: var(--wf-info-soft);
+  color: var(--wf-info);
 }
 
 .connector {

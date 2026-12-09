@@ -116,12 +116,12 @@ export function VersionHistoryPage() {
             ),
           },
           {
-            title: 'Số quyết định',
+            title: 'Văn bản phê duyệt',
             dataIndex: 'decisionNumber',
             render: (value: string | null) => formatDecisionNumber(value),
           },
           {
-            title: 'Ngày ký',
+            title: 'Ngày phê duyệt',
             dataIndex: 'signedDate',
             render: (day: string | null) => formatDay(day),
           },

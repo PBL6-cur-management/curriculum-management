@@ -13,6 +13,7 @@ import {
   createCourse,
   fetchCourse,
   fetchCourseHistory,
+  fetchCourseLecturerCandidates,
   fetchCourses,
   removeCourseLecturer,
   updateCourse,
@@ -29,6 +30,8 @@ export const COURSE_QUERY_KEYS = {
   list: (query: CourseQuery) => [...COURSE_QUERY_ROOT, 'list', query] as const,
   detail: (courseId: string) =>
     [...COURSE_QUERY_ROOT, 'detail', courseId] as const,
+  lecturerCandidates: (courseId: string, search: string) =>
+    [...COURSE_QUERY_ROOT, 'lecturer-candidates', courseId, search] as const,
   history: (courseId: string) =>
     [...COURSE_QUERY_ROOT, 'history', courseId] as const,
 };
@@ -54,6 +57,14 @@ export function useCourseHistory(courseId: string, enabled = true) {
     queryKey: COURSE_QUERY_KEYS.history(courseId),
     queryFn: () => fetchCourseHistory(courseId),
     enabled: enabled && Boolean(courseId),
+  });
+}
+
+export function useCourseLecturerCandidates(courseId: string, search: string, enabled: boolean) {
+  return useQuery({
+    queryKey: COURSE_QUERY_KEYS.lecturerCandidates(courseId, search.trim()),
+    queryFn: () => fetchCourseLecturerCandidates(courseId, search),
+    enabled,
   });
 }
 

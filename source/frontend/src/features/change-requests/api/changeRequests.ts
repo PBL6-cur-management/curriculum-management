@@ -10,7 +10,12 @@ import type { components, operations } from '../../../shared/api/schema';
 type Schemas = components['schemas'];
 
 export type ChangeRequestSummary = Schemas['ChangeRequestSummaryDto'];
-export type ChangeRequestDetail = Schemas['ChangeRequestDetailDto'];
+export type RequestRelease = Omit<Schemas['RequestReleaseDto'], 'decisionNumber'> & {
+  decisionNumber: string | null;
+};
+export type ChangeRequestDetail = Omit<Schemas['ChangeRequestDetailDto'], 'release'> & {
+  release: RequestRelease | null;
+};
 export type ChangeRequestPage = Schemas['ChangeRequestPageDto'];
 export type ChangeRequestStatus = Schemas['ChangeRequestStatus'];
 export type ChangeRequestType = Schemas['ChangeRequestType'];
@@ -27,7 +32,6 @@ export type ApprovalHistory = Schemas['ApprovalHistoryDto'];
 export type FinalApprovalPreview = Schemas['FinalApprovalPreviewDto'];
 export type FinalApprovalProgram = Schemas['FinalApprovalProgramDto'];
 export type FinalApproveInput = Schemas['FinalApproveDto'];
-export type RequestRelease = NonNullable<ChangeRequestDetail['release']>;
 export type ApprovalRound = Schemas['ApprovalRoundDto'];
 export type ChangeRequestComment = Schemas['CommentDto'];
 export type ApprovalQueueItem = Schemas['ApprovalQueueItemDto'];

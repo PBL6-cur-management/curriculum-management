@@ -14,10 +14,7 @@ import {
   type ApprovalStepKind,
 } from '../../shared/change-requests/approval.constants.js';
 import { OrgUnitRefDto, UserRefDto } from '../../shared/dtos/ref.dto.js';
-import {
-  CohortDto,
-  SemesterDto,
-} from '../../shared/releases/semester.dto.js';
+import { CohortDto, SemesterDto } from '../../shared/releases/semester.dto.js';
 
 export const WORKSPACE_KINDS = ['PROGRAM_VERSION', 'SYLLABUS'] as const;
 export const AUTHORED_ENTITY_TYPES = [
@@ -201,7 +198,7 @@ export class ReleasedVersionDto {
 
 // What the final approval decided and what it produced (F-15).
 export class RequestReleaseDto {
-  @ApiProperty() decisionNumber!: string;
+  @ApiProperty({ type: String, nullable: true }) decisionNumber!: string | null;
   @ApiProperty({ format: 'date' }) signedDate!: string;
   @ApiProperty({ type: SemesterDto, nullable: true })
   effectiveSemester!: SemesterDto | null;

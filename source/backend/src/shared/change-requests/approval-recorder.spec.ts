@@ -2,9 +2,11 @@ import {
   ApprovalAction,
   ChangeRequestStatus,
   ChangeRequestType,
+  ScopeType,
   type Prisma,
 } from '../../generated/prisma/client.js';
 import { fromIsoDay } from '../time/today.js';
+import { PENDING_STATUS_BY_LEVEL } from './approval.constants.js';
 import { ApprovalRecorder, type DecisionSubject } from './approval-recorder.js';
 
 const TODAY = fromIsoDay('2026-10-20');
@@ -26,7 +28,10 @@ function client() {
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       findMany: vi.fn().mockResolvedValue([]),
     },
-    roleAssignment: { findFirst: vi.fn().mockResolvedValue(null) },
+    roleAssignment: {
+      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
+    },
     approvalDelegation: { findMany: vi.fn().mockResolvedValue([]) },
     user: { findUnique: vi.fn().mockResolvedValue(null) },
   };
@@ -96,6 +101,75 @@ describe('ApprovalRecorder', () => {
   });
 
   describe('actionableRows', () => {
+    const roles = [
+      ['R4', 1],
+      ['R3', 2],
+      ['R2', 3],
+      ['R1', 4],
+      ['R5', null],
+      ['R6', null],
+      ['CUSTOM', null],
+    ] as const;
+
+    it.each(roles)(
+      'restricts active %s to approval level %s',
+      async (role, allowedLevel) => {
+        for (const level of [1, 2, 3, 4] as const) {
+          const db = client();
+          db.roleAssignment.findFirst.mockResolvedValue({ id: 'office-role' });
+          db.roleAssignment.findMany.mockResolvedValue([
+            { scopeType: ScopeType.SYSTEM },
+          ]);
+          db.approvalStep.findMany.mockResolvedValue([
+            { id: 's1', approverId: 'approver', forFacultyId: 'f1' },
+          ]);
+          const rows = await recorder.actionableRows(
+            asTx(db),
+            { ...request, status: PENDING_STATUS_BY_LEVEL[level] },
+            'approver',
+            TODAY,
+            role,
+          );
+          expect(rows).toHaveLength(level === allowedLevel ? 1 : 0);
+          if (level !== allowedLevel) {
+            expect(db.approvalStep.findMany).not.toHaveBeenCalled();
+            expect(db.approvalDelegation.findMany).not.toHaveBeenCalled();
+          }
+        }
+      },
+    );
+
+    it.each([null, 'R4', 'R3', 'R5'])(
+      'checks the active role (%s) before applying delegated authority',
+      async (role) => {
+        const db = client();
+        db.approvalDelegation.findMany.mockResolvedValue([
+          { id: 'grant', delegatorId: 'boss', scopeLevel: 1 },
+        ]);
+        db.approvalStep.findMany.mockResolvedValue([
+          { id: 'delegated', approverId: 'boss' },
+        ]);
+        const rows = await recorder.actionableRows(
+          asTx(db),
+          request,
+          'deputy',
+          TODAY,
+          role,
+        );
+        expect(rows).toEqual(
+          role === null || role === 'R4'
+            ? [
+                {
+                  id: 'delegated',
+                  approverId: 'boss',
+                  viaDelegationId: 'grant',
+                },
+              ]
+            : [],
+        );
+      },
+    );
+
     it('returns nothing to the creator', async () => {
       const db = client();
       await expect(

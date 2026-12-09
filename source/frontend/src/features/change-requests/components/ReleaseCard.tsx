@@ -3,6 +3,7 @@ import dayjs from 'dayjs';
 import { generatePath, Link } from 'react-router';
 import { ROUTES } from '../../../routes';
 import { VERSION_STATUS_LABELS } from '../../../shared/constants/versionLabels';
+import { formatDecisionNumber } from '../../../shared/releases/decisionNumber';
 import type { RequestRelease } from '../api/changeRequests';
 
 interface ReleaseCardProps {
@@ -16,10 +17,10 @@ export function ReleaseCard({ release }: ReleaseCardProps) {
   return (
     <Card title="Quyết định ban hành" size="small">
       <Descriptions column={{ xs: 1, md: 2 }} size="small">
-        <Descriptions.Item label="Số quyết định">
-          {release.decisionNumber}
+        <Descriptions.Item label="Văn bản phê duyệt">
+          {formatDecisionNumber(release.decisionNumber)}
         </Descriptions.Item>
-        <Descriptions.Item label="Ngày ký">
+        <Descriptions.Item label="Ngày phê duyệt">
           {dayjs(release.signedDate).format(DATE_FORMAT)}
         </Descriptions.Item>
         <Descriptions.Item label="Học kỳ hiệu lực">

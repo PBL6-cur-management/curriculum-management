@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Prisma } from '../../generated/prisma/client.js';
-import type { AccessContext } from '../../shared/authz/access-context.js';
+import {
+  Prisma,
+  ScopeSource,
+  ScopeType,
+} from '../../generated/prisma/client.js';
+import {
+  AccessContext,
+  type ActiveAssignment,
+} from '../../shared/authz/access-context.js';
 import type { PrismaService } from '../../shared/prisma/prisma.service.js';
 import type {
   ReportSourceReader,
@@ -81,4 +88,105 @@ describe('ReportWorkbooksService.comparison', () => {
       code: 'REPORT_SAME_VERSION',
     });
   });
+});
+
+describe('ReportWorkbooksService.coursesSummaryFile', () => {
+  function access(role: string | null, scoped = true): AccessContext {
+    const assignment: ActiveAssignment = {
+      assignmentId: null,
+      roleId: 'role',
+      roleCode: role ?? 'R1',
+      roleName: 'Role',
+      scopeSource: ScopeSource.NONE,
+      scopeType: ScopeType.ASSIGNMENT,
+      scopeUnit: null,
+      permissions: new Map(),
+      scope: {
+        all: false,
+        orgUnitIds: new Set(scoped ? ['f1'] : []),
+        programIds: new Set(scoped ? ['p1'] : []),
+        subjectGroupIds: new Set(scoped ? ['g1'] : []),
+        studentIds: new Set(),
+      },
+    };
+    return new AccessContext('me', [assignment], role);
+  }
+
+  it.each([
+    [null, {}],
+    ['R1', {}],
+    ['R2', { ownerFacultyId: { in: ['f1'] } }],
+    [
+      'R3',
+      {
+        curriculumItems: {
+          some: {
+            version: { sourceRequestId: null, programId: { in: ['p1'] } },
+          },
+        },
+      },
+    ],
+    ['R4', { ownerGroupId: { in: ['g1'] } }],
+    ['R5', { lecturers: { some: { lecturerId: 'me' } } }],
+  ] as const)(
+    'applies the course scope for active role %s',
+    async (role, scopeWhere) => {
+      const prisma = { course: { findMany: vi.fn().mockResolvedValue([]) } };
+      const service = new ReportWorkbooksService(
+        prisma as unknown as PrismaService,
+        {} as ReportSourceReader,
+      );
+      const file = await service.coursesSummaryFile(access(role));
+      expect(prisma.course.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { AND: [scopeWhere, { status: { not: 'CANCELLED' } }] },
+        }),
+      );
+      expect(file.body.length).toBeGreaterThan(0);
+      expect(file.fileName).toBe('thong-ke-hoc-phan-ctdt-giang-vien.xlsx');
+    },
+  );
+
+  it('intersects a requested faculty with the active faculty scope', async () => {
+    const prisma = { course: { findMany: vi.fn().mockResolvedValue([]) } };
+    const service = new ReportWorkbooksService(
+      prisma as unknown as PrismaService,
+      {} as ReportSourceReader,
+    );
+    await service.coursesSummaryFile(access('R2'), 'outside-faculty');
+    expect(prisma.course.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          AND: [
+            { ownerFacultyId: { in: ['f1'] } },
+            { status: { not: 'CANCELLED' } },
+            { ownerFacultyId: 'outside-faculty' },
+          ],
+        },
+      }),
+    );
+  });
+
+  it.each(['R3', 'R4'])(
+    'exports no courses for an unassigned %s',
+    async (role) => {
+      const prisma = { course: { findMany: vi.fn().mockResolvedValue([]) } };
+      const service = new ReportWorkbooksService(
+        prisma as unknown as PrismaService,
+        {} as ReportSourceReader,
+      );
+      await service.coursesSummaryFile(access(role, false), 'f1');
+      expect(prisma.course.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            AND: [
+              { id: { in: [] } },
+              { status: { not: 'CANCELLED' } },
+              { ownerFacultyId: 'f1' },
+            ],
+          },
+        }),
+      );
+    },
+  );
 });

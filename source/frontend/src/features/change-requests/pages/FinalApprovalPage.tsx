@@ -15,7 +15,7 @@ import {
 } from 'antd';
 import type { UploadFile } from 'antd';
 import type { Dayjs } from 'dayjs';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { generatePath, Link, useNavigate, useParams } from 'react-router';
 import { ROUTES } from '../../../routes';
 import { ApiError } from '../../../shared/api/client';
@@ -75,6 +75,8 @@ export function FinalApprovalPage() {
   );
   const [confirming, setConfirming] = useState<Values | null>(null);
   const [approvalFile, setApprovalFile] = useState<UploadFile | null>(null);
+  const submitting = useRef(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const preview = useFinalApprovalPreview(requestId);
   const { data: semesters = [] } = useSemesters();
   const approve = useFinalApprove(requestId);
@@ -118,13 +120,17 @@ export function FinalApprovalPage() {
     (semesterStarted && (!data.canAllowPastSemester || !allowPastSemester));
 
   async function submit(values: Values) {
+    if (submitting.current || approvalBlocked) return;
+    submitting.current = true;
+    setIsSubmitting(true);
     try {
-      if (approvalFile?.originFileObj) {
-        await uploadDocument(
+      if (approvalFile?.originFileObj && approvalFile.status !== 'done') {
+        const uploaded = await uploadDocument(
           requestId,
           'APPROVAL_DECISION',
-          approvalFile.originFileObj as File,
+          approvalFile.originFileObj,
         );
+        setApprovalFile({ ...approvalFile, uid: uploaded.id, status: 'done' });
       }
       await approve.mutateAsync({
         decisionNumber: values.decisionNumber?.trim() || null,
@@ -150,6 +156,8 @@ export function FinalApprovalPage() {
           .join(' — '),
       );
     } finally {
+      submitting.current = false;
+      setIsSubmitting(false);
       setConfirming(null);
     }
   }
@@ -180,7 +188,7 @@ export function FinalApprovalPage() {
           allowPastSemester: false,
         }}
         onFinish={(values) => {
-          if (!approvalBlocked) setConfirming(values);
+          if (!approvalBlocked && !submitting.current) setConfirming(values);
         }}
       >
         <Form.Item
@@ -203,6 +211,7 @@ export function FinalApprovalPage() {
           extra="Tải lên bản scan văn bản đã được Hiệu trưởng ký duyệt để Khoa và các bên tra cứu."
         >
           <Upload
+            disabled={isSubmitting}
             maxCount={1}
             accept=".pdf,.docx,.png,.jpg,.jpeg"
             fileList={approvalFile ? [approvalFile] : []}
@@ -210,7 +219,6 @@ export function FinalApprovalPage() {
               setApprovalFile({
                 uid: file.uid,
                 name: file.name,
-                status: 'done',
                 originFileObj: file,
               });
               return false;
@@ -219,6 +227,11 @@ export function FinalApprovalPage() {
           >
             <Button icon={<UploadOutlined />}>Chọn tệp văn bản ký duyệt</Button>
           </Upload>
+          {approvalFile && !approvalFile.status && !isSubmitting && (
+            <Typography.Text type="secondary">
+              Chờ tải lên khi xác nhận phê duyệt
+            </Typography.Text>
+          )}
         </Form.Item>
         <Form.Item
           name="effectiveSemesterId"
@@ -271,7 +284,7 @@ export function FinalApprovalPage() {
           type="primary"
           htmlType="submit"
           disabled={approvalBlocked}
-          loading={approve.isPending}
+          loading={isSubmitting}
         >
           {FINAL_APPROVAL_BUTTON}
         </Button>
@@ -281,10 +294,13 @@ export function FinalApprovalPage() {
         title={FINAL_APPROVE_CONFIRM_TITLE}
         okText="Phê duyệt cuối"
         cancelText="Hủy"
-        confirmLoading={approve.isPending}
-        okButtonProps={{ disabled: approvalBlocked }}
+        confirmLoading={isSubmitting}
+        cancelButtonProps={{ disabled: isSubmitting }}
+        okButtonProps={{ disabled: isSubmitting || approvalBlocked }}
         onOk={() => confirming && void submit(confirming)}
-        onCancel={() => setConfirming(null)}
+        onCancel={() => {
+          if (!submitting.current) setConfirming(null);
+        }}
       >
         <Typography.Paragraph>
           {FINAL_APPROVE_CONFIRM_BODY}

@@ -504,9 +504,12 @@ export class CoursesService {
     return assertCourseOwners(this.prisma, ownerFacultyId, ownerGroupId);
   }
 
-  private async findOrThrow(courseId: string): Promise<CourseRow> {
+  private async findOrThrow(
+    courseId: string,
+    scope?: Prisma.CourseWhereInput,
+  ): Promise<CourseRow> {
     const row = await this.prisma.course.findUnique({
-      where: { id: courseId },
+      where: { id: courseId, ...(scope && { AND: [scope] }) },
       include: COURSE_INCLUDE,
     });
     if (!row) {
@@ -515,12 +518,15 @@ export class CoursesService {
     return row;
   }
 
-  // A Cancelled row is not found without course.edit, before any scope check, so its id stays unknown.
   private async findVisibleOrThrow(
     courseId: string,
     access: AccessContext,
   ): Promise<CourseRow> {
-    const row = await this.findOrThrow(courseId);
+    const scope =
+      access.activeRoleCode !== null
+        ? courseScopeWhere(await resolveRoleResourceScope(this.prisma, access))
+        : undefined;
+    const row = await this.findOrThrow(courseId, scope);
     if (
       row.status === CourseStatus.CANCELLED &&
       !access.has(PERMISSIONS.COURSE_EDIT)

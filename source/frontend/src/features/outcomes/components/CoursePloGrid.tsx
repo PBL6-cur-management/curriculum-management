@@ -39,6 +39,7 @@ export function CoursePloGrid({ matrix }: CoursePloGridProps) {
         <WeightCell
           itemId={row.itemId}
           ploId={plo.id}
+          ariaLabel={`Đóng góp ${row.course.courseCode} cho ${plo.ploCode}`}
           cell={row.cells.find((cell) => cell.ploId === plo.id)}
           canEdit={matrix.canEdit}
         />

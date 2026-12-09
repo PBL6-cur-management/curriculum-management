@@ -1,4 +1,4 @@
-import { Table, Tag, Typography } from 'antd';
+import { Flex, Table, Tag, Typography } from 'antd';
 import type { TableColumnsType } from 'antd';
 import type { Clo } from '../api/syllabi';
 import {
@@ -17,10 +17,24 @@ interface CloViewProps {
 export function CloView({ clos, language }: CloViewProps) {
   if (clos.length === 0)
     return <Typography.Text type="secondary">{NO_CLOS}</Typography.Text>;
+  const hasCognitiveLevel = clos.some((clo) => Boolean(clo.cognitiveLevel));
   const columns: TableColumnsType<Clo> = [
-    { title: 'Mã', dataIndex: 'cloCode', width: 90 },
     {
-      title: 'Mô tả',
+      title: 'STT',
+      width: 55,
+      onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
+      align: 'center',
+      render: (_value, _clo, index) => index + 1,
+    },
+    {
+      title: 'Mã CLO',
+      dataIndex: 'cloCode',
+      width: 90,
+      onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
+    },
+    {
+      title: 'Chuẩn đầu ra học phần (1)',
+      minWidth: 320,
       render: (_value, clo) => {
         const text = translated(
           language,
@@ -35,44 +49,55 @@ export function CloView({ clos, language }: CloViewProps) {
         );
       },
     },
+    ...(hasCognitiveLevel
+      ? [
+          {
+            title: 'Mức nhận thức',
+            dataIndex: 'cognitiveLevel',
+            width: 110,
+            render: (value: string | null) => value ?? '—',
+          },
+        ]
+      : []),
     {
-      title: 'Mức nhận thức',
-      dataIndex: 'cognitiveLevel',
-      width: 110,
-      render: (value: string | null) => value ?? '—',
-    },
-    {
-      title: 'Kiến thức',
+      title: 'Kiến thức (2)',
       dataIndex: 'knowledgeLevel',
-      width: 110,
+      width: 130,
       render: (value: string | null) => value ?? '—',
     },
     {
-      title: 'Kỹ năng',
+      title: 'Kỹ năng (3)',
       dataIndex: 'skillLevel',
-      width: 110,
+      width: 130,
       render: (value: string | null) => value ?? '—',
     },
     {
-      title: 'Tự chủ & TN',
+      title: 'Mức tự chủ và trách nhiệm (4)',
       dataIndex: 'autonomyLevel',
-      width: 120,
+      width: 150,
       render: (value: string | null) => value ?? '—',
     },
     {
-      title: 'Chỉ số PI (PLO)',
+      title: 'Chỉ số PI (thuộc PLO) (5)',
       dataIndex: 'piIndicators',
-      width: 120,
+      width: 140,
       render: (value: string | null) => value ?? '—',
     },
   ];
   return (
-    <Table<Clo>
-      size="small"
-      rowKey="id"
-      pagination={false}
-      columns={columns}
-      dataSource={clos}
-    />
+    <Flex vertical gap="small">
+      <Typography.Text>
+        Sau khi kết thúc học phần sinh viên có khả năng:
+      </Typography.Text>
+      <Table<Clo>
+        size="small"
+        bordered
+        rowKey="id"
+        pagination={false}
+        scroll={{ x: 'max-content' }}
+        columns={columns}
+        dataSource={clos}
+      />
+    </Flex>
   );
 }

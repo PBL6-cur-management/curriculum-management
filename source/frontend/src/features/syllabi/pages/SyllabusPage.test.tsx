@@ -60,6 +60,36 @@ function renderPage(
 afterEach(() => vi.unstubAllGlobals());
 
 describe('SyllabusPage', () => {
+  it.each([
+    { flags: [false, false], label: 'Bắt buộc' },
+    { flags: [true, true], label: 'Tự chọn' },
+    { flags: [true, false], label: 'Bắt buộc / Tự chọn (tùy CTĐT)' },
+    { flags: [undefined], label: 'Chưa xác định loại học phần theo CTĐT.' },
+  ])(
+    'renders course relations and the course type: $label',
+    async ({ flags, label }) => {
+      const data = courseSyllabus();
+      renderPage({
+        ...data,
+        course: {
+          ...data.course,
+          prerequisites: ['IT101'],
+          priorCourses: ['IT102'],
+          corequisites: [],
+        },
+        programsUsing: flags.map((isElective, index) => ({
+          ...data.programsUsing[0],
+          programId: `p${index}`,
+          isElective,
+        })),
+      });
+      expect(await screen.findByText('Tiên quyết: IT101')).toBeInTheDocument();
+      expect(screen.getByText('Học trước: IT102')).toBeInTheDocument();
+      expect(screen.getByText('Song hành: Không có')).toBeInTheDocument();
+      expect(screen.getByText(label)).toBeInTheDocument();
+    },
+  );
+
   it('says there is no syllabus and offers creation to one who may write it (KB-036)', async () => {
     renderPage(courseSyllabus({ draft: null, canCreate: true }));
     expect(
@@ -340,9 +370,22 @@ describe('SyllabusPage', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Lịch sử phiên bản' }));
     expect(await screen.findByText('QĐ-100/ĐHBK')).toBeInTheDocument();
     const oldRow = screen.getByText('QĐ-100/ĐHBK').closest('tr')!;
-    fireEvent.click(within(oldRow).getByRole('button', { name: 'Xem chi tiết' }));
+    fireEvent.click(
+      within(oldRow).getByRole('button', { name: 'Xem chi tiết' }),
+    );
     expect(
       await screen.findByText('Nội dung phiên bản cũ'),
+    ).toBeInTheDocument();
+    const drawer = within(screen.getByRole('dialog'));
+    expect(drawer.getByText('1. Mã học phần')).toBeInTheDocument();
+    expect(
+      drawer.getByText('6. Điều kiện tham gia học phần'),
+    ).toBeInTheDocument();
+    expect(drawer.getByText('8. Thuộc khối kiến thức')).toBeInTheDocument();
+    expect(
+      drawer.getByRole('combobox', {
+        name: 'Chương trình đào tạo cho ma trận CLO–PLO',
+      }),
     ).toBeInTheDocument();
   });
 
@@ -351,5 +394,87 @@ describe('SyllabusPage', () => {
     expect(
       await screen.findByText('Không tìm thấy học phần'),
     ).toBeInTheDocument();
+  });
+
+  it('renders 2026 template timeAllocation, section 8 order, CLO table and weekly CLO last column', async () => {
+    renderPage(
+      courseSyllabus({
+        course: {
+          ...courseSyllabus().course,
+          knowledgeBlockName: 'Kiến thức cơ sở ngành',
+        },
+        draft: syllabus({
+          timeAllocation: {
+            theory: '2.0 TC (30 tiết)',
+            practice: '15',
+            selfStudy: '60 tiết',
+          },
+          teachingMethods: '<p>   </p>',
+          clos: [
+            clo('a', 1, {
+              description: 'Phân tích thuật toán',
+              knowledgeLevel: 'a2 Hiểu',
+              skillLevel: 'b2 Vận dụng',
+              autonomyLevel: 'c4 Tổ chức',
+              piIndicators: 'PI 1.1',
+            }),
+          ],
+          weeklyContents: [
+            {
+              id: 'w1',
+              weekLabel: 'Tuần 1',
+              sortOrder: 1,
+              content: '<p>Bài 1</p>',
+              teachingActivities: '<p>Giảng</p>',
+              assessmentRefs: 'A1.1',
+              cloIds: ['a'],
+            },
+          ],
+        }),
+      }),
+    );
+
+    expect(
+      await screen.findByText('Lý thuyết: 2.0 TC (30 tiết)'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Thực hành/Thí nghiệm: 15 tiết'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Tự học: 60 tiết')).toBeInTheDocument();
+    expect(screen.queryByText(/Phương pháp giảng dạy/)).not.toBeInTheDocument();
+
+    const descLabels = Array.from(
+      document.querySelectorAll('.ant-descriptions-item-label'),
+    ).map((el) => el.textContent);
+    expect(
+      descLabels.indexOf('6 & 7. Điều kiện tham gia & Loại HP'),
+    ).toBeLessThan(descLabels.indexOf('8. Thuộc khối kiến thức'));
+
+    expect(
+      screen.getAllByText('Sau khi kết thúc học phần sinh viên có khả năng:')
+        .length,
+    ).toBeGreaterThan(0);
+    expect(screen.getAllByText('Kiến thức (2)').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Kỹ năng (3)').length).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText('Mức tự chủ và trách nhiệm (4)').length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText('Chỉ số PI (thuộc PLO) (5)').length,
+    ).toBeGreaterThan(0);
+
+    const weeklyTable = screen
+      .getAllByText('Tuần/ Buổi (... tiết)')[0]!
+      .closest('table')!;
+    const weeklyHeaders = Array.from(weeklyTable.querySelectorAll('th')).map(
+      (th) => th.textContent,
+    );
+    expect(weeklyHeaders).toEqual([
+      'Tuần/ Buổi (... tiết)',
+      'Nội dung chi tiết',
+      'Hoạt động dạy và học',
+      'Bài đánh giá',
+      'CĐR học phần',
+    ]);
   });
 });

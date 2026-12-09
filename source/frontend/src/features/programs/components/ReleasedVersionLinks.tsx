@@ -22,7 +22,7 @@ const versionOrder = new Intl.Collator('vi', { numeric: true });
 function VersionDetails({ version }: { version: ProgramReleasedVersion }) {
   return (
     <Flex vertical>
-      <span>Số quyết định: {version.decisionNumber || '—'}</span>
+      <span>Văn bản phê duyệt: {version.decisionNumber || '—'}</span>
       <span>Năm ban hành: {version.releaseYear ?? '—'}</span>
     </Flex>
   );

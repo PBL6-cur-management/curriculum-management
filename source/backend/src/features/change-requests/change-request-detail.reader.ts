@@ -201,7 +201,7 @@ export class ChangeRequestDetailReader {
     const pending = PENDING_STATUSES.includes(row.status);
     const canEdit = isCreator && isDraft && canCreate;
     const level = levelOfStatus(row.status);
-    const decides = await this.canDecide(row, access.userId);
+    const decides = await this.canDecide(row, access);
     // A data request at level 3 is approved on F-15's final-approval form, not here.
     const approvesHere =
       level !== APPROVAL_LEVEL.ACADEMIC_OFFICE ||
@@ -238,14 +238,15 @@ export class ChangeRequestDetailReader {
 
   private async canDecide(
     row: RequestSummaryRow,
-    userId: string,
+    access: AccessContext,
   ): Promise<boolean> {
     if (!PENDING_STATUSES.includes(row.status)) return false;
     const rows = await this.recorder.actionableRows(
       this.prisma,
       row,
-      userId,
+      access.userId,
       todayDate(),
+      access.activeRoleCode,
     );
     return rows.length > 0;
   }
@@ -264,7 +265,7 @@ function toReleaseDto(row: {
     program: { programCode: string };
   }[];
 }): RequestReleaseDto | null {
-  if (row.decisionNumber === null || row.signedDate === null) return null;
+  if (row.signedDate === null) return null;
   return {
     decisionNumber: row.decisionNumber,
     signedDate: toIsoDay(row.signedDate),

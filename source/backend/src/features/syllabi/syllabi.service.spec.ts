@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  CourseRelationType,
   CourseStatus,
   Prisma,
   ScopeSource,
@@ -187,6 +188,59 @@ describe('SyllabiService', () => {
         editPath: 'DIRECT',
       });
       expect(result.attachmentRules.maxBytes).toBe(20 * 1024 * 1024);
+      expect(result.course).toMatchObject({
+        prerequisites: [],
+        priorCourses: [],
+        corequisites: [],
+      });
+    });
+
+    it('returns formatted course relations grouped by type and queries them in course code order', async () => {
+      prisma.course.findUnique.mockResolvedValue(
+        courseRow({
+          relationsAsSource: [
+            {
+              relationType: CourseRelationType.PREREQUISITE,
+              targetCourse: { courseCode: 'IT001', courseName: 'Nhập môn' },
+            },
+            {
+              relationType: CourseRelationType.PRIOR,
+              targetCourse: { courseCode: 'IT002', courseName: 'Lập trình' },
+            },
+            {
+              relationType: CourseRelationType.PREREQUISITE,
+              targetCourse: { courseCode: 'IT003', courseName: 'Cấu trúc dữ liệu' },
+            },
+            {
+              relationType: CourseRelationType.COREQUISITE,
+              targetCourse: { courseCode: 'IT004', courseName: 'Thực hành' },
+            },
+          ],
+        }),
+      );
+
+      const result = await service.forCourse('c1', R3);
+
+      expect(result.course).toMatchObject({
+        prerequisites: ['IT001 — Nhập môn', 'IT003 — Cấu trúc dữ liệu'],
+        priorCourses: ['IT002 — Lập trình'],
+        corequisites: ['IT004 — Thực hành'],
+      });
+      expect(
+        prisma.course.findUnique.mock.calls[0][0].select.relationsAsSource,
+      ).toMatchObject({
+        where: {
+          relationType: {
+            in: [
+              CourseRelationType.PREREQUISITE,
+              CourseRelationType.PRIOR,
+              CourseRelationType.COREQUISITE,
+            ],
+          },
+          targetCourse: { status: { not: CourseStatus.CANCELLED } },
+        },
+        orderBy: { targetCourse: { courseCode: 'asc' } },
+      });
     });
 
     it('offers nothing to a student', async () => {
@@ -356,7 +410,7 @@ describe('SyllabiService', () => {
       });
     });
 
-    it('starts revision 1 as a Draft', async () => {
+    it('starts revision 1 as a Draft with the standard academic ethics', async () => {
       await service.create('c1', R3);
 
       expect(prisma.syllabus.create).toHaveBeenCalledWith({
@@ -364,6 +418,10 @@ describe('SyllabiService', () => {
           courseId: 'c1',
           revisionNumber: 1,
           status: SyllabusStatus.DRAFT,
+          academicEthics:
+            '<p>1. Các bài tập, dự án, báo cáo phải do chính sinh viên thực hiện; nghiêm cấm mọi hình thức sao chép, đạo văn hoặc nhờ người khác làm hộ.</p>' +
+            '<p>2. Khi sử dụng tài liệu tham khảo hoặc công cụ hỗ trợ (bao gồm công cụ AI tạo sinh), sinh viên phải trích dẫn rõ nguồn và tuân thủ quy định của giảng viên.</p>' +
+            '<p>3. Mọi hành vi gian lận trong kiểm tra, thi cử và đánh giá học phần sẽ bị xử lý theo Quy chế đào tạo hiện hành của Trường Đại học Bách khoa – Đại học Đà Nẵng.</p>',
         },
       });
     });

@@ -13,7 +13,10 @@ import {
   facultyLeadershipScope,
   facultyLeadershipStepScope,
 } from '../../shared/change-requests/faculty-leadership.js';
-import { isActionable } from '../../shared/change-requests/approval-rules.js';
+import {
+  approvalLevelForRole,
+  isActionable,
+} from '../../shared/change-requests/approval-rules.js';
 import { APPROVAL_LEVEL } from '../../shared/change-requests/approval.constants.js';
 import { maySelfApprove } from '../../shared/change-requests/self-approval.js';
 import {
@@ -117,6 +120,12 @@ export class ApprovalQueueReader {
     query: ApprovalQueueQueryDto,
     access: AccessContext,
   ): Promise<ApprovalQueueItemDto[]> {
+    // Null keeps legacy multi-role and delegation behavior.
+    const activeLevel =
+      access.activeRoleCode == null
+        ? undefined
+        : approvalLevelForRole(access.activeRoleCode);
+    if (activeLevel === null) return [];
     const today = todayDate();
     const typeFilter = query.requestType
       ? { requestType: query.requestType }
@@ -127,26 +136,37 @@ export class ApprovalQueueReader {
     const notMine = (await maySelfApprove(this.prisma, access.userId))
       ? {}
       : { createdById: { not: access.userId } };
-    const named = await this.prisma.approvalStep.findMany({
-      where: {
-        approverId: {
-          in: [access.userId, ...grants.map((grant) => grant.delegatorId)],
-        },
-        action: ApprovalAction.PENDING,
-        changeRequest: {
-          status: {
-            in: [
-              ChangeRequestStatus.PENDING_COORDINATOR,
-              ChangeRequestStatus.PENDING_DIRECTOR,
-            ],
-          },
-          ...notMine,
-          ...typeFilter,
-        },
-      },
-      select: QUEUE_STEP_SELECT,
-    });
+    const named =
+      activeLevel === undefined ||
+      activeLevel === APPROVAL_LEVEL.COORDINATOR ||
+      activeLevel === APPROVAL_LEVEL.DIRECTOR
+        ? await this.prisma.approvalStep.findMany({
+            where: {
+              ...(activeLevel !== undefined && { approvalLevel: activeLevel }),
+              approverId: {
+                in: [
+                  access.userId,
+                  ...grants.map((grant) => grant.delegatorId),
+                ],
+              },
+              action: ApprovalAction.PENDING,
+              changeRequest: {
+                status: {
+                  in: [
+                    ChangeRequestStatus.PENDING_COORDINATOR,
+                    ChangeRequestStatus.PENDING_DIRECTOR,
+                  ],
+                },
+                ...notMine,
+                ...typeFilter,
+              },
+            },
+            select: QUEUE_STEP_SELECT,
+          })
+        : [];
     const rows = named.flatMap((step): QueueStep[] => {
+      if (activeLevel !== undefined && step.approvalLevel !== activeLevel)
+        return [];
       if (!isActionable(step, step.changeRequest)) return [];
       if (step.approverId === access.userId) return [{ ...step, grant: null }];
       const grant = grantFor(grants, step.approverId, step.approvalLevel);
@@ -160,21 +180,24 @@ export class ApprovalQueueReader {
       ownFacultyScope,
       ...facultyGrants.map(({ scope }) => scope),
     ]);
-    const facultySteps = facultyScope
-      ? await this.prisma.approvalStep.findMany({
-          where: {
-            ...facultyScope,
-            approvalLevel: APPROVAL_LEVEL.FACULTY_LEADERSHIP,
-            action: ApprovalAction.PENDING,
-            changeRequest: {
-              status: ChangeRequestStatus.PENDING_FACULTY_LEADERSHIP,
-              ...notMine,
-              ...typeFilter,
+    const facultySteps =
+      facultyScope &&
+      (activeLevel === undefined ||
+        activeLevel === APPROVAL_LEVEL.FACULTY_LEADERSHIP)
+        ? await this.prisma.approvalStep.findMany({
+            where: {
+              ...facultyScope,
+              approvalLevel: APPROVAL_LEVEL.FACULTY_LEADERSHIP,
+              action: ApprovalAction.PENDING,
+              changeRequest: {
+                status: ChangeRequestStatus.PENDING_FACULTY_LEADERSHIP,
+                ...notMine,
+                ...typeFilter,
+              },
             },
-          },
-          select: QUEUE_STEP_SELECT,
-        })
-      : [];
+            select: QUEUE_STEP_SELECT,
+          })
+        : [];
     const facultyRows = facultySteps.flatMap((step): QueueStep[] => {
       if (!isActionable(step, step.changeRequest)) return [];
       const facultyId = step.forFaculty?.id ?? null;
@@ -186,20 +209,19 @@ export class ApprovalQueueReader {
       );
       return match ? [{ ...step, grant: match.grant }] : [];
     });
-    const finals = (await isAcademicOfficeHolder(
-      this.prisma,
-      access.userId,
-      today,
-    ))
-      ? await this.prisma.changeRequest.findMany({
-          where: {
-            status: ChangeRequestStatus.PENDING_ACADEMIC_OFFICE,
-            ...notMine,
-            ...typeFilter,
-          },
-          select: QUEUE_FINAL_SELECT,
-        })
-      : [];
+    const finals =
+      (activeLevel === undefined ||
+        activeLevel === APPROVAL_LEVEL.ACADEMIC_OFFICE) &&
+      (await isAcademicOfficeHolder(this.prisma, access.userId, today))
+        ? await this.prisma.changeRequest.findMany({
+            where: {
+              status: ChangeRequestStatus.PENDING_ACADEMIC_OFFICE,
+              ...notMine,
+              ...typeFilter,
+            },
+            select: QUEUE_FINAL_SELECT,
+          })
+        : [];
     return [
       ...[
         ...groupBy(
@@ -262,7 +284,9 @@ function toQueueItem(group: QueueStep[], today: Date): ApprovalQueueItemDto {
   };
 }
 
-function joinUniqueCodes(codes: readonly (string | null | undefined)[]): string | null {
+function joinUniqueCodes(
+  codes: readonly (string | null | undefined)[],
+): string | null {
   const unique = [
     ...new Set(codes.filter((code): code is string => Boolean(code?.trim()))),
   ].sort();

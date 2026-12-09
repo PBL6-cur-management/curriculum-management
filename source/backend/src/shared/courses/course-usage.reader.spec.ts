@@ -62,16 +62,22 @@ describe('CourseUsageReader.programsUsing', () => {
     const program = { id: 'p1', programCode: '1024034' };
     const { reader, findMany } = curriculumReader([
       {
+        id: 'item-1',
+        isElective: false,
         plannedSemester: 3,
         version: {
+          id: 'version-1',
           programName: 'Kỹ thuật máy tính',
           versionNumber: null,
           program,
         },
       },
       {
+        id: 'item-2',
+        isElective: true,
         plannedSemester: 4,
         version: {
+          id: 'version-2',
           programName: 'Kỹ thuật máy tính',
           versionNumber: '1.0',
           program,
@@ -81,6 +87,9 @@ describe('CourseUsageReader.programsUsing', () => {
 
     await expect(reader.programsUsing('course')).resolves.toEqual([
       {
+        curriculumItemId: 'item-1',
+        versionId: 'version-1',
+        isElective: false,
         programId: 'p1',
         programCode: '1024034',
         programName: 'Kỹ thuật máy tính',
@@ -88,6 +97,9 @@ describe('CourseUsageReader.programsUsing', () => {
         plannedSemester: 3,
       },
       {
+        curriculumItemId: 'item-2',
+        versionId: 'version-2',
+        isElective: true,
         programId: 'p1',
         programCode: '1024034',
         programName: 'Kỹ thuật máy tính',

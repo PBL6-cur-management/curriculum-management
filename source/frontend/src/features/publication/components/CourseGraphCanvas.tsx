@@ -45,9 +45,6 @@ const COLOR = {
   corequisite: '#d97706',
 };
 
-const truncate = (text: string, max = 22) =>
-  text.length > max ? `${text.slice(0, max - 1)}…` : text;
-
 function nodeData(node: PlacedNode): NodeData {
   return {
     id: node.id,
@@ -62,11 +59,14 @@ function nodeData(node: PlacedNode): NodeData {
       lineWidth: 1,
       opacity: 1,
       lineDash: node.external ? [4, 3] : undefined,
-      labelText: `${node.courseCode}\n${truncate(node.courseName)}`,
+      labelText: `${node.courseCode}\n${node.courseName}`,
+      labelWordWrap: true,
+      labelMaxWidth: NODE_WIDTH - 12,
+      labelMaxLines: 3,
       labelPlacement: 'center',
       labelFill: COLOR.ink,
-      labelFontSize: 11,
-      labelLineHeight: 15,
+      labelFontSize: 12,
+      labelLineHeight: 14,
       cursor: 'pointer',
     },
   };
@@ -116,9 +116,10 @@ export function CourseGraphCanvas({
   }, [onSelect]);
 
   useEffect(() => {
-    if (!container.current) return;
+    const host = container.current;
+    if (!host) return;
     const instance = new Graph({
-      container: container.current,
+      container: host,
       width,
       height,
       data: { nodes: nodes.map(nodeData), edges: edges.map(edgeData) },
@@ -157,6 +158,11 @@ export function CourseGraphCanvas({
       // Fixed scale: semester columns line up with the headers above; the wrapper scrolls instead.
       behaviors: [],
     });
+    instance.on('node:pointerenter', (event: IElementEvent) => {
+      const node = nodes.find((item) => item.id === event.target.id);
+      if (node) host.title = `${node.courseCode} — ${node.courseName}`;
+    });
+    instance.on('node:pointerleave', () => host.removeAttribute('title'));
     instance.on('node:click', (event: IElementEvent) =>
       select.current(event.target.id),
     );
@@ -174,6 +180,7 @@ export function CourseGraphCanvas({
       .catch(() => undefined);
     return () => {
       alive = false;
+      host.removeAttribute('title');
       graph.current = null;
       void rendered.finally(() => instance.destroy());
     };

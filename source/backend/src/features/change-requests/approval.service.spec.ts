@@ -121,6 +121,17 @@ describe('ApprovalService', () => {
     expect(recorder.record).not.toHaveBeenCalled();
   });
 
+  it('passes the selected role to the decision authorization check', async () => {
+    await service.approve('r1', {}, new AccessContext('approver', [], 'R4'));
+    expect(recorder.actionableRows).toHaveBeenCalledWith(
+      tx,
+      base,
+      'approver',
+      expect.any(Date),
+      'R4',
+    );
+  });
+
   it('claims first, then records every own row with the remark, and notifies the next level', async () => {
     const order: string[] = [];
     recorder.claim.mockImplementation(() => order.push('claim'));

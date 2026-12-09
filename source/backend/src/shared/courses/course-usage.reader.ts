@@ -9,6 +9,9 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 
 export interface CourseUsage {
+  curriculumItemId: string;
+  versionId: string;
+  isElective: boolean;
   programId: string;
   programCode: string;
   programName: string;
@@ -65,9 +68,12 @@ export class CourseUsageReader {
         },
       },
       select: {
+        id: true,
+        isElective: true,
         plannedSemester: true,
         version: {
           select: {
+            id: true,
             programName: true,
             versionNumber: true,
             program: { select: { id: true, programCode: true } },
@@ -79,7 +85,10 @@ export class CourseUsageReader {
         { version: { createdAt: 'asc' } },
       ],
     });
-    return rows.map(({ plannedSemester, version }) => ({
+    return rows.map(({ id, isElective, plannedSemester, version }) => ({
+      curriculumItemId: id,
+      versionId: version.id,
+      isElective,
       programId: version.program.id,
       programCode: version.program.programCode,
       programName: version.programName,

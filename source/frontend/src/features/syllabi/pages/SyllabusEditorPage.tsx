@@ -1,5 +1,5 @@
 import { App, Flex, Result, Tabs, Tooltip } from 'antd';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { generatePath, Link, useParams, useSearchParams } from 'react-router';
 import { ROUTES } from '../../../routes';
 import { ApiError } from '../../../shared/api/client';
@@ -45,20 +45,6 @@ const EDITOR_TABS = [
     disabledHint: CONTENT_TAB_DISABLED_TOOLTIP,
   },
   {
-    key: 'weekly',
-    label: EDITOR_TAB_LABELS.weekly,
-    render: (props: EditorTabProps) => <WeeklyContentTable {...props} />,
-    enabled: contentRight,
-    disabledHint: CONTENT_TAB_DISABLED_TOOLTIP,
-  },
-  {
-    key: 'attachments',
-    label: EDITOR_TAB_LABELS.attachments,
-    render: (props: EditorTabProps) => <AttachmentPanel {...props} />,
-    enabled: contentRight,
-    disabledHint: CONTENT_TAB_DISABLED_TOOLTIP,
-  },
-  {
     key: 'clos',
     label: EDITOR_TAB_LABELS.clos,
     render: (props: EditorTabProps) => <CloTab {...props} />,
@@ -80,6 +66,20 @@ const EDITOR_TABS = [
     enabled: (props: EditorTabProps) => props.canEditGradingFormula,
     disabledHint: GRADING_TAB_DISABLED_TOOLTIP,
   },
+  {
+    key: 'weekly',
+    label: EDITOR_TAB_LABELS.weekly,
+    render: (props: EditorTabProps) => <WeeklyContentTable {...props} />,
+    enabled: contentRight,
+    disabledHint: CONTENT_TAB_DISABLED_TOOLTIP,
+  },
+  {
+    key: 'attachments',
+    label: EDITOR_TAB_LABELS.attachments,
+    render: (props: EditorTabProps) => <AttachmentPanel {...props} />,
+    enabled: contentRight,
+    disabledHint: CONTENT_TAB_DISABLED_TOOLTIP,
+  },
 ] satisfies readonly EditorTab[];
 
 interface EditorTab {
@@ -100,6 +100,16 @@ export function SyllabusEditorPage() {
   const [dirty, setDirty] = useState(false);
   const onDirtyChange = useCallback((value: boolean) => setDirty(value), []);
   const { data, isPending, error } = useCourseSyllabus(courseId, requestId);
+  useEffect(() => {
+    if (!dirty) return;
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warnBeforeUnload);
+    return () => window.removeEventListener('beforeunload', warnBeforeUnload);
+  }, [dirty]);
+
   if (isPending) return <PageSkeleton />;
   if (!data) {
     if (error instanceof ApiError && error.status === 403)

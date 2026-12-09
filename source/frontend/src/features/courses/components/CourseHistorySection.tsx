@@ -1,10 +1,13 @@
 import { CheckCircleOutlined } from '@ant-design/icons';
-import { Card, Flex, Table, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Flex, Table, Tag, Typography } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { generatePath, Link } from 'react-router';
 import { ROUTES } from '../../../routes';
 import { REQUEST_TYPE_LABELS } from '../../change-requests/constants/changeRequestLabels';
-import { REQUEST_STATUS_COLORS, REQUEST_STATUS_LABELS } from '../../../shared/change-requests/requestStatus';
+import {
+  REQUEST_STATUS_COLORS,
+  REQUEST_STATUS_LABELS,
+} from '../../../shared/change-requests/requestStatus';
 import type { CourseHistory } from '../api/courses';
 import { useCourseHistory } from '../hooks/useCourses';
 
@@ -12,7 +15,22 @@ type RevisionItem = CourseHistory['revisions'][number];
 type RequestItem = CourseHistory['changeRequests'][number];
 
 export function CourseHistorySection({ courseId }: { courseId: string }) {
-  const { data, isPending } = useCourseHistory(courseId);
+  const { data, isPending, isError, refetch } = useCourseHistory(courseId);
+
+  if (isError) {
+    return (
+      <Alert
+        type="error"
+        showIcon
+        title="Không tải được lịch sử học phần."
+        action={
+          <Button size="small" onClick={() => void refetch()}>
+            Thử lại
+          </Button>
+        }
+      />
+    );
+  }
 
   const revisionColumns: TableColumnsType<RevisionItem> = [
     {
@@ -21,7 +39,9 @@ export function CourseHistorySection({ courseId }: { courseId: string }) {
       render: (_v, row) => (
         <Flex align="center" gap={8} wrap="nowrap">
           <Typography.Text strong style={{ whiteSpace: 'nowrap' }}>
-            {row.revisionNumber != null ? `Lần ${row.revisionNumber}` : 'Bản nháp'}
+            {row.revisionNumber != null
+              ? `Lần ${row.revisionNumber}`
+              : 'Bản nháp'}
           </Typography.Text>
           {row.isActive && (
             <Tag
@@ -40,7 +60,8 @@ export function CourseHistorySection({ courseId }: { courseId: string }) {
       dataIndex: 'status',
       width: 140,
       render: (status: RevisionItem['status']) => {
-        if (status === 'PUBLISHED') return <Tag color="green">Đang áp dụng</Tag>;
+        if (status === 'PUBLISHED')
+          return <Tag color="green">Đang áp dụng</Tag>;
         if (status === 'HISTORICAL') return <Tag color="default">Lịch sử</Tag>;
         return <Tag color="processing">Bản nháp</Tag>;
       },
@@ -164,7 +185,9 @@ export function CourseHistorySection({ courseId }: { courseId: string }) {
           scroll={{ x: 'max-content' }}
           columns={requestColumns}
           dataSource={data?.changeRequests ?? []}
-          locale={{ emptyText: 'Chưa có đề xuất điều chỉnh nào cho học phần này.' }}
+          locale={{
+            emptyText: 'Chưa có đề xuất điều chỉnh nào cho học phần này.',
+          }}
         />
       </Card>
     </Flex>

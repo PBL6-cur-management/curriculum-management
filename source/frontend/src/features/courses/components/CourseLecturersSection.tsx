@@ -20,25 +20,14 @@ import {
 } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { useState } from 'react';
-import { getJson, withQuery } from '../../../shared/api/client';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import type { CourseDetail, CourseLecturer } from '../api/courses';
 import {
   useAddCourseLecturer,
+  useCourseLecturerCandidates,
   useRemoveCourseLecturer,
   useUpdateCourseLecturer,
 } from '../hooks/useCourses';
-import { useQuery } from '@tanstack/react-query';
-
-interface UserSearchPage {
-  items: {
-    id: string;
-    userCode: string;
-    fullName: string;
-    username: string;
-    orgUnit: { unitName: string } | null;
-  }[];
-}
 
 export function CourseLecturersSection({ course }: { course: CourseDetail }) {
   const { message } = App.useApp();
@@ -51,23 +40,27 @@ export function CourseLecturersSection({ course }: { course: CourseDetail }) {
   const updateMutation = useUpdateCourseLecturer(course.id);
   const removeMutation = useRemoveCourseLecturer(course.id);
 
-  const candidates = useQuery({
-    queryKey: ['users', 'lecturer-picker', search],
-    queryFn: () =>
-      getJson<UserSearchPage>(
-        withQuery('/users', { q: search.trim() || undefined, page: 1, pageSize: 30 }),
-      ),
-    enabled: open && course.canManageLecturers,
-  });
+  const candidates = useCourseLecturerCandidates(
+    course.id,
+    search,
+    open && course.canManageLecturers,
+  );
 
   const lecturers = course.lecturers ?? [];
   const existingIds = new Set(lecturers.map((l) => l.lecturerId));
-  const options = (candidates.data?.items ?? [])
+  const options = (candidates.data ?? [])
     .filter((u) => !existingIds.has(u.id))
     .map((u) => ({
       value: u.id,
       label: `${u.fullName} (${u.userCode}${u.orgUnit ? ` · ${u.orgUnit.unitName}` : ''})`,
     }));
+
+  const closeModal = () => {
+    setOpen(false);
+    setPickedUserId(undefined);
+    setSearch('');
+    setAsPrimary(false);
+  };
 
   const handleAdd = async () => {
     if (!pickedUserId) {
@@ -80,9 +73,7 @@ export function CourseLecturersSection({ course }: { course: CourseDetail }) {
         isPrimary: asPrimary,
       });
       void message.success('Đã thêm giảng viên giảng dạy học phần.');
-      setOpen(false);
-      setPickedUserId(undefined);
-      setAsPrimary(false);
+      closeModal();
     } catch (error) {
       void message.error(errorMessage(error, 'Không thêm được giảng viên.'));
     }
@@ -158,7 +149,12 @@ export function CourseLecturersSection({ course }: { course: CourseDetail }) {
                     })
                   }
                 >
-                  <Button size="small" danger icon={<DeleteOutlined />} />
+                  <Button
+                    size="small"
+                    danger
+                    icon={<DeleteOutlined />}
+                    aria-label={`Gỡ giảng viên ${row.fullName}`}
+                  />
                 </Popconfirm>
               </Space>
             ),
@@ -200,7 +196,7 @@ export function CourseLecturersSection({ course }: { course: CourseDetail }) {
         cancelText="Hủy"
         confirmLoading={addMutation.isPending}
         onOk={() => void handleAdd()}
-        onCancel={() => setOpen(false)}
+        onCancel={closeModal}
         destroyOnHidden
       >
         <Flex vertical gap="middle">
@@ -220,10 +216,17 @@ export function CourseLecturersSection({ course }: { course: CourseDetail }) {
           />
           <Checkbox
             checked={asPrimary}
+            aria-describedby={asPrimary ? 'primary-lecturer-help' : undefined}
             onChange={(e) => setAsPrimary(e.target.checked)}
           >
             Đặt làm Giảng viên phụ trách chính (chịu trách nhiệm soạn ĐCCT)
           </Checkbox>
+          {asPrimary && (
+            <Typography.Text id="primary-lecturer-help" type="secondary">
+              Giảng viên được chọn sẽ thay thế giảng viên phụ trách chính hiện
+              tại (nếu có).
+            </Typography.Text>
+          )}
         </Flex>
       </Modal>
     </Card>

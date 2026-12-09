@@ -1,0 +1,167 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import { afterEach, expect, it, vi } from 'vitest';
+import type { CourseUsage } from '../api/syllabi';
+import { clo, syllabus } from '../testFixtures';
+import { SyllabusCloPloMatrixSection } from './SyllabusCloPloMatrixSection';
+
+afterEach(() => vi.unstubAllGlobals());
+const program: CourseUsage = {
+  programId: 'p1',
+  programCode: 'CNTT',
+  programName: 'Công nghệ thông tin',
+  versionId: 'v1',
+  curriculumItemId: 'i1',
+  versionLabel: '1.0',
+  plannedSemester: 1,
+};
+
+function renderMatrix(
+  programsUsing: CourseUsage[],
+  options: { error?: boolean; empty?: boolean; fallback?: boolean } = {},
+) {
+  const fetchMock = vi.fn((input: RequestInfo | URL) =>
+    Promise.resolve(
+      new Response(
+        JSON.stringify(
+          options.error
+            ? { message: 'Forbidden' }
+            : String(input).includes('/curriculum-items/')
+              ? {
+                  clos: options.fallback ? undefined : [clo('clo1', 1)],
+                  links: [{ cloId: 'clo1', ploId: 'plo1' }],
+                }
+              : {
+                  plos: options.empty
+                    ? []
+                    : [
+                        {
+                          id: 'plo1',
+                          ploCode: 'PLO1',
+                          description: 'Kiến thức',
+                        },
+                        { id: 'plo2', ploCode: 'PLO2', description: 'Kỹ năng' },
+                      ],
+                  rows: [
+                    { itemId: 'i1', cells: [{ ploId: 'plo1', weight: '2' }] },
+                  ],
+                },
+        ),
+        { status: options.error ? 403 : 200 },
+      ),
+    ),
+  );
+  vi.stubGlobal('fetch', fetchMock);
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <MemoryRouter>
+        <SyllabusCloPloMatrixSection
+          syllabus={syllabus({ clos: [clo('clo1', 1)] })}
+          programsUsing={programsUsing}
+        />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  return fetchMock;
+}
+
+it('renders an empty note without fetching when no program uses the course', () => {
+  const fetchMock = renderMatrix([]);
+  expect(
+    screen.getByText(
+      'Học phần chưa gắn vào chương trình đào tạo nào có ma trận CLO–PLO.',
+    ),
+  ).toBeInTheDocument();
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it('shows course weights and CLO checks, deduplicates versions, and switches the selected matrix', async () => {
+  const fetchMock = renderMatrix([
+    program,
+    program,
+    {
+      ...program,
+      versionId: 'v2',
+      curriculumItemId: 'i2',
+      versionLabel: '2.0',
+    },
+  ]);
+  const courseRow = (await screen.findByText('Đóng góp của Học phần')).closest(
+    'tr',
+  )!;
+  expect(within(courseRow).getByText('2')).toBeInTheDocument();
+  expect(within(courseRow).getByText('—')).toBeInTheDocument();
+  const cloRow = screen.getByText('CLO1').closest('tr')!;
+  expect(within(cloRow).getByText('✓')).toBeInTheDocument();
+  expect(within(cloRow).getByText('—')).toBeInTheDocument();
+  expect(screen.getByRole('link')).toHaveAttribute(
+    'href',
+    '/programs/p1/versions/v1/clo-plo-matrix',
+  );
+  fireEvent.mouseDown(screen.getByRole('combobox'));
+  expect(
+    screen.getAllByText('CNTT — Công nghệ thông tin (1.0)', {
+      selector: '.ant-select-item-option-content',
+    }),
+  ).toHaveLength(1);
+  fireEvent.click(
+    screen.getByText('CNTT — Công nghệ thông tin (2.0)', {
+      selector: '.ant-select-item-option-content',
+    }),
+  );
+  await waitFor(() =>
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/curriculum-items/i2/clo-plo-matrix',
+      expect.objectContaining({ method: 'GET' }),
+    ),
+  );
+  expect(screen.getByRole('link')).toHaveAttribute(
+    'href',
+    '/programs/p1/versions/v2/clo-plo-matrix',
+  );
+});
+
+it('falls back to the syllabus CLOs when the matrix omits them', async () => {
+  renderMatrix([program], { fallback: true });
+  expect(await screen.findByText('CLO1')).toBeInTheDocument();
+});
+
+it('shows an info note for a forbidden matrix without retrying', async () => {
+  const fetchMock = renderMatrix([program], { error: true });
+  expect(
+    await screen.findByText(
+      'Không có quyền xem chi tiết ma trận của CTĐT này hoặc chưa cấu hình PLO.',
+    ),
+  ).toBeInTheDocument();
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
+it('handles old responses without matrix identifiers without fetching', () => {
+  const fetchMock = renderMatrix([
+    { ...program, versionId: undefined, curriculumItemId: undefined },
+  ]);
+  expect(
+    screen.getByText(
+      'Không có quyền xem chi tiết ma trận của CTĐT này hoặc chưa cấu hình PLO.',
+    ),
+  ).toBeInTheDocument();
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it('shows a specific empty state for programs without PLOs', async () => {
+  renderMatrix([program], { empty: true });
+  expect(
+    await screen.findByText('CTĐT này chưa khai báo danh sách PLO.'),
+  ).toBeInTheDocument();
+});

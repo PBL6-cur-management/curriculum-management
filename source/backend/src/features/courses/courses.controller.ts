@@ -25,6 +25,7 @@ import { COURSE_TRANSITION } from './course-status.js';
 import { CourseHistoryDto } from './course-history.dto.js';
 import {
   AddCourseLecturerDto,
+  CourseLecturerCandidateDto,
   CourseLecturerDto,
   UpdateCourseLecturerDto,
 } from './course-lecturers.dto.js';
@@ -127,6 +128,17 @@ export class CoursesController {
     @CurrentAccess() access: AccessContext,
   ) {
     return this.courses.history(courseId, access);
+  }
+
+  @Get(':courseId/lecturer-candidates')
+  @AnyAuthenticated()
+  @ApiOkResponse({ type: [CourseLecturerCandidateDto] })
+  lecturerCandidates(
+    @Param('courseId') courseId: string,
+    @Query('q') q: string | undefined,
+    @CurrentAccess() access: AccessContext,
+  ) {
+    return this.courseLecturers.searchCandidates(courseId, q, access);
   }
 
   @Get(':courseId/lecturers')
