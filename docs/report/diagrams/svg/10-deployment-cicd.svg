@@ -1,0 +1,103 @@
+<svg role="img" xmlns="http://www.w3.org/2000/svg" width="1360" height="850" viewBox="0 0 1360 850">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#334155"/></marker>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#1D4ED8"/></marker>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#0F766E"/></marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#B45309"/></marker>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#B91C1C"/></marker>
+    <marker id="arr-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#64748B"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1360" height="850" fill="#FFFFFF"/>
+<text x="28" y="36" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="22" font-weight="700" text-anchor="start" fill="#0F172A">10  /  Kiến trúc triển khai thực tế trên OCI và pipeline CI/CD</text>
+<text x="28" y="62" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#475569">GitHub Actions → SSH Deploy → Docker Compose trên Oracle Cloud</text>
+<rect x="28" y="100" width="396" height="688" rx="8" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3" />
+<text x="42" y="122" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#475569">CI/CD Pipeline</text>
+<g data-node="Developer" data-box="56,144,340,64"><rect x="56" y="144" width="340" height="64" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="56" y="144" width="5" height="64" rx="2" fill="#1E293B"/>
+<text x="228.0" y="172.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">Developer</text>
+<text x="228.0" y="188.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">Đẩy thay đổi lên main</text></g>
+<g data-node="GitHub (branch main)" data-box="56,248,340,64"><rect x="56" y="248" width="340" height="64" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="56" y="248" width="5" height="64" rx="2" fill="#1E293B"/>
+<text x="228.0" y="284.5" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">GitHub (branch main)</text></g>
+<path d="M 226 208 L 226 248" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
+<rect x="48" y="358" width="356" height="398" rx="8" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3" />
+<text x="62" y="380" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#475569">GitHub Actions</text>
+<path d="M 226 312 L 226 404" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
+<g data-node="paths-filter" data-box="68,404,316,72"><rect x="68" y="404" width="316" height="72" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="68" y="404" width="5" height="72" rx="2" fill="#1D4ED8"/>
+<text x="228.0" y="436.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">paths-filter</text>
+<text x="228.0" y="452.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">Theo phần mã thay đổi</text></g>
+<g data-node="Build, Lint &amp; Test" data-box="68,526,316,72"><rect x="68" y="526" width="316" height="72" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="68" y="526" width="5" height="72" rx="2" fill="#1D4ED8"/>
+<text x="228.0" y="558.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">Build, Lint &amp; Test</text>
+<text x="228.0" y="574.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">BE / FE / TF</text></g>
+<g data-node="SSH Deploy" data-box="68,664,316,62"><rect x="68" y="664" width="316" height="62" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="68" y="664" width="5" height="62" rx="2" fill="#1D4ED8"/>
+<text x="228.0" y="691.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">SSH Deploy</text>
+<text x="228.0" y="707.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">git archive</text></g>
+<path d="M 226 476 L 226 526" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
+<path d="M 226 598 L 226 664" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
+<rect x="492" y="100" width="840" height="688" rx="8" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3" />
+<text x="506" y="122" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#475569">Oracle Cloud · VM.Standard.A1.Flex · Ubuntu 24.04 ARM</text>
+<g data-node="HTTPS · Internet" data-box="532,144,760,80"><rect x="532" y="144" width="760" height="80" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="532" y="144" width="5" height="80" rx="2" fill="#1E293B"/>
+<text x="914.0" y="180.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">HTTPS · Internet</text>
+<text x="914.0" y="196.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">ctdt.oguri-lab.io.vn · Let&#x27;s Encrypt TLS</text></g>
+<rect x="520" y="280" width="784" height="346" rx="8" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3" stroke-dasharray="6,4"/>
+<text x="534" y="616" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#475569">Docker Compose · ctdt-production</text>
+<g data-node="caddy" data-box="548,310,268,76"><rect x="548" y="310" width="268" height="76" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="548" y="310" width="5" height="76" rx="2" fill="#1E293B"/>
+<text x="684.0" y="344.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">caddy</text>
+<text x="684.0" y="360.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">Caddy Reverse Proxy · SPA + TLS</text></g>
+<g data-node="api" data-box="948,310,328,76"><rect x="948" y="310" width="328" height="76" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="948" y="310" width="5" height="76" rx="2" fill="#1D4ED8"/>
+<text x="1114.0" y="344.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">api</text>
+<text x="1114.0" y="360.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">NestJS + BullMQ + Chromium</text></g>
+<path d="M 816 348 L 948 348" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
+<g data-label="REST API /api/*"><rect x="826.0" y="337.0" width="112.0" height="22" rx="4" fill="#FFFFFF"/>
+<text x="882" y="352.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#334155">REST API /api/*</text>
+</g>
+<path d="M 682 224 L 682 310" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
+<path d="M 384 695 L 458 695 L 458 418 L 520 418" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
+<g data-label="SSH"><rect x="440.4" y="547.0" width="35.2" height="22" rx="4" fill="#FFFFFF"/>
+<text x="458" y="562.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#334155">SSH</text>
+</g>
+<g data-node="migrate" data-box="548,474,228,84"><rect x="548" y="474" width="228" height="84" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="548" y="474" width="5" height="84" rx="2" fill="#1D4ED8"/>
+<text x="664.0" y="512.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">migrate</text>
+<text x="664.0" y="528.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">Prisma one-shot</text></g>
+<g data-node="postgres" data-box="832,474,228,84"><rect x="832" y="474" width="228" height="84" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="832" y="474" width="5" height="84" rx="2" fill="#0F766E"/>
+<text x="948.0" y="512.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">postgres</text>
+<text x="948.0" y="528.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">PostgreSQL 18 ICU</text></g>
+<g data-node="redis" data-box="1116,474,160,84"><rect x="1116" y="474" width="160" height="84" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="1116" y="474" width="5" height="84" rx="2" fill="#B45309"/>
+<text x="1198.0" y="512.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">redis</text>
+<text x="1198.0" y="528.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">Redis 8 AOF</text></g>
+<path d="M 776 516 L 832 516" fill="none" stroke="#0F766E" stroke-width="1.4"  marker-end="url(#arr-teal)"/>
+<g data-label="DDL"><rect x="786.4" y="491.0" width="35.2" height="22" rx="4" fill="#FFFFFF"/>
+<text x="804" y="506.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#0F766E">DDL</text>
+</g>
+<path d="M 1000 386 L 1000 432 L 946 432 L 946 474" fill="none" stroke="#0F766E" stroke-width="1.4"  marker-end="url(#arr-teal)"/>
+<g data-label="ORM"><rect x="944.4" y="421.0" width="35.2" height="22" rx="4" fill="#FFFFFF"/>
+<text x="962" y="436.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#0F766E">ORM</text>
+</g>
+<path d="M 1196 386 L 1196 474" fill="none" stroke="#B45309" stroke-width="1.4"  marker-end="url(#arr-amber)"/>
+<g data-label="BullMQ"><rect x="1168.8" y="421.0" width="54.400000000000006" height="22" rx="4" fill="#FFFFFF"/>
+<text x="1196" y="436.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#B45309">BullMQ</text>
+</g>
+<g data-node="Healthcheck &amp; Auto-Rollback" data-box="532,674,370,78"><rect x="532" y="674" width="370" height="78" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="532" y="674" width="5" height="78" rx="2" fill="#B91C1C"/>
+<text x="719.0" y="709.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">Healthcheck &amp; Auto-Rollback</text>
+<text x="719.0" y="725.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">/api/health · 3 releases</text></g>
+<path d="M 600 386 L 600 418 L 532 418 L 532 642 L 718 642 L 718 674" fill="none" stroke="#B91C1C" stroke-width="1.4"  marker-end="url(#arr-red)"/>
+<g data-label="/api/health"><rect x="574.8" y="631.0" width="86.4" height="22" rx="4" fill="#FFFFFF"/>
+<text x="618" y="646.0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="middle" fill="#B91C1C">/api/health</text>
+</g>
+<g data-node="Backup định kỳ" data-box="940,674,352,78"><rect x="940" y="674" width="352" height="78" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
+<rect x="940" y="674" width="5" height="78" rx="2" fill="#0F766E"/>
+<text x="1118.0" y="709.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">Backup định kỳ</text>
+<text x="1118.0" y="725.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">F-26 pg_dump · 30 bộ</text></g>
+<path d="M 946 558 L 946 642 L 1116 642 L 1116 674" fill="none" stroke="#0F766E" stroke-width="1.4"  marker-end="url(#arr-teal)"/>
+<text x="28" y="834" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="10" font-weight="400" text-anchor="start" fill="#64748B">PBL6 · Khoa CNTT · Trường Đại học Bách khoa, ĐH Đà Nẵng</text>
+</svg>
