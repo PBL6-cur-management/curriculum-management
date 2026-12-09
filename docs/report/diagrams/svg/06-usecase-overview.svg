@@ -1,216 +1,88 @@
-<svg role="img" xmlns="http://www.w3.org/2000/svg" width="1360" height="850" viewBox="0 0 1360 850">
-  <defs>
-    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#334155"/></marker>
-    <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#1D4ED8"/></marker>
-    <marker id="arr-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#0F766E"/></marker>
-    <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#B45309"/></marker>
-    <marker id="arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#B91C1C"/></marker>
-    <marker id="arr-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#64748B"/></marker>
-  </defs>
-  <rect x="0" y="0" width="1360" height="850" fill="#FFFFFF"/>
-<text x="28" y="36" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="22" font-weight="700" text-anchor="start" fill="#0F172A">06  /  Phân rã chức năng và phạm vi 6 vai trò (R1–R6)</text>
-<text x="28" y="62" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#475569">Quyền thao tác gắn với vai trò đang hoạt động và phạm vi được phân công</text>
-<rect x="28" y="104" width="416" height="326" rx="8" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3" />
-<text x="42" y="126" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#475569"></text>
-<text x="46" y="134" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="17" font-weight="700" text-anchor="start" fill="#0F172A">01  Tổ chức &amp; phân quyền</text>
-<text x="46" y="158" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#475569">Đơn vị · Tài khoản · Vai trò</text>
-<g data-node="R1" data-box="44,173,130,38"><rect x="44" y="173" width="130" height="38" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="44" y="173" width="5" height="38" rx="2" fill="#1E293B"/>
-<text x="111.0" y="188.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R1</text>
-<text x="111.0" y="204.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">Phòng ĐT &amp; BĐCL</text></g>
-<path d="M 174 192 L 202 192" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<text x="216" y="196" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">Quản trị</text>
-<g data-node="R2 · LĐ khoa" data-box="44,217,130,27"><rect x="44" y="217" width="130" height="27" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="44" y="217" width="5" height="27" rx="2" fill="#1E293B"/>
-<text x="111.0" y="235.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R2 · LĐ khoa</text></g>
-<text x="216" y="234" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">—</text>
-<g data-node="R3 · GĐ CTĐT" data-box="44,255,130,27"><rect x="44" y="255" width="130" height="27" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="44" y="255" width="5" height="27" rx="2" fill="#1E293B"/>
-<text x="111.0" y="273.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R3 · GĐ CTĐT</text></g>
-<text x="216" y="272" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">—</text>
-<g data-node="R4 · ĐP NCM" data-box="44,293,130,27"><rect x="44" y="293" width="130" height="27" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="44" y="293" width="5" height="27" rx="2" fill="#1E293B"/>
-<text x="111.0" y="311.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R4 · ĐP NCM</text></g>
-<text x="216" y="310" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">—</text>
-<g data-node="R5 · Giảng viên" data-box="44,331,130,27"><rect x="44" y="331" width="130" height="27" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="44" y="331" width="5" height="27" rx="2" fill="#1E293B"/>
-<text x="111.0" y="349.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R5 · Giảng viên</text></g>
-<text x="216" y="348" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">—</text>
-<g data-node="R6 · Sinh viên" data-box="44,369,130,27"><rect x="44" y="369" width="130" height="27" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="44" y="369" width="5" height="27" rx="2" fill="#1E293B"/>
-<text x="111.0" y="387.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R6 · Sinh viên</text></g>
-<text x="216" y="386" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">—</text>
-<rect x="472" y="104" width="416" height="326" rx="8" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3" />
-<text x="486" y="126" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#475569"></text>
-<text x="490" y="134" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="17" font-weight="700" text-anchor="start" fill="#0F172A">02  Học phần &amp; ĐCCT</text>
-<text x="490" y="158" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#475569">Danh mục · Đề cương 20 mục</text>
-<g data-node="R1" data-box="488,173,130,38"><rect x="488" y="173" width="130" height="38" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="488" y="173" width="5" height="38" rx="2" fill="#1E293B"/>
-<text x="555.0" y="188.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R1</text>
-<text x="555.0" y="204.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">Phòng ĐT &amp; BĐCL</text></g>
-<path d="M 618 192 L 646 192" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<text x="660" y="196" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">Quản lý</text>
-<g data-node="R2 · LĐ khoa" data-box="488,217,130,27"><rect x="488" y="217" width="130" height="27" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="488" y="217" width="5" height="27" rx="2" fill="#1E293B"/>
-<text x="555.0" y="235.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R2 · LĐ khoa</text></g>
-<path d="M 618 230 L 646 230" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<text x="660" y="234" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">Xem theo khoa</text>
-<g data-node="R3 · GĐ CTĐT" data-box="488,255,130,27"><rect x="488" y="255" width="130" height="27" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="488" y="255" width="5" height="27" rx="2" fill="#1E293B"/>
-<text x="555.0" y="273.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R3 · GĐ CTĐT</text></g>
-<path d="M 618 268 L 646 268" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<text x="660" y="272" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">Xem theo CTĐT</text>
-<g data-node="R4 · ĐP NCM" data-box="488,293,130,27"><rect x="488" y="293" width="130" height="27" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="488" y="293" width="5" height="27" rx="2" fill="#1E293B"/>
-<text x="555.0" y="311.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R4 · ĐP NCM</text></g>
-<path d="M 618 306 L 646 306" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<text x="660" y="310" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">Điều phối theo NCM</text>
-<g data-node="R5 · Giảng viên" data-box="488,331,130,27"><rect x="488" y="331" width="130" height="27" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="488" y="331" width="5" height="27" rx="2" fill="#1E293B"/>
-<text x="555.0" y="349.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R5 · Giảng viên</text></g>
-<path d="M 618 344 L 646 344" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<text x="660" y="348" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">Soạn và đề xuất</text>
-<g data-node="R6 · Sinh viên" data-box="488,369,130,27"><rect x="488" y="369" width="130" height="27" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="488" y="369" width="5" height="27" rx="2" fill="#1E293B"/>
-<text x="555.0" y="387.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R6 · Sinh viên</text></g>
-<path d="M 618 382 L 646 382" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<text x="660" y="386" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">Tra cứu</text>
-<rect x="916" y="104" width="416" height="326" rx="8" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3" />
-<text x="930" y="126" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#475569"></text>
-<text x="934" y="134" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="17" font-weight="700" text-anchor="start" fill="#0F172A">03  CTĐT &amp; chuẩn đầu ra</text>
-<text x="934" y="158" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#475569">Khung CTĐT · PLO–CLO</text>
-<g data-node="R1" data-box="932,173,130,38"><rect x="932" y="173" width="130" height="38" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="932" y="173" width="5" height="38" rx="2" fill="#1E293B"/>
-<text x="999.0" y="188.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R1</text>
-<text x="999.0" y="204.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">Phòng ĐT &amp; BĐCL</text></g>
-<path d="M 1062 192 L 1090 192" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<text x="1104" y="196" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">Quản lý / đề xuất</text>
-<g data-node="R2 · LĐ khoa" data-box="932,217,130,27"><rect x="932" y="217" width="130" height="27" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="932" y="217" width="5" height="27" rx="2" fill="#1E293B"/>
-<text x="999.0" y="235.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R2 · LĐ khoa</text></g>
-<path d="M 1062 230 L 1090 230" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<text x="1104" y="234" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">Xem theo khoa</text>
-<g data-node="R3 · GĐ CTĐT" data-box="932,255,130,27"><rect x="932" y="255" width="130" height="27" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="932" y="255" width="5" height="27" rx="2" fill="#1E293B"/>
-<text x="999.0" y="273.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R3 · GĐ CTĐT</text></g>
-<path d="M 1062 268 L 1090 268" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<text x="1104" y="272" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">Thiết kế / đề xuất</text>
-<g data-node="R4 · ĐP NCM" data-box="932,293,130,27"><rect x="932" y="293" width="130" height="27" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="932" y="293" width="5" height="27" rx="2" fill="#1E293B"/>
-<text x="999.0" y="311.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R4 · ĐP NCM</text></g>
-<path d="M 1062 306 L 1090 306" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<text x="1104" y="310" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">Đề xuất CLO</text>
-<g data-node="R5 · Giảng viên" data-box="932,331,130,27"><rect x="932" y="331" width="130" height="27" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="932" y="331" width="5" height="27" rx="2" fill="#1E293B"/>
-<text x="999.0" y="349.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R5 · Giảng viên</text></g>
-<path d="M 1062 344 L 1090 344" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<text x="1104" y="348" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">Đề xuất CLO</text>
-<g data-node="R6 · Sinh viên" data-box="932,369,130,27"><rect x="932" y="369" width="130" height="27" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="932" y="369" width="5" height="27" rx="2" fill="#1E293B"/>
-<text x="999.0" y="387.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R6 · Sinh viên</text></g>
-<path d="M 1062 382 L 1090 382" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<text x="1104" y="386" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">Xem theo khóa</text>
-<rect x="28" y="454" width="416" height="326" rx="8" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3" />
-<text x="42" y="476" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#475569"></text>
-<text x="46" y="484" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="17" font-weight="700" text-anchor="start" fill="#0F172A">04  Đề xuất &amp; phê duyệt</text>
-<text x="46" y="508" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#475569">Hai nhánh · Tối đa 4 cấp duyệt</text>
-<g data-node="R1" data-box="44,523,130,38"><rect x="44" y="523" width="130" height="38" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="44" y="523" width="5" height="38" rx="2" fill="#1E293B"/>
-<text x="111.0" y="538.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R1</text>
-<text x="111.0" y="554.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">Phòng ĐT &amp; BĐCL</text></g>
-<path d="M 174 542 L 202 542" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<text x="216" y="546" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">Phê duyệt Cấp 4</text>
-<g data-node="R2 · LĐ khoa" data-box="44,567,130,27"><rect x="44" y="567" width="130" height="27" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="44" y="567" width="5" height="27" rx="2" fill="#1E293B"/>
-<text x="111.0" y="585.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R2 · LĐ khoa</text></g>
-<path d="M 174 580 L 202 580" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<text x="216" y="584" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">Duyệt Cấp 3</text>
-<g data-node="R3 · GĐ CTĐT" data-box="44,605,130,27"><rect x="44" y="605" width="130" height="27" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="44" y="605" width="5" height="27" rx="2" fill="#1E293B"/>
-<text x="111.0" y="623.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R3 · GĐ CTĐT</text></g>
-<path d="M 174 618 L 202 618" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<text x="216" y="622" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">Duyệt Cấp 2 song song</text>
-<g data-node="R4 · ĐP NCM" data-box="44,643,130,27"><rect x="44" y="643" width="130" height="27" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="44" y="643" width="5" height="27" rx="2" fill="#1E293B"/>
-<text x="111.0" y="661.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R4 · ĐP NCM</text></g>
-<path d="M 174 656 L 202 656" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<text x="216" y="660" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">Duyệt Cấp 1</text>
-<g data-node="R5 · Giảng viên" data-box="44,681,130,27"><rect x="44" y="681" width="130" height="27" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="44" y="681" width="5" height="27" rx="2" fill="#1E293B"/>
-<text x="111.0" y="699.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R5 · Giảng viên</text></g>
-<path d="M 174 694 L 202 694" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<text x="216" y="698" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">Tạo đề xuất HP/ĐCCT</text>
-<g data-node="R6 · Sinh viên" data-box="44,719,130,27"><rect x="44" y="719" width="130" height="27" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="44" y="719" width="5" height="27" rx="2" fill="#1E293B"/>
-<text x="111.0" y="737.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R6 · Sinh viên</text></g>
-<text x="216" y="736" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">—</text>
-<rect x="472" y="454" width="416" height="326" rx="8" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3" />
-<text x="486" y="476" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#475569"></text>
-<text x="490" y="484" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="17" font-weight="700" text-anchor="start" fill="#0F172A">05  Phiên bản &amp; khóa học</text>
-<text x="490" y="508" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#475569">Ban hành · Lịch sử · Gán khóa</text>
-<g data-node="R1" data-box="488,523,130,38"><rect x="488" y="523" width="130" height="38" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="488" y="523" width="5" height="38" rx="2" fill="#1E293B"/>
-<text x="555.0" y="538.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R1</text>
-<text x="555.0" y="554.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">Phòng ĐT &amp; BĐCL</text></g>
-<path d="M 618 542 L 646 542" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<text x="660" y="546" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">Ban hành / gán khóa</text>
-<g data-node="R2 · LĐ khoa" data-box="488,567,130,27"><rect x="488" y="567" width="130" height="27" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="488" y="567" width="5" height="27" rx="2" fill="#1E293B"/>
-<text x="555.0" y="585.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R2 · LĐ khoa</text></g>
-<path d="M 618 580 L 646 580" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<text x="660" y="584" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">Xem / so sánh</text>
-<g data-node="R3 · GĐ CTĐT" data-box="488,605,130,27"><rect x="488" y="605" width="130" height="27" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="488" y="605" width="5" height="27" rx="2" fill="#1E293B"/>
-<text x="555.0" y="623.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R3 · GĐ CTĐT</text></g>
-<path d="M 618 618 L 646 618" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<text x="660" y="622" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">Xem / so sánh</text>
-<g data-node="R4 · ĐP NCM" data-box="488,643,130,27"><rect x="488" y="643" width="130" height="27" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="488" y="643" width="5" height="27" rx="2" fill="#1E293B"/>
-<text x="555.0" y="661.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R4 · ĐP NCM</text></g>
-<path d="M 618 656 L 646 656" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<text x="660" y="660" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">Xem / so sánh</text>
-<g data-node="R5 · Giảng viên" data-box="488,681,130,27"><rect x="488" y="681" width="130" height="27" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="488" y="681" width="5" height="27" rx="2" fill="#1E293B"/>
-<text x="555.0" y="699.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R5 · Giảng viên</text></g>
-<path d="M 618 694 L 646 694" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<text x="660" y="698" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">Xem / so sánh</text>
-<g data-node="R6 · Sinh viên" data-box="488,719,130,27"><rect x="488" y="719" width="130" height="27" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="488" y="719" width="5" height="27" rx="2" fill="#1E293B"/>
-<text x="555.0" y="737.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R6 · Sinh viên</text></g>
-<path d="M 618 732 L 646 732" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<text x="660" y="736" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">Xem theo khóa</text>
-<rect x="916" y="454" width="416" height="326" rx="8" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3" />
-<text x="930" y="476" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#475569"></text>
-<text x="934" y="484" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="17" font-weight="700" text-anchor="start" fill="#0F172A">06  Sinh viên &amp; tốt nghiệp</text>
-<text x="934" y="508" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#475569">Cổng sinh viên · Tích hợp dDUT</text>
-<g data-node="R1" data-box="932,523,130,38"><rect x="932" y="523" width="130" height="38" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="932" y="523" width="5" height="38" rx="2" fill="#1E293B"/>
-<text x="999.0" y="538.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R1</text>
-<text x="999.0" y="554.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" fill="#475569">Phòng ĐT &amp; BĐCL</text></g>
-<path d="M 1062 542 L 1090 542" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<text x="1104" y="546" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">Xét tốt nghiệp theo lô</text>
-<g data-node="R2 · LĐ khoa" data-box="932,567,130,27"><rect x="932" y="567" width="130" height="27" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="932" y="567" width="5" height="27" rx="2" fill="#1E293B"/>
-<text x="999.0" y="585.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R2 · LĐ khoa</text></g>
-<text x="1104" y="584" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">—</text>
-<g data-node="R3 · GĐ CTĐT" data-box="932,605,130,27"><rect x="932" y="605" width="130" height="27" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="932" y="605" width="5" height="27" rx="2" fill="#1E293B"/>
-<text x="999.0" y="623.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R3 · GĐ CTĐT</text></g>
-<path d="M 1062 618 L 1090 618" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<text x="1104" y="622" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">Tra cứu CTĐT</text>
-<g data-node="R4 · ĐP NCM" data-box="932,643,130,27"><rect x="932" y="643" width="130" height="27" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="932" y="643" width="5" height="27" rx="2" fill="#1E293B"/>
-<text x="999.0" y="661.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R4 · ĐP NCM</text></g>
-<text x="1104" y="660" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">—</text>
-<g data-node="R5 · Giảng viên" data-box="932,681,130,27"><rect x="932" y="681" width="130" height="27" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="932" y="681" width="5" height="27" rx="2" fill="#1E293B"/>
-<text x="999.0" y="699.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R5 · Giảng viên</text></g>
-<text x="1104" y="698" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">—</text>
-<g data-node="R6 · Sinh viên" data-box="932,719,130,27"><rect x="932" y="719" width="130" height="27" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.3"/>
-<rect x="932" y="719" width="5" height="27" rx="2" fill="#1E293B"/>
-<text x="999.0" y="737.0" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">R6 · Sinh viên</text></g>
-<path d="M 1062 732 L 1090 732" fill="none" stroke="#334155" stroke-width="1.4"  marker-end="url(#arr)"/>
-<text x="1104" y="736" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#0F172A">Tra cứu cá nhân</text>
-<text x="28" y="810" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="start" fill="#475569">HP: học phần · ĐP NCM: điều phối nhóm chuyên môn · —: không thuộc phạm vi chức năng</text>
-<text x="28" y="834" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="10" font-weight="400" text-anchor="start" fill="#64748B">PBL6 · Khoa CNTT · Trường Đại học Bách khoa, ĐH Đà Nẵng</text>
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="698" viewBox="0 0 1320 698" role="img">
+  <title>Vai trò và ca sử dụng của hệ thống</title>
+  <rect x="0" y="0" width="1320" height="698" rx="0" fill="#FFFFFF" stroke="none" />
+  <rect x="252" y="24" width="816" height="650" rx="0" fill="#FFFFFF" stroke="#506578" stroke-width="1.6" />
+  <text x="660" y="54" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="700" fill="#172D43" text-anchor="middle">Hệ thống Quản lý Chương trình đào tạo</text>
+  <polyline points="157,224 290,104" fill="none" stroke="#0F4C81" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" />
+  <ellipse cx="450" cy="104" rx="160" ry="31" fill="#F8FBFD" stroke="#0F4C81" stroke-width="1.35" />
+  <text x="450" y="101" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="550" fill="#172D43" text-anchor="middle">Quản trị đơn vị, tài khoản</text>
+  <text x="450" y="121" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="550" fill="#172D43" text-anchor="middle">&amp; phân quyền</text>
+  <polyline points="157,224 290,186" fill="none" stroke="#0F4C81" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" />
+  <ellipse cx="450" cy="186" rx="160" ry="31" fill="#F8FBFD" stroke="#0F4C81" stroke-width="1.35" />
+  <text x="450" y="183" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="550" fill="#172D43" text-anchor="middle">Quản lý 7 khối kiến thức</text>
+  <text x="450" y="203" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="550" fill="#172D43" text-anchor="middle">&amp; danh mục</text>
+  <polyline points="157,224 290,268" fill="none" stroke="#0F4C81" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" />
+  <ellipse cx="450" cy="268" rx="160" ry="31" fill="#F8FBFD" stroke="#0F4C81" stroke-width="1.35" />
+  <text x="450" y="265" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="550" fill="#172D43" text-anchor="middle">Phê duyệt Cấp 4</text>
+  <text x="450" y="285" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="550" fill="#172D43" text-anchor="middle">&amp; Ban hành phiên bản</text>
+  <polyline points="157,224 290,350" fill="none" stroke="#0F4C81" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" />
+  <ellipse cx="450" cy="350" rx="160" ry="31" fill="#F8FBFD" stroke="#0F4C81" stroke-width="1.35" />
+  <text x="450" y="347" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="550" fill="#172D43" text-anchor="middle">Gán phiên bản theo khóa</text>
+  <text x="450" y="367" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="550" fill="#172D43" text-anchor="middle">&amp; Xét tốt nghiệp</text>
+  <circle cx="113" cy="197" r="10" fill="#FFFFFF" stroke="#0F4C81" stroke-width="2" />
+  <polyline points="133,224 157,224" fill="none" stroke="#0F4C81" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="113,207 113,239" fill="none" stroke="#0F4C81" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="93,224 133,224" fill="none" stroke="#0F4C81" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="99,260 113,239 127,260" fill="none" stroke="#0F4C81" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+  <text x="113" y="284" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="650" fill="#0F4C81" text-anchor="middle">R1 · Phòng ĐT &amp; BĐCL</text>
+  <polyline points="157,440 290,440" fill="none" stroke="#11675F" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" />
+  <ellipse cx="450" cy="440" rx="160" ry="31" fill="#F8FBFD" stroke="#11675F" stroke-width="1.35" />
+  <text x="450" y="445" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="550" fill="#172D43" text-anchor="middle">Phê duyệt Cấp 3 theo Khoa</text>
+  <circle cx="113" cy="413" r="10" fill="#FFFFFF" stroke="#11675F" stroke-width="2" />
+  <polyline points="133,440 157,440" fill="none" stroke="#11675F" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="113,423 113,455" fill="none" stroke="#11675F" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="93,440 133,440" fill="none" stroke="#11675F" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="99,476 113,455 127,476" fill="none" stroke="#11675F" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+  <text x="113" y="500" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="650" fill="#11675F" text-anchor="middle">R2 · Ban Lãnh đạo Khoa</text>
+  <polyline points="157,584 290,542" fill="none" stroke="#475569" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" />
+  <ellipse cx="450" cy="542" rx="160" ry="31" fill="#F8FBFD" stroke="#475569" stroke-width="1.35" />
+  <text x="450" y="539" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="550" fill="#172D43" text-anchor="middle">Thiết kế khung CTĐT</text>
+  <text x="450" y="559" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="550" fill="#172D43" text-anchor="middle">&amp; Ma trận PLO</text>
+  <polyline points="157,584 290,630" fill="none" stroke="#475569" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" />
+  <ellipse cx="450" cy="630" rx="160" ry="31" fill="#F8FBFD" stroke="#475569" stroke-width="1.35" />
+  <text x="450" y="635" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="550" fill="#172D43" text-anchor="middle">Phê duyệt Cấp 2 song song</text>
+  <circle cx="113" cy="557" r="10" fill="#FFFFFF" stroke="#475569" stroke-width="2" />
+  <polyline points="133,584 157,584" fill="none" stroke="#475569" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="113,567 113,599" fill="none" stroke="#475569" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="93,584 133,584" fill="none" stroke="#475569" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="99,620 113,599 127,620" fill="none" stroke="#475569" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+  <text x="113" y="644" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="650" fill="#475569" text-anchor="middle">R3 · Giám đốc CTĐT</text>
+  <polyline points="1178,165 1030,118" fill="none" stroke="#11675F" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" />
+  <ellipse cx="870" cy="118" rx="160" ry="31" fill="#F8FBFD" stroke="#11675F" stroke-width="1.35" />
+  <text x="870" y="115" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="550" fill="#172D43" text-anchor="middle">Phân công giảng viên</text>
+  <text x="870" y="135" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="550" fill="#172D43" text-anchor="middle">chính / phụ</text>
+  <polyline points="1178,165 1030,215" fill="none" stroke="#11675F" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" />
+  <ellipse cx="870" cy="215" rx="160" ry="31" fill="#F8FBFD" stroke="#11675F" stroke-width="1.35" />
+  <text x="870" y="220" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="550" fill="#172D43" text-anchor="middle">Phê duyệt Cấp 1 theo NCM</text>
+  <circle cx="1222" cy="138" r="10" fill="#FFFFFF" stroke="#11675F" stroke-width="2" />
+  <polyline points="1202,165 1178,165" fill="none" stroke="#11675F" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="1222,148 1222,180" fill="none" stroke="#11675F" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="1202,165 1242,165" fill="none" stroke="#11675F" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="1208,201 1222,180 1236,201" fill="none" stroke="#11675F" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+  <text x="1222" y="225" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="650" fill="#11675F" text-anchor="middle">R4 · Điều phối NCM</text>
+  <polyline points="1178,350 1030,350" fill="none" stroke="#0F4C81" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" />
+  <ellipse cx="870" cy="350" rx="160" ry="31" fill="#F8FBFD" stroke="#0F4C81" stroke-width="1.35" />
+  <text x="870" y="347" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="550" fill="#172D43" text-anchor="middle">Soạn ĐCCT 20 mục</text>
+  <text x="870" y="367" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="550" fill="#172D43" text-anchor="middle">&amp; Đề xuất sửa đổi</text>
+  <circle cx="1222" cy="323" r="10" fill="#FFFFFF" stroke="#0F4C81" stroke-width="2" />
+  <polyline points="1202,350 1178,350" fill="none" stroke="#0F4C81" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="1222,333 1222,365" fill="none" stroke="#0F4C81" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="1202,350 1242,350" fill="none" stroke="#0F4C81" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="1208,386 1222,365 1236,386" fill="none" stroke="#0F4C81" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+  <text x="1222" y="410" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="650" fill="#0F4C81" text-anchor="middle">R5 · Giảng viên</text>
+  <polyline points="1178,561 1030,502" fill="none" stroke="#475569" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" />
+  <ellipse cx="870" cy="502" rx="160" ry="31" fill="#F8FBFD" stroke="#475569" stroke-width="1.35" />
+  <text x="870" y="499" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="550" fill="#172D43" text-anchor="middle">Tra cứu khung CTĐT</text>
+  <text x="870" y="519" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="550" fill="#172D43" text-anchor="middle">&amp; ĐCCT theo khóa</text>
+  <polyline points="1178,561 1030,620" fill="none" stroke="#475569" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" />
+  <ellipse cx="870" cy="620" rx="160" ry="31" fill="#F8FBFD" stroke="#475569" stroke-width="1.35" />
+  <text x="870" y="617" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="550" fill="#172D43" text-anchor="middle">Kiểm tra điều kiện ĐK</text>
+  <text x="870" y="637" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="550" fill="#172D43" text-anchor="middle">&amp; Tiến độ tốt nghiệp</text>
+  <circle cx="1222" cy="534" r="10" fill="#FFFFFF" stroke="#475569" stroke-width="2" />
+  <polyline points="1202,561 1178,561" fill="none" stroke="#475569" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="1222,544 1222,576" fill="none" stroke="#475569" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="1202,561 1242,561" fill="none" stroke="#475569" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+  <polyline points="1208,597 1222,576 1236,597" fill="none" stroke="#475569" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+  <text x="1222" y="621" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="650" fill="#475569" text-anchor="middle">R6 · Sinh viên</text>
 </svg>
