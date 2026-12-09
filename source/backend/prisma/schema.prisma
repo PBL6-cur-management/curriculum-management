@@ -191,6 +191,7 @@ enum ChangeDocumentType {
   COUNCIL_MINUTES
   REVIEW_MINUTES
   OFFICIAL_LETTER
+  APPROVAL_DECISION
 }
 
 model OrgUnit {
@@ -279,6 +280,8 @@ model User {
   delegationsRevoked        ApprovalDelegation[]        @relation("DelegationRevoker")
   reminderDispatches        ApprovalReminderDispatch[]
   notificationPreference    NotificationPreference?
+  courseTeachingAssignments CourseLecturer[]            @relation("CourseLecturerUser")
+  grantedTeachingAssignments CourseLecturer[]           @relation("CourseLecturerAssigner")
   createdAt                 DateTime                    @default(now())
   updatedAt                 DateTime                    @updatedAt
 
@@ -306,31 +309,55 @@ model Course {
   schoolClasses        SchoolClassMirror[]
   academicResults      AcademicResult[]
   id                   String                 @id @default(cuid(2))
-  courseCode           String                 @unique
-  courseName           String
-  englishName          String?
-  credits              Decimal                @db.Decimal(5, 2)
-  courseType           CourseType
-  status               CourseStatus           @default(ACTIVE)
-  ownerFacultyId       String
-  ownerFaculty         OrgUnit                @relation("CourseOwnerFaculty", fields: [ownerFacultyId], references: [id], onDelete: Restrict)
-  ownerGroupId         String?
-  ownerGroup           SubjectGroup?          @relation("CourseOwnerGroup", fields: [ownerGroupId], references: [id], onDelete: Restrict)
-  equivalenceGroupId   String?
-  equivalenceGroup     EquivalentCourseGroup? @relation("CourseEquivalence", fields: [equivalenceGroupId], references: [id], onDelete: SetNull)
-  relationsAsSource    CourseRelation[]       @relation("RelationSource")
-  relationsAsTarget    CourseRelation[]       @relation("RelationTarget")
-  curriculumItems      CurriculumItem[]       @relation("CurriculumItemCourse")
-  curriculumRequisites CurriculumRequisite[]  @relation("CurriculumRequisiteSource")
-  syllabi              Syllabus[]
-  changeRequests       ChangeRequest[]
-  createdAt            DateTime               @default(now())
-  updatedAt            DateTime               @updatedAt
+  courseCode                       String                 @unique
+  courseSymbol                     String?
+  courseName                       String
+  englishName                      String?
+  credits                          Decimal                @db.Decimal(5, 2)
+  courseType                       CourseType
+  status                           CourseStatus           @default(ACTIVE)
+  isCore                           Boolean                @default(false)
+  knowledgeBlockId                 String?
+  knowledgeBlock                   KnowledgeBlock?        @relation(fields: [knowledgeBlockId], references: [id], onDelete: SetNull)
+  requiresDirectorApprovalOverride Boolean?
+  ownerFacultyId                   String
+  ownerFaculty                     OrgUnit                @relation("CourseOwnerFaculty", fields: [ownerFacultyId], references: [id], onDelete: Restrict)
+  ownerGroupId                     String?
+  ownerGroup                       SubjectGroup?          @relation("CourseOwnerGroup", fields: [ownerGroupId], references: [id], onDelete: Restrict)
+  equivalenceGroupId               String?
+  equivalenceGroup                 EquivalentCourseGroup? @relation("CourseEquivalence", fields: [equivalenceGroupId], references: [id], onDelete: SetNull)
+  relationsAsSource                CourseRelation[]       @relation("RelationSource")
+  relationsAsTarget                CourseRelation[]       @relation("RelationTarget")
+  curriculumItems                  CurriculumItem[]       @relation("CurriculumItemCourse")
+  curriculumRequisites             CurriculumRequisite[]  @relation("CurriculumRequisiteSource")
+  syllabi                          Syllabus[]
+  changeRequests                   ChangeRequest[]
+  lecturers                        CourseLecturer[]
+  createdAt                        DateTime               @default(now())
+  updatedAt                        DateTime               @updatedAt
 
   @@index([ownerFacultyId])
   @@index([ownerGroupId])
   @@index([courseName])
   @@index([equivalenceGroupId])
+  @@index([knowledgeBlockId])
+}
+
+model CourseLecturer {
+  id           String   @id @default(cuid(2))
+  courseId     String
+  course       Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lecturerId   String
+  lecturer     User     @relation("CourseLecturerUser", fields: [lecturerId], references: [id], onDelete: Cascade)
+  isPrimary    Boolean  @default(false)
+  assignedById String?
+  assignedBy   User?    @relation("CourseLecturerAssigner", fields: [assignedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([courseId, lecturerId])
+  @@index([lecturerId])
+  @@index([courseId, isPrimary])
 }
 
 enum CourseRelationType {
@@ -650,7 +677,7 @@ model RoleAssignment {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
-  @@unique([userId, roleId, scopeUnitId, validFrom])
+  // Partial unique index on active rows (revokedAt IS NULL) is managed in SQL migration so revoking and re-appointing on the same day works.
   @@index([userId])
 }
 
@@ -663,14 +690,17 @@ model Session {
   @@map("session")
 }
 
-// Global list of knowledge blocks; a row's free-text blockSymbol is matched to blockCode when one exists, not enforced (F07-02).
+// Global dynamic list of knowledge blocks (managed by R1); also controls default Level-2 (Program Director) approval requirement.
 model KnowledgeBlock {
-  id              String   @id @default(cuid(2))
-  blockCode       String   @unique
-  blockName       String
-  requiredCredits Decimal? @db.Decimal(5, 2)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id                       String   @id @default(cuid(2))
+  blockCode                String   @unique
+  blockName                String
+  requiredCredits          Decimal? @db.Decimal(5, 2)
+  requiresDirectorApproval Boolean  @default(true)
+  sortOrder                Int      @default(0)
+  courses                  Course[]
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
 }
 
 // Specialization / concentration branch inside one ProgramVersion (e.g. CNPM, HTTT, ATTT, Mạng/KTMT).
@@ -730,6 +760,7 @@ model CurriculumItem {
   course             Course                @relation("CurriculumItemCourse", fields: [courseId], references: [id], onDelete: Restrict)
   blockSymbol        String?
   isElective         Boolean
+  isCore             Boolean               @default(false)
   electiveGroupId    String?
   electiveGroup      ElectiveGroup?        @relation(fields: [electiveGroupId], references: [id], onDelete: SetNull)
   htDa               Boolean               @default(false)
@@ -806,6 +837,12 @@ model Syllabus {
   teachingMethods      String?
   assessmentMethods    String?
   references           String?
+  timeAllocation       Json?
+  studentDuties        String?
+  primaryReferences    String?
+  academicEthics       String?
+  otherContent         String?
+  approvalSigners      Json?
   previousVersionId    String?               @unique
   previousVersion      Syllabus?             @relation("SyllabusLineage", fields: [previousVersionId], references: [id], onDelete: Restrict)
   nextVersion          Syllabus?             @relation("SyllabusLineage")
@@ -843,6 +880,7 @@ model WeeklyContent {
   sortOrder          Int
   content            String
   teachingActivities String?
+  assessmentRefs     String?
   cloLinks           WeeklyContentCLO[]
 
   @@index([syllabusId, sortOrder])
@@ -891,6 +929,10 @@ model CLO {
   description        String
   englishDescription String?
   cognitiveLevel     String?
+  knowledgeLevel     String?
+  skillLevel         String?
+  autonomyLevel      String?
+  piIndicators       String?
   sortOrder          Int
   ploLinks           CLOPLOMapping[]
   weeklyLinks        WeeklyContentCLO[]
@@ -918,10 +960,11 @@ model CoursePLOMapping {
   id               String          @id @default(cuid(2))
   curriculumItemId String
   curriculumItem   CurriculumItem  @relation(fields: [curriculumItemId], references: [id], onDelete: Cascade)
-  ploId            String
-  plo              PLO             @relation(fields: [ploId], references: [id], onDelete: Cascade)
-  weight           Decimal         @db.Decimal(3, 2)
-  cloLinks         CLOPLOMapping[]
+  ploId             String
+  plo               PLO             @relation(fields: [ploId], references: [id], onDelete: Cascade)
+  weight            Decimal         @db.Decimal(3, 2)
+  contributionLevel String?
+  cloLinks          CLOPLOMapping[]
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
 
@@ -1209,8 +1252,11 @@ model AssessmentComponent {
   syllabus           Syllabus               @relation(fields: [syllabusId], references: [id], onDelete: Cascade)
   componentCode      String
   componentName      String
+  assessmentItem     String?
   weight             Decimal                @db.Decimal(5, 2)
+  itemWeight         Decimal?               @db.Decimal(5, 2)
   assessmentForm     String?
+  rubricCriteria     String?
   isConditional      Boolean                @default(false)
   conditionThreshold Decimal?               @db.Decimal(9, 2)
   failingScore       Decimal?               @db.Decimal(9, 2)

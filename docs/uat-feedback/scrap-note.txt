@@ -1,0 +1,19 @@
+1.
+- vào account giảng viên và xem học phần thì sẽ xem các học phần nào giảng viên tham gia giảng dạy ( giảng viên sẽ có giảng viên dạy chính và giảng viên tham gia giảng dạy phụ) 
+- ( thầy Ly sẽ nhận gửi data này) , 
+- quản trị nhóm chuyên môn sẽ thêm giảng viên giagr dạy 1 học phần ( tự thao tác không cần duyệt)
+
+	2.	Nên thay đổi lại đề xuất Theo đề cương chi tiết cho dễ hình dung
+	3.	quản lý học phần đó thuộc khối kiến thức nào ? nếu 1 học phần thuộc khối chuyên ngành, và đồ án tốt nghiệp thì khi thông qua thì có thể optional việc thông qua giám đốc chương trình đào tạo
+3.5: tạo 1 tính năng để admin có thể quy định môn học nào Theo khối kiến thức nào cần thông qua gđ ctđt khi thay đổi khung CTĐT
+	4.	Phòng đào tạo đổi tên thành phòng đào tạo và bảo đảm chất lượng
+	5.	Cập nhật thêm đề cương chi tiết cho đúng cấu trúc và thuật ngữ , tạo bộ khung để giảng viên tự nhập vào
+	6.	Thay đổi khung chương trình và học phần có thể ko bắt buộc số quyết định, ngày ký đổi thành ngày phê duyệt, số quyết định -> văn bản phê duyệt, cho phép phòng đào tạo (phê duyệt cuối) upoad văn bản đã được phê duyệt lên
+	7.	Thêm giao diện lịch sử thay đổi môn học để có thể điều chỉnh
+	8.	Thêm việc chọn role khi đăng nhập, khi họ vào với role đó thì quyền của họ chỉ ở role mà họ chọn
+	9.	Khi ta thêm chương trình đào tạo cho một khoá mới thì tạo bộ lọc để clone ctdt được áp dụng các năm trước
+	10.	để ý bug chỗ thu hồi quyền lãnh đạo khoa và bổ nhiệm lại
+	11.	Cho tick vào ma trận PLO chứ không cần trọng số, show ra số tín chỉ các học phần trên ma trận PLO
+	12.	Thêm mới học phần thì chọn khối kiến thức cho học phần đó
+	13.	Tạo định hướng mới cần…
+	14.	 Học phần tiên quyêt nên có mũi tên màu đỏ

@@ -215,6 +215,10 @@ export class RoutingPlanner {
         ...programs.flatMap((p) => (p.facultyId ? [p.facultyId] : [])),
       ]),
     ];
+    const directorRequired = await this.courseRequiresDirectorApproval(
+      db,
+      request.courseId,
+    );
     const steps = [
       ...(await this.coordinatorSteps(
         db,
@@ -223,12 +227,14 @@ export class RoutingPlanner {
         touchesCourses ? SKIP_REASONS.FOREIGN_COURSE : SKIP_REASONS.NO_COURSE,
         today,
       )),
-      ...(await this.directorSteps(
-        db,
-        programs,
-        request.course !== null,
-        today,
-      )),
+      ...(directorRequired
+        ? await this.directorSteps(
+            db,
+            programs,
+            request.course !== null,
+            today,
+          )
+        : [skipped(APPROVAL_LEVEL.DIRECTOR, SKIP_REASONS.DIRECTOR_EXEMPT)]),
       ...(await this.facultyLeadershipSteps(
         db,
         facultyIds,
@@ -480,6 +486,27 @@ export class RoutingPlanner {
       }
     }
     return steps;
+  }
+
+  // UAT2-05: Admin setting per KnowledgeBlock + per-course override controls whether Level-2 (Program Director) is required.
+  // Defaults to true when unconfigured or when a mock Prisma client omits course.findUnique.
+  private async courseRequiresDirectorApproval(
+    db: Db,
+    courseId: string | null,
+  ): Promise<boolean> {
+    if (!courseId || !db.course?.findUnique) return true;
+    const row = await db.course.findUnique({
+      where: { id: courseId },
+      select: {
+        requiresDirectorApprovalOverride: true,
+        knowledgeBlock: { select: { requiresDirectorApproval: true } },
+      },
+    });
+    if (!row) return true;
+    if (row.requiresDirectorApprovalOverride !== null && row.requiresDirectorApprovalOverride !== undefined) {
+      return row.requiresDirectorApprovalOverride;
+    }
+    return row.knowledgeBlock?.requiresDirectorApproval ?? true;
   }
 
   private async directorSteps(

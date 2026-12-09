@@ -158,9 +158,9 @@ const COURSE_STEPS: readonly WorkflowStepNode[] = [
   {
     id: 'course-l4',
     levelLabel: 'Cấp 4 · Ban hành',
-    title: 'Phòng Đào tạo (Ban hành)',
+    title: 'Phòng Đào tạo và Bảo đảm chất lượng (Ban hành)',
     shortSubtitle: 'Phê duyệt cuối, cấp số quyết định & chọn học kỳ hiệu lực',
-    role: 'Phòng Đào tạo (R1 — Pool)',
+    role: 'Phòng Đào tạo và Bảo đảm chất lượng (R1 — Pool)',
     icon: <BankOutlined />,
     accent: 'brand',
     systemStatus: 'PENDING_ACADEMIC_OFFICE',
@@ -188,7 +188,7 @@ const COURSE_STEPS: readonly WorkflowStepNode[] = [
     accent: 'pass',
     systemStatus: 'EFFECTIVE',
     entryCondition:
-      'Phòng Đào tạo đã hoàn tất phê duyệt cuối và phát hành số quyết định.',
+      'Phòng Đào tạo và Bảo đảm chất lượng đã hoàn tất phê duyệt cuối và phát hành số quyết định.',
     actions: [
       { label: 'Tự kích hoạt theo ngày bắt đầu học kỳ', color: 'success' },
     ],
@@ -205,7 +205,7 @@ const PROGRAM_STEPS: readonly WorkflowStepNode[] = [
     levelLabel: 'Khởi tạo',
     title: 'Giám đốc CTĐT (Khởi tạo)',
     shortSubtitle: 'Soạn thay đổi khung CTĐT, nhóm tự chọn, PLO/Ma trận',
-    role: 'Giám đốc CTĐT (R3) hoặc Phòng Đào tạo (R1)',
+    role: 'Giám đốc CTĐT (R3) hoặc Phòng Đào tạo và Bảo đảm chất lượng (R1)',
     icon: <EditOutlined />,
     accent: 'brand',
     systemStatus: 'DRAFT',
@@ -248,9 +248,9 @@ const PROGRAM_STEPS: readonly WorkflowStepNode[] = [
   {
     id: 'prog-l4',
     levelLabel: 'Cấp 4 · Ban hành',
-    title: 'Phòng Đào tạo (Ban hành)',
+    title: 'Phòng Đào tạo và Bảo đảm chất lượng (Ban hành)',
     shortSubtitle: 'Thẩm định quy chế, cấp số QĐ & ban hành phiên bản CTĐT',
-    role: 'Phòng Đào tạo (R1 — Pool)',
+    role: 'Phòng Đào tạo và Bảo đảm chất lượng (R1 — Pool)',
     icon: <BankOutlined />,
     accent: 'brand',
     systemStatus: 'PENDING_ACADEMIC_OFFICE',
@@ -262,7 +262,7 @@ const PROGRAM_STEPS: readonly WorkflowStepNode[] = [
     ],
     businessNotes: [
       'Đóng băng toàn bộ khung chương trình, PLO và danh sách đề cương (pinned syllabi) thành phiên bản mới.',
-      'Phiên bản mới không tự ghi đè các khóa cũ; Phòng Đào tạo chủ động gán cho các khóa tuyển sinh phù hợp.',
+      'Phiên bản mới không tự ghi đè các khóa cũ; Phòng Đào tạo và Bảo đảm chất lượng chủ động gán cho các khóa tuyển sinh phù hợp.',
     ],
     hasBranchIndicators: true,
   },
@@ -293,8 +293,8 @@ const SPECIAL_STEPS: readonly WorkflowStepNode[] = [
     levelLabel: 'Tuyến rút gọn',
     title: 'Học phần Khoa ngoài',
     shortSubtitle:
-      'Triết học, Giải tích, Tiếng Anh… chuyển thẳng Phòng Đào tạo',
-    role: 'Phòng Đào tạo (R1) xử lý trực tiếp',
+      'Triết học, Giải tích, Tiếng Anh… chuyển thẳng Phòng Đào tạo và Bảo đảm chất lượng',
+    role: 'Phòng Đào tạo và Bảo đảm chất lượng (R1) xử lý trực tiếp',
     icon: <ThunderboltOutlined />,
     accent: 'info',
     systemStatus: 'PENDING_ACADEMIC_OFFICE',
@@ -306,7 +306,7 @@ const SPECIAL_STEPS: readonly WorkflowStepNode[] = [
       { label: 'Trả lại / Từ chối', color: 'warning' },
     ],
     businessNotes: [
-      'Hệ thống tự động đánh dấu Cấp 1, Cấp 2, Cấp 3 là Bỏ qua (SKIPPED) và chuyển thẳng tới Phòng Đào tạo.',
+      'Hệ thống tự động đánh dấu Cấp 1, Cấp 2, Cấp 3 là Bỏ qua (SKIPPED) và chuyển thẳng tới Phòng Đào tạo và Bảo đảm chất lượng.',
       'Tránh tình trạng đề xuất bị treo vì không tìm thấy người duyệt nội bộ ở đơn vị ngoài.',
     ],
   },
@@ -339,11 +339,11 @@ const SPECIAL_STEPS: readonly WorkflowStepNode[] = [
     levelLabel: 'Cơ chế dự phòng',
     title: 'Duyệt thay (R1 Override)',
     shortSubtitle:
-      'Phòng Đào tạo xử lý khi cấp duyệt bị kẹt / vắng mặt đột xuất',
-    role: 'Phòng Đào tạo (R1)',
+      'Phòng Đào tạo và Bảo đảm chất lượng xử lý khi cấp duyệt bị kẹt / vắng mặt đột xuất',
+    role: 'Phòng Đào tạo và Bảo đảm chất lượng (R1)',
     icon: <SwapOutlined />,
     accent: 'purple',
-    customStatusLabel: 'Phòng Đào tạo duyệt thay',
+    customStatusLabel: 'Phòng Đào tạo và Bảo đảm chất lượng duyệt thay',
     customStatusColor: 'purple',
     entryCondition:
       'Đề xuất đang chờ ở Cấp 1, Cấp 2 hoặc Cấp 3 nhưng người duyệt vắng mặt dài ngày và không có ủy quyền.',
@@ -369,7 +369,7 @@ const SPECIAL_STEPS: readonly WorkflowStepNode[] = [
     customStatusLabel: 'Bảo vệ nguyên tử',
     customStatusColor: 'green',
     entryCondition:
-      'Phòng Đào tạo bấm Phê duyệt cuối cho một đề xuất sửa đề cương học phần đang dùng chung ở nhiều CTĐT.',
+      'Phòng Đào tạo và Bảo đảm chất lượng bấm Phê duyệt cuối cho một đề xuất sửa đề cương học phần đang dùng chung ở nhiều CTĐT.',
     actions: [
       { label: 'Kiểm tra đồng thời mọi CTĐT', color: 'processing' },
       { label: 'Rollback toàn bộ nếu 1 CTĐT lỗi', color: 'error' },
@@ -377,7 +377,7 @@ const SPECIAL_STEPS: readonly WorkflowStepNode[] = [
     businessNotes: [
       'Khi PĐT duyệt đề cương môn dùng chung, hệ thống tạo phiên bản mới đồng loạt cho mọi CTĐT liên quan trong cùng một transaction.',
       'Nếu bất kỳ CTĐT nào phát sinh lỗi (ví dụ: dữ liệu gốc vừa bị thay đổi hoặc thiếu điều kiện ban hành), toàn bộ thao tác được hoàn tác.',
-      'Đề xuất giữ nguyên ở trạng thái "Chờ Phòng Đào tạo duyệt", tuyệt đối không cập nhật nửa vời.',
+      'Đề xuất giữ nguyên ở trạng thái "Chờ Phòng Đào tạo và Bảo đảm chất lượng duyệt", tuyệt đối không cập nhật nửa vời.',
     ],
   },
 ];
@@ -406,7 +406,7 @@ const WORKFLOW_TABS: readonly {
     value: 'SPECIAL_CASES',
     label: 'Trường hợp đặc biệt & Cơ chế bảo vệ',
     description:
-      'Các tuyến rút gọn, rẽ nhánh trả sửa/từ chối, quyền duyệt thay của Phòng Đào tạo và bảo vệ toàn vẹn dữ liệu.',
+      'Các tuyến rút gọn, rẽ nhánh trả sửa/từ chối, quyền duyệt thay của Phòng Đào tạo và Bảo đảm chất lượng và bảo vệ toàn vẹn dữ liệu.',
     steps: SPECIAL_STEPS,
   },
 ];

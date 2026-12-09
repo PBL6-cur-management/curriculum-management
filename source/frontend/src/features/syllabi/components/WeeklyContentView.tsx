@@ -43,10 +43,16 @@ const columnsFor = (clos: Clo[]): TableColumnsType<WeeklyContent> => [
     render: (_value, week) => <CloCodes cloIds={week.cloIds} clos={clos} />,
   },
   {
-    title: 'Hoạt động dạy học',
+    title: 'Hoạt động dạy và học',
     render: (_value, week) => (
       <RichTextView html={week.teachingActivities} emptyText="—" />
     ),
+  },
+  {
+    title: 'Bài đánh giá',
+    dataIndex: 'assessmentRefs',
+    width: 120,
+    render: (value: string | null) => value ?? '—',
   },
 ];
 

@@ -14,7 +14,7 @@ import {
 } from 'class-validator';
 import { ChangeRequestType } from '../../generated/prisma/client.js';
 import { CurriculumWarningDto } from '../../shared/curriculum/curriculum-warning.dto.js';
-import { emptyToNull, trimString } from '../../shared/dtos/transforms.js';
+import { emptyToNull } from '../../shared/dtos/transforms.js';
 import { DECISION_NUMBER_MAX } from '../../shared/releases/release-decision.dto.js';
 import { SyllabusReleaseIssueDto } from '../../shared/releases/release-issue.dto.js';
 import {
@@ -37,12 +37,17 @@ export type FinalApprovalKind = (typeof FINAL_APPROVAL_KINDS)[number];
 
 // MH-43: the decision and optional semester/cohorts override (defaults to the CR's proposed values).
 export class FinalApproveDto {
-  @ApiProperty({ example: 'QĐ-123/ĐHBK' })
-  @Transform(trimString)
+  @ApiPropertyOptional({
+    example: 'QĐ-123/ĐHBK',
+    nullable: true,
+    type: String,
+    description: 'Văn bản phê duyệt (không bắt buộc — có thể bỏ trống với đề xuất ĐCCT).',
+  })
+  @Transform(emptyToNull)
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
   @MaxLength(DECISION_NUMBER_MAX)
-  decisionNumber!: string;
+  decisionNumber?: string | null;
 
   @ApiProperty({ format: 'date' })
   @IsISO8601({ strict: true })

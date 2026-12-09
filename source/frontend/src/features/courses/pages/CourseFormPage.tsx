@@ -1,5 +1,15 @@
 import { useEffect } from 'react';
-import { Alert, App, Button, Flex, Form, Input, Select, Space } from 'antd';
+import {
+  Alert,
+  App,
+  Button,
+  Flex,
+  Form,
+  Input,
+  Select,
+  Space,
+  Switch,
+} from 'antd';
 import { generatePath, useNavigate, useParams } from 'react-router';
 import { ROUTES } from '../../../routes';
 import { PERMISSIONS } from '../../../shared/auth/permissions';
@@ -10,6 +20,7 @@ import {
 } from '../../../shared/forms/applyFieldErrors';
 import { OrgUnitSelect } from '../../../shared/org-units/OrgUnitSelect';
 import { useSubjectGroups } from '../../../shared/subject-groups/useSubjectGroups';
+import { useKnowledgeBlocks } from '../../knowledge-blocks/hooks/useKnowledgeBlocks';
 import type {
   CourseDetail,
   CourseType,
@@ -27,10 +38,13 @@ import { PageHeader, PageSkeleton } from '../../../shared/design-system';
 
 interface CourseFormValues {
   courseCode?: string;
+  courseSymbol?: string;
   courseName: string;
   englishName?: string;
   credits: string;
   courseType: CourseType;
+  knowledgeBlockId?: string | null;
+  isCore?: boolean;
   ownerFacultyId: string;
   ownerGroupId?: string | null;
 }
@@ -42,10 +56,13 @@ const TYPE_OPTIONS = (Object.keys(COURSE_TYPE_LABELS) as CourseType[]).map(
 function toFormValues(course: CourseDetail): CourseFormValues {
   return {
     courseCode: course.courseCode,
+    courseSymbol: course.courseSymbol ?? undefined,
     courseName: course.courseName,
     englishName: course.englishName ?? undefined,
     credits: course.credits,
     courseType: course.courseType,
+    knowledgeBlockId: course.knowledgeBlock?.id ?? null,
+    isCore: course.isCore,
     ownerFacultyId: course.ownerFaculty.id,
     ownerGroupId: course.ownerGroup?.id ?? null,
   };
@@ -59,6 +76,7 @@ export function CourseFormPage() {
   const [form] = Form.useForm<CourseFormValues>();
   const facultyId = Form.useWatch('ownerFacultyId', form);
   const canPickGroup = useCan(PERMISSIONS.subjectGroupView);
+  const { data: knowledgeBlocks = [] } = useKnowledgeBlocks();
   const { data: groups = [] } = useSubjectGroups(
     { facultyId, status: 'ACTIVE' },
     canPickGroup && Boolean(facultyId),
@@ -95,10 +113,13 @@ export function CourseFormPage() {
     if (editing) {
       // ownerGroupId is sent only when the field is rendered: a hidden field would clear the group.
       const body: UpdateCourseRequest = {
+        courseSymbol: values.courseSymbol?.trim() || null,
         courseName: values.courseName,
         englishName: values.englishName ?? null,
         credits: values.credits,
         courseType: values.courseType,
+        knowledgeBlockId: values.knowledgeBlockId ?? null,
+        isCore: Boolean(values.isCore),
         ownerFacultyId: values.ownerFacultyId,
         ...(canPickGroup ? { ownerGroupId: values.ownerGroupId ?? null } : {}),
       };
@@ -108,10 +129,15 @@ export function CourseFormPage() {
       create.mutate(
         {
           ...(manualCode ? { courseCode: manualCode } : {}),
+          ...(values.courseSymbol?.trim()
+            ? { courseSymbol: values.courseSymbol.trim() }
+            : {}),
           courseName: values.courseName,
           englishName: values.englishName,
           credits: values.credits,
           courseType: values.courseType,
+          knowledgeBlockId: values.knowledgeBlockId ?? null,
+          isCore: Boolean(values.isCore),
           ownerFacultyId: values.ownerFacultyId,
           ...(values.ownerGroupId ? { ownerGroupId: values.ownerGroupId } : {}),
         },
@@ -194,6 +220,26 @@ export function CourseFormPage() {
           rules={COURSE_RULES.courseType}
         >
           <Select options={TYPE_OPTIONS} placeholder="Chọn loại học phần" />
+        </Form.Item>
+        <Form.Item name="knowledgeBlockId" label="Khối kiến thức">
+          <Select
+            allowClear
+            placeholder="Chọn khối kiến thức"
+            options={knowledgeBlocks.map((b) => ({
+              value: b.id,
+              label: `${b.blockName} (${b.blockCode})`,
+            }))}
+          />
+        </Form.Item>
+        <Form.Item name="courseSymbol" label="Ký hiệu học phần (tùy chọn)">
+          <Input placeholder="Ví dụ: IT101" />
+        </Form.Item>
+        <Form.Item
+          name="isCore"
+          label="Học phần cốt lõi"
+          valuePropName="checked"
+        >
+          <Switch />
         </Form.Item>
         <Form.Item
           name="ownerFacultyId"

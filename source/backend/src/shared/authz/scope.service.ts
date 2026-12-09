@@ -13,10 +13,32 @@ import {
   EMPTY_SCOPE_IDS,
   type PermissionGrant,
   type ResolvedScope,
+  type RoleSummary,
   type ScopeTarget,
 } from './access-context.js';
 import type { PermissionCode } from './permission-codes.js';
 import { ScopeSourceReader } from './scope-source.reader.js';
+
+const ROLE_ORDER: readonly string[] = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6'];
+
+function distinctRoles(assignments: readonly ActiveAssignment[]): RoleSummary[] {
+  const map = new Map<string, string>();
+  for (const assignment of assignments) {
+    if (!map.has(assignment.roleCode)) {
+      map.set(assignment.roleCode, assignment.roleName);
+    }
+  }
+  return [...map.entries()]
+    .map(([roleCode, roleName]) => ({ roleCode, roleName }))
+    .sort((a, b) => {
+      const ai = ROLE_ORDER.indexOf(a.roleCode);
+      const bi = ROLE_ORDER.indexOf(b.roleCode);
+      if (ai !== -1 && bi !== -1) return ai - bi;
+      if (ai !== -1) return -1;
+      if (bi !== -1) return 1;
+      return a.roleCode.localeCompare(b.roleCode, 'vi');
+    });
+}
 
 const ROLE_WITH_PERMISSIONS = {
   id: true,
@@ -39,13 +61,28 @@ export class ScopeService {
     private readonly sources: ScopeSourceReader,
   ) {}
 
-  async loadAccess(userId: string): Promise<AccessContext> {
+  async loadAccess(
+    userId: string,
+    activeRoleCode?: string | null,
+  ): Promise<AccessContext> {
     const today = todayDate();
     const [manual, derived] = await Promise.all([
       this.loadManualAssignments(userId, today),
       this.loadDerivedAssignments(userId, today),
     ]);
-    return new AccessContext(userId, [...manual, ...derived]);
+    const allAssignments = [...manual, ...derived];
+    const allRoles = distinctRoles(allAssignments);
+    if (
+      activeRoleCode &&
+      allRoles.some((role) => role.roleCode === activeRoleCode)
+    ) {
+      const filtered = allAssignments.filter(
+        (assignment) => assignment.roleCode === activeRoleCode,
+      );
+      return new AccessContext(userId, filtered, activeRoleCode, allRoles);
+    }
+    const singleRole = allRoles.length === 1 ? allRoles[0]!.roleCode : null;
+    return new AccessContext(userId, allAssignments, singleRole, allRoles);
   }
 
   private async loadManualAssignments(

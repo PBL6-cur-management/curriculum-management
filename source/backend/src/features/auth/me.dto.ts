@@ -17,6 +17,11 @@ export class MeRoleDto {
   @ApiProperty() derived: boolean;
 }
 
+export class AvailableRoleDto {
+  @ApiProperty() roleCode: string;
+  @ApiProperty() roleName: string;
+}
+
 export class MeDto {
   @ApiProperty() id: string;
   @ApiProperty() username: string;
@@ -26,6 +31,10 @@ export class MeDto {
   @ApiProperty() mustChangePassword: boolean;
   @ApiProperty({ type: OrgUnitRefDto, nullable: true })
   orgUnit: OrgUnitRefDto | null;
+  @ApiProperty({ type: String, nullable: true })
+  activeRoleCode: string | null;
+  @ApiProperty({ type: [AvailableRoleDto] })
+  availableRoles: AvailableRoleDto[];
   @ApiProperty({ type: [MeRoleDto] }) roles: MeRoleDto[];
   @ApiProperty({
     enum: PERMISSION_CODES,
@@ -46,6 +55,18 @@ export function toMeDto(
   access: AccessContext,
   hasDelegatedApproval: boolean,
 ): MeDto {
+  const allRoles = access.allRoles ?? [];
+  const availableRoles: AvailableRoleDto[] =
+    allRoles.length > 0
+      ? allRoles.map((role) => ({
+          roleCode: role.roleCode,
+          roleName: role.roleName,
+        }))
+      : [
+          ...new Map(
+            access.assignments.map((a) => [a.roleCode, a.roleName]),
+          ).entries(),
+        ].map(([roleCode, roleName]) => ({ roleCode, roleName }));
   return {
     id: user.id,
     username: user.username,
@@ -54,6 +75,8 @@ export function toMeDto(
     email: user.email,
     mustChangePassword: user.mustChangePassword,
     orgUnit,
+    activeRoleCode: access.activeRoleCode ?? null,
+    availableRoles,
     roles: access.assignments.map((assignment) => ({
       roleCode: assignment.roleCode,
       roleName: assignment.roleName,

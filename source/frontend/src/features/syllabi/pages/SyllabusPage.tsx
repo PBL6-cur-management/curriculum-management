@@ -135,6 +135,8 @@ export function SyllabusPage() {
                 children: (
                   <SyllabusSections
                     syllabus={revision}
+                    course={data.course}
+                    programsUsing={data.programsUsing}
                     language={language}
                     attachTo={
                       canAttachWorkingCopy || canAttachPublished

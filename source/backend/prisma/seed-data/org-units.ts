@@ -22,7 +22,7 @@ export const SEED_ORG_UNITS = [
   },
   {
     unitCode: ORG_UNIT_CODES.ACADEMIC_OFFICE,
-    unitName: 'Phòng Đào tạo',
+    unitName: 'Phòng Đào tạo và Bảo đảm chất lượng',
     unitType: OrgUnitType.OFFICE,
     parentCode: ORG_UNIT_CODES.UNIVERSITY,
   },

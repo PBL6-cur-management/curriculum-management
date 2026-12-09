@@ -58,8 +58,11 @@ interface RowValues {
   id?: string;
   componentCode: string;
   componentName: string;
+  assessmentItem: string;
   weight: string;
+  itemWeight: string;
   assessmentForm: string;
+  rubricCriteria: string;
   isConditional: boolean;
   conditionThreshold: string;
   failingScore: string;
@@ -72,8 +75,11 @@ interface FormulaValues {
 const EMPTY_ROW: RowValues = {
   componentCode: '',
   componentName: '',
+  assessmentItem: '',
   weight: '',
+  itemWeight: '',
   assessmentForm: '',
+  rubricCriteria: '',
   isConditional: false,
   conditionThreshold: '',
   failingScore: '',
@@ -83,8 +89,11 @@ const toRow = (component: AssessmentComponent): RowValues => ({
   id: component.id,
   componentCode: component.componentCode,
   componentName: component.componentName,
+  assessmentItem: component.assessmentItem ?? '',
   weight: component.weight,
+  itemWeight: component.itemWeight ?? '',
   assessmentForm: component.assessmentForm ?? '',
+  rubricCriteria: component.rubricCriteria ?? '',
   isConditional: component.isConditional,
   conditionThreshold: component.conditionThreshold ?? '',
   failingScore: component.failingScore ?? '',
@@ -110,8 +119,11 @@ function toBody(
       ...(row.id ? { id: row.id } : {}),
       componentCode: normalizeComponentCode(row.componentCode),
       componentName: (row.componentName ?? '').trim(),
+      assessmentItem: (row.assessmentItem ?? '').trim() || null,
       weight: decimalOrNull(row.weight) ?? '',
+      itemWeight: decimalOrNull(row.itemWeight),
       assessmentForm: (row.assessmentForm ?? '').trim() || null,
+      rubricCriteria: (row.rubricCriteria ?? '').trim() || null,
       isConditional: row.isConditional,
       conditionThreshold: row.isConditional
         ? decimalOrNull(row.conditionThreshold)
@@ -310,7 +322,7 @@ function FormulaEditor({
                   },
                   {
                     title: FORMULA_COLUMN_LABELS.name,
-                    width: 200,
+                    width: 180,
                     render: (_v, field) => (
                       <Form.Item
                         name={[field.name, 'componentName']}
@@ -328,6 +340,22 @@ function FormulaEditor({
                         ]}
                       >
                         <Input aria-label={FORMULA_COLUMN_LABELS.name} />
+                      </Form.Item>
+                    ),
+                  },
+                  {
+                    title: FORMULA_COLUMN_LABELS.assessmentItem,
+                    width: 160,
+                    render: (_v, field) => (
+                      <Form.Item
+                        name={[field.name, 'assessmentItem']}
+                        style={{ margin: 0 }}
+                        rules={[{ max: 200 }]}
+                      >
+                        <Input
+                          placeholder="VD: A1.1 Chuyên cần"
+                          aria-label={FORMULA_COLUMN_LABELS.assessmentItem}
+                        />
                       </Form.Item>
                     ),
                   },
@@ -357,8 +385,24 @@ function FormulaEditor({
                     ),
                   },
                   {
+                    title: FORMULA_COLUMN_LABELS.itemWeight,
+                    width: 110,
+                    render: (_v, field) => (
+                      <Form.Item
+                        name={[field.name, 'itemWeight']}
+                        style={{ margin: 0 }}
+                      >
+                        <Input
+                          inputMode="decimal"
+                          placeholder="Tùy chọn"
+                          aria-label={FORMULA_COLUMN_LABELS.itemWeight}
+                        />
+                      </Form.Item>
+                    ),
+                  },
+                  {
                     title: FORMULA_COLUMN_LABELS.form,
-                    width: 200,
+                    width: 180,
                     render: (_v, field) => (
                       <Form.Item
                         name={[field.name, 'assessmentForm']}
@@ -371,6 +415,22 @@ function FormulaEditor({
                         ]}
                       >
                         <Input aria-label={FORMULA_COLUMN_LABELS.form} />
+                      </Form.Item>
+                    ),
+                  },
+                  {
+                    title: FORMULA_COLUMN_LABELS.rubricCriteria,
+                    width: 180,
+                    render: (_v, field) => (
+                      <Form.Item
+                        name={[field.name, 'rubricCriteria']}
+                        style={{ margin: 0 }}
+                        rules={[{ max: 500 }]}
+                      >
+                        <Input
+                          placeholder="VD: Rubric R1"
+                          aria-label={FORMULA_COLUMN_LABELS.rubricCriteria}
+                        />
                       </Form.Item>
                     ),
                   },

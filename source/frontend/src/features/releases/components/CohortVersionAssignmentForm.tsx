@@ -3,6 +3,7 @@ import {
   Alert,
   App,
   Button,
+  Checkbox,
   Flex,
   Form,
   Modal,
@@ -15,7 +16,6 @@ import {
   applyFieldErrors,
   errorMessage,
 } from '../../../shared/forms/applyFieldErrors';
-import { CohortSelect } from '../../../shared/releases/CohortSelect';
 import { SemesterSelect } from '../../../shared/releases/SemesterSelect';
 import {
   RELEASE_OPTIONS_QUERY_ROOT,
@@ -286,7 +286,7 @@ export function CohortVersionAssignmentForm({
             </Form.Item>
             <Form.Item
               name="cohortIds"
-              label="Các khóa được chọn"
+              label="Các khóa được chọn (tick chọn nhiều khóa)"
               rules={[
                 {
                   required: true,
@@ -296,7 +296,15 @@ export function CohortVersionAssignmentForm({
                 },
               ]}
             >
-              <CohortSelect />
+              <Checkbox.Group style={{ width: '100%' }}>
+                <Flex wrap gap="small" style={{ maxHeight: 180, overflowY: 'auto', padding: '4px 0' }}>
+                  {(cohorts.data ?? []).map((cohort) => (
+                    <Checkbox key={cohort.id} value={cohort.id}>
+                      {cohort.cohortCode} ({cohort.intakeYear})
+                    </Checkbox>
+                  ))}
+                </Flex>
+              </Checkbox.Group>
             </Form.Item>
           </>
         )}

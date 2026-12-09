@@ -18,3 +18,11 @@ source/backend/storage/
 # Local-only tool data
 .codegraph/
 appendonlydir/
+.claude/settings.local.json
+Microsoft/
+
+# Raw UAT meeting audio recordings (large binaries)
+*.m4a
+docs/uat-feedback/*.m4a
+__pycache__/
+*.pyc

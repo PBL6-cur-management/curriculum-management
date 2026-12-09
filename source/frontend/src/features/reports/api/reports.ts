@@ -52,3 +52,8 @@ export const fetchChangeRequestStatistics = (query: StatisticsQuery) =>
   getJson<ChangeRequestStatistics>(
     withQuery(`${REPORTS}/change-request-statistics`, { ...query }),
   );
+export const downloadCoursesSummary = (facultyId?: string) =>
+  downloadFile(
+    withQuery(`${REPORTS}/courses-summary/export`, { facultyId }),
+    'thong-ke-hoc-phan.xlsx',
+  );

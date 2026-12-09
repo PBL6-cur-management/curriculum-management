@@ -234,7 +234,7 @@ export class FinalApprovalApplier {
         numbers.map((row) => row.versionNumber),
         bump,
       ),
-      decisionNumber: context.dto.decisionNumber,
+      decisionNumber: context.dto.decisionNumber ?? null,
       signedDate: fromIsoDay(context.dto.signedDate),
       effectiveSemesterId: context.semester.id,
       effectiveStart: context.semester.startDate,

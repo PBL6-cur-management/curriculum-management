@@ -598,43 +598,62 @@ export class SemestersService {
       throw new AppException(SEMESTER_ERRORS.COHORT_NOT_FOUND);
     }
 
-    const [activeVersions, existingAssignments] = await Promise.all([
-      this.prisma.programVersion.findMany({
-        where: {
-          sourceRequestId: null,
-          status: ProgramVersionStatus.ACTIVE,
-          program: { status: ProgramStatus.ACTIVE },
-        },
-        orderBy: [
-          { program: { programCode: 'asc' } },
-          { publishedAt: 'desc' },
-          { createdAt: 'desc' },
-        ],
-        select: {
-          id: true,
-          programId: true,
-          programName: true,
-          versionNumber: true,
-          decisionNumber: true,
-          effectiveSemester: { select: { startDate: true } },
-          program: {
-            select: {
-              programCode: true,
-              faculty: { select: { unitName: true } },
+    const [activeVersions, existingAssignments, allCohortAssignments] =
+      await Promise.all([
+        this.prisma.programVersion.findMany({
+          where: {
+            sourceRequestId: null,
+            status: ProgramVersionStatus.ACTIVE,
+            program: { status: ProgramStatus.ACTIVE },
+          },
+          orderBy: [
+            { program: { programCode: 'asc' } },
+            { publishedAt: 'desc' },
+            { createdAt: 'desc' },
+          ],
+          select: {
+            id: true,
+            programId: true,
+            programName: true,
+            versionNumber: true,
+            decisionNumber: true,
+            effectiveSemester: { select: { startDate: true } },
+            program: {
+              select: {
+                programCode: true,
+                faculty: { select: { unitName: true } },
+              },
             },
           },
-        },
-      }),
-      this.prisma.cohortVersion.findMany({
-        where: { cohortId },
-        orderBy: [{ fromSemester: { startDate: 'desc' } }, { createdAt: 'desc' }],
-        select: {
-          programVersion: {
-            select: { programId: true, versionNumber: true },
+        }),
+        this.prisma.cohortVersion.findMany({
+          where: { cohortId },
+          orderBy: [
+            { fromSemester: { startDate: 'desc' } },
+            { createdAt: 'desc' },
+          ],
+          select: {
+            programVersion: {
+              select: { programId: true, versionNumber: true },
+            },
           },
-        },
-      }),
-    ]);
+        }),
+        this.prisma.cohortVersion.findMany({
+          select: {
+            cohort: { select: { intakeYear: true } },
+            programVersion: { select: { programId: true } },
+          },
+        }),
+      ]);
+
+    const yearsByProgram = new Map<string, Set<number>>();
+    for (const row of allCohortAssignments) {
+      if (!row.cohort?.intakeYear || !row.programVersion?.programId) continue;
+      const pid = row.programVersion.programId;
+      const set = yearsByProgram.get(pid) ?? new Set<number>();
+      set.add(row.cohort.intakeYear);
+      yearsByProgram.set(pid, set);
+    }
 
     const assignedByProgram = new Map<string, string | null>();
     for (const assignment of existingAssignments) {
@@ -652,6 +671,9 @@ export class SemestersService {
       if (seenPrograms.has(version.programId)) continue;
       seenPrograms.add(version.programId);
       const alreadyAssigned = assignedByProgram.has(version.programId);
+      const years = [...(yearsByProgram.get(version.programId) ?? [])].sort(
+        (a, b) => b - a,
+      );
       items.push({
         programId: version.programId,
         programCode: version.program.programCode,
@@ -665,6 +687,7 @@ export class SemestersService {
         ),
         alreadyAssigned,
         assignedVersionNumber: assignedByProgram.get(version.programId) ?? null,
+        appliedIntakeYears: years,
       });
     }
     return items;

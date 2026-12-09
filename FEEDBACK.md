@@ -1,6 +1,17 @@
 # Tóm tắt góp ý nghiệp vụ Hệ thống Quản lý CTĐT
 
-Dưới đây là bản tóm tắt đầy đủ nội dung tệp ghi âm `C:/Users/Admin/Downloads/Note.m4a` (thời lượng 62 phút).
+Tài liệu ghi nhận toàn bộ lịch sử góp ý nghiệp vụ qua các buổi demo/UAT với Khoa CNTT và Phòng Đào tạo và Bảo đảm chất lượng (ĐH Bách khoa – ĐH Đà Nẵng).
+
+| Đợt | Ngày họp | Nguồn ghi nhận | Trạng thái |
+|---|---|---|---|
+| **Đợt 1** | **28/11/2026** | Ghi âm `Note.m4a` (62 phút) + trao đổi Zalo cùng ngày | ✅ Đã triển khai trong chu kỳ `v1.0.0` (ngành cấp 0, định hướng trong phiên bản, luồng 4 cấp có LĐ Khoa, phân quyền động, chuyển CTĐT hàng loạt) |
+| **Đợt 2 (UAT)** | **04/12/2026** | 3 bản ghi âm UAT (`ĐH Bách khoa - ĐH Đà Nẵng 1/2/3.m4a`, tổng ~110 phút) + `docs/uat-feedback/scrap-note.txt` | 🔄 Đang triển khai trong nhánh `feat/uat-feedback-2026-12` (`v1.1.0`); riêng bộ khung 20 mục ĐCCT & danh mục Khối kiến thức chuẩn chờ bổ sung 2 file mẫu từ Khoa/PĐT |
+
+---
+
+# ĐỢT 1 — Góp ý nghiệp vụ & Trao đổi ngày 28/11/2026
+
+Dưới đây là bản tóm tắt đầy đủ nội dung tệp ghi âm `C:/Users/Admin/Downloads/Note.m4a` (thời lượng 62 phút) và trao đổi bổ sung ngày **28/11/2026**.
 
 ---
 
@@ -200,3 +211,94 @@ https://tuyensinh.dut.udn.vn/nganh-va-chi-tieu-tuyen-sinh
 **10:42:11 — Thien Binh**
 
 Đê mình call em nói cho nhanh nhé
+
+---
+
+# ĐỢT 2 (UAT) — Demo & Nghiệm thu nghiệp vụ ngày 04/12/2026
+
+- **Ngày họp:** `04/12/2026` (metadata ghi âm `2026-12-04T07:45Z`).
+- **Nguồn ghi nhận:**
+  - Bản ghi 1: `Đại học Bách khoa - Đại học Đà Nẵng.m4a` (37 phút 13 giây)
+  - Bản ghi 2: `Đại học Bách khoa - Đại học Đà Nẵng 2.m4a` (45 phút 43 giây)
+  - Bản ghi 3: `Đại học Bách khoa - Đại học Đà Nẵng 3.m4a` (26 phút 47 giây)
+  - Ghi chú nhanh: `docs/uat-feedback/scrap-note.txt`
+- **Thành phần tham gia:** Thầy chủ trì (Khoa CNTT), Cô Hằng (Phòng Đào tạo và Bảo đảm chất lượng), Thầy lãnh đạo/chuyên gia tham gia góp ý về thẩm quyền phê duyệt & Cây CTĐT, nhóm phát triển demo trực tiếp trên dữ liệu thật.
+- **Ngày rà soát & chốt phương án kỹ thuật:** `09/12/2026`.
+
+## 7. Tổng hợp góp ý & lỗi phát hiện trong Đợt 2 (04/12/2026)
+
+### 7.1. Phân công giảng dạy Học phần & Phạm vi dữ liệu theo vai trò (Bản ghi 1 `00:00–04:45`, `24:50–25:25`; Bản ghi 2 `19:10–21:30`)
+- **Quan hệ Giảng viên ↔ Học phần (N–N):** Một học phần có nhiều giảng viên cùng giảng dạy (gồm **1 Giảng viên phụ trách chính** chịu trách nhiệm soạn ĐCCT và các **Giảng viên đồng giảng dạy / phụ**, kể cả giảng viên mời ngoài khoa). Một học phần chỉ thuộc duy nhất 1 Nhóm chuyên môn; một giảng viên có thể tham gia nhiều Nhóm chuyên môn.
+- **Thao tác trực tiếp của R4:** Điều phối nhóm chuyên môn (R4) trực tiếp thêm/bớt giảng viên dạy và chỉ định giảng viên chính cho các học phần thuộc nhóm mình quản lý **không cần qua luồng duyệt**.
+- **Phạm vi (Scoping) chặt theo vai trò:**
+  - **Giảng viên (R5):** Vào Học phần chỉ hiển thị các học phần mình tham gia giảng dạy; cả giảng viên chính lẫn phụ đều có quyền tạo đề xuất điều chỉnh ĐCCT (tuyệt đối không được tạo đề xuất Khung CTĐT hoặc PLO).
+  - **Điều phối nhóm chuyên môn (R4):** Chỉ thấy nhóm chuyên môn mình điều phối, danh sách giảng viên và học phần thuộc nhóm đó.
+  - **Phạm vi theo Khoa:** Tài khoản thuộc Khoa nào chỉ thấy các CTĐT thuộc Khoa đó (R1 thấy toàn trường).
+- **Dữ liệu giảng viên bị sai so với DB thật:** Đã phát hiện 4 nguyên nhân khiến thầy cô không nhận ra danh sách giảng viên: (1) `seed-people.ts` gán cứng `orgUnitId = Khoa CNTT` cho tất cả 332 giảng viên kể cả 306 người thuộc khoa khác/thỉnh giảng; (2) dính bản ghi rác (`10632 | Khoa CN Thông tin`, `11714 | Trưởng bộ môn CNPM`) và cán bộ nghỉ hưu (`HuuTri=1`, `MaBP=990`); (3) `seed-extra-full.ts` tạo tên giả bịa (*Phạm Văn Điện*, *Lê Hoàng Mạch*, *Nguyễn Hữu Nhúng*...); (4) chưa khai thác `DATA_GVien1/tmHocphanGV.csv` (851 dòng phân công CNTT thật) để seed giảng viên dạy học phần.
+
+### 7.2. Đổi tên đơn vị Cấp 4 & Chuẩn hóa thuật ngữ (Bản ghi 1 `20:35–21:00`; Bản ghi 2 `07:35–13:20`)
+- Đổi `"Phòng Đào tạo"` → **`"Phòng Đào tạo và Bảo đảm chất lượng"`** (chính xác chữ **"Bảo đảm chất lượng"**, không viết "Đảm bảo").
+- Trong form phê duyệt cuối (R1) và hiển thị phiên bản CTĐT:
+  - Đổi **`"Số quyết định"`** → **`"Văn bản phê duyệt"`** và bỏ bắt buộc (`optional`, bỏ dấu `*`).
+  - Đổi **`"Ngày ký"`** → **`"Ngày phê duyệt"`**; hiển thị Ngày phê duyệt (và văn bản phê duyệt nếu có) dưới mỗi phiên bản CTĐT.
+  - Bổ sung chức năng **upload file văn bản đã được Hiệu trưởng ký duyệt** ngay tại bước phê duyệt cuối của R1 để khoa và các bên tra cứu bản có hiệu lực.
+
+### 7.3. Khối kiến thức động & Cấu hình bỏ qua Cấp 2 — Giám đốc CTĐT (Bản ghi 1 `10:00–20:45`; Bản ghi 3 `12:25–14:40`)
+- **Bảng động `KnowledgeBlock`:** Không hardcode danh mục Khối kiến thức; cho phép R1 tạo/sửa tên/quản lý (không tách Ngoại ngữ ra khỏi Giáo dục đại cương).
+- **Gắn Khối kiến thức cho Học phần:** Khi tạo/sửa Học phần phải chọn **Khối kiến thức** (phân biệt rõ với *Loại học phần*: Lý thuyết/Thực hành/Đồ án). Đổi nhãn cột `"Khối"` → **`"Khối kiến thức"`** và hiện tên đầy đủ trên khung CTĐT.
+- **Cấu hình duyệt Cấp 2 (R3) cho Admin/R1:**
+  - Mặc định tất cả các khối/học phần đều **bắt buộc qua Cấp 2 (Giám đốc CTĐT)**.
+  - Màn hình Cấu hình cho phép R1 chọn theo **Khối kiến thức** (tắt/bật nhanh nguyên khối, ví dụ tắt Cấp 2 cho Giáo dục đại cương) **và** cho phép ghi đè tick/bỏ tick riêng lẻ từng học phần ngoại lệ trong khối đó.
+  - Giảng viên không tự chọn bước duyệt; `RoutingPlanner` tự áp dụng theo cấu hình.
+- **Cờ "Học phần cốt lõi" (`isCore`):** Bổ sung cờ đánh dấu học phần cốt lõi phục vụ phân hệ tính điểm đánh giá PLO/CLO về sau (Bản ghi 2 `44:15–45:43`).
+
+### 7.4. Cấu trúc Đề cương chi tiết (ĐCCT) & Thứ tự đề xuất (Bản ghi 1 `05:45–06:35`, `33:00–37:13`; Bản ghi 2 `00:00–04:45`)
+- Sắp xếp lại các loại đề xuất / đầu mục theo đúng thứ tự biểu mẫu ĐCCT chuẩn (Mục tiêu → CLO → Ma trận CLO–PLO → Công thức điểm...).
+- 1 mã học phần chỉ nhập ĐCCT 1 lần; cố định 3 mức độ `I, T, U`; bỏ mục *Bảng thống kê buổi trực tuyến*; thêm **Mục 20: "Nội dung khác"**; không tự xây AI parse Word (sau này chỉ tích hợp API của bộ phận AI).
+- **Trạng thái file nguồn (cập nhật `09/12/2026`):** Đã nhận đủ 2 file chuẩn tại `docs/uat-feedback/`:
+  - `Mau DCCT 2026_He thong quan ly CTDT.docx` — Bộ khung chuẩn 20 mục ĐCCT 2026 (gồm phân bố thời gian 6 loại, bảng CLO có Kiến thức/Kỹ năng/Mức tự chủ & trách nhiệm/PI, ma trận CLO–PLO có mức đóng góp `I/T/U`, bảng Đánh giá 7 cột, Kế hoạch giảng dạy 5 cột, Tài liệu 16.1/16.2, Đạo đức khoa học, Ngày phê duyệt, Cấp phê duyệt 3 chữ ký, Mục 20 Nội dung khác; bỏ Bảng thống kê trực tuyến) và **7 Khối kiến thức chuẩn** ở Mục 8 (`Giáo dục đại cương`, `Toán và KH cơ bản`, `Kiến thức bổ trợ`, `Kiến thức Cơ sở ngành`, `Kiến thức Chuyên ngành`, `Kiến thức Chuyên ngành chuyên sâu`, `Dự án/Đồ án/Thực tập/Tốt nghiệp`).
+  - `DCCT Nhap mon CNS & UDTTNT_2026.docx` — Đề cương mẫu đã điền đầy đủ để đối chiếu thực tế.
+
+### 7.5. Lịch sử điều chỉnh từng Học phần & Chọn vai trò khi đăng nhập (Bản ghi 2 `13:20–19:10`)
+- **Lịch sử điều chỉnh Học phần:** Bổ sung giao diện xem toàn bộ lịch sử các lần điều chỉnh ngay tại trang chi tiết Học phần, hiển thị rõ **bản nào đang có hiệu lực**.
+- **Chọn vai trò (Active Role / Role Switcher):** User có nhiều vai trò không gộp chung menu/quyền (union); khi đăng nhập chọn 1 vai trò làm việc (hoặc chuyển nhanh trên header), cả BE (session) và FE chỉ thực thi quyền & giao diện theo vai trò đang chọn.
+
+### 7.6. Gán CTĐT cho khóa mới, Ma trận Học phần–PLO, Định hướng & Cây CTĐT (Bản ghi 2 `22:15–32:20`, `40:45–44:15`; Bản ghi 3 `07:40–24:50`)
+- **Gán CTĐT cho khóa mới:** Thêm **bộ lọc 1 năm duy nhất (single-select)** khi gán hàng loạt CTĐT cho khóa mới để clone nhanh danh sách CTĐT năm trước (lấy bản mới nhất); không khóa cứng nếu PĐT lỡ chọn nhầm; ở màn gán khóa cho phiên bản, đổi chọn nhiều khóa sang **checkbox**. Làm sạch tên CTĐT cũ bị dính mã khóa (`K25`).
+- **Bug thu hồi & bổ nhiệm lại Lãnh đạo khoa (Bản ghi 2 `37:15–38:00`):** Do ràng buộc `@@unique([userId, roleId, scopeUnitId, validFrom])` trên `RoleAssignment` không lọc `revokedAt IS NULL`. Đổi sang partial unique index `WHERE "revokedAt" IS NULL`.
+- **Ma trận Học phần – PLO:** Bỏ nhập trọng số → chuyển sang **checkbox tích chọn** (không gắn để trống/`-`); bổ sung cột **"Số tín chỉ"** ngay trên bảng ma trận.
+- **Tạo định hướng mới (Bản ghi 3 `09:50–20:00`):** Kiểm tra và sửa lỗi tính/hiển thị cảnh báo *"Lệch khai báo"* tín chỉ khi thêm định hướng mới (khung gốc giữ nguyên tổng tín chỉ bắt buộc/tự chọn, không cộng dồn lệch giữa các định hướng song song); giữ luồng PĐT tạo học phần mới tại Danh mục học phần rồi GĐ CTĐT gán vào khung & định hướng.
+- **Cây Chương trình đào tạo (`CourseGraphCanvas`):** Sửa lỗi vẽ giống nhau giữa Tiên quyết và Học trước → **Tiên quyết = nét liền màu đỏ**, **Học trước = nét liền màu xanh**, **Song hành = nét đứt màu riêng** kèm chú giải rõ ràng.
+
+### 7.7. Phạm vi hệ thống, Báo cáo Excel & Hướng dẫn sử dụng (Bản ghi 2 `32:45–35:30`; Bản ghi 3 `01:28–03:30`, `16:08`)
+- **Biên giới hệ thống:** Xét tốt nghiệp, quản lý sinh viên và sinh viên chọn chuyên ngành thuộc hệ thống đào tạo khác; hệ thống này chỉ cung cấp **API tích hợp**. Quyết định kỹ thuật (`09/12/2026`): **ẩn** các mục Xét tốt nghiệp & Quản lý/Cổng Sinh viên khỏi sidebar/UI điều hướng chính, giữ nguyên backend API dDUT/integration và dữ liệu nền.
+- **Xuất báo cáo thống kê Excel:** Bổ sung xuất Excel thống kê danh mục học phần kèm các CTĐT sử dụng và danh sách giảng viên giảng dạy (chính/phụ).
+- **Tài liệu bàn giao:** Viết Tài liệu Hướng dẫn sử dụng (`docs/user-guide.md`) và Báo cáo tổng hợp thay đổi qua các giai đoạn (kèm sơ đồ & ảnh chụp màn hình).
+
+## 8. Bảng theo dõi Action Items Đợt 2 (04/12/2026)
+
+| Mã | Hạng mục | Nguồn | Trạng thái |
+|---|---|---|---|
+| UAT2-01 | Đổi tên `"Phòng Đào tạo"` → `"Phòng Đào tạo và Bảo đảm chất lượng"` | Note #4, Rec 1 | ✅ Hoàn thành (09/12/2026) |
+| UAT2-02 | Fix bug thu hồi & bổ nhiệm lại Lãnh đạo khoa (`RoleAssignment` partial unique index) | Note #10, Rec 2 | ✅ Hoàn thành (09/12/2026) |
+| UAT2-03 | Phân công Giảng viên ↔ Học phần (N–N, chính/phụ), R4 thao tác thẳng, scoping R5/R4/Khoa | Note #1, Rec 1 & 2 | ✅ Hoàn thành (09/12/2026) |
+| UAT2-04 | Chọn vai trò khi đăng nhập + Role Switcher (thực thi cả BE session & FE) | Note #8, Rec 2 | ✅ Hoàn thành (09/12/2026) |
+| UAT2-05 | Bảng động Khối kiến thức + trường Khối kiến thức trên Học phần + Setting bỏ qua Cấp 2 (R3) | Note #3, #3.5, #12, Rec 1 & 3 | ✅ Hoàn thành (09/12/2026) |
+| UAT2-06 | Form duyệt cuối R1: Văn bản phê duyệt (optional), Ngày phê duyệt, upload file Hiệu trưởng ký duyệt | Note #6, Rec 2 | ✅ Hoàn thành (09/12/2026) |
+| UAT2-07 | Giao diện Lịch sử điều chỉnh cho từng Học phần (đánh dấu bản đang hiệu lực) | Note #7, Rec 2 | ✅ Hoàn thành (09/12/2026) |
+| UAT2-08 | Sắp xếp loại đề xuất theo thứ tự ĐCCT chuẩn | Note #2, Rec 1 | ✅ Hoàn thành (09/12/2026) |
+| UAT2-09 | Ma trận Học phần – PLO: checkbox thay trọng số + cột Số tín chỉ | Note #11, Rec 2 | ✅ Hoàn thành (09/12/2026) |
+| UAT2-10 | Gán CTĐT cho khóa mới: lọc đơn 1 năm (single-select) + chọn nhiều khóa bằng checkbox | Note #9, Rec 2 & 3 | ✅ Hoàn thành (09/12/2026) |
+| UAT2-11 | Sửa bug tính/cảnh báo lệch tín chỉ khi tạo định hướng mới + cờ Học phần cốt lõi (`isCore`) | Note #13, Rec 2 & 3 | ✅ Hoàn thành (09/12/2026) |
+| UAT2-12 | Cây CTĐT: Tiên quyết nét liền màu đỏ, Học trước nét liền màu xanh, Song hành nét đứt | Note #14, Rec 3 | ✅ Hoàn thành (09/12/2026) |
+| UAT2-13 | Ẩn Xét tốt nghiệp & Quản lý/Cổng Sinh viên khỏi sidebar chính (giữ API dDUT) | Rec 2 | ✅ Hoàn thành (09/12/2026) |
+| UAT2-14 | Xuất Excel thống kê học phần (CTĐT sử dụng + giảng viên giảng dạy) | Rec 3 | ✅ Hoàn thành (09/12/2026) |
+| UAT2-15 | Dọn dữ liệu thật từ `D:/dut-mirror` (sửa `orgUnitId` GV, bỏ rác/tên giả, seed `CourseLecturer`, làm sạch tên CTĐT) | Rec 1 & 2 | ✅ Hoàn thành (09/12/2026) |
+| UAT2-16 | Cấu trúc ĐCCT 20 mục chuẩn (`Mau DCCT 2026`) & 7 Khối kiến thức chuẩn | Note #5, Rec 1 & 2 | ✅ Hoàn thành (09/12/2026) |
+| UAT2-17 | Tài liệu Hướng dẫn sử dụng (`docs/user-guide.md`) + Báo cáo tổng hợp thay đổi có hình ảnh + Release `v1.1.0` | Rec 3 & User | ✅ Hoàn thành (09/12/2026) |
+
+### 8.1. Kết quả kiểm chứng sau hoàn thiện (`09/12/2026`)
+- **Backend (`source/backend`):** `tsc --noEmit` 0 lỗi · `nest build` thành công · `oxlint` 0 lỗi · **2.064 / 2.064** unit tests (223 file) PASS.
+- **Frontend (`source/frontend`):** `tsc -b && vite build` 0 lỗi · `oxlint` 0 lỗi · **794 / 794** unit tests (147 file) PASS.
+- **Dữ liệu thật `ctdt_real` (từ `D:\dut-mirror`):** 233 giảng viên chuyển về đúng 27 Đơn vị (`OrgUnit`); vô hiệu hóa 76 dòng rác/nghỉ hưu; còn đúng **22 giảng viên thật Khoa CNTT**; seed **915 phân công giảng viên** trên 373 học phần; phân loại **459/459 học phần** vào 7 Khối kiến thức chuẩn (70 học phần cốt lõi); làm sạch **102 tên phiên bản CTĐT** khỏi mã khóa.
+- **Xác minh thực tế trên trình duyệt & API:** Active Role (`demo` chọn R1 → 459 HP, chuyển R5 → lọc đúng phạm vi giảng dạy), xuất Excel thống kê trả về tệp `.xlsx` hợp lệ (`200 OK`, 42.4 KB), toàn bộ ảnh chụp màn hình và sơ đồ kiến trúc lưu tại `docs/releases/assets/v1.1.0/`.

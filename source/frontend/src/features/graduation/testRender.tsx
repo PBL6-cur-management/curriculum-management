@@ -252,6 +252,8 @@ export function renderGraduationPage(options: GraduationRenderOptions) {
     email: null,
     orgUnit: null,
     mustChangePassword: false,
+    activeRoleCode: (options.roleCodes ?? ['R1'])[0] ?? null,
+    availableRoles: [],
     roles: (options.roleCodes ?? ['R1']).map((roleCode) => ({
       roleCode,
       roleName: roleCode,

@@ -930,3 +930,24 @@ Tên thuộc tính SRS ghi ở cột Tên SRS của từng thực thể, không 
 | PhienNhapLieu | `ImportBatch` |
 | LogDongBo | `SyncLog` |
 | — | `IntegrationClient` |
+
+
+---
+
+## Cập nhật lược đồ dữ liệu — UAT Đợt 2 (`v1.1.0`, 09/12/2026)
+
+Áp dụng qua migration `20261209045800_uat_feedback_2026_12`:
+
+| Bảng / Enum | Thay đổi | Mục đích |
+|---|---|---|
+| `CourseLecturer` *(bảng mới)* | `id`, `courseId`, `lecturerId`, `isPrimary` (partial unique `WHERE "isPrimary" = true`), `assignedById`, `assignedAt`; `@@unique([courseId, lecturerId])` | Quan hệ N–N Giảng viên ↔ Học phần (1 Giảng viên phụ trách chính + nhiều Đồng giảng dạy). |
+| `KnowledgeBlock` | Bổ sung `requiresDirectorApproval` (`Boolean`, mặc định `true`), `sortOrder` (`Int`); seed 7 Khối kiến thức chuẩn Mẫu ĐCCT 2026 | Danh mục Khối kiến thức động và cấu hình bỏ qua duyệt Cấp 2 (Giám đốc CTĐT). |
+| `Course` | Bổ sung `courseSymbol`, `isCore` (`Boolean`, mặc định `false`), `knowledgeBlockId` (FK `KnowledgeBlock`), `requiresDirectorApprovalOverride` (`Boolean?`) | Ký hiệu học phần (Mục 2 ĐCCT), Học phần cốt lõi, phân khối kiến thức và ngoại lệ duyệt Cấp 2 theo từng học phần. |
+| `CurriculumItem` | Bổ sung `isCore` (`Boolean`, mặc định `false`) | Cờ Học phần cốt lõi trên từng dòng khung CTĐT. |
+| `Syllabus` | Bổ sung `timeAllocation` (`Json?`), `studentDuties`, `primaryReferences`, `academicEthics`, `otherContent`, `approvalSigners` (`Json?`) | Đầy đủ cấu trúc 20 mục theo `Mau DCCT 2026_He thong quan ly CTDT.docx`. |
+| `CLO` | Bổ sung `knowledgeLevel`, `skillLevel`, `autonomyLevel`, `piIndicators` | Bảng CĐR học phần Mục 11 ĐCCT chuẩn 2026. |
+| `CoursePLOMapping` | Bổ sung `contributionLevel` (`String?`, giá trị `I/T/U/IT/IU/TU/ITU`) | Hỗ trợ mức độ đóng góp `I/T/U` song song với giao diện Checkbox. |
+| `AssessmentComponent` | Bổ sung `assessmentItem`, `rubricCriteria`, `itemWeight` (`Decimal?`) | Bảng Đánh giá học phần 7 cột (Mục 14 ĐCCT). |
+| `WeeklyContent` | Bổ sung `assessmentRefs` (`String?`) | Cột Bài đánh giá (`A1.1, A1.2...`) trong Kế hoạch giảng dạy (Mục 15 ĐCCT). |
+| `RoleAssignment` | Thay unique cứng bằng partial unique index `RoleAssignment_active_unique` (`WHERE "revokedAt" IS NULL`) | Sửa Bug #10: cho phép thu hồi và bổ nhiệm lại cùng vai trò trong cùng ngày. |
+| `ChangeDocumentType` | Bổ sung giá trị enum `APPROVAL_DECISION` | Đính kèm văn bản phê duyệt đã được Hiệu trưởng ký duyệt tại bước phê duyệt cuối (R1). |

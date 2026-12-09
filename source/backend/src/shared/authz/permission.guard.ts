@@ -32,7 +32,10 @@ export class PermissionGuard implements CanActivate {
       return true;
     }
     const request = context.switchToHttp().getRequest<Request>();
-    const access = await this.scopes.loadAccess(request.user!.id);
+    const access = await this.scopes.loadAccess(
+      request.user!.id,
+      request.session?.activeRoleCode ?? null,
+    );
     request.access = access;
     const required = this.reflector.getAllAndOverride<PermissionCode[]>(
       REQUIRED_PERMISSIONS_KEY,

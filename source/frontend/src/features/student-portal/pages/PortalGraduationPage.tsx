@@ -19,7 +19,7 @@ function Review({ context }: { context: PortalContext }) {
         type="warning"
         showIcon
         title="Chưa thể kết luận"
-        description={`${outcome.error.message} Liên hệ Phòng Đào tạo để kiểm tra dữ liệu.`}
+        description={`${outcome.error.message} Liên hệ Phòng Đào tạo và Bảo đảm chất lượng để kiểm tra dữ liệu.`}
       />
     );
   }
@@ -33,7 +33,7 @@ function Review({ context }: { context: PortalContext }) {
           type="warning"
           showIcon
           title="Chưa ghi nhận định hướng / chuyên ngành con"
-          description="Chương trình áp dụng của bạn có chia định hướng. Liên hệ Phòng Đào tạo để đăng ký định hướng trước khi xét tốt nghiệp chính thức."
+          description="Chương trình áp dụng của bạn có chia định hướng. Liên hệ Phòng Đào tạo và Bảo đảm chất lượng để đăng ký định hướng trước khi xét tốt nghiệp chính thức."
         />
       )}
       <GraduationResultView result={outcome.result} />

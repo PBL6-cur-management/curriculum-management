@@ -49,11 +49,30 @@ const NOTHING: ResolvedScope = {
   studentIds: new Set(),
 };
 
+export interface RoleSummary {
+  roleCode: string;
+  roleName: string;
+}
+
 export class AccessContext {
   constructor(
     readonly userId: string,
     readonly assignments: readonly ActiveAssignment[],
+    readonly activeRoleCode: string | null = null,
+    readonly allRoles: readonly RoleSummary[] = [],
   ) {}
+
+  hasRole(roleCode: string): boolean {
+    return this.assignments.some((assignment) => assignment.roleCode === roleCode);
+  }
+
+  isOnlyRole(roleCode: string): boolean {
+    if (this.activeRoleCode !== null) {
+      return this.activeRoleCode === roleCode;
+    }
+    const distinct = new Set(this.assignments.map((a) => a.roleCode));
+    return distinct.size === 1 && distinct.has(roleCode);
+  }
 
   has(code: PermissionCode): boolean {
     return this.assignments.some((assignment) =>

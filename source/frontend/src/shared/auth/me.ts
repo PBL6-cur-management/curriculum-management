@@ -6,6 +6,7 @@ export type Me = components['schemas']['MeDto'];
 export const meQueryKey = ['auth', 'me'] as const;
 const ME_PATH = '/auth/me';
 const LOGOUT_PATH = '/auth/logout';
+const ACTIVE_ROLE_PATH = '/auth/active-role';
 
 export async function fetchMe(): Promise<Me | null> {
   try {
@@ -18,4 +19,8 @@ export async function fetchMe(): Promise<Me | null> {
 
 export function logout(): Promise<void> {
   return sendJson<void>('POST', LOGOUT_PATH);
+}
+
+export function selectActiveRole(roleCode: string): Promise<Me> {
+  return sendJson<Me>('POST', ACTIVE_ROLE_PATH, { roleCode });
 }
