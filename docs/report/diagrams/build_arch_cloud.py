@@ -345,7 +345,7 @@ def modules():
 
 
 def cloud():
-    f = Figure(1600, 1060)
+    f = Figure(1600, 972)
     f.frame(300, 24, 1276, 924, "Oracle Cloud Infrastructure · ap-singapore-1 (Terraform IaC)",
             "#C74634", glyph="oci", title_x=320, title_y=59)
     f.frame(324, 88, 1228, 836, "Virtual Cloud Network (VCN · 10.0.0.0/16 · Subnet 10.0.1.0/24)",
@@ -400,10 +400,6 @@ def cloud():
     f.label(1090, 491, "Private IP :5432 / :6379", BLUE, 14)
     f.arrow([(920, 356), (920, 438), (1432, 438), (1432, 610)], TEAL, dashed=True)
     f.label(1444, 491, "NFS :2049", TEAL, 12, "start")
-    # Operational callout is diagram content, not a footer or report caption.
-    f.add(rect(24, 972, 1552, 64, "#F0FDFA", TEAL, 10), icon("cloud", 44, 988, 32, TEAL),
-          text(96, 999, "Chế độ Demo tiết kiệm: Thu gọn về 1 VM Always Free", 17, TEAL, 650),
-          text(96, 1022, "A1 ARM · 2 OCPU · 12 GB RAM · 0đ/tháng — qua đổi bản ghi DNS & Terraform target.", 15, INK))
     return f
 
 
