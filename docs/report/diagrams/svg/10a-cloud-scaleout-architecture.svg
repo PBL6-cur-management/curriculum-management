@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1060" viewBox="0 0 1600 1060" role="img">
-<rect width="1600" height="1060" fill="#FFFFFF"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="972" viewBox="0 0 1600 972" role="img">
+<rect width="1600" height="972" fill="#FFFFFF"/>
 <g font-family="Arial" text-rendering="optimizeLegibility">
 <rect x="300" y="24" width="1276" height="924" rx="12" fill="white" stroke="#C74634" stroke-width="1.5"/>
 <g data-icon="oci" transform="translate(320 37) scale(0.875)" fill="none" stroke="#C74634" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="7" width="30" height="18" rx="9" stroke-width="3.5"/><path d="M10 16h12" stroke-width="3"/></g>
@@ -142,9 +142,5 @@ Load Balancer" data-box="356,414,220,216">
 <path data-route="true" d="M920,356 L920,438 L1432,438 L1432,610" fill="none" stroke="#0D9488" stroke-width="1.8" stroke-linejoin="round" stroke-dasharray="5 5"/>
 <path data-arrowhead="true" d="M1432,610 L1428.5,602.0 L1435.5,602.0Z" fill="#0D9488"/>
 <text x="1444" y="491" font-family="Arial" font-size="12" fill="#0D9488" font-weight="500" text-anchor="start">NFS :2049</text>
-<rect x="24" y="972" width="1552" height="64" rx="10" fill="#F0FDFA" stroke="#0D9488" stroke-width="1.5"/>
-<g data-icon="cloud" transform="translate(44 988) scale(1.0)" fill="none" stroke="#0D9488" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 25a7 7 0 0 1-1-14 9 9 0 0 1 17-2 8 8 0 0 1 0 16Z"/><path d="M11 17h10m-7-4-4 4 4 4m4-8 4 4-4 4"/></g>
-<text x="96" y="999" font-family="Arial" font-size="17" fill="#0D9488" font-weight="650" text-anchor="start">Chế độ Demo tiết kiệm: Thu gọn về 1 VM Always Free</text>
-<text x="96" y="1022" font-family="Arial" font-size="15" fill="#1E293B" font-weight="400" text-anchor="start">A1 ARM · 2 OCPU · 12 GB RAM · 0đ/tháng — qua đổi bản ghi DNS &amp; Terraform target.</text>
 </g>
 </svg>

@@ -1,64 +1,90 @@
 <?xml version='1.0' encoding='utf-8'?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1260" height="316" viewBox="0 0 1260 316" role="img">
-  <title>Cấu trúc CTĐT và truy vết chuẩn đầu ra</title>
-  <rect x="0" y="0" width="1260" height="316" rx="0" fill="#FFFFFF" stroke="none" />
-  <rect x="24" y="27" width="288" height="94" rx="14" fill="#E3EAF0" stroke="none" />
-  <rect x="24" y="24" width="288" height="94" rx="14" fill="#EFF5FF" stroke="#B8CDE0" />
-  <circle cx="55" cy="54" r="17" fill="#FFFFFF" stroke="#ADC6DB" />
-  <text x="55" y="59" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="700" fill="#0F4C81" text-anchor="middle">01</text>
-  <text x="81" y="59" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="700" fill="#172D43" text-anchor="start">Ngành</text>
-  <text x="81" y="89" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="400" fill="#475569" text-anchor="start">Major</text>
-  <rect x="332" y="27" width="288" height="94" rx="14" fill="#E3EAF0" stroke="none" />
-  <rect x="332" y="24" width="288" height="94" rx="14" fill="#EFF5FF" stroke="#B8CDE0" />
-  <circle cx="363" cy="54" r="17" fill="#FFFFFF" stroke="#ADC6DB" />
-  <text x="363" y="59" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="700" fill="#0F4C81" text-anchor="middle">02</text>
-  <text x="389" y="59" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="700" fill="#172D43" text-anchor="start">Chương trình đào tạo</text>
-  <text x="389" y="89" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="400" fill="#475569" text-anchor="start">Program · Version · Track</text>
-  <polyline points="312,70 330,70" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
-  <polygon points="322,66 330,70 322,74" fill="#0F4C81" stroke="none" />
-  <rect x="640" y="27" width="288" height="94" rx="14" fill="#E3EAF0" stroke="none" />
-  <rect x="640" y="24" width="288" height="94" rx="14" fill="#EFF5FF" stroke="#B8CDE0" />
-  <circle cx="671" cy="54" r="17" fill="#FFFFFF" stroke="#ADC6DB" />
-  <text x="671" y="59" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="700" fill="#0F4C81" text-anchor="middle">03</text>
-  <text x="697" y="59" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="700" fill="#172D43" text-anchor="start">7 khối kiến thức</text>
-  <text x="697" y="89" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="400" fill="#475569" text-anchor="start">KnowledgeBlock</text>
-  <polyline points="620,70 638,70" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
-  <polygon points="630,66 638,70 630,74" fill="#0F4C81" stroke="none" />
-  <rect x="948" y="27" width="288" height="94" rx="14" fill="#E3EAF0" stroke="none" />
-  <rect x="948" y="24" width="288" height="94" rx="14" fill="#EFF5FF" stroke="#B8CDE0" />
-  <circle cx="979" cy="54" r="17" fill="#FFFFFF" stroke="#ADC6DB" />
-  <text x="979" y="59" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="700" fill="#0F4C81" text-anchor="middle">04</text>
-  <text x="1005" y="59" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="700" fill="#172D43" text-anchor="start">Học phần &amp; phân công GV</text>
-  <text x="1005" y="89" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="400" fill="#475569" text-anchor="start">Course · CourseLecturer</text>
-  <polyline points="928,70 946,70" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
-  <polygon points="938,66 946,70 938,74" fill="#0F4C81" stroke="none" />
-  <polyline points="1092,121 1092,155" fill="none" stroke="#11675F" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
-  <polygon points="1096,147 1092,155 1088,147" fill="#11675F" stroke="none" />
-  <rect x="948" y="156" width="288" height="136" rx="14" fill="#FAF5EB" stroke="#DBCAAA" />
-  <circle cx="979" cy="186" r="17" fill="#FFFFFF" stroke="#CFB985" />
-  <text x="979" y="191" font-family="'JetBrains Mono', 'Consolas', monospace" font-size="14" font-weight="700" fill="#765719" text-anchor="middle">05</text>
-  <text x="1005" y="191" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="700" fill="#172D43" text-anchor="start">ĐCCT 20 mục · 2026</text>
-  <text x="970" y="216" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">1–8  Thông tin chung</text>
-  <text x="970" y="237" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">9–13  Nội dung &amp; CLO</text>
-  <text x="970" y="258" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">14–15  Đánh giá &amp; kế hoạch</text>
-  <text x="970" y="279" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="400" fill="#172D43" text-anchor="start">16–20  Học liệu &amp; phê duyệt</text>
-  <rect x="24" y="156" width="288" height="69" rx="14" fill="#EAF7F3" stroke="#A8CFC4" />
-  <text x="168" y="184" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="700" fill="#11675F" text-anchor="middle">PLO</text>
-  <text x="168" y="207" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="400" fill="#172D43" text-anchor="middle">Chuẩn đầu ra CTĐT</text>
-  <polyline points="318,186 314,190 318,194" fill="none" stroke="#11675F" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
-  <polyline points="325,186 329,190 325,194" fill="none" stroke="#11675F" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
-  <rect x="332" y="156" width="288" height="69" rx="14" fill="#EAF7F3" stroke="#A8CFC4" />
-  <text x="476" y="184" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="700" fill="#11675F" text-anchor="middle">Ma trận I / T / U</text>
-  <text x="476" y="207" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="400" fill="#172D43" text-anchor="middle">Mức đóng góp của học phần</text>
-  <polyline points="626,186 622,190 626,194" fill="none" stroke="#11675F" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
-  <polyline points="633,186 637,190 633,194" fill="none" stroke="#11675F" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
-  <rect x="640" y="156" width="288" height="69" rx="14" fill="#EAF7F3" stroke="#A8CFC4" />
-  <text x="784" y="184" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="16" font-weight="700" fill="#11675F" text-anchor="middle">CLO</text>
-  <text x="784" y="207" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="400" fill="#172D43" text-anchor="middle">Chuẩn đầu ra theo Bloom</text>
-  <polyline points="934,186 930,190 934,194" fill="none" stroke="#11675F" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
-  <polyline points="941,186 945,190 941,194" fill="none" stroke="#11675F" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
-  <polyline points="784,250 784,226" fill="none" stroke="#11675F" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
-  <polygon points="780,234 784,226 788,234" fill="#11675F" stroke="none" />
-  <rect x="640" y="251" width="288" height="41" rx="20" fill="#FFFFFF" stroke="#A8CFC4" />
-  <text x="784" y="277" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="600" fill="#11675F" text-anchor="middle">Đánh giá (Assessment)</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="540" viewBox="0 0 1240 540" role="img">
+  <title>Các phân hệ của hệ thống quản lý chương trình đào tạo</title>
+  <rect x="0" y="0" width="1240" height="540" rx="0" fill="#FFFFFF" stroke="none" />
+  <g data-role="access">
+    <rect x="24" y="24" width="584" height="80" rx="8" fill="#0F4C81" stroke="#0F4C81" />
+    <g transform="translate(46 52)" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-role="icon">
+      <path d="M3 3H21V16H3Z M12 16V21 M7 21H17 M6 12H18" />
+    </g>
+    <text x="88" y="57" font-family="'Segoe UI', Arial, sans-serif" font-size="19" font-weight="600" fill="#FFFFFF" text-anchor="start">Cổng quản lý Web</text>
+    <text x="88" y="83" font-family="'Segoe UI', Arial, sans-serif" font-size="14" font-weight="400" fill="#FFFFFF" text-anchor="start">(Cán bộ &amp; Giảng viên · R1–R5)</text>
+  </g>
+  <polyline points="316,105 316,134" fill="none" stroke="#0F4C81" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polygon points="320,126 316,134 312,126" fill="#0F4C81" stroke="none" />
+  <g data-role="access">
+    <rect x="632" y="24" width="584" height="80" rx="8" fill="#0D9488" stroke="#0D9488" />
+    <g transform="translate(654 52)" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-role="icon">
+      <path d="M7 2H17Q19 2 19 4V20Q19 22 17 22H7Q5 22 5 20V4Q5 2 7 2Z M10 5H14 M11 19H13" />
+    </g>
+    <text x="696" y="57" font-family="'Segoe UI', Arial, sans-serif" font-size="19" font-weight="600" fill="#FFFFFF" text-anchor="start">Cổng sinh viên &amp; App mô phỏng dDUT</text>
+    <text x="696" y="83" font-family="'Segoe UI', Arial, sans-serif" font-size="14" font-weight="400" fill="#FFFFFF" text-anchor="start">(R6)</text>
+  </g>
+  <polyline points="924,105 924,134" fill="none" stroke="#0D9488" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polygon points="928,126 924,134 920,126" fill="#0D9488" stroke="none" />
+  <g data-role="system">
+    <rect x="24" y="136" width="1192" height="276" rx="8" fill="#F8FAFC" stroke="#CBD5E1" />
+    <text x="44" y="165" font-family="'Segoe UI', Arial, sans-serif" font-size="18" font-weight="600" fill="#0F4C81" text-anchor="start">Hệ thống Quản lý Chương trình đào tạo</text>
+    <polyline points="44,180 1196,180" fill="none" stroke="#CBD5E1" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+    <g data-role="module">
+      <rect x="44" y="192" width="368" height="92" rx="6" fill="#FFFFFF" stroke="#CBD5E1" />
+      <text x="64" y="226" font-family="'Segoe UI', Arial, sans-serif" font-size="17.5" font-weight="600" fill="#0F4C81" text-anchor="start">Tổ chức &amp; Phân quyền</text>
+      <text x="64" y="255" font-family="'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#334155" text-anchor="start">Đơn vị · Nhóm chuyên môn · 6 vai trò</text>
+    </g>
+    <g data-role="module">
+      <rect x="436" y="192" width="368" height="92" rx="6" fill="#FFFFFF" stroke="#CBD5E1" />
+      <text x="456" y="226" font-family="'Segoe UI', Arial, sans-serif" font-size="17.5" font-weight="600" fill="#0F4C81" text-anchor="start">Học phần &amp; ĐCCT 20 mục</text>
+      <text x="456" y="255" font-family="'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#334155" text-anchor="start">7 khối kiến thức · Phân công GV · Mẫu 2026</text>
+    </g>
+    <g data-role="module">
+      <rect x="828" y="192" width="368" height="92" rx="6" fill="#FFFFFF" stroke="#CBD5E1" />
+      <text x="848" y="226" font-family="'Segoe UI', Arial, sans-serif" font-size="17.5" font-weight="600" fill="#0F4C81" text-anchor="start">CTĐT &amp; Chuẩn đầu ra OBE</text>
+      <text x="848" y="255" font-family="'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#334155" text-anchor="start">Khung học kỳ · Chuyên ngành · Ma trận PLO–CLO</text>
+    </g>
+    <g data-role="module">
+      <rect x="44" y="300" width="368" height="92" rx="6" fill="#FFFFFF" stroke="#CBD5E1" />
+      <text x="64" y="334" font-family="'Segoe UI', Arial, sans-serif" font-size="17.5" font-weight="600" fill="#0F4C81" text-anchor="start">Đề xuất &amp; Phê duyệt 4 cấp</text>
+      <text x="64" y="363" font-family="'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#334155" text-anchor="start">Bản nháp riêng · Duyệt song song · Miễn Cấp 2</text>
+    </g>
+    <g data-role="module">
+      <rect x="436" y="300" width="368" height="92" rx="6" fill="#FFFFFF" stroke="#CBD5E1" />
+      <text x="456" y="334" font-family="'Segoe UI', Arial, sans-serif" font-size="17.5" font-weight="600" fill="#0F4C81" text-anchor="start">Phiên bản &amp; Báo cáo</text>
+      <text x="456" y="363" font-family="'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#334155" text-anchor="start">Lưu lịch sử · Gán khóa · Cây CTĐT · PDF/Excel</text>
+    </g>
+    <g data-role="module">
+      <rect x="828" y="300" width="368" height="92" rx="6" fill="#FFFFFF" stroke="#CBD5E1" />
+      <text x="848" y="334" font-family="'Segoe UI', Arial, sans-serif" font-size="17.5" font-weight="600" fill="#0F4C81" text-anchor="start">Sinh viên &amp; Xét tốt nghiệp</text>
+      <text x="848" y="363" font-family="'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#334155" text-anchor="start">Điều kiện đăng ký · Tiến độ tín chỉ · API dDUT</text>
+    </g>
+  </g>
+  <polyline points="216,414 216,442" fill="none" stroke="#334155" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polygon points="220,434 216,442 212,434" fill="#334155" stroke="none" />
+  <polygon points="212,422 216,414 220,422" fill="#334155" stroke="none" />
+  <g data-role="foundation">
+    <rect x="24" y="444" width="384" height="72" rx="6" fill="#F8FAFC" stroke="#CBD5E1" />
+    <g transform="translate(40 468)" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-role="icon">
+      <path d="M7 10V7A5 5 0 0 1 17 7V10 M5 10H19V22H5Z M12 15V18" />
+    </g>
+    <text x="78" y="485" font-family="'Segoe UI', Arial, sans-serif" font-size="15" font-weight="600" fill="#334155" text-anchor="start">Xác thực Session Cookie &amp; RBAC</text>
+  </g>
+  <polyline points="620,414 620,442" fill="none" stroke="#334155" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polygon points="624,434 620,442 616,434" fill="#334155" stroke="none" />
+  <polygon points="616,422 620,414 624,422" fill="#334155" stroke="none" />
+  <g data-role="foundation">
+    <rect x="428" y="444" width="384" height="72" rx="6" fill="#F8FAFC" stroke="#CBD5E1" />
+    <g transform="translate(444 468)" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-role="icon">
+      <path d="M3 10A9 9 0 0 1 19 6L21 8 M21 3V8H16 M21 14A9 9 0 0 1 5 18L3 16 M3 21V16H8" />
+    </g>
+    <text x="482" y="485" font-family="'Segoe UI', Arial, sans-serif" font-size="15" font-weight="600" fill="#334155" text-anchor="start">Đồng bộ CSDL Trường &amp; Tích hợp dDUT</text>
+  </g>
+  <polyline points="1024,414 1024,442" fill="none" stroke="#334155" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" />
+  <polygon points="1028,434 1024,442 1020,434" fill="#334155" stroke="none" />
+  <polygon points="1020,422 1024,414 1028,422" fill="#334155" stroke="none" />
+  <g data-role="foundation">
+    <rect x="832" y="444" width="384" height="72" rx="6" fill="#F8FAFC" stroke="#CBD5E1" />
+    <g transform="translate(848 468)" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-role="icon">
+      <path d="M3 3H21V8H3Z M5 8V21H19V8 M9 12H15 M9 16H15" />
+    </g>
+    <text x="886" y="485" font-family="'Segoe UI', Arial, sans-serif" font-size="15" font-weight="600" fill="#334155" text-anchor="start">Sao lưu định kỳ &amp; Nhật ký hệ thống</text>
+  </g>
 </svg>
