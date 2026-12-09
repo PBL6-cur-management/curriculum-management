@@ -14,6 +14,10 @@ import {
 } from '../../shared/authz/edit-path.js';
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
 import {
+  courseScopeWhere,
+  resolveRoleResourceScope,
+} from '../../shared/authz/role-resource-scope.js';
+import {
   AUTO_CODE_RETRY_ATTEMPTS,
   facultyPrefix3,
   isPrismaUniqueViolation,
@@ -70,7 +74,7 @@ export class CoursesService {
     query: CourseQueryDto,
     access: AccessContext,
   ): Promise<Page<CourseSummaryDto>> {
-    const where = this.listWhere(query, access);
+    const where = await this.listWhere(query, access);
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.course.findMany({
         where,
@@ -303,10 +307,10 @@ export class CoursesService {
     });
   }
 
-  private listWhere(
+  private async listWhere(
     query: CourseQueryDto,
     access: AccessContext,
-  ): Prisma.CourseWhereInput {
+  ): Promise<Prisma.CourseWhereInput> {
     const and: Prisma.CourseWhereInput[] = [];
     if (query.q) {
       and.push({
@@ -329,17 +333,11 @@ export class CoursesService {
       and.push({ status: { not: CourseStatus.CANCELLED } });
     }
     if (!query.allCatalog) {
-      if (access.activeRoleCode === 'R5') {
-        and.push({ lecturers: { some: { lecturerId: access.userId } } });
-      } else if (access.activeRoleCode === 'R4') {
-        const groupIds = [
-          ...new Set(
-            access.assignments.flatMap((assignment) =>
-              assignment.scope.all ? [] : [...assignment.scope.subjectGroupIds],
-            ),
-          ),
-        ];
-        and.push({ ownerGroupId: { in: groupIds } });
+      const scopeFilter = courseScopeWhere(
+        await resolveRoleResourceScope(this.prisma, access),
+      );
+      if (Object.keys(scopeFilter).length > 0) {
+        and.push(scopeFilter);
       }
     }
     return {
