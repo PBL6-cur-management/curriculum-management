@@ -104,6 +104,26 @@ export const DIFF_FIELD_LABELS: Record<string, string> = {
   sortOrder: 'Thứ tự',
   blockSymbol: 'Khối kiến thức',
   isElective: 'Tự chọn',
+  isCore: 'Học phần cốt lõi',
+  contributionLevel: 'Mức độ đóng góp',
+  theory: 'Lý thuyết',
+  pbl: 'Học theo dự án (PBL)',
+  practice: 'Thực hành',
+  internship: 'Thực tập',
+  project: 'Đồ án',
+  selfStudy: 'Tự học',
+  facultyDean: 'Trưởng khoa',
+  programDirector: 'Giám đốc chương trình đào tạo',
+  compiler: 'Người biên soạn',
+  knowledgeLevel: 'Mức độ kiến thức',
+  skillLevel: 'Mức độ kỹ năng',
+  autonomyLevel: 'Mức độ tự chủ và trách nhiệm',
+  piIndicators: 'Chỉ báo thực hiện (PI)',
+  assessmentRefs: 'Đánh giá theo tuần',
+  teachingActivities: 'Hoạt động dạy và học',
+  assessmentItem: 'Hạng mục đánh giá',
+  itemWeight: 'Trọng số hạng mục',
+  rubricCriteria: 'Tiêu chí đánh giá',
   electiveGroup: 'Nhóm tự chọn',
   htDa: 'HT/ĐA',
   tqDa: 'TQ/ĐA',
@@ -131,8 +151,12 @@ export const DIFF_FIELD_LABELS: Record<string, string> = {
 };
 
 // Values that hold rich text: printed as plain text in the diff.
-export const RICH_TEXT_FIELDS: ReadonlySet<string> = new Set(['text']);
+export const RICH_TEXT_FIELDS: ReadonlySet<string> = new Set([
+  'text',
+  'teachingActivities',
+]);
 export const BOOLEAN_FIELDS: ReadonlySet<string> = new Set([
+  'isCore',
   'isElective',
   'htDa',
   'tqDa',

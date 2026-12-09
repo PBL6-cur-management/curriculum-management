@@ -33,21 +33,27 @@ export function facultyLeadershipStepScope(
   return facultyIds.length ? { forFacultyId: { in: facultyIds } } : null;
 }
 
+const leadershipAssignment = {
+  revokedAt: null,
+  role: { roleCode: FACULTY_LEADERSHIP_ROLE_CODE },
+  user: { status: UserStatus.ACTIVE },
+} satisfies Prisma.RoleAssignmentWhereInput;
+
 export function activeFacultyLeadershipRoleWhere(today: Date) {
-  return {
-    revokedAt: null,
-    ...coversDay(today),
-    role: { roleCode: FACULTY_LEADERSHIP_ROLE_CODE },
-    user: { status: UserStatus.ACTIVE },
-  } satisfies Prisma.RoleAssignmentWhereInput;
+  return { ...leadershipAssignment, ...coversDay(today) };
 }
 
 export function activeFacultyLeadershipWhere(facultyId: string, today: Date) {
   return {
-    ...activeFacultyLeadershipRoleWhere(today),
-    OR: [
-      { scopeType: ScopeType.SYSTEM },
-      { scopeType: ScopeType.UNIT, scopeUnitId: facultyId },
+    ...leadershipAssignment,
+    AND: [
+      coversDay(today),
+      {
+        OR: [
+          { scopeType: ScopeType.SYSTEM },
+          { scopeType: ScopeType.UNIT, scopeUnitId: facultyId },
+        ],
+      },
     ],
   } satisfies Prisma.RoleAssignmentWhereInput;
 }

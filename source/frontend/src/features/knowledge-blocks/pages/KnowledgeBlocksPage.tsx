@@ -322,12 +322,6 @@ export function KnowledgeBlocksPage() {
           </Button>
         }
       />
-      <Alert
-        type="info"
-        showIcon
-        title="Nguyên tắc áp dụng cấu hình Cấp 2 (Giám đốc CTĐT)"
-        description="Học phần áp dụng quy định Cấp 2 của khối kiến thức, trừ khi có ngoại lệ riêng. Khối Giáo dục đại cương mặc định bỏ qua Cấp 2. Phòng Đào tạo và Bảo đảm chất lượng có thể thay đổi mặc định của khối hoặc đặt ngoại lệ cho từng học phần."
-      />
       {blocks.isError && (
         <Alert
           type="error"

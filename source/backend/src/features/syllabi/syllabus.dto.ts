@@ -231,14 +231,24 @@ export function toSyllabusCourseDto(row: SyllabusCourseRow): SyllabusCourseDto {
   const coLecturers = lecturers
     .filter((l) => !l.isPrimary)
     .map((l) => l.lecturer.fullName);
-  const relations = row.relationsAsSource ?? [];
-  const formatRelations = (type: CourseRelationType): string[] =>
-    relations
+  const relations = row.relationsAsTarget ?? [];
+  const formatRelations = (type: CourseRelationType): string[] => {
+    const courses = relations
       .filter(({ relationType }) => relationType === type)
-      .map(
-        ({ targetCourse }) =>
-          `${targetCourse.courseCode} — ${targetCourse.courseName}`,
+      .map(({ sourceCourse }) => sourceCourse);
+    if (type === CourseRelationType.COREQUISITE) {
+      courses.push(
+        ...(row.relationsAsSource ?? [])
+          .filter(({ relationType }) => relationType === type)
+          .map(({ targetCourse }) => targetCourse),
       );
+    }
+    return [
+      ...new Map(courses.map((course) => [course.courseCode, course])).values(),
+    ]
+      .sort((a, b) => a.courseCode.localeCompare(b.courseCode))
+      .map((course) => `${course.courseCode} — ${course.courseName}`);
+  };
   return {
     id: row.id,
     courseCode: row.courseCode,
@@ -277,8 +287,10 @@ export function toSyllabusDto(
     references: row.references,
     academicEthics: row.academicEthics ?? null,
     otherContent: row.otherContent ?? null,
-    timeAllocation: (row.timeAllocation as SyllabusTimeAllocationDto | null) ?? null,
-    approvalSigners: (row.approvalSigners as SyllabusApprovalSignersDto | null) ?? null,
+    timeAllocation:
+      (row.timeAllocation as SyllabusTimeAllocationDto | null) ?? null,
+    approvalSigners:
+      (row.approvalSigners as SyllabusApprovalSignersDto | null) ?? null,
     publishedAt: row.publishedAt?.toISOString() ?? null,
     effectiveSemester: row.effectiveSemester
       ? toSemesterDto(row.effectiveSemester)

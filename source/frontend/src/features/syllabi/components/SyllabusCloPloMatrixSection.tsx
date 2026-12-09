@@ -18,23 +18,23 @@ interface MatrixRow {
   description?: string;
 }
 
+function programKey(program: CourseUsage) {
+  return program.curriculumItemId ?? program.versionId ?? program.programId;
+}
+
 export function SyllabusCloPloMatrixSection({
   syllabus,
   programsUsing,
 }: SyllabusCloPloMatrixSectionProps) {
   const programs = [
     ...new Map(
-      programsUsing.map((program) => [
-        program.versionId ?? program.programId,
-        program,
-      ]),
+      programsUsing.map((program) => [programKey(program), program]),
     ).values(),
   ];
   const [selectedKey, setSelectedKey] = useState<string>();
   const selected =
-    programs.find(
-      (program) => (program.versionId ?? program.programId) === selectedKey,
-    ) ?? programs[0];
+    programs.find((program) => programKey(program) === selectedKey) ??
+    programs[0];
   const { item, course, enabled } = useSyllabusCloPloMatrix(
     selected?.curriculumItemId,
     selected?.versionId,
@@ -52,7 +52,13 @@ export function SyllabusCloPloMatrixSection({
   const cells =
     course.data?.rows.find((row) => row.itemId === selected.curriculumItemId)
       ?.cells ?? [];
-  const clos = item.data?.clos ?? syllabus.clos;
+  const clos = syllabus.clos ?? item.data?.clos ?? [];
+  const links = item.data?.links ?? [];
+  const hasMatchingLinks = links.some(
+    (link) =>
+      clos.some((clo) => clo.id === link.cloId) &&
+      plos.some((plo) => plo.id === link.ploId),
+  );
   const rows: MatrixRow[] = [
     { key: 'course', label: 'Đóng góp của Học phần' },
     ...clos.map((clo) => ({
@@ -82,9 +88,13 @@ export function SyllabusCloPloMatrixSection({
       render: (_, row) => {
         if (row.key === 'course') {
           const cell = cells.find((entry) => entry.ploId === plo.id);
-          return cell?.weight ? <Tag color="blue">{cell.weight}</Tag> : '—';
+          return cell ? (
+            <Tag color="blue">{cell.contributionLevel?.trim() || '✓'}</Tag>
+          ) : (
+            '—'
+          );
         }
-        return item.data?.links.some(
+        return links.some(
           (link) => link.cloId === row.cloId && link.ploId === plo.id,
         ) ? (
           <Tag color="green">✓</Tag>
@@ -100,17 +110,17 @@ export function SyllabusCloPloMatrixSection({
       <Flex justify="space-between" align="center" wrap gap="small">
         <Flex align="center" wrap gap="small">
           <Typography.Text>
-            Chương trình đào tạo ({programsUsing.length}):
+            Chương trình đào tạo ({programs.length}):
           </Typography.Text>
           <Select
             aria-label="Chương trình đào tạo cho ma trận CLO–PLO"
             showSearch
             optionFilterProp="label"
-            style={{ minWidth: 340, maxWidth: 540 }}
-            value={selected.versionId ?? selected.programId}
+            style={{ width: '100%', maxWidth: 540 }}
+            value={programKey(selected)}
             onChange={setSelectedKey}
             options={programs.map((program) => ({
-              value: program.versionId ?? program.programId,
+              value: programKey(program),
               label: `${program.programCode} — ${program.programName}${program.versionLabel ? ` (${program.versionLabel})` : ''}`,
             }))}
           />
@@ -142,15 +152,22 @@ export function SyllabusCloPloMatrixSection({
           CTĐT này chưa khai báo danh sách PLO.
         </Typography.Text>
       ) : (
-        <Table<MatrixRow>
-          bordered
-          size="small"
-          rowKey="key"
-          pagination={false}
-          columns={columns}
-          dataSource={rows}
-          scroll={{ x: 190 + plos.length * 100 }}
-        />
+        <>
+          {clos.length > 0 && !hasMatchingLinks && (
+            <Typography.Text type="secondary">
+              Chưa có liên kết CLO–PLO khớp với phiên bản đề cương đang xem.
+            </Typography.Text>
+          )}
+          <Table<MatrixRow>
+            bordered
+            size="small"
+            rowKey="key"
+            pagination={false}
+            columns={columns}
+            dataSource={rows}
+            scroll={{ x: 190 + plos.length * 100 }}
+          />
+        </>
       )}
     </Flex>
   );

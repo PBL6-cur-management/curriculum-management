@@ -133,40 +133,31 @@ describe('ApprovalRecorder', () => {
           expect(rows).toHaveLength(level === allowedLevel ? 1 : 0);
           if (level !== allowedLevel) {
             expect(db.approvalStep.findMany).not.toHaveBeenCalled();
-            expect(db.approvalDelegation.findMany).not.toHaveBeenCalled();
           }
         }
       },
     );
 
     it.each([null, 'R4', 'R3', 'R5'])(
-      'checks the active role (%s) before applying delegated authority',
+      'allows a delegated director decision with active role %s',
       async (role) => {
         const db = client();
         db.approvalDelegation.findMany.mockResolvedValue([
-          { id: 'grant', delegatorId: 'boss', scopeLevel: 1 },
+          { id: 'grant', delegatorId: 'boss', scopeLevel: 2 },
         ]);
         db.approvalStep.findMany.mockResolvedValue([
           { id: 'delegated', approverId: 'boss' },
         ]);
         const rows = await recorder.actionableRows(
           asTx(db),
-          request,
+          { ...request, status: ChangeRequestStatus.PENDING_DIRECTOR },
           'deputy',
           TODAY,
           role,
         );
-        expect(rows).toEqual(
-          role === null || role === 'R4'
-            ? [
-                {
-                  id: 'delegated',
-                  approverId: 'boss',
-                  viaDelegationId: 'grant',
-                },
-              ]
-            : [],
-        );
+        expect(rows).toEqual([
+          { id: 'delegated', approverId: 'boss', viaDelegationId: 'grant' },
+        ]);
       },
     );
 

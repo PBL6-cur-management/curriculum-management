@@ -41,6 +41,7 @@ import type {
   RequestWorkspaceDto,
 } from './change-request-response.dto.js';
 import { UPLOAD_STATUSES } from './change-request.constants.js';
+import { draftCreationError } from './draft-creation-permission.js';
 import { ConflictFinder } from './conflict-finder.js';
 import { targetKey } from './request-target.resolver.js';
 import { visibleOrDelegatedWhere } from './request-visibility.js';
@@ -190,10 +191,11 @@ export class ChangeRequestDetailReader {
   ): Promise<RequestActionsDto> {
     const isCreator = row.createdById === access.userId;
     const isDraft = row.status === ChangeRequestStatus.DRAFT;
-    const canCreate = access.has(
-      row.requestType === ChangeRequestType.ORGANIZATION
-        ? PERMISSIONS.CHANGE_REQUEST_CREATE_ORGANIZATIONAL
-        : PERMISSIONS.CHANGE_REQUEST_CREATE,
+    const canCreate = !draftCreationError(
+      access,
+      row.requestType,
+      row.targetType,
+      row.programId,
     );
     const approved = steps.some(
       (step) => step.action === ApprovalAction.APPROVE && !step.isSkipped,

@@ -183,6 +183,8 @@ describe('CoursesService', () => {
       subjectGroup,
       courseRelation,
       equivalentCourseGroup,
+      syllabus: { findMany: vi.fn().mockResolvedValue([]) },
+      changeRequest: { findMany: vi.fn().mockResolvedValue([]) },
     };
     // Interactive transactions run the callback against the same mock; array transactions resolve together.
     client.$transaction = (work: unknown) =>
@@ -279,6 +281,63 @@ describe('CoursesService', () => {
   );
 
   describe('detail', () => {
+    it.each(['detail', 'history'] as const)(
+      'allows faculty program courses through %s while keeping the catalog ownership-only',
+      async (method) => {
+        const base = access(
+          [{ code: PERMISSIONS.COURSE_VIEW, mode: 'DIRECT', all: true }],
+          { orgUnitIds: ['DUT-106'] },
+        );
+        const dean = new AccessContext('dean', base.assignments, 'R2');
+        course.findUnique.mockResolvedValue(
+          row({
+            courseCode: '0130011',
+            ownerFacultyId: MATH.id,
+            ownerFaculty: MATH,
+          }),
+        );
+        await expect(service[method]('course', dean)).resolves.toBeDefined();
+        expect(course.findUnique).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: {
+              id: 'course',
+              AND: [
+                {
+                  OR: [
+                    { ownerFacultyId: { in: ['DUT-106'] } },
+                    {
+                      curriculumItems: {
+                        some: {
+                          version: {
+                            sourceRequestId: null,
+                            status: { in: ['ACTIVE', 'PENDING', 'DRAFT'] },
+                            program: {
+                              status: 'ACTIVE',
+                              facultyId: { in: ['DUT-106'] },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+          }),
+        );
+        await service.list(query(), dean);
+        expect(course.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({
+              AND: [
+                { status: { not: CourseStatus.CANCELLED } },
+                { ownerFacultyId: { in: ['DUT-106'] } },
+              ],
+            }),
+          }),
+        );
+      },
+    );
     it('does not reveal a cancelled course to callers without course.edit', async () => {
       course.findUnique.mockResolvedValue(
         row({ status: CourseStatus.CANCELLED }),

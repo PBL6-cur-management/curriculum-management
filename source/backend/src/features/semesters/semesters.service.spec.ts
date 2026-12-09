@@ -3,6 +3,7 @@ import {
   ChangeRequestStatus,
   ChangeRequestType,
   Prisma,
+  ProgramStatus,
   ProgramVersionStatus,
   ScopeSource,
   ScopeType,
@@ -35,6 +36,21 @@ function holder(
 
 const R1 = holder({ mode: 'DIRECT', scope: 'ALL' });
 const R3 = holder({ mode: 'VIA_REQUEST', scope: 'SCOPED' });
+const COHORT_ASSIGNER = new AccessContext('u', [
+  {
+    assignmentId: null,
+    roleId: 'r',
+    roleCode: 'R1',
+    roleName: 'R1',
+    scopeSource: ScopeSource.NONE,
+    scopeType: ScopeType.SYSTEM,
+    scopeUnit: null,
+    scope: { all: true },
+    permissions: new Map([
+      [PERMISSIONS.VERSION_ASSIGN_COHORT, { mode: 'DIRECT', scope: 'ALL' }],
+    ]),
+  },
+]);
 const unique = () =>
   new Prisma.PrismaClientKnownRequestError('dup', {
     code: 'P2002',
@@ -53,11 +69,13 @@ describe('SemestersService', () => {
     findMany: ReturnType<typeof vi.fn>;
   };
   let cohort: {
+    findUnique: ReturnType<typeof vi.fn>;
     findMany: ReturnType<typeof vi.fn>;
     create: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
   };
   let cohortVersion: {
+    createMany: ReturnType<typeof vi.fn>;
     count: ReturnType<typeof vi.fn>;
     findMany: ReturnType<typeof vi.fn>;
   };
@@ -93,6 +111,7 @@ describe('SemestersService', () => {
       findMany: vi.fn().mockResolvedValue([]),
     };
     cohort = {
+      findUnique: vi.fn().mockResolvedValue({ id: 'k27', cohortCode: 'K2027' }),
       findMany: vi.fn().mockResolvedValue([]),
       create: vi.fn((args: { data: Record<string, unknown> }) =>
         Promise.resolve({ id: 'k1', ...args.data }),
@@ -100,6 +119,7 @@ describe('SemestersService', () => {
       update: vi.fn(),
     };
     cohortVersion = {
+      createMany: vi.fn().mockResolvedValue({ count: 1 }),
       count: vi.fn().mockResolvedValue(0),
       findMany: vi.fn().mockResolvedValue([]),
     };
@@ -568,10 +588,7 @@ describe('SemestersService', () => {
         scopeUnit: null,
         scope: { all: true },
         permissions: new Map([
-          [
-            PERMISSIONS.VERSION_ASSIGN_COHORT,
-            { mode: 'DIRECT', scope: 'ALL' },
-          ],
+          [PERMISSIONS.VERSION_ASSIGN_COHORT, { mode: 'DIRECT', scope: 'ALL' }],
         ]),
       },
     ]);
@@ -630,9 +647,69 @@ describe('SemestersService', () => {
     expect(
       (cohortVersion as Record<string, ReturnType<typeof vi.fn>>).createMany,
     ).toHaveBeenCalledWith({
-      data: [
-        { cohortId: 'k27', programVersionId: 'v2', fromSemesterId: 's1' },
-      ],
+      data: [{ cohortId: 'k27', programVersionId: 'v2', fromSemesterId: 's1' }],
+      skipDuplicates: true,
+    });
+  });
+
+  describe('bulkAssignCohortPrograms safety', () => {
+    const dto = { fromSemesterId: 's1', versionIds: ['v1'] };
+    const version = {
+      id: 'v1',
+      programId: 'p1',
+      effectiveSemester: { startDate: new Date('2026-08-10T00:00:00.000Z') },
+    };
+
+    it('selects only ACTIVE versions of ACTIVE programs, excluding request working copies', async () => {
+      programVersion.findMany.mockResolvedValue([version]);
+      await expect(
+        service.bulkAssignCohortPrograms('k27', dto, COHORT_ASSIGNER),
+      ).resolves.toEqual({ assigned: 1, skipped: 0 });
+      expect(programVersion.findMany.mock.calls[0][0].where).toEqual({
+        id: { in: ['v1'] },
+        sourceRequestId: null,
+        status: ProgramVersionStatus.ACTIVE,
+        program: { status: ProgramStatus.ACTIVE },
+      });
+    });
+
+    it.each([
+      null,
+      { startDate: null },
+      { startDate: new Date('2028-01-01T00:00:00.000Z') },
+    ])(
+      'skips a version with a missing or later effective start: %j',
+      async (effectiveSemester) => {
+        programVersion.findMany.mockResolvedValue([
+          { ...version, effectiveSemester },
+        ]);
+        await expect(
+          service.bulkAssignCohortPrograms('k27', dto, COHORT_ASSIGNER),
+        ).resolves.toEqual({ assigned: 0, skipped: 1 });
+        expect(cohortVersion.createMany).not.toHaveBeenCalled();
+      },
+    );
+
+    it('reports duplicates skipped by a concurrent insert using the database insert count', async () => {
+      programVersion.findMany.mockResolvedValue([version]);
+      cohortVersion.createMany.mockResolvedValue({ count: 0 });
+      await expect(
+        service.bulkAssignCohortPrograms('k27', dto, COHORT_ASSIGNER),
+      ).resolves.toEqual({ assigned: 0, skipped: 1 });
+      expect(cohortVersion.createMany).toHaveBeenCalledWith({
+        data: [
+          { cohortId: 'k27', programVersionId: 'v1', fromSemesterId: 's1' },
+        ],
+        skipDuplicates: true,
+      });
+    });
+
+    it('skips ineligible version ids without creating assignments', async () => {
+      programVersion.findMany.mockResolvedValue([]);
+      await expect(
+        service.bulkAssignCohortPrograms('k27', dto, COHORT_ASSIGNER),
+      ).resolves.toEqual({ assigned: 0, skipped: 1 });
+      expect(cohortVersion.createMany).not.toHaveBeenCalled();
     });
   });
 });

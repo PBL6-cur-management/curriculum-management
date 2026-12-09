@@ -42,6 +42,10 @@ import type {
   ChangeRequestSummaryDto,
   ConflictDto,
 } from './change-request-response.dto.js';
+import {
+  creationPermission,
+  draftCreationError,
+} from './draft-creation-permission.js';
 import { ConflictFinder } from './conflict-finder.js';
 import {
   RequestTargetResolver,
@@ -110,7 +114,8 @@ export class ChangeRequestsService {
       throw new AppException(CHANGE_REQUEST_ERRORS.TYPE_TARGET_MISMATCH);
     }
     // The permission first, so a caller who may not create this kind of request learns that before the target is looked up.
-    assertMayCreate(access, dto.requestType);
+    if (!access.has(creationPermission(dto.requestType)))
+      throw new AppException(COMMON_ERRORS.PERMISSION_DENIED);
     if (
       dto.requestType === ChangeRequestType.COURSE_RELATION &&
       dto.cohortIds?.length
@@ -136,13 +141,7 @@ export class ChangeRequestsService {
         });
       }
     }
-    await assertCanCreate(
-      this.prisma,
-      access,
-      dto.requestType,
-      dto.targetType,
-      target,
-    );
+    assertCanCreate(access, dto.requestType, dto.targetType, target);
     const today = todayDate();
     const id = await this.prisma.$transaction(async (tx) => {
       if (dto.cohortIds && dto.cohortIds.length > 0) {
@@ -326,29 +325,25 @@ export class ChangeRequestsService {
     if (row.status !== ChangeRequestStatus.DRAFT) {
       throw new AppException(REQUEST_DRAFT_ERRORS.NOT_DRAFT);
     }
+    const denied = draftCreationError(
+      access,
+      row.requestType,
+      row.targetType,
+      row.programId,
+    );
+    if (denied) throw new AppException(denied);
     return row;
-  }
-}
-
-function assertMayCreate(access: AccessContext, type: ChangeRequestType): void {
-  const code =
-    type === ChangeRequestType.ORGANIZATION
-      ? PERMISSIONS.CHANGE_REQUEST_CREATE_ORGANIZATIONAL
-      : PERMISSIONS.CHANGE_REQUEST_CREATE;
-  if (!access.has(code)) {
-    throw new AppException(COMMON_ERRORS.PERMISSION_DENIED);
   }
 }
 
 // An organisational request needs its own permission on the group / program; a data request needs the right to edit
 // the target through either path. assertCan reports OUT_OF_SCOPE when the caller holds the permission elsewhere.
-async function assertCanCreate(
-  _db: PrismaService,
+function assertCanCreate(
   access: AccessContext,
   type: ChangeRequestType,
   targetType: ChangeTargetType,
   target: ResolvedTarget,
-): Promise<void> {
+): void {
   if (type === ChangeRequestType.ORGANIZATION) {
     access.assertCan(
       PERMISSIONS.CHANGE_REQUEST_CREATE_ORGANIZATIONAL,
@@ -357,29 +352,8 @@ async function assertCanCreate(
     return;
   }
   access.assertCan(PERMISSIONS.CHANGE_REQUEST_CREATE, {});
-  // Workflow B: Program / Curriculum / PLO / ProgramInfo — only active R3 (assigned to program) or R1 may create.
-  if (isProgramChangeRequest(type, targetType)) {
-    const isR1 = access.assignments.some((a) => a.roleCode === 'R1');
-    const isR3 = access.assignments.some((a) => a.roleCode === 'R3');
-    if (!isR1 && !isR3) {
-      throw new AppException(CHANGE_REQUEST_ERRORS.PROGRAM_CREATOR_RESTRICTED);
-    }
-    if (!isR1) {
-      const assigned = access.assignments.some(
-        (a) =>
-          a.roleCode === 'R3' &&
-          (a.scope.all || a.scope.programIds.has(target.id)),
-      );
-      if (!assigned) {
-        throw new AppException(COMMON_ERRORS.OUT_OF_SCOPE);
-      }
-    }
-    const codes = editPermissionsFor(type, targetType);
-    if (!codes.some((code) => access.modeFor(code, target.scope) !== null)) {
-      access.assertCan(codes[0], target.scope);
-    }
-    return;
-  }
+  const denied = draftCreationError(access, type, targetType, target.id);
+  if (denied) throw new AppException(denied);
   const codes = editPermissionsFor(type, targetType);
   // EC-24 unlock: allow home-faculty staff (R3/R4/R5 holding the edit permission) to create course-level CRs
   // targeting foreign-faculty courses; routing sends them straight to R1 via FOREIGN_COURSE.
@@ -394,18 +368,6 @@ async function assertCanCreate(
   if (!codes.some((code) => access.modeFor(code, target.scope) !== null)) {
     access.assertCan(codes[0], target.scope);
   }
-}
-
-function isProgramChangeRequest(
-  type: ChangeRequestType,
-  targetType: ChangeTargetType,
-): boolean {
-  return (
-    type === ChangeRequestType.CURRICULUM ||
-    type === ChangeRequestType.PROGRAM_INFO ||
-    (type === ChangeRequestType.OUTCOME &&
-      targetType === ChangeTargetType.PROGRAM)
-  );
 }
 
 // One PostgreSQL sequence: unique and gap-tolerant under concurrency; the year is for reading only (D13).

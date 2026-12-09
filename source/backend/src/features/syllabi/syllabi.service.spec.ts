@@ -198,22 +198,25 @@ describe('SyllabiService', () => {
     it('returns formatted course relations grouped by type and queries them in course code order', async () => {
       prisma.course.findUnique.mockResolvedValue(
         courseRow({
-          relationsAsSource: [
+          relationsAsTarget: [
             {
               relationType: CourseRelationType.PREREQUISITE,
-              targetCourse: { courseCode: 'IT001', courseName: 'Nhập môn' },
+              sourceCourse: { courseCode: 'IT001', courseName: 'Nhập môn' },
             },
             {
               relationType: CourseRelationType.PRIOR,
-              targetCourse: { courseCode: 'IT002', courseName: 'Lập trình' },
+              sourceCourse: { courseCode: 'IT002', courseName: 'Lập trình' },
             },
             {
               relationType: CourseRelationType.PREREQUISITE,
-              targetCourse: { courseCode: 'IT003', courseName: 'Cấu trúc dữ liệu' },
+              sourceCourse: {
+                courseCode: 'IT003',
+                courseName: 'Cấu trúc dữ liệu',
+              },
             },
             {
               relationType: CourseRelationType.COREQUISITE,
-              targetCourse: { courseCode: 'IT004', courseName: 'Thực hành' },
+              sourceCourse: { courseCode: 'IT004', courseName: 'Thực hành' },
             },
           ],
         }),
@@ -227,7 +230,7 @@ describe('SyllabiService', () => {
         corequisites: ['IT004 — Thực hành'],
       });
       expect(
-        prisma.course.findUnique.mock.calls[0][0].select.relationsAsSource,
+        prisma.course.findUnique.mock.calls[0][0].select.relationsAsTarget,
       ).toMatchObject({
         where: {
           relationType: {
@@ -237,9 +240,83 @@ describe('SyllabiService', () => {
               CourseRelationType.COREQUISITE,
             ],
           },
+          sourceCourse: { status: { not: CourseStatus.CANCELLED } },
+        },
+        select: {
+          sourceCourse: { select: { courseCode: true, courseName: true } },
+        },
+        orderBy: { sourceCourse: { courseCode: 'asc' } },
+      });
+    });
+
+    it('lists A as a prerequisite of B without listing B as a prerequisite of A', async () => {
+      const a = { courseCode: 'A', courseName: 'Course A' };
+      const b = { courseCode: 'B', courseName: 'Course B' };
+      prisma.course.findUnique
+        .mockResolvedValueOnce(
+          courseRow({
+            id: 'b',
+            ...b,
+            relationsAsTarget: [
+              {
+                relationType: CourseRelationType.PREREQUISITE,
+                sourceCourse: a,
+              },
+            ],
+            relationsAsSource: [],
+          }),
+        )
+        .mockResolvedValueOnce(
+          courseRow({
+            id: 'a',
+            ...a,
+            relationsAsTarget: [],
+            relationsAsSource: [
+              {
+                relationType: CourseRelationType.PREREQUISITE,
+                targetCourse: b,
+              },
+            ],
+          }),
+        );
+
+      expect((await service.forCourse('b', R3)).course.prerequisites).toEqual([
+        'A — Course A',
+      ]);
+      expect((await service.forCourse('a', R3)).course.prerequisites).toEqual(
+        [],
+      );
+    });
+
+    it('includes corequisites from either direction once, sorted by course code', async () => {
+      const a = { courseCode: 'A', courseName: 'Lab A' };
+      const b = { courseCode: 'B', courseName: 'Lab B' };
+      prisma.course.findUnique.mockResolvedValue(
+        courseRow({
+          relationsAsTarget: [
+            { relationType: CourseRelationType.COREQUISITE, sourceCourse: b },
+          ],
+          relationsAsSource: [a, b].map((targetCourse) => ({
+            relationType: CourseRelationType.COREQUISITE,
+            targetCourse,
+          })),
+        }),
+      );
+
+      expect((await service.forCourse('c1', R3)).course.corequisites).toEqual([
+        'A — Lab A',
+        'B — Lab B',
+      ]);
+      expect(
+        prisma.course.findUnique.mock.calls[0][0].select.relationsAsSource,
+      ).toMatchObject({
+        where: {
+          relationType: CourseRelationType.COREQUISITE,
           targetCourse: { status: { not: CourseStatus.CANCELLED } },
         },
-        orderBy: { targetCourse: { courseCode: 'asc' } },
+        select: {
+          targetCourse: { select: { courseCode: true, courseName: true } },
+        },
       });
     });
 

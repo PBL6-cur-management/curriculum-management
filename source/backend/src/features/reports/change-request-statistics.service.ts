@@ -2,6 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { ApprovalAction, type Prisma } from '../../generated/prisma/client.js';
 import type { AccessContext } from '../../shared/authz/access-context.js';
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
+import {
+  changeRequestScopeWhere,
+  resolveRoleResourceScope,
+} from '../../shared/authz/role-resource-scope.js';
 import { AppException } from '../../shared/exception/app.exception.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
 import type {
@@ -107,11 +111,18 @@ export class ChangeRequestStatisticsService {
             { subjectGroup: { facultyId: { in: [...scope.orgUnitIds] } } },
           ],
         };
+    const resourceScope =
+      access.activeRoleCode !== null
+        ? await resolveRoleResourceScope(this.prisma, access)
+        : { kind: 'ALL' as const };
     const rows = await this.prisma.changeRequest.findMany({
       where: {
         createdAt: { gte: from, lt: to },
         ...(query.programId ? { programId: query.programId } : {}),
         ...scoped,
+        ...(resourceScope.kind !== 'ALL' && {
+          AND: [changeRequestScopeWhere(resourceScope)],
+        }),
       },
       select: {
         status: true,
@@ -153,7 +164,7 @@ export class ChangeRequestStatisticsService {
             : null,
         };
       }),
-      scoped: !scope.all,
+      scoped: !scope.all || resourceScope.kind !== 'ALL',
     };
   }
 }

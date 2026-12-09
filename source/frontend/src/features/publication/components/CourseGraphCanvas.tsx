@@ -6,6 +6,7 @@ import {
 } from '@antv/g6';
 import { useEffect, useRef, useState } from 'react';
 import type { GraphEdge } from '../api/publication';
+import { wrapCourseLabel } from '../graph/wrapCourseLabel';
 import {
   COLUMN_WIDTH,
   HEADER_HEIGHT,
@@ -45,7 +46,10 @@ const COLOR = {
   corequisite: '#d97706',
 };
 
-function nodeData(node: PlacedNode): NodeData {
+function nodeData(
+  node: PlacedNode,
+  measure: (text: string) => number,
+): NodeData {
   return {
     id: node.id,
     data: { external: node.external },
@@ -59,8 +63,8 @@ function nodeData(node: PlacedNode): NodeData {
       lineWidth: 1,
       opacity: 1,
       lineDash: node.external ? [4, 3] : undefined,
-      labelText: `${node.courseCode}\n${node.courseName}`,
-      labelWordWrap: true,
+      labelText: `${node.courseCode}\n${wrapCourseLabel(node.courseName, NODE_WIDTH - 12, measure)}`,
+      labelWordWrap: false,
       labelMaxWidth: NODE_WIDTH - 12,
       labelMaxLines: 3,
       labelPlacement: 'center',
@@ -118,11 +122,18 @@ export function CourseGraphCanvas({
   useEffect(() => {
     const host = container.current;
     if (!host) return;
+    const context = document.createElement('canvas').getContext('2d');
+    if (context) context.font = '12px system-ui, sans-serif';
+    const measure = (text: string) =>
+      context?.measureText(text).width ?? Array.from(text).length * 7;
     const instance = new Graph({
       container: host,
       width,
       height,
-      data: { nodes: nodes.map(nodeData), edges: edges.map(edgeData) },
+      data: {
+        nodes: nodes.map((node) => nodeData(node, measure)),
+        edges: edges.map(edgeData),
+      },
       node: {
         type: 'rect',
         state: {

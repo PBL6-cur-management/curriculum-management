@@ -144,8 +144,11 @@ export class CoursesController {
   @Get(':courseId/lecturers')
   @RequirePermission(PERMISSIONS.COURSE_VIEW)
   @ApiOkResponse({ type: [CourseLecturerDto] })
-  listLecturers(@Param('courseId') courseId: string) {
-    return this.courseLecturers.list(courseId);
+  listLecturers(
+    @Param('courseId') courseId: string,
+    @CurrentAccess() access: AccessContext,
+  ) {
+    return this.courseLecturers.list(courseId, access);
   }
 
   @Post(':courseId/lecturers')

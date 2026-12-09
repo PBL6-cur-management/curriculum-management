@@ -3,7 +3,16 @@ import {
   EditOutlined,
   FileTextOutlined,
 } from '@ant-design/icons';
-import { Button, Card, Dropdown, Flex, Result, Tabs } from 'antd';
+import {
+  Button,
+  Card,
+  ConfigProvider,
+  Divider,
+  Dropdown,
+  Flex,
+  Result,
+  Tabs,
+} from 'antd';
 import type { MenuProps } from 'antd';
 import { generatePath, Link, useParams } from 'react-router';
 import { ROUTES } from '../../../routes';
@@ -93,7 +102,10 @@ export function CourseDetailPage() {
             )}
             {course.editPath === 'VIA_REQUEST' ? (
               canCreateRequest && (
-                <Dropdown menu={{ items: proposeMenuItems }} trigger={['click']}>
+                <Dropdown
+                  menu={{ items: proposeMenuItems }}
+                  trigger={['click']}
+                >
                   <Button icon={<EditOutlined />}>
                     Đề xuất thay đổi <DownOutlined />
                   </Button>
@@ -112,18 +124,40 @@ export function CourseDetailPage() {
             key: 'overview',
             label: 'Thông tin & Đề cương chi tiết',
             children: (
-              <Flex vertical gap="middle">
-                <CourseInfoCard course={course} />
-                <CourseLecturersSection course={course} />
-                {canViewSyllabus && (
-                  <CourseSyllabusInlineSection courseId={course.id} />
-                )}
-                <CourseRelationsSection course={course} />
-                <EquivalentCoursesCard course={course} />
-                <Card title={PROGRAMS_USING_TITLE}>
-                  <ProgramsUsingList programs={course.programsUsing} />
-                </Card>
-              </Flex>
+              <Card>
+                <ConfigProvider
+                  card={{
+                    variant: 'borderless',
+                    styles: {
+                      root: {
+                        borderRadius: 0,
+                        boxShadow: 'none',
+                        background: 'transparent',
+                      },
+                      header: { padding: 0, borderBottom: 0 },
+                      body: { padding: '8px 0 0' },
+                    },
+                  }}
+                >
+                  <CourseInfoCard course={course} />
+                  <Divider />
+                  <CourseLecturersSection course={course} />
+                  {canViewSyllabus && (
+                    <>
+                      <Divider />
+                      <CourseSyllabusInlineSection courseId={course.id} />
+                    </>
+                  )}
+                  <Divider />
+                  <CourseRelationsSection course={course} />
+                  <Divider />
+                  <EquivalentCoursesCard course={course} />
+                  <Divider />
+                  <Card title={PROGRAMS_USING_TITLE}>
+                    <ProgramsUsingList programs={course.programsUsing} />
+                  </Card>
+                </ConfigProvider>
+              </Card>
             ),
           },
           {

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '../../../generated/prisma/client.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
+import { toDiffSections } from './diff-presenter.js';
 import { diffSnapshots } from './snapshot-differ.js';
 import { SNAPSHOT_ENTITY } from './snapshot-entry.js';
 import { readSyllabusSnapshot } from './syllabus-snapshot.reader.js';
@@ -101,6 +102,74 @@ describe('readSyllabusSnapshot grade formula', () => {
     expect(drafts.map((d) => `${d.entityType}:${d.itemKey}`).sort()).toEqual([
       'CLO_MAPPING:GK/CLO1',
       'COMPONENT:GK',
+    ]);
+  });
+});
+
+describe('2026 syllabus approval diff', () => {
+  const week = { weekLabel: '1', content: '', cloLinks: [] };
+  const clo = { id: 'c', cloCode: 'CLO1' };
+  const assessment = component('100', null);
+  const groups = [
+    [
+      'timeAllocation',
+      ['theory', 'pbl', 'practice', 'internship', 'project', 'selfStudy'],
+    ],
+    ['approvalSigners', ['facultyDean', 'programDirector', 'compiler']],
+    ['clos', ['knowledgeLevel', 'skillLevel', 'autonomyLevel', 'piIndicators']],
+    ['weeklyContents', ['assessmentRefs', 'teachingActivities']],
+    [
+      'assessmentComponents',
+      ['assessmentItem', 'itemWeight', 'rubricCriteria'],
+    ],
+  ] as const;
+  for (const [group, keys] of groups) {
+    for (const key of keys) {
+      it(`shows a single ${group}.${key} edit`, async () => {
+        const value = key === 'itemWeight' ? new Prisma.Decimal(25) : '25';
+        const base = {
+          clos: clo,
+          weeklyContents: week,
+          assessmentComponents: assessment,
+        };
+        const rows = (field: object) =>
+          group === 'timeAllocation' || group === 'approvalSigners'
+            ? field
+            : [{ ...base[group], ...field }];
+        const before = await readSyllabusSnapshot(
+          dbWith({ [group]: rows({}) }),
+          's',
+        );
+        const after = await readSyllabusSnapshot(
+          dbWith({ [group]: rows({ [key]: value }) }),
+          's',
+        );
+        const diff = diffSnapshots(before, after, 'base');
+        expect(diff).toHaveLength(1);
+        const fields = toDiffSections(diff)[0].rows[0].fields;
+        expect(fields).toHaveLength(1);
+        expect(fields[0].name).toBe(key);
+        expect(fields[0].label).not.toBe(key);
+        expect(fields[0].after).toContain('25');
+      });
+    }
+  }
+
+  it('tracks assessment CLO references by CLO code', async () => {
+    const before = await readSyllabusSnapshot(
+      dbWith({ assessmentComponents: [assessment] }),
+      's',
+    );
+    const after = await readSyllabusSnapshot(
+      dbWith({ assessmentComponents: [{ ...assessment, mappings: [] }] }),
+      's',
+    );
+    expect(diffSnapshots(before, after, 'base')).toMatchObject([
+      {
+        entityType: SNAPSHOT_ENTITY.CLO_MAPPING,
+        itemKey: 'GK/CLO1',
+        newValue: null,
+      },
     ]);
   });
 });

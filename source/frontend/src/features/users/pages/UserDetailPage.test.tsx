@@ -50,6 +50,37 @@ function responseFor(url: string, method?: string) {
 }
 
 describe('UserDetailPage', () => {
+  it('links revoked R2 appointments to organization management', async () => {
+    renderPage(
+      vi.fn((input: RequestInfo | URL) =>
+        Promise.resolve(
+          new Response(
+            JSON.stringify(
+              String(input).endsWith('/role-assignments')
+                ? [
+                    {
+                      id: 'r2-revoked',
+                      role: { roleCode: 'R2', roleName: 'Ban lãnh đạo khoa' },
+                    scopeType: 'UNIT',
+                      scopeUnit: { unitName: 'Khoa CNTT' },
+                      state: 'REVOKED',
+                      validFrom: '2026-01-01',
+                      validTo: null,
+                    },
+                  ]
+                : responseFor(String(input)),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(
+      await screen.findByRole('link', {
+        name: 'Quản lý bổ nhiệm LĐ Khoa tại Đơn vị →',
+      }),
+    ).toHaveAttribute('href', '/org-units');
+  });
+
   it('asks for confirmation before disabling and then calls the endpoint', async () => {
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
       Promise.resolve(

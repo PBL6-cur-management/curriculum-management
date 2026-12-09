@@ -11,6 +11,7 @@ export function versionCopyFields(base: ProgramVersion) {
     totalCredits: base.totalCredits,
     compulsoryCredits: base.compulsoryCredits,
     electiveCredits: base.electiveCredits,
+    minGraduationGpa: base.minGraduationGpa,
     creditMismatchReason: base.creditMismatchReason,
     creditMismatchCompulsoryGap: base.creditMismatchCompulsoryGap,
     creditMismatchElectiveGap: base.creditMismatchElectiveGap,

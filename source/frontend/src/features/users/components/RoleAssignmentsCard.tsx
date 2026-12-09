@@ -1,5 +1,15 @@
 import { useState } from 'react';
-import { Button, Card, Popconfirm, Table, Tag, Tooltip } from 'antd';
+import {
+  Button,
+  Card,
+  Popconfirm,
+  Table,
+  Tag,
+  Tooltip,
+  Typography,
+} from 'antd';
+import { Link } from 'react-router';
+import { ROUTES } from '../../../routes';
 import type { TableColumnsType } from 'antd';
 import { useMe } from '../../../shared/auth/useMe';
 import { useRoleAssignments, useRevokeRole } from '../hooks/useRoleAssignments';
@@ -95,7 +105,17 @@ export function RoleAssignmentsCard({ userId }: RoleAssignmentsCardProps) {
         loading={isPending}
         pagination={false}
       />
-      <p>Đổi phạm vi = thu hồi dòng cũ rồi gán dòng mới; lịch sử giữ cả hai.</p>
+      <Typography.Paragraph type="secondary" style={{ marginTop: 16 }}>
+        Đổi phạm vi bằng cách thu hồi dòng cũ rồi gán dòng mới; lịch sử giữ cả
+        hai.
+      </Typography.Paragraph>
+      {data.some((row) => row.role.roleCode === 'R2') && (
+        <Typography.Paragraph>
+          <Link to={ROUTES.orgUnits}>
+            Quản lý bổ nhiệm LĐ Khoa tại Đơn vị →
+          </Link>
+        </Typography.Paragraph>
+      )}
       <AssignRoleModal
         userId={userId}
         open={assigning}
