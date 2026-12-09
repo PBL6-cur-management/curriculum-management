@@ -32,8 +32,11 @@ export class MajorsController {
   @RequirePermission(PERMISSIONS.PROGRAM_VIEW)
   @ApiOperation({ summary: 'Danh mục ngành đào tạo (Level 0)' })
   @ApiOkResponse({ type: MajorPageDto })
-  list(@Query() query: MajorQueryDto): Promise<MajorPageDto> {
-    return this.majors.list(query);
+  list(
+    @Query() query: MajorQueryDto,
+    @CurrentAccess() access: AccessContext,
+  ): Promise<MajorPageDto> {
+    return this.majors.list(query, access);
   }
 
   @Get(':majorId/overview')
@@ -42,8 +45,11 @@ export class MajorsController {
     summary: 'Tổng quan ngành đào tạo (CTĐT, học phần, nhóm chuyên môn, khóa)',
   })
   @ApiOkResponse({ type: MajorOverviewDto })
-  overview(@Param('majorId') majorId: string): Promise<MajorOverviewDto> {
-    return this.majors.overview(majorId);
+  overview(
+    @Param('majorId') majorId: string,
+    @CurrentAccess() access: AccessContext,
+  ): Promise<MajorOverviewDto> {
+    return this.majors.overview(majorId, access);
   }
 
   @Get(':majorId')

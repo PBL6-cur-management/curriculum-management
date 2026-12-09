@@ -13,6 +13,12 @@ import {
 import type { AccessContext } from '../../shared/authz/access-context.js';
 import { assertSchoolWideDirect } from '../../shared/authz/edit-path.js';
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
+import {
+  majorScopeWhere,
+  programScopeWhere,
+  resolveRoleResourceScope,
+  subjectGroupScopeWhere,
+} from '../../shared/authz/role-resource-scope.js';
 import { AppException } from '../../shared/exception/app.exception.js';
 import { toPage, toSkipTake, type Page } from '../../shared/pagination/page.js';
 import { ORG_UNIT_REF_SELECT } from '../../shared/dtos/ref.dto.js';
@@ -76,20 +82,33 @@ export class MajorsService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  async list(query: MajorQueryDto): Promise<Page<MajorDto>> {
+  async list(
+    query: MajorQueryDto,
+    access?: AccessContext,
+  ): Promise<Page<MajorDto>> {
+    const scopeFilter = access
+      ? majorScopeWhere(await resolveRoleResourceScope(this.prisma, access))
+      : {};
+    const and: Prisma.MajorWhereInput[] = [];
+    if (Object.keys(scopeFilter).length > 0) {
+      and.push(scopeFilter);
+    }
+    if (query.q) {
+      and.push({
+        OR: [
+          { majorCode: { contains: query.q, mode: 'insensitive' } },
+          { majorName: { contains: query.q, mode: 'insensitive' } },
+          { englishName: { contains: query.q, mode: 'insensitive' } },
+        ],
+      });
+    }
     const where: Prisma.MajorWhereInput = {
       ...(query.status && { status: query.status }),
       ...(query.facultyId && { facultyId: query.facultyId }),
       ...(query.degreeGroup && { degreeGroup: query.degreeGroup }),
       ...(query.hasPrograms === true && { programs: { some: {} } }),
       ...(query.hasPrograms === false && { programs: { none: {} } }),
-      ...(query.q && {
-        OR: [
-          { majorCode: { contains: query.q, mode: 'insensitive' } },
-          { majorName: { contains: query.q, mode: 'insensitive' } },
-          { englishName: { contains: query.q, mode: 'insensitive' } },
-        ],
-      }),
+      ...(and.length > 0 && { AND: and }),
     };
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.major.findMany({
@@ -274,12 +293,21 @@ export class MajorsService {
     return result;
   }
 
-  async overview(majorId: string): Promise<MajorOverviewDto> {
+  async overview(
+    majorId: string,
+    access?: AccessContext,
+  ): Promise<MajorOverviewDto> {
     const row = await this.prisma.major.findUnique({
       where: { id: majorId },
       include: MAJOR_INCLUDE,
     });
     if (!row) throw new AppException(MAJOR_ERRORS.MAJOR_NOT_FOUND);
+
+    const resourceScope = access
+      ? await resolveRoleResourceScope(this.prisma, access)
+      : { kind: 'ALL' as const };
+    const programFilter = programScopeWhere(resourceScope);
+    const groupFilter = subjectGroupScopeWhere(resourceScope);
 
     const today = new Date();
     const activeWindow = {
@@ -291,7 +319,12 @@ export class MajorsService {
     const [programRows, enrollments, cohortLinks, groupRows] =
       await Promise.all([
         this.prisma.program.findMany({
-          where: { majorId },
+          where: {
+            majorId,
+            ...(Object.keys(programFilter).length > 0 && {
+              AND: [programFilter],
+            }),
+          },
           orderBy: [{ createdAt: 'desc' }, { programCode: 'asc' }],
           select: {
             id: true,
@@ -345,6 +378,9 @@ export class MajorsService {
               where: {
                 facultyId: row.facultyId,
                 status: SubjectGroupStatus.ACTIVE,
+                ...(Object.keys(groupFilter).length > 0 && {
+                  AND: [groupFilter],
+                }),
               },
               orderBy: { groupCode: 'asc' },
               select: {
