@@ -85,7 +85,10 @@ Hệ thống trải qua 4 cột mốc lớn từ giai đoạn dựng nền tản
 - **Cải tiến đã thực hiện:**
   - Phân loại 100% học phần vào 7 Khối kiến thức chuẩn, gắn nhãn **Học phần cốt lõi**, và bổ sung endpoint `GET /api/reports/courses-summary/export` tôn trọng chặt phạm vi vai trò đang chọn (`demo` R1 xuất 2.292 dòng · `ldk.dtvt` R2 xuất 504 dòng · `gd.cntt` R3 xuất 127 dòng · `102ntt` R5 xuất 10 dòng).
 
-![Danh mục Học phần với Khối kiến thức, Học phần cốt lõi và nút Xuất Excel thống kê](assets/v1.1.0/screen-02-courses-list.png)
+![Danh mục Học phần Khoa CNTT với Khối kiến thức, nhãn vàng Cốt lõi và nút Xuất Excel thống kê](assets/v1.1.0/screen-02-courses-list.png)
+
+**Biểu mẫu Thêm / Sửa học phần với trường bắt buộc Khối kiến thức và công tắc Học phần cốt lõi (`isCore`):**
+![Biểu mẫu Thêm học phần có Khối kiến thức và công tắc Học phần cốt lõi](assets/v1.1.0/screen-02b-course-create-core.png)
 
 ---
 
@@ -126,7 +129,10 @@ Hệ thống trải qua 4 cột mốc lớn từ giai đoạn dựng nền tản
 - **Phản hồi UAT:** Mũi tên Tiên quyết và Học trước trước đây vẽ giống nhau → yêu cầu phân biệt rõ ràng bằng màu sắc và kiểu nét.
 - **Cải tiến đã thực hiện:** **Tiên quyết (bắt buộc thi đạt)** = nét liền màu đỏ, **Học trước** = nét liền màu xanh dương, **Song hành** = nét đứt màu cam, kèm thanh chú giải trực quan và nhãn nút chữ rõ `12px` đa dòng + tooltip tên đầy đủ.
 
-![Cây Chương trình đào tạo phân biệt rõ 3 loại quan hệ học phần](assets/v1.1.0/screen-06-course-graph.png)
+![Cây Chương trình đào tạo nổi bật chuỗi học trước của Cơ sở dữ liệu](assets/v1.1.0/screen-06-course-graph.png)
+
+**Chọn học phần chuỗi phụ thuộc nhiều bước (`1022830 — Phân tích & thiết kế giải thuật`) với nhãn ngắt dòng chuẩn theo từ:**
+![Cây Chương trình đào tạo nổi bật chuỗi phụ thuộc nhiều bước](assets/v1.1.0/screen-06b-course-graph-coreq.png)
 
 ---
 
@@ -171,10 +177,11 @@ Hệ thống trải qua 4 cột mốc lớn từ giai đoạn dựng nền tản
 | Thành phần | Kiểm tra | Kết quả |
 |---|---|---|
 | **Backend (`source/backend`)** | `tsc --noEmit` & `nest build` & `oxlint --type-aware` | ✅ **0 lỗi** |
-| **Backend (`source/backend`)** | `vitest run` (toàn bộ 226 file test) | ✅ **2.128 / 2.128 PASS** |
+| **Backend (`source/backend`)** | `vitest run` (toàn bộ 228 file test) | ✅ **2.227 / 2.227 PASS** |
 | **Frontend (`source/frontend`)** | `tsc -b && vite build` & `oxlint src/` | ✅ **0 lỗi** |
-| **Frontend (`source/frontend`)** | `vitest run` (toàn bộ 152 file test) | ✅ **826 / 826 PASS** |
-| **CI/CD Deploy (`main`)** | GitHub Actions run `#48253639065` (backend + frontend + deploy + healthcheck) | ✅ **100% Xanh** |
+| **Frontend (`source/frontend`)** | `vitest run` (toàn bộ 154 file test) | ✅ **835+ PASS** |
+| **Hiệu năng & UI/UX live** | `/api/auth/me` sau tối ưu `Promise.all`: **`78ms`** (từ `2.011ms`); giảm Tag Soup: `OrgUnits 54→11`, `Majors 42→20`, `Programs 39→20`; 0 tràn ngang, 0 lỗi console/HTTP | ✅ **Đạt chuẩn** |
+| **CI/CD Deploy (`main`)** | GitHub Actions run `#48260786347` (backend + frontend + deploy + healthcheck) | ✅ **100% Xanh** |
 
 ### 4.2. Kiểm chứng API + Playwright E2E trực tiếp trên `https://ctdt.oguri-lab.io.vn` (4 Tài khoản Demo — Bảo toàn 100% dữ liệu)
 | Tài khoản | Vai trò mặc định | Phạm vi Ngành / CTĐT / HP | Xuất Excel khớp scope | Hàng đợi duyệt (`ApprovalQueue`) | Trình duyệt (Playwright) |
