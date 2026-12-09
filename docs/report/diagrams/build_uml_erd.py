@@ -72,42 +72,75 @@ def arrow(g, seq, color=LINE, dashed=False):
 
 
 def obe():
-    g = canvas(1260, 316, "Cấu trúc CTĐT và truy vết chuẩn đầu ra")
-    # A single turn carries the reader from the course to its syllabus.
-    cols = [24, 332, 640, 948]
-    for i, (name, detail) in enumerate([
-        ("Ngành", "Major"), ("Chương trình đào tạo", "Program · Version · Track"),
-        ("7 khối kiến thức", "KnowledgeBlock"), ("Học phần & phân công GV", "Course · CourseLecturer")
-    ]):
-        x = cols[i]
-        rect(g, x, 27, 288, 94, "#E3EAF0", "none", 14)
-        rect(g, x, 24, 288, 94, PALE, "#B8CDE0", 14)
-        circle(g, x+31, 54, 17, WHITE, "#ADC6DB")
-        label(g, x+31, 59, f"{i+1:02}", 14, 700, NAVY, mono=True)
-        label(g, x+57, 59, name, 16, 700, anchor="start")
-        label(g, x+57, 89, detail, 14, color=SLATE, anchor="start")
-        if i:
-            arrow(g, [(x-20, 70), (x-2, 70)], NAVY)
-    arrow(g, [(1092, 121), (1092, 155)], TEAL)
-    rect(g, 948, 156, 288, 136, "#FAF5EB", "#DBCAAA", 14)
-    circle(g, 979, 186, 17, WHITE, "#CFB985")
-    label(g, 979, 191, "05", 14, 700, "#765719", mono=True)
-    label(g, 1005, 191, "ĐCCT 20 mục · 2026", 16, 700, anchor="start")
-    for i, s in enumerate(["1–8  Thông tin chung", "9–13  Nội dung & CLO",
-                            "14–15  Đánh giá & kế hoạch", "16–20  Học liệu & phê duyệt"]):
-        label(g, 970, 216+i*21, s, 14, anchor="start")
-    for x, name, detail in [(24, "PLO", "Chuẩn đầu ra CTĐT"),
-                            (332, "Ma trận I / T / U", "Mức đóng góp của học phần"),
-                            (640, "CLO", "Chuẩn đầu ra theo Bloom")]:
-        rect(g, x, 156, 288, 69, MINT, "#A8CFC4", 14)
-        label(g, x+144, 184, name, 16, 700, TEAL)
-        label(g, x+144, 207, detail, 14)
-        # Paired chevrons indicate traceability in both directions.
-        line(g, [(x+294, 186), (x+290, 190), (x+294, 194)], TEAL)
-        line(g, [(x+301, 186), (x+305, 190), (x+301, 194)], TEAL)
-    arrow(g, [(784, 250), (784, 226)], TEAL)
-    rect(g, 640, 251, 288, 41, WHITE, "#A8CFC4", 20)
-    label(g, 784, 277, "Đánh giá (Assessment)", 15, 600, TEAL)
+    """High-level modules, access channels and shared foundations."""
+    g = canvas(1240, 540, "Các phân hệ của hệ thống quản lý chương trình đào tạo")
+    navy, teal, slate = "#0F4C81", "#0D9488", "#334155"
+    border, surface = "#CBD5E1", "#F8FAFC"
+
+    def text(parent, x, y, value, size=15, weight=400, color=slate):
+        node = element(parent, "text", x=x, y=y, font_family="'Segoe UI', Arial, sans-serif",
+                       font_size=size, font_weight=weight, fill=color, text_anchor="start")
+        node.text = value
+
+    def icon(parent, x, y, kind, color):
+        # One consistent 24px line-icon system, used only at tier endpoints.
+        glyph = element(parent, "g", transform=f"translate({x} {y})", fill="none",
+                        stroke=color, stroke_width=1.6, stroke_linecap="round",
+                        stroke_linejoin="round", aria_hidden="true", data_role="icon")
+        paths = {
+            "monitor": "M3 3H21V16H3Z M12 16V21 M7 21H17 M6 12H18",
+            "phone": "M7 2H17Q19 2 19 4V20Q19 22 17 22H7Q5 22 5 20V4Q5 2 7 2Z M10 5H14 M11 19H13",
+            "lock": "M7 10V7A5 5 0 0 1 17 7V10 M5 10H19V22H5Z M12 15V18",
+            "sync": "M3 10A9 9 0 0 1 19 6L21 8 M21 3V8H16 M21 14A9 9 0 0 1 5 18L3 16 M3 21V16H8",
+            "archive": "M3 3H21V8H3Z M5 8V21H19V8 M9 12H15 M9 16H15",
+        }
+        element(glyph, "path", d=paths[kind])
+
+    # Access tier: two equal channels, each feeding the system boundary.
+    for x, color, kind, name, audience in [
+        (24, navy, "monitor", "Cổng quản lý Web", "(Cán bộ & Giảng viên · R1–R5)"),
+        (632, teal, "phone", "Cổng sinh viên & App mô phỏng dDUT", "(R6)"),
+    ]:
+        channel = element(g, "g", data_role="access")
+        rect(channel, x, 24, 584, 80, color, color, 8)
+        icon(channel, x+22, 52, kind, WHITE)
+        text(channel, x+64, 57, name, 19, 600, WHITE)
+        text(channel, x+64, 83, audience, 14, 400, WHITE)
+        arrow(g, [(x+292, 105), (x+292, 134)], color)
+
+    # Core tier: a named boundary and six uniform domain modules.
+    system = element(g, "g", data_role="system")
+    rect(system, 24, 136, 1192, 276, surface, border, 8)
+    text(system, 44, 165, "Hệ thống Quản lý Chương trình đào tạo", 18, 600, navy)
+    line(system, [(44, 180), (1196, 180)], border, 1)
+    modules = [
+        ("Tổ chức & Phân quyền", "Đơn vị · Nhóm chuyên môn · 6 vai trò"),
+        ("Học phần & ĐCCT 20 mục", "7 khối kiến thức · Phân công GV · Mẫu 2026"),
+        ("CTĐT & Chuẩn đầu ra OBE", "Khung học kỳ · Chuyên ngành · Ma trận PLO–CLO"),
+        ("Đề xuất & Phê duyệt 4 cấp", "Bản nháp riêng · Duyệt song song · Miễn Cấp 2"),
+        ("Phiên bản & Báo cáo", "Lưu lịch sử · Gán khóa · Cây CTĐT · PDF/Excel"),
+        ("Sinh viên & Xét tốt nghiệp", "Điều kiện đăng ký · Tiến độ tín chỉ · API dDUT"),
+    ]
+    for i, (name, detail) in enumerate(modules):
+        x, y = 44 + (i % 3)*392, 192 + (i // 3)*108
+        module = element(system, "g", data_role="module")
+        rect(module, x, y, 368, 92, WHITE, border, 6)
+        text(module, x+20, y+34, name, 17.5, 600, navy)
+        text(module, x+20, y+63, detail, 13.5)
+
+    # Shared foundations: short bidirectional links, without crossing labels.
+    for x, kind, name in [
+        (24, "lock", "Xác thực Session Cookie & RBAC"),
+        (428, "sync", "Đồng bộ CSDL Trường & Tích hợp dDUT"),
+        (832, "archive", "Sao lưu định kỳ & Nhật ký hệ thống"),
+    ]:
+        cx = x+192
+        arrow(g, [(cx, 414), (cx, 442)], slate)
+        polygon(g, [(cx-4, 422), (cx, 414), (cx+4, 422)], slate)
+        foundation = element(g, "g", data_role="foundation")
+        rect(foundation, x, 444, 384, 72, surface, border, 6)
+        icon(foundation, x+16, 468, kind, slate)
+        text(foundation, x+54, 485, name, 15, 600)
     return g
 
 
