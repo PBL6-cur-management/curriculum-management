@@ -95,7 +95,7 @@ describe('PloListPage', () => {
     fireEvent.change(within(dialog).getByLabelText('Mã PLO'), {
       target: { value: 'plo1' },
     });
-    fireEvent.change(within(dialog).getByLabelText('Mô tả (tiếng Việt)'), {
+    fireEvent.change(within(dialog).getByLabelText('Mô tả'), {
       target: { value: 'Áp dụng kiến thức' },
     });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));

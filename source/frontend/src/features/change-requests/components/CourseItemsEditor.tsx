@@ -30,7 +30,6 @@ import type {
   ChangeRequestDetail,
   CourseInfo,
   CourseRelationRow,
-  CourseRequestField,
 } from '../api/changeRequests';
 import {
   BLANK_MEANS_UNCHANGED,
@@ -41,6 +40,7 @@ import {
   RELATION_CHOICES,
   SCORE_SCALE_10_MESSAGE,
   SCORE_SCALE_10_PATTERN,
+  type EditableCourseField,
 } from '../constants/courseItemLabels';
 import {
   useCourseInfo,
@@ -63,13 +63,11 @@ const SAVED = 'Đã lưu các thay đổi.';
 
 function currentValue(
   course: CourseInfo,
-  field: CourseRequestField,
+  field: EditableCourseField,
 ): string | null {
   switch (field) {
     case 'courseName':
       return course.courseName;
-    case 'englishName':
-      return course.englishName;
     case 'credits':
       return course.credits;
     case 'courseType':
@@ -80,7 +78,7 @@ function currentValue(
 }
 
 function sameValue(
-  field: CourseRequestField,
+  field: EditableCourseField,
   left: string | null,
   right: string | null,
 ) {
@@ -139,7 +137,7 @@ function ItemsForm({ request, course, relations }: ItemsFormProps) {
   );
 
   const setField = (
-    field: CourseRequestField,
+    field: EditableCourseField,
     value: string | null | undefined,
   ) =>
     setState((current) => {
@@ -267,7 +265,7 @@ function ItemsForm({ request, course, relations }: ItemsFormProps) {
 }
 
 interface FieldInputProps {
-  field: CourseRequestField;
+  field: EditableCourseField;
   value: string | null | undefined;
   disabled: boolean;
   groupOptions: { value: string; label: string }[];
@@ -520,7 +518,10 @@ function MinScoreModal({ relation, onClose, onSave }: MinScoreModalProps) {
           label="Ngưỡng điểm"
           extra={MIN_SCORE_HINT}
           rules={[
-            { pattern: SCORE_SCALE_10_PATTERN, message: SCORE_SCALE_10_MESSAGE },
+            {
+              pattern: SCORE_SCALE_10_PATTERN,
+              message: SCORE_SCALE_10_MESSAGE,
+            },
           ]}
         >
           <Input inputMode="decimal" />
@@ -596,7 +597,10 @@ function AddRelationModal({
           label="Ngưỡng điểm"
           extra={MIN_SCORE_HINT}
           rules={[
-            { pattern: SCORE_SCALE_10_PATTERN, message: SCORE_SCALE_10_MESSAGE },
+            {
+              pattern: SCORE_SCALE_10_PATTERN,
+              message: SCORE_SCALE_10_MESSAGE,
+            },
           ]}
         >
           <Input inputMode="decimal" />

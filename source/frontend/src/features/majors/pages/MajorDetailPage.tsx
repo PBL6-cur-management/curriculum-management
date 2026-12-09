@@ -94,11 +94,6 @@ export function MajorDetailPage() {
         subtitle={
           <Space wrap size={[8, 4]}>
             <Typography.Text code>{major.majorCode}</Typography.Text>
-            {major.englishName && (
-              <Typography.Text type="secondary">
-                {major.englishName}
-              </Typography.Text>
-            )}
             {major.degreeGroup && (
               <Tag>
                 {DEGREE_GROUP_SHORT_LABELS[major.degreeGroup] ??

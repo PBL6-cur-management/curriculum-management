@@ -344,8 +344,8 @@ describe('ProgramOverviewPage', () => {
       ],
     );
     expect(await screen.findByText('CNPM')).toBeInTheDocument();
+    expect(screen.queryByText(/Software Engineering/)).not.toBeInTheDocument();
     expect(screen.getByText('HTTT')).toBeInTheDocument();
-    expect(screen.getByText('Software Engineering')).toBeInTheDocument();
     expect(screen.getByText(/12 học phần/)).toHaveTextContent(
       '12 học phần · BB: 30 TC · TC: 8 TC · 45 SV',
     );

@@ -36,11 +36,6 @@ export function PloTable({ versionId, plos, canEdit, onEdit }: PloTableProps) {
     { title: 'Mã', dataIndex: 'ploCode', width: 90 },
     { title: 'Mô tả', dataIndex: 'description' },
     {
-      title: 'Mô tả (tiếng Anh)',
-      dataIndex: 'englishDescription',
-      render: (value: string | null) => value ?? '—',
-    },
-    {
       title: 'Nhóm năng lực',
       dataIndex: 'competencyGroup',
       width: 150,

@@ -1,20 +1,13 @@
-import { Flex, Table, Tag, Typography } from 'antd';
+import { Flex, Table, Typography } from 'antd';
 import type { TableColumnsType } from 'antd';
 import type { Clo } from '../api/syllabi';
-import {
-  NO_CLOS,
-  NOT_TRANSLATED,
-  type SyllabusLanguage,
-} from '../constants/syllabusLabels';
-import { translated } from '../utils/syllabusLanguage';
+import { NO_CLOS } from '../constants/syllabusLabels';
 
 interface CloViewProps {
   clos: Clo[];
-  language: SyllabusLanguage;
 }
 
-// FR-48: the toggle switches the CLO description; a CLO without an English text falls back to Vietnamese and is flagged.
-export function CloView({ clos, language }: CloViewProps) {
+export function CloView({ clos }: CloViewProps) {
   if (clos.length === 0)
     return <Typography.Text type="secondary">{NO_CLOS}</Typography.Text>;
   const hasCognitiveLevel = clos.some((clo) => Boolean(clo.cognitiveLevel));
@@ -35,19 +28,7 @@ export function CloView({ clos, language }: CloViewProps) {
     {
       title: 'Chuẩn đầu ra học phần (1)',
       minWidth: 320,
-      render: (_value, clo) => {
-        const text = translated(
-          language,
-          clo.description,
-          clo.englishDescription,
-        );
-        return (
-          <>
-            {text.text}
-            {text.missing && <Tag>{NOT_TRANSLATED}</Tag>}
-          </>
-        );
-      },
+      dataIndex: 'description',
     },
     ...(hasCognitiveLevel
       ? [

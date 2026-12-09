@@ -111,11 +111,18 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status });
 
 describe('CourseDetailPage', () => {
-  it('shows every catalog field, with a dash for a missing English name', async () => {
-    renderPage(() => json(course));
+  it('shows Vietnamese catalog fields and hides the English name', async () => {
+    renderPage(() =>
+      json({ ...course, englishName: 'Introduction to Programming' }),
+    );
     expect(
       await screen.findByText('IT001 — Nhập môn lập trình'),
     ).toBeInTheDocument();
+    expect(screen.getByText('Tên học phần')).toBeInTheDocument();
+    expect(screen.queryByText('Tên tiếng Anh')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('Introduction to Programming'),
+    ).not.toBeInTheDocument();
     expect(screen.getByText('2.5')).toBeInTheDocument();
     expect(screen.getByText('Lý thuyết')).toBeInTheDocument();
     expect(screen.getByText('Đang sử dụng')).toBeInTheDocument();
@@ -127,7 +134,8 @@ describe('CourseDetailPage', () => {
 
   it('links to the request form with the course chosen when the edit path is via request', async () => {
     renderPage(
-      () => json({ ...course, editPath: 'VIA_REQUEST', canChangeStatus: false }),
+      () =>
+        json({ ...course, editPath: 'VIA_REQUEST', canChangeStatus: false }),
       { permissions: [...ME.permissions, 'syllabus.edit'] },
     );
     const trigger = await screen.findByRole('button', {

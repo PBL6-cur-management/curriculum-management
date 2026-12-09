@@ -1,23 +1,11 @@
-import {
-  Alert,
-  Button,
-  Card,
-  Empty,
-  Flex,
-  Segmented,
-  Skeleton,
-  Tabs,
-} from 'antd';
-import { useState } from 'react';
+import { Alert, Button, Card, Empty, Skeleton, Tabs } from 'antd';
 import type { Syllabus } from '../../syllabi/api/syllabi';
 import { SyllabusActions } from '../../syllabi/components/SyllabusActions';
 import { SyllabusSections } from '../../syllabi/components/SyllabusSections';
 import {
-  LANGUAGE_OPTIONS,
   NO_SYLLABUS,
   REQUEST_COPY_TAB_LABEL,
   SYLLABUS_STATUS_LABELS,
-  type SyllabusLanguage,
 } from '../../syllabi/constants/syllabusLabels';
 import { useCourseSyllabus } from '../../syllabi/hooks/useSyllabus';
 
@@ -28,7 +16,6 @@ export function CourseSyllabusInlineSection({
 }) {
   const { data, isPending, isError, error, refetch } =
     useCourseSyllabus(courseId);
-  const [language, setLanguage] = useState<SyllabusLanguage>('vi');
 
   if (isError || error) {
     return (
@@ -71,7 +58,6 @@ export function CourseSyllabusInlineSection({
         syllabus={revision}
         course={data.course}
         programsUsing={data.programsUsing}
-        language={language}
         attachTo={
           canAttachPublished
             ? {
@@ -88,17 +74,7 @@ export function CourseSyllabusInlineSection({
   return (
     <Card
       title="Đề cương chi tiết học phần"
-      extra={
-        <Flex align="center" gap="small" wrap="wrap">
-          <Segmented
-            size="small"
-            options={[...LANGUAGE_OPTIONS]}
-            value={language}
-            onChange={setLanguage}
-          />
-          <SyllabusActions data={data} />
-        </Flex>
-      }
+      extra={<SyllabusActions data={data} />}
     >
       {revisions.length === 0 ? (
         <Empty description={NO_SYLLABUS} />

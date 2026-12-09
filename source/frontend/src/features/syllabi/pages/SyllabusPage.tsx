@@ -1,5 +1,4 @@
-import { Alert, Empty, Flex, Result, Segmented, Tabs, Tag } from 'antd';
-import { useState } from 'react';
+import { Alert, Empty, Flex, Result, Tabs } from 'antd';
 import { generatePath, Link, useParams, useSearchParams } from 'react-router';
 import { ROUTES } from '../../../routes';
 import { ApiError } from '../../../shared/api/client';
@@ -16,14 +15,10 @@ import {
   HISTORY_TAB_LABEL,
   REQUEST_COPY_TAB_LABEL,
   BACK_TO_COURSE,
-  LANGUAGE_OPTIONS,
   NO_SYLLABUS,
-  NOT_TRANSLATED,
   SYLLABUS_STATUS_LABELS,
-  type SyllabusLanguage,
 } from '../constants/syllabusLabels';
 import { useCourseSyllabus } from '../hooks/useSyllabus';
-import { translated } from '../utils/syllabusLanguage';
 import {
   BackLink,
   formatEmpty,
@@ -44,7 +39,6 @@ export function SyllabusPage() {
     versionId,
   );
   const canViewCourse = useCan(PERMISSIONS.courseView);
-  const [language, setLanguage] = useState<SyllabusLanguage>('vi');
   if (isPending) return <PageSkeleton />;
   if (!data) {
     if (error instanceof ApiError && error.status === 403)
@@ -53,11 +47,6 @@ export function SyllabusPage() {
       );
     return <Result status="404" title="Không tìm thấy học phần" />;
   }
-  const name = translated(
-    language,
-    data.course.courseName,
-    data.course.englishName,
-  );
   const revisions = [data.published, data.draft].filter(
     (revision): revision is Syllabus => revision !== null,
   );
@@ -77,24 +66,8 @@ export function SyllabusPage() {
         )
       )}
       <PageHeader
-        title={
-          <>
-            {data.course.courseCode} — {name.text}
-            {name.missing && (
-              <Tag style={{ marginLeft: 8 }}>{NOT_TRANSLATED}</Tag>
-            )}
-          </>
-        }
-        actions={
-          <>
-            <Segmented
-              options={[...LANGUAGE_OPTIONS]}
-              value={language}
-              onChange={setLanguage}
-            />
-            <SyllabusActions data={data} />
-          </>
-        }
+        title={`${data.course.courseCode} — ${data.course.courseName}`}
+        actions={<SyllabusActions data={data} />}
       />
       <RequestDraftBanner request={data.draft?.sourceRequest ?? null} />
       {data.version && (
@@ -137,7 +110,6 @@ export function SyllabusPage() {
                     syllabus={revision}
                     course={data.course}
                     programsUsing={data.programsUsing}
-                    language={language}
                     attachTo={
                       canAttachWorkingCopy || canAttachPublished
                         ? {
@@ -159,7 +131,6 @@ export function SyllabusPage() {
                   courseId={data.course.id}
                   course={data.course}
                   programsUsing={data.programsUsing}
-                  language={language}
                 />
               ),
             },

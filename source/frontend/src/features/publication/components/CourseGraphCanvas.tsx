@@ -111,6 +111,7 @@ export function CourseGraphCanvas({
   chain,
   onSelect,
 }: CourseGraphCanvasProps) {
+  const scrollBox = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const graph = useRef<Graph | null>(null);
   const [drawn, setDrawn] = useState(0);
@@ -236,8 +237,22 @@ export function CourseGraphCanvas({
     void instance.setElementState(states, false).catch(() => undefined);
   }, [selected, chain, nodes, edges, drawn]);
 
+  useEffect(() => {
+    if (!selected) return;
+    const box = scrollBox.current;
+    if (!box) return;
+    const target = nodes.find((node) => node.id === selected);
+    if (!target) return;
+    const left = Math.max(0, target.x - box.clientWidth / 2);
+    if (typeof box.scrollTo === 'function') {
+      box.scrollTo({ left, behavior: 'smooth' });
+    } else {
+      box.scrollLeft = left;
+    }
+  }, [selected, nodes]);
+
   return (
-    <div style={{ overflowX: 'auto', paddingBottom: 8 }}>
+    <div ref={scrollBox} style={{ overflowX: 'auto', paddingBottom: 8 }}>
       <div style={{ position: 'relative', width }}>
         {columns.map((column) => (
           <div

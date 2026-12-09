@@ -27,17 +27,11 @@ export const COURSE_RULES = {
     {
       required: true,
       whitespace: true,
-      message: 'Nhập tên tiếng Việt của học phần.',
+      message: 'Nhập tên học phần.',
     },
     {
       max: COURSE_NAME_MAX,
       message: `Tên học phần tối đa ${COURSE_NAME_MAX} ký tự.`,
-    },
-  ],
-  englishName: [
-    {
-      max: COURSE_NAME_MAX,
-      message: `Tên tiếng Anh tối đa ${COURSE_NAME_MAX} ký tự.`,
     },
   ],
   credits: [

@@ -1,15 +1,16 @@
 import type { CourseRequestField, RelationType } from '../api/changeRequests';
 
-export const COURSE_FIELD_LABELS: Record<CourseRequestField, string> = {
+export type EditableCourseField = Exclude<CourseRequestField, 'englishName'>;
+
+export const COURSE_FIELD_LABELS: Record<EditableCourseField, string> = {
   courseName: 'Tên học phần',
-  englishName: 'Tên tiếng Anh',
   credits: 'Số tín chỉ',
   courseType: 'Loại học phần',
   ownerGroupId: 'Nhóm chuyên môn phụ trách',
 };
 export const COURSE_FIELDS = Object.keys(
   COURSE_FIELD_LABELS,
-) as CourseRequestField[];
+) as EditableCourseField[];
 
 export const COURSE_TYPE_LABELS = {
   THEORY: 'Lý thuyết',

@@ -173,14 +173,6 @@ export function ProgramTracksSection({ program }: ProgramTracksSectionProps) {
                       </Tag>
                       <Typography.Text strong>{track.trackName}</Typography.Text>
                     </Flex>
-                    {track.englishName && (
-                      <Typography.Text
-                        type="secondary"
-                        style={{ fontSize: token.fontSizeSM }}
-                      >
-                        {track.englishName}
-                      </Typography.Text>
-                    )}
                     {track.description && (
                       <Typography.Paragraph
                         type="secondary"
