@@ -26,24 +26,22 @@ const formatWeekLabel = (week: WeeklyContent, index: number) => {
 
 const columnsFor = (clos: Clo[]): TableColumnsType<WeeklyContent> => [
   {
-    title: 'Tuần',
+    title: 'Tuần/ Buổi (... tiết)',
     dataIndex: 'weekLabel',
-    width: 110,
+    width: 140,
+    onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
     render: (_value, week, index) => formatWeekLabel(week, index),
   },
   {
-    title: 'Nội dung',
+    title: 'Nội dung chi tiết',
+    minWidth: 320,
     render: (_value, week) => (
       <RichTextView html={week.content} emptyText={EMPTY_SECTION} />
     ),
   },
   {
-    title: WEEKLY_CLO_COLUMN,
-    width: 110,
-    render: (_value, week) => <CloCodes cloIds={week.cloIds} clos={clos} />,
-  },
-  {
     title: 'Hoạt động dạy và học',
+    minWidth: 280,
     render: (_value, week) => (
       <RichTextView html={week.teachingActivities} emptyText="—" />
     ),
@@ -51,8 +49,15 @@ const columnsFor = (clos: Clo[]): TableColumnsType<WeeklyContent> => [
   {
     title: 'Bài đánh giá',
     dataIndex: 'assessmentRefs',
-    width: 120,
+    onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
+    width: 130,
     render: (value: string | null) => value ?? '—',
+  },
+  {
+    title: WEEKLY_CLO_COLUMN,
+    onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
+    width: 120,
+    render: (_value, week) => <CloCodes cloIds={week.cloIds} clos={clos} />,
   },
 ];
 
@@ -62,8 +67,10 @@ export function WeeklyContentView({ weeks, clos }: WeeklyContentViewProps) {
   return (
     <Table<WeeklyContent>
       size="small"
+      bordered
       rowKey="id"
       pagination={false}
+      scroll={{ x: 'max-content' }}
       columns={columnsFor(clos)}
       dataSource={weeks}
     />

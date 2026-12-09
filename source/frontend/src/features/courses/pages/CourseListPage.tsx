@@ -1,7 +1,7 @@
 import { DownloadOutlined } from '@ant-design/icons';
 import { useCallback, useState } from 'react';
 import { useUrlQuery } from '../../../shared/hooks/useUrlQuery';
-import { App, Button, Flex, Result, Table, Tag } from 'antd';
+import { App, Button, Flex, Result, Table, Tag, Tooltip } from 'antd';
 import type { TableColumnsType, TableProps } from 'antd';
 import { Link, generatePath } from 'react-router';
 import { ROUTES } from '../../../routes';
@@ -183,13 +183,15 @@ export function CourseListPage() {
         title="Danh mục học phần"
         actions={
           <Flex gap="small">
-            <Button
-              icon={<DownloadOutlined />}
-              loading={exporting}
-              onClick={() => void handleExport()}
-            >
-              Xuất Excel thống kê
-            </Button>
+            <Tooltip title="Xuất Excel toàn bộ học phần trong phạm vi quản lý (áp dụng bộ lọc Khoa nếu đang chọn)">
+              <Button
+                icon={<DownloadOutlined />}
+                loading={exporting}
+                onClick={() => void handleExport()}
+              >
+                Xuất Excel thống kê
+              </Button>
+            </Tooltip>
             {canCreateCourse && (
               <Button type="primary" onClick={() => setCreateOpen(true)}>
                 Thêm học phần

@@ -6,12 +6,14 @@ import {
   Flex,
   Form,
   Input,
+  Result,
   Select,
   Space,
   Switch,
 } from 'antd';
-import { generatePath, useNavigate, useParams } from 'react-router';
+import { generatePath, Link, useNavigate, useParams } from 'react-router';
 import { ROUTES } from '../../../routes';
+import { ApiError, withQuery } from '../../../shared/api/client';
 import { PERMISSIONS } from '../../../shared/auth/permissions';
 import { useCan } from '../../../shared/auth/useCan';
 import {
@@ -72,7 +74,8 @@ export function CourseFormPage() {
   const { courseId } = useParams();
   const editing = courseId !== undefined;
   const { message } = App.useApp();
-  const { data: course, isPending } = useCourse(courseId ?? '', editing);
+  const courseQuery = useCourse(courseId ?? '', editing);
+  const { data: course, isPending } = courseQuery;
   const [form] = Form.useForm<CourseFormValues>();
   const facultyId = Form.useWatch('ownerFacultyId', form);
   const canPickGroup = useCan(PERMISSIONS.subjectGroupView);
@@ -147,6 +150,74 @@ export function CourseFormPage() {
   };
 
   if (editing && isPending) return <PageSkeleton />;
+  if (editing && courseQuery.isError) {
+    const status =
+      courseQuery.error instanceof ApiError &&
+      (courseQuery.error.status === 403 || courseQuery.error.status === 404)
+        ? courseQuery.error.status
+        : 'error';
+    return (
+      <Result
+        status={status}
+        title={
+          status === 403
+            ? 'Bạn không có quyền sửa học phần này'
+            : status === 404
+              ? 'Không tìm thấy học phần'
+              : 'Không tải được thông tin học phần'
+        }
+        subTitle={status === 'error' ? 'Vui lòng thử lại sau.' : undefined}
+        extra={
+          <Button onClick={() => void navigate(ROUTES.courses)}>
+            Về danh mục học phần
+          </Button>
+        }
+      />
+    );
+  }
+  if (editing && course?.editPath === 'VIA_REQUEST') {
+    return (
+      <Result
+        status="info"
+        title="Học phần đã thuộc phiên bản ban hành"
+        subTitle="Không thể sửa trực tiếp; hãy tạo đề xuất thay đổi để đi qua quy trình phê duyệt."
+        extra={
+          <Space wrap>
+            <Link to={generatePath(ROUTES.courseDetail, { courseId })}>
+              Về chi tiết học phần
+            </Link>
+            <Link
+              to={withQuery(ROUTES.changeRequestNew, {
+                type: 'COURSE_RELATION',
+                targetType: 'COURSE',
+                targetId: course.id,
+              })}
+            >
+              Tạo đề xuất thay đổi
+            </Link>
+          </Space>
+        }
+      />
+    );
+  }
+  if (
+    editing &&
+    course &&
+    course.editPath !== undefined &&
+    course.editPath !== 'DIRECT'
+  ) {
+    return (
+      <Result
+        status="403"
+        title="Bạn không có quyền sửa trực tiếp học phần này"
+        extra={
+          <Link to={generatePath(ROUTES.courseDetail, { courseId })}>
+            Về chi tiết học phần
+          </Link>
+        }
+      />
+    );
+  }
   return (
     <Flex vertical gap="middle">
       <PageHeader
@@ -188,9 +259,7 @@ export function CourseFormPage() {
         >
           <Input
             disabled={editing}
-            placeholder={
-              editing ? undefined : 'Để trống để tự sinh theo khoa'
-            }
+            placeholder={editing ? undefined : 'Để trống để tự sinh theo khoa'}
           />
         </Form.Item>
         <Form.Item
@@ -221,7 +290,11 @@ export function CourseFormPage() {
         >
           <Select options={TYPE_OPTIONS} placeholder="Chọn loại học phần" />
         </Form.Item>
-        <Form.Item name="knowledgeBlockId" label="Khối kiến thức">
+        <Form.Item
+          name="knowledgeBlockId"
+          label="Khối kiến thức"
+          rules={[{ required: true, message: 'Chọn khối kiến thức.' }]}
+        >
           <Select
             allowClear
             placeholder="Chọn khối kiến thức"

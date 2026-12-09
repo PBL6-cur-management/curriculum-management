@@ -65,6 +65,101 @@ describe('ApprovalQueueReader', () => {
     });
   });
 
+  it.each([
+    [null, [1, 2, 3, 4]],
+    ['R4', [1]],
+    ['R3', [2]],
+    ['R2', [3]],
+    ['R1', [4]],
+    ['R5', []],
+    ['R6', []],
+    ['CUSTOM', []],
+  ] as const)('limits the queue to active role %s', async (role, levels) => {
+    roleFindFirst.mockResolvedValue({ id: 'office-role' });
+    roleFindMany.mockResolvedValue([{ scopeType: ScopeType.SYSTEM }]);
+    stepsFindMany.mockImplementation(
+      ({ where }: { where: { approvalLevel?: number } }) =>
+        Promise.resolve(
+          where.approvalLevel === 3
+            ? [
+                step(
+                  {
+                    approvalLevel: 3,
+                    forFaculty: { id: 'f1', unitCode: 'CNTT' },
+                  },
+                  {
+                    id: 'faculty',
+                    status: ChangeRequestStatus.PENDING_FACULTY_LEADERSHIP,
+                  },
+                ),
+              ]
+            : [
+                step(),
+                step(
+                  { approvalLevel: 2 },
+                  {
+                    id: 'director',
+                    status: ChangeRequestStatus.PENDING_DIRECTOR,
+                  },
+                ),
+              ],
+        ),
+    );
+    requestsFindMany.mockResolvedValue([
+      {
+        ...request({
+          id: 'final',
+          status: ChangeRequestStatus.PENDING_ACADEMIC_OFFICE,
+        }),
+        steps: [],
+        targetCode: '',
+        program: null,
+        subjectGroup: null,
+        course: null,
+      },
+    ]);
+
+    const items = await reader.read({}, new AccessContext('me', [], role));
+    expect(
+      items.map((item) => item.approvalLevel).sort((a, b) => a - b),
+    ).toEqual(levels);
+    if (role === 'R4' || role === 'R3') {
+      expect(stepsFindMany).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ approvalLevel: levels[0] }),
+        }),
+      );
+    }
+    if (role !== null && role !== 'R1')
+      expect(requestsFindMany).not.toHaveBeenCalled();
+    if (levels.length === 0) {
+      expect(stepsFindMany).not.toHaveBeenCalled();
+      expect(prisma.approvalDelegation.findMany).not.toHaveBeenCalled();
+    }
+  });
+
+  it.each([null, 'R4', 'R3', 'R5'])(
+    'filters delegated named steps by active role %s',
+    async (role) => {
+      const delegator = { id: 'boss', fullName: 'Boss' };
+      prisma.approvalDelegation.findMany.mockResolvedValue([
+        { id: 'grant', delegatorId: 'boss', scopeLevel: 1, delegator },
+      ]);
+      stepsFindMany.mockResolvedValue([step({ approverId: 'boss' })]);
+      const items = await reader.read({}, new AccessContext('me', [], role));
+      expect(items).toEqual(
+        role === null || role === 'R4'
+          ? [
+              expect.objectContaining({
+                approvalLevel: 1,
+                delegatedFor: [{ delegationId: 'grant', delegator }],
+              }),
+            ]
+          : [],
+      );
+    },
+  );
+
   it("keeps the demo account's own requests, since it may approve them", async () => {
     userFindUnique.mockResolvedValue({ canSelfApprove: true });
     roleFindFirst.mockResolvedValue({ id: 'ra' });

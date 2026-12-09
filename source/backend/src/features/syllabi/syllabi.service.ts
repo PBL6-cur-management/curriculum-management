@@ -57,6 +57,11 @@ import {
   type UpdateSyllabusDto,
 } from './update-syllabus.dto.js';
 
+const DEFAULT_ACADEMIC_ETHICS =
+  '<p>1. Các bài tập, dự án, báo cáo phải do chính sinh viên thực hiện; nghiêm cấm mọi hình thức sao chép, đạo văn hoặc nhờ người khác làm hộ.</p>' +
+  '<p>2. Khi sử dụng tài liệu tham khảo hoặc công cụ hỗ trợ (bao gồm công cụ AI tạo sinh), sinh viên phải trích dẫn rõ nguồn và tuân thủ quy định của giảng viên.</p>' +
+  '<p>3. Mọi hành vi gian lận trong kiểm tra, thi cử và đánh giá học phần sẽ bị xử lý theo Quy chế đào tạo hiện hành của Trường Đại học Bách khoa – Đại học Đà Nẵng.</p>';
+
 // Adding a signed file to a published revision needs the same cell as editing the syllabus, over this course.
 export function canAttachTo(
   access: AccessContext,
@@ -330,6 +335,7 @@ export class SyllabiService {
           courseId,
           revisionNumber: SYLLABUS_LIMITS.FIRST_REVISION,
           status: SyllabusStatus.DRAFT,
+          academicEthics: DEFAULT_ACADEMIC_ETHICS,
         },
       });
     } catch (error) {

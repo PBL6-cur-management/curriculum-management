@@ -219,7 +219,7 @@ describe('ProgramListPage', () => {
     expect(second).not.toHaveTextContent(/1412\/QĐ-ĐHBK|Năm ban hành/);
     fireEvent.focus(old);
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      'Số quyết định: 1412/QĐ-ĐHBK',
+      'Văn bản phê duyệt: 1412/QĐ-ĐHBK',
     );
     expect(screen.getByRole('tooltip')).toHaveTextContent('Năm ban hành: 2020');
   });
@@ -280,7 +280,7 @@ describe('ProgramListPage', () => {
       '/programs/p2/versions/v2/curriculum',
     );
     expect(
-      popover.getByText('Số quyết định: 1010/QĐ-ĐHBK'),
+      popover.getByText('Văn bản phê duyệt: 1010/QĐ-ĐHBK'),
     ).toBeInTheDocument();
     expect(popover.getByText('Năm ban hành: 2026')).toBeInTheDocument();
     expect(popover.getByText('Chờ hiệu lực')).toBeInTheDocument();

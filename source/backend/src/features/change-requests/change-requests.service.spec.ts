@@ -77,6 +77,11 @@ const R2 = access('u2', [
   { code: PERMISSIONS.CHANGE_REQUEST_VIEW, mode: 'DIRECT' },
   { code: PERMISSIONS.CHANGE_REQUEST_CREATE_ORGANIZATIONAL, mode: 'DIRECT' },
 ]);
+const R5 = new AccessContext(
+  MEMBER.userId,
+  MEMBER.assignments.map((assignment) => ({ ...assignment, roleCode: 'R5' })),
+  'R5',
+);
 
 const DTO = {
   requestType: ChangeRequestType.SYLLABUS_CONTENT,
@@ -117,6 +122,7 @@ describe('ChangeRequestsService', () => {
     approvalDelegation: { findMany: vi.fn().mockResolvedValue([]) },
     $transaction: vi.fn((run: (client: unknown) => unknown) => run(tx)),
     changeRequest: { findFirst: vi.fn(), updateMany: vi.fn() },
+    courseLecturer: { findUnique: vi.fn() },
     curriculumItem: { findMany: vi.fn().mockResolvedValue([]) },
   };
   const targets = { resolve: vi.fn() };
@@ -140,6 +146,7 @@ describe('ChangeRequestsService', () => {
     tx.changeRequestDocument.findMany.mockResolvedValue([]);
     prisma.changeRequest.findFirst.mockResolvedValue(OWN_DRAFT);
     prisma.changeRequest.updateMany.mockResolvedValue({ count: 1 });
+    prisma.courseLecturer.findUnique.mockResolvedValue(null);
     prisma.curriculumItem.findMany.mockResolvedValue([]);
     targets.resolve.mockResolvedValue({
       targetType: ChangeTargetType.COURSE,
@@ -159,6 +166,24 @@ describe('ChangeRequestsService', () => {
   });
 
   describe('create', () => {
+    it('refuses a syllabus request from an R5 who does not teach the course', async () => {
+      await expect(service.create(DTO, R5)).rejects.toMatchObject({
+        code: 'PERMISSION_DENIED',
+        message: 'Bạn chỉ được tạo đề xuất cho học phần mình tham gia giảng dạy.',
+      });
+      expect(prisma.courseLecturer.findUnique).toHaveBeenCalledWith({
+        where: { courseId_lecturerId: { courseId: 'c1', lecturerId: 'u1' } },
+      });
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('allows an R5 who teaches the course and has the edit permission to create a syllabus request', async () => {
+      prisma.courseLecturer.findUnique.mockResolvedValue({ id: 'assignment' });
+
+      await expect(service.create(DTO, R5)).resolves.toMatchObject({ id: 'cr1' });
+      expect(tx.changeRequest.create).toHaveBeenCalledOnce();
+    });
+
     it('refuses cohort choices on a course relation request', async () => {
       await expect(
         service.create(

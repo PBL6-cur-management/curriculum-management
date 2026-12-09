@@ -203,7 +203,7 @@ export function SemesterDetailPage() {
                       ),
                     },
                     {
-                      title: 'Số quyết định',
+                      title: 'Văn bản phê duyệt',
                       dataIndex: 'decisionNumber',
                       width: 180,
                       render: (value: string | null) => formatEmpty(value),
@@ -288,7 +288,7 @@ export function SemesterDetailPage() {
                       ),
                     },
                     {
-                      title: 'Số quyết định',
+                      title: 'Văn bản phê duyệt',
                       dataIndex: 'decisionNumber',
                       width: 180,
                       render: (value?: string | null) => formatEmpty(value),

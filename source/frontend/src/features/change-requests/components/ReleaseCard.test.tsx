@@ -40,6 +40,11 @@ describe('ReleaseCard', () => {
     );
   });
 
+  it.each([null, '', '  '])('shows a placeholder for decisionNumber %j', (decisionNumber) => {
+    renderCard(release({ decisionNumber }));
+    expect(screen.getByText('Chưa có văn bản phê duyệt')).toBeInTheDocument();
+  });
+
   it('says so when the request created no version', () => {
     renderCard(release({ versions: [] }));
     expect(

@@ -202,7 +202,7 @@ export function CohortDetailPage() {
                       ),
                     },
                     {
-                      title: 'Số quyết định',
+                      title: 'Văn bản phê duyệt',
                       dataIndex: 'decisionNumber',
                       width: 170,
                       render: (value: string | null) => formatEmpty(value),

@@ -201,6 +201,7 @@ export class FinalApprovalService {
       request,
       access.userId,
       todayDate(),
+      access.activeRoleCode,
     );
     if (rows.length === 0)
       throw new AppException(APPROVAL_ERRORS.NOT_YOUR_STEP);

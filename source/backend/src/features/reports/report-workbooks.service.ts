@@ -3,6 +3,10 @@ import ExcelJS from 'exceljs';
 import { SyllabusStatus } from '../../generated/prisma/client.js';
 import type { AccessContext } from '../../shared/authz/access-context.js';
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
+import {
+  courseScopeWhere,
+  resolveRoleResourceScope,
+} from '../../shared/authz/role-resource-scope.js';
 import { toWireDecimal } from '../../shared/decimal/decimal.js';
 import { AppException } from '../../shared/exception/app.exception.js';
 import { outcomeGaps } from '../../shared/outcomes/outcome-gaps.js';
@@ -610,11 +614,18 @@ export class ReportWorkbooksService {
   }
 
   // UAT2-14: Excel export summarizing courses with their programs and teaching lecturers (primary + co-lecturers).
-  async coursesSummaryFile(facultyId?: string): Promise<ReportFile> {
+  async coursesSummaryFile(
+    access: AccessContext,
+    facultyId?: string,
+  ): Promise<ReportFile> {
+    const scope = await resolveRoleResourceScope(this.prisma, access);
     const courses = await this.prisma.course.findMany({
       where: {
-        status: { not: 'CANCELLED' },
-        ...(facultyId ? { ownerFacultyId: facultyId } : {}),
+        AND: [
+          courseScopeWhere(scope),
+          { status: { not: 'CANCELLED' } },
+          ...(facultyId ? [{ ownerFacultyId: facultyId }] : []),
+        ],
       },
       orderBy: [{ courseCode: 'asc' }],
       select: {

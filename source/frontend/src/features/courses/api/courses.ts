@@ -6,6 +6,10 @@ export type CourseDetail = components['schemas']['CourseDetailDto'];
 export type CoursePage = components['schemas']['CoursePageDto'];
 export type CourseUsage = components['schemas']['CourseUsageDto'];
 export type CourseLecturer = components['schemas']['CourseLecturerDto'];
+export type CourseLecturerCandidate = Pick<
+  CourseLecturer,
+  'id' | 'userCode' | 'fullName' | 'username' | 'email' | 'orgUnit'
+>;
 export type CourseHistory = components['schemas']['CourseHistoryDto'];
 export type CourseType = components['schemas']['CourseType'];
 export type CourseStatus = components['schemas']['CourseStatus'];
@@ -34,6 +38,12 @@ export const fetchCourse = (courseId: string) =>
   getJson<CourseDetail>(coursePath(courseId));
 export const fetchCourseHistory = (courseId: string) =>
   getJson<CourseHistory>(`${coursePath(courseId)}/history`);
+export const fetchCourseLecturerCandidates = (courseId: string, search: string) =>
+  getJson<CourseLecturerCandidate[]>(
+    withQuery(`${coursePath(courseId)}/lecturer-candidates`, {
+      q: search.trim() || undefined,
+    }),
+  );
 export const addCourseLecturer = (
   courseId: string,
   body: { lecturerId: string; isPrimary?: boolean },

@@ -13,6 +13,7 @@ import { todayDate } from '../../shared/time/today.js';
 import {
   AddCourseLecturerDto,
   COURSE_LECTURER_SELECT,
+  CourseLecturerCandidateDto,
   CourseLecturerDto,
   toCourseLecturerDto,
   UpdateCourseLecturerDto,
@@ -47,10 +48,7 @@ export class CourseLecturersService {
     course: { ownerGroupId: string | null },
     access: AccessContext,
   ): Promise<boolean> {
-    if (
-      access.hasRole('R1') ||
-      access.has(PERMISSIONS.ORG_UNIT_MANAGE)
-    ) {
+    if (access.hasRole('R1') || access.has(PERMISSIONS.ORG_UNIT_MANAGE)) {
       return true;
     }
     if (!course.ownerGroupId) {
@@ -85,6 +83,39 @@ export class CourseLecturersService {
       orderBy: [{ isPrimary: 'desc' }, { lecturer: { fullName: 'asc' } }],
     });
     return rows.map(toCourseLecturerDto);
+  }
+
+  async searchCandidates(
+    courseId: string,
+    q: string | undefined,
+    access: AccessContext,
+  ): Promise<CourseLecturerCandidateDto[]> {
+    await this.requireManageableCourse(courseId, access);
+    const search = q?.trim();
+    return this.prisma.user.findMany({
+      where: {
+        status: UserStatus.ACTIVE,
+        student: null,
+        ...(search && {
+          OR: [
+            { fullName: { contains: search, mode: 'insensitive' } },
+            { userCode: { contains: search, mode: 'insensitive' } },
+            { username: { contains: search, mode: 'insensitive' } },
+            { email: { contains: search, mode: 'insensitive' } },
+          ],
+        }),
+      },
+      select: {
+        id: true,
+        userCode: true,
+        fullName: true,
+        username: true,
+        email: true,
+        orgUnit: { select: { id: true, unitCode: true, unitName: true } },
+      },
+      orderBy: { fullName: 'asc' },
+      take: 30,
+    });
   }
 
   async add(

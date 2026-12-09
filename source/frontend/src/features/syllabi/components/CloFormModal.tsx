@@ -147,23 +147,23 @@ export function CloFormModal({
         <Form.Item
           name="knowledgeLevel"
           label="Kiến thức (cột 2 ĐCCT)"
-          rules={[{ max: 100 }]}
+          rules={[{ max: 120 }]}
         >
-          <Input placeholder="VD: Hiểu, Áp dụng (K2, K3)" />
+          <Input placeholder="VD: a2 Hiểu, a5 Đánh giá" />
         </Form.Item>
         <Form.Item
           name="skillLevel"
           label="Kỹ năng (cột 3 ĐCCT)"
-          rules={[{ max: 100 }]}
+          rules={[{ max: 120 }]}
         >
-          <Input placeholder="VD: Làm được (S3)" />
+          <Input placeholder="VD: b2 Vận dụng, b4 Thành thạo" />
         </Form.Item>
         <Form.Item
           name="autonomyLevel"
           label="Mức tự chủ và trách nhiệm (cột 4 ĐCCT)"
-          rules={[{ max: 100 }]}
+          rules={[{ max: 120 }]}
         >
-          <Input placeholder="VD: Chủ động, tự chịu trách nhiệm (A3)" />
+          <Input placeholder="VD: c4 Tổ chức" />
         </Form.Item>
         <Form.Item
           name="piIndicators"

@@ -101,11 +101,6 @@ export function BulkAssignCohortProgramsModal({
       .map((item) => item.activeVersionId);
   }, [items, selectedSemester?.startDate]);
 
-  const selectedKeys =
-    userSelection && userSelection.cohortId === effectiveCohortId
-      ? userSelection.keys
-      : eligibleIds;
-
   const availableYears = useMemo(() => {
     const set = new Set<number>();
     for (const item of items) {
@@ -140,6 +135,19 @@ export function BulkAssignCohortProgramsModal({
       .map((item) => item.activeVersionId)
       .filter((id) => allowed.has(id));
   }, [filteredItems, eligibleIds]);
+
+  const eligibleIdSet = new Set(eligibleIds);
+  const selectedKeys = (
+    userSelection && userSelection.cohortId === effectiveCohortId
+      ? userSelection.keys
+      : referenceYear !== undefined
+        ? filteredEligibleIds
+        : eligibleIds
+  ).filter((id) => eligibleIdSet.has(id));
+  const visibleIds = new Set(filteredItems.map((item) => item.activeVersionId));
+  const hiddenSelectedCount = selectedKeys.filter(
+    (id) => !visibleIds.has(id),
+  ).length;
 
   const handleCohortChange = (nextId: string) => {
     setSelectedCohortId(nextId);
@@ -186,7 +194,9 @@ export function BulkAssignCohortProgramsModal({
       title: 'Mã CTĐT',
       dataIndex: 'programCode',
       width: 145,
-      render: (code: string) => <Typography.Text strong>{code}</Typography.Text>,
+      render: (code: string) => (
+        <Typography.Text strong>{code}</Typography.Text>
+      ),
     },
     {
       title: 'Tên chương trình đào tạo',
@@ -232,9 +242,7 @@ export function BulkAssignCohortProgramsModal({
             </Tag>
           );
         }
-        return (
-          <Tag style={{ marginInlineEnd: 0 }}>Chưa gán</Tag>
-        );
+        return <Tag style={{ marginInlineEnd: 0 }}>Chưa gán</Tag>;
       },
     },
   ];
@@ -265,7 +273,10 @@ export function BulkAssignCohortProgramsModal({
         />
         <Row gutter={12}>
           <Col xs={24} sm={10}>
-            <Typography.Text strong style={{ display: 'block', marginBottom: 4 }}>
+            <Typography.Text
+              strong
+              style={{ display: 'block', marginBottom: 4 }}
+            >
               Khóa tuyển sinh
             </Typography.Text>
             <Select
@@ -284,7 +295,10 @@ export function BulkAssignCohortProgramsModal({
             />
           </Col>
           <Col xs={24} sm={14}>
-            <Typography.Text strong style={{ display: 'block', marginBottom: 4 }}>
+            <Typography.Text
+              strong
+              style={{ display: 'block', marginBottom: 4 }}
+            >
               Áp dụng từ học kỳ
             </Typography.Text>
             <Select
@@ -340,8 +354,9 @@ export function BulkAssignCohortProgramsModal({
           </Space>
           <Space size="small" wrap>
             <Typography.Text type="secondary">
-              Đã chọn <strong>{selectedKeys.length}</strong> /{' '}
-              {filteredItems.length} CTĐT
+              Đã chọn <strong>{selectedKeys.length}</strong> CTĐT
+              {hiddenSelectedCount > 0 &&
+                ` (${hiddenSelectedCount} đang ẩn bởi bộ lọc)`}
             </Typography.Text>
             <Button
               size="small"
@@ -377,6 +392,7 @@ export function BulkAssignCohortProgramsModal({
             emptyText: 'Không có CTĐT hiện hành nào phù hợp.',
           }}
           rowSelection={{
+            preserveSelectedRowKeys: true,
             selectedRowKeys: selectedKeys,
             onChange: (keys) =>
               setUserSelection({
@@ -386,9 +402,8 @@ export function BulkAssignCohortProgramsModal({
             getCheckboxProps: (record) => {
               const tooEarly = Boolean(
                 selectedSemester?.startDate &&
-                  record.effectiveSemesterStartDate &&
-                  selectedSemester.startDate <
-                    record.effectiveSemesterStartDate,
+                record.effectiveSemesterStartDate &&
+                selectedSemester.startDate < record.effectiveSemesterStartDate,
               );
               return {
                 disabled: record.alreadyAssigned || tooEarly,

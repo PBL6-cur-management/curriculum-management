@@ -143,6 +143,18 @@ describe('FinalApprovalService', () => {
   });
 
   describe('approve', () => {
+    it('passes the selected role to the final decision authorization check', async () => {
+      const access = new AccessContext(OFFICE.userId, OFFICE.assignments, 'R1');
+      await service.approve('r1', dto, access);
+      expect(recorder.actionableRows).toHaveBeenCalledWith(
+        db,
+        expect.objectContaining({ id: 'r1' }),
+        'office',
+        expect.any(Date),
+        'R1',
+      );
+    });
+
     it('claims, applies before it records, then closes Effective, telling the creator both events once each', async () => {
       await service.approve('r1', dto, OFFICE);
 

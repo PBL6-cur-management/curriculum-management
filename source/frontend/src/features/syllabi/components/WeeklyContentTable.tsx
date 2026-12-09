@@ -46,26 +46,22 @@ export function WeeklyContentTable({ courseId, syllabus }: EditorTabProps) {
   const columns: TableColumnsType<WeeklyContent> = [
     { key: 'drag', width: 40, render: () => <DragHandle /> },
     {
-      title: 'Tuần',
+      title: 'Tuần/ Buổi (... tiết)',
       dataIndex: 'weekLabel',
-      width: 110,
+      width: 140,
+      onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
       render: (_value, week, index) => formatWeekLabel(week, index),
     },
     {
-      title: 'Nội dung',
+      title: 'Nội dung chi tiết',
+      minWidth: 320,
       render: (_value, week) => (
         <RichTextView html={week.content} emptyText={EMPTY_SECTION} />
       ),
     },
     {
-      title: WEEKLY_CLO_COLUMN,
-      width: 110,
-      render: (_value, week) => (
-        <CloCodes cloIds={week.cloIds} clos={syllabus.clos} />
-      ),
-    },
-    {
       title: 'Hoạt động dạy và học',
+      minWidth: 280,
       render: (_value, week) => (
         <RichTextView html={week.teachingActivities} emptyText="—" />
       ),
@@ -73,8 +69,17 @@ export function WeeklyContentTable({ courseId, syllabus }: EditorTabProps) {
     {
       title: 'Bài đánh giá',
       dataIndex: 'assessmentRefs',
-      width: 120,
+      onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
+      width: 130,
       render: (value: string | null) => value ?? '—',
+    },
+    {
+      title: WEEKLY_CLO_COLUMN,
+      onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
+      width: 120,
+      render: (_value, week) => (
+        <CloCodes cloIds={week.cloIds} clos={syllabus.clos} />
+      ),
     },
     {
       title: 'Thao tác',
@@ -125,6 +130,7 @@ export function WeeklyContentTable({ courseId, syllabus }: EditorTabProps) {
             size="small"
             rowKey="id"
             pagination={false}
+            scroll={{ x: 'max-content' }}
             loading={isSaving}
             columns={columns}
             dataSource={shown}
