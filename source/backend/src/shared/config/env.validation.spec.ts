@@ -24,21 +24,6 @@ describe('validateEnv', () => {
     );
   });
 
-  it('treats the credential key as optional and accepts only base64 of 32 bytes', () => {
-    expect(
-      validateEnv(REQUIRED).STUDENT_CREDENTIAL_ENCRYPTION_KEY,
-    ).toBeUndefined();
-    const key = Buffer.alloc(32, 1).toString('base64');
-    expect(
-      validateEnv({ ...REQUIRED, STUDENT_CREDENTIAL_ENCRYPTION_KEY: key })
-        .STUDENT_CREDENTIAL_ENCRYPTION_KEY,
-    ).toBe(key);
-    const short = Buffer.alloc(16, 1).toString('base64');
-    expect(() =>
-      validateEnv({ ...REQUIRED, STUDENT_CREDENTIAL_ENCRYPTION_KEY: short }),
-    ).toThrow(/STUDENT_CREDENTIAL_ENCRYPTION_KEY/);
-  });
-
   it('defaults the log level to info and accepts only the named levels', () => {
     expect(validateEnv(REQUIRED).LOG_LEVEL).toBe('info');
     expect(validateEnv({ ...REQUIRED, LOG_LEVEL: 'warn' }).LOG_LEVEL).toBe(

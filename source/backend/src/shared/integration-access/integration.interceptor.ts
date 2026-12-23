@@ -39,13 +39,6 @@ export const IntegrationClientId = createParamDecorator(
   },
 );
 
-function studentCodeOf(request: Request): string | null {
-  const value = request.params?.mssv ?? request.query?.mssv;
-  return typeof value === 'string' && value.length <= INTEGRATION.CODE_MAX
-    ? value
-    : null;
-}
-
 // Authenticates the partner key, spends one unit of its per-minute quota, and records every call.
 // A successful body is released only after its call record is committed (durability before disclosure).
 @Injectable()
@@ -75,7 +68,6 @@ export class IntegrationInterceptor implements NestInterceptor {
     const call = {
       requestId,
       resource,
-      studentCode: studentCodeOf(request),
       started,
       clientId: null as string | null,
     };
@@ -150,7 +142,6 @@ export class IntegrationInterceptor implements NestInterceptor {
     call: {
       requestId: string;
       resource: IntegrationResource;
-      studentCode: string | null;
       started: number;
       clientId: string | null;
     },
@@ -162,7 +153,6 @@ export class IntegrationInterceptor implements NestInterceptor {
         requestId: call.requestId,
         clientId: call.clientId,
         resource: call.resource,
-        studentCode: call.studentCode,
         httpStatus,
         errorCode,
         durationMs: Math.max(0, Date.now() - call.started),

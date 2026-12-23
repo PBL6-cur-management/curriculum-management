@@ -40,11 +40,6 @@ function access(code: PermissionCode, all: boolean) {
     },
   ]);
 }
-const STUDENT_TYPES = [
-  ImportType.STUDENT_LIST,
-  ImportType.ACADEMIC_RESULT,
-  ImportType.PROGRAM_TRANSFER,
-];
 const VERSION: ImportVersionRow = {
   id: 'version',
   programId: 'program',
@@ -65,7 +60,7 @@ describe('import access', () => {
       expect.objectContaining({ code: 'PERMISSION_DENIED' }),
     );
   });
-  it.each([ImportType.STUDENT_LIST, ImportType.ACADEMIC_RESULT])(
+  it.each([ImportType.COURSE_CATALOG, ImportType.CURRICULUM])(
     'supports %s',
     (type) => {
       expect(() => assertSupported(type)).not.toThrow();
@@ -128,7 +123,7 @@ describe('import access', () => {
       access(PERMISSIONS.CURRICULUM_IMPORT_EXPORT_EXCEL, false),
     );
     expect(where.OR).toEqual([
-      { performedById: 'user', importType: { notIn: STUDENT_TYPES } },
+      { performedById: 'user' },
       {
         importType: ImportType.CURRICULUM,
         program: {
@@ -137,36 +132,7 @@ describe('import access', () => {
       },
     ]);
     expect(visibleBatches(new AccessContext('u', []))).toEqual({
-      OR: [{ performedById: 'u', importType: { notIn: STUDENT_TYPES } }],
+      OR: [{ performedById: 'u' }],
     });
-  });
-  it('shows student batches only to a current R1 import holder', () => {
-    const r1 = new AccessContext('user', [
-      {
-        assignmentId: null,
-        roleId: 'role',
-        roleCode: 'R1',
-        roleName: 'R1',
-        scopeSource: 'NONE',
-        scopeType: 'SYSTEM',
-        scopeUnit: null,
-        scope: {
-          all: false,
-          orgUnitIds: new Set(),
-          programIds: new Set(),
-          subjectGroupIds: new Set(),
-          studentIds: new Set(),
-        },
-        permissions: new Map([
-          [PERMISSIONS.DATA_IMPORT_EXCEL, { mode: 'DIRECT', scope: 'ALL' }],
-        ]),
-      },
-    ]);
-    expect(visibleBatches(r1).OR).toContainEqual({
-      importType: { in: STUDENT_TYPES },
-    });
-    expect(
-      visibleBatches(access(PERMISSIONS.DATA_IMPORT_EXCEL, true)).OR,
-    ).not.toContainEqual({ importType: { in: STUDENT_TYPES } });
   });
 });

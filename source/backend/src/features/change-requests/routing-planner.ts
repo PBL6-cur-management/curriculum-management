@@ -36,6 +36,7 @@ import type { PrismaService } from '../../shared/prisma/prisma.service.js';
 import { maySelfApprove } from '../../shared/change-requests/self-approval.js';
 import { activeDirectorWhere } from '../../shared/programs/active-director.js';
 import { activeMembershipWhere } from '../../shared/subject-groups/active-membership.js';
+import { newestVersionsContainingCourse } from '../../shared/releases/fan-out-targets.js';
 import { SUBMISSION_ERRORS } from './change-request-feature.errors.js';
 
 type Db = PrismaService | Prisma.TransactionClient;
@@ -205,7 +206,7 @@ export class RoutingPlanner {
       ? await this.programById(db, request.programId)
       : relationRouting
         ? await this.programsUsingAny(db, courses)
-        : await this.programsUsing(db, request.courseId!);
+        : await this.syllabusPrograms(db, request.courseId!);
     const facultyIds = [
       ...new Set([
         ...(request.course?.ownerFacultyId
@@ -228,12 +229,7 @@ export class RoutingPlanner {
         today,
       )),
       ...(directorRequired
-        ? await this.directorSteps(
-            db,
-            programs,
-            request.course !== null,
-            today,
-          )
+        ? await this.directorSteps(db, programs, request.course !== null, today)
         : [skipped(APPROVAL_LEVEL.DIRECTOR, SKIP_REASONS.DIRECTOR_EXEMPT)]),
       ...(await this.facultyLeadershipSteps(
         db,
@@ -503,7 +499,10 @@ export class RoutingPlanner {
       },
     });
     if (!row) return true;
-    if (row.requiresDirectorApprovalOverride !== null && row.requiresDirectorApprovalOverride !== undefined) {
+    if (
+      row.requiresDirectorApprovalOverride !== null &&
+      row.requiresDirectorApprovalOverride !== undefined
+    ) {
       return row.requiresDirectorApprovalOverride;
     }
     return row.knowledgeBlock?.requiresDirectorApproval ?? true;
@@ -571,6 +570,27 @@ export class RoutingPlanner {
       select: PROGRAM_NAME_SELECT,
     });
     return program ? [toAffected(program)] : [];
+  }
+
+  // Use the same base selection as final approval. A pending plan can have removed the course.
+  private async syllabusPrograms(
+    db: Db,
+    courseId: string,
+  ): Promise<AffectedProgram[]> {
+    const targets = await newestVersionsContainingCourse(db, courseId);
+    if (!targets.length) return [];
+    const programs = await db.program.findMany({
+      where: { id: { in: targets.map((row) => row.programId) } },
+      select: { id: true, programCode: true, facultyId: true },
+      orderBy: { programCode: 'asc' },
+    });
+    const names = new Map(targets.map((t) => [t.programId, t.programName]));
+    return programs.map(({ id, programCode, facultyId }) => ({
+      id,
+      programCode,
+      facultyId,
+      programName: names.get(id) ?? programCode,
+    }));
   }
 
   private async programsUsingAny(

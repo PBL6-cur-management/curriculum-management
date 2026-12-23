@@ -38,7 +38,10 @@ describe('VersionPublisher.promote', () => {
     findMany: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
   };
-  let cohortVersion: { createMany: ReturnType<typeof vi.fn> };
+  let cohortVersion: {
+    findFirst: ReturnType<typeof vi.fn>;
+    createMany: ReturnType<typeof vi.fn>;
+  };
   let syllabi: { publishDraftForFirstPin: ReturnType<typeof vi.fn> };
   let tx: Prisma.TransactionClient;
   let publisher: VersionPublisher;
@@ -79,7 +82,10 @@ describe('VersionPublisher.promote', () => {
       ]),
       update: vi.fn().mockResolvedValue({}),
     };
-    cohortVersion = { createMany: vi.fn().mockResolvedValue({ count: 0 }) };
+    cohortVersion = {
+      findFirst: vi.fn().mockResolvedValue(null),
+      createMany: vi.fn().mockResolvedValue({ count: 0 }),
+    };
     syllabi = {
       publishDraftForFirstPin: vi.fn().mockResolvedValue('pinned-now'),
     };
@@ -90,6 +96,24 @@ describe('VersionPublisher.promote', () => {
       $queryRaw: vi.fn().mockResolvedValue([]),
     } as unknown as Prisma.TransactionClient;
     publisher = new VersionPublisher(syllabi as unknown as SyllabusPublisher);
+  });
+
+  it('refuses to fill partial history or release a second syllabus during a syllabus decision', async () => {
+    curriculumItem.findMany.mockResolvedValue([
+      {
+        id: 'y',
+        courseId: 'cy',
+        syllabusId: null,
+        courseNameSnapshot: 'Môn Y',
+        creditsSnapshot: null,
+      },
+    ]);
+    await expect(
+      publisher.promote(tx, { ...input, preserveSnapshots: true }),
+    ).rejects.toMatchObject({ code: 'INCOMPLETE_RELEASE_BASE' });
+    expect(syllabi.publishDraftForFirstPin).not.toHaveBeenCalled();
+    expect(curriculumItem.update).not.toHaveBeenCalled();
+    expect(programVersion.update).not.toHaveBeenCalled();
   });
 
   it('freezes a new row and keeps what an already released row froze (a copy of a version)', async () => {
@@ -113,6 +137,39 @@ describe('VersionPublisher.promote', () => {
         creditsSnapshot: dec('4'),
       },
     });
+  });
+
+  it('selects only unfrozen rows for first publication, leaving historical gaps untouched', async () => {
+    curriculumItem.findMany.mockResolvedValue([]);
+    await publisher.promote(tx, input);
+    expect(curriculumItem.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          versionId: 'v1',
+          OR: [{ courseNameSnapshot: null }, { creditsSnapshot: null }],
+        },
+      }),
+    );
+    expect(syllabi.publishDraftForFirstPin).not.toHaveBeenCalled();
+    expect(curriculumItem.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses to hide an enabled assignment at the same cohort / program / start', async () => {
+    cohortVersion.findFirst.mockResolvedValue({ id: 'old' });
+    await expect(
+      publisher.promote(tx, { ...input, cohortIds: ['k'] }),
+    ).rejects.toMatchObject({ code: 'ASSIGNMENT_START_CONFLICT' });
+    expect(cohortVersion.findFirst).toHaveBeenCalledWith({
+      where: {
+        disabledAt: null,
+        cohortId: { in: ['k'] },
+        programVersion: { programId: 'p1' },
+        fromSemester: { startDate: input.effectiveStart },
+      },
+      select: { id: true },
+    });
+    expect(programVersion.update).not.toHaveBeenCalled();
+    expect(syllabi.publishDraftForFirstPin).not.toHaveBeenCalled();
   });
 
   it('pins the same revision for the same course on two rows of one run', async () => {
@@ -212,6 +269,66 @@ describe('VersionPublisher.promote', () => {
       });
     }
     expect(curriculumItem.update).not.toHaveBeenCalled();
+    expect(programVersion.update).not.toHaveBeenCalled();
+  });
+
+  it('repoints stale CLOPLOMapping rows on newly pinned items to matching cloCode in the pinned revision (P0-05)', async () => {
+    const cLOPLOMapping = {
+      findMany: vi.fn().mockResolvedValue([
+        {
+          id: 'link-1',
+          curriculumItemId: 'i1',
+          cloId: 'old-clo-1',
+          clo: { cloCode: 'CLO1', syllabusId: 'older-rev' },
+        },
+      ]),
+      update: vi.fn().mockResolvedValue({}),
+    };
+    const cLO = {
+      findMany: vi.fn().mockResolvedValue([
+        { id: 'new-clo-1', cloCode: 'CLO1', syllabusId: 'pinned-now' },
+      ]),
+    };
+    const txWithClos = {
+      ...tx,
+      cLOPLOMapping,
+      cLO,
+    } as unknown as Prisma.TransactionClient;
+
+    await publisher.promote(txWithClos, input);
+
+    expect(cLOPLOMapping.update).toHaveBeenCalledExactlyOnceWith({
+      where: { id: 'link-1' },
+      data: { cloId: 'new-clo-1' },
+    });
+  });
+
+  it('rejects first promotion when a CLOPLOMapping references a cloCode absent from the pinned revision (P0-05)', async () => {
+    const cLOPLOMapping = {
+      findMany: vi.fn().mockResolvedValue([
+        {
+          id: 'link-orphan',
+          curriculumItemId: 'i1',
+          cloId: 'old-clo-9',
+          clo: { cloCode: 'CLO9', syllabusId: 'older-rev' },
+        },
+      ]),
+      update: vi.fn().mockResolvedValue({}),
+    };
+    const cLO = {
+      findMany: vi.fn().mockResolvedValue([
+        { id: 'new-clo-1', cloCode: 'CLO1', syllabusId: 'pinned-now' },
+      ]),
+    };
+    const txWithClos = {
+      ...tx,
+      cLOPLOMapping,
+      cLO,
+    } as unknown as Prisma.TransactionClient;
+
+    await expect(publisher.promote(txWithClos, input)).rejects.toMatchObject({
+      code: 'VERSION_SNAPSHOT_INCOMPLETE',
+    });
     expect(programVersion.update).not.toHaveBeenCalled();
   });
 

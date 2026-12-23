@@ -25,6 +25,7 @@ import {
   type ChangeItemDraft,
 } from '../../shared/change-requests/diff/snapshot-entry.js';
 import { sortDrafts } from '../../shared/change-requests/diff/snapshot-differ.js';
+import { assertMinScoreAllowed } from '../../shared/courses/course-relation.writer.js';
 import {
   toWireDecimal,
   CREDITS_MESSAGE,
@@ -274,6 +275,8 @@ export class AuthoredItemsService {
       ) {
         throw mismatch();
       }
+      const minScore = normalizeScore(input.minScore);
+      assertMinScoreAllowed(relationType, minScore);
       const courses = await this.prisma.course.findMany({
         where: { id: { in: [sourceCourseId, targetCourseId] } },
         select: { id: true, courseCode: true },
@@ -306,7 +309,7 @@ export class AuthoredItemsService {
           sourceCourseId,
           targetCourseId,
           relationType,
-          minScore: normalizeScore(input.minScore),
+          minScore,
         },
         baseVersion: null,
       };
@@ -349,6 +352,7 @@ export class AuthoredItemsService {
       };
     }
     const minScore = normalizeScore(input.minScore);
+    assertMinScoreAllowed(row.relationType, minScore);
     if (minScore === current) {
       throw itemError(AUTHORED_ITEM_ERRORS.ITEM_UNCHANGED, index);
     }

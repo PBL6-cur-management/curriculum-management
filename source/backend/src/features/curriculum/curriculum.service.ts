@@ -1,5 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { type Prisma } from '../../generated/prisma/client.js';
+import {
+  ProgramVersionStatus,
+  type Prisma,
+} from '../../generated/prisma/client.js';
 import { isCourseAddable } from '../../shared/curriculum/curriculum-row-rules.js';
 import type { AccessContext } from '../../shared/authz/access-context.js';
 import { AppException } from '../../shared/exception/app.exception.js';
@@ -67,6 +70,7 @@ export class CurriculumService {
     await this.assertCourseNotListed(versionId, course, trackId);
     const item = await this.prisma
       .$transaction(async (tx) => {
+        await lockDraftVersion(tx, versionId);
         await assertTrackInVersion(tx, trackId, versionId);
         const created = await tx.curriculumItem.create({
           data: {
@@ -125,6 +129,7 @@ export class CurriculumService {
       assertSemesterInRange(item.version, moveTo);
     }
     await this.prisma.$transaction(async (tx) => {
+      await lockDraftVersion(tx, item.versionId);
       await assertTrackInVersion(tx, dto.trackId ?? null, item.versionId);
       const current =
         dto.trackId === undefined
@@ -167,7 +172,10 @@ export class CurriculumService {
       item.version,
       itemTarget(item.version, item.course),
     );
-    await this.prisma.curriculumItem.delete({ where: { id: itemId } });
+    await this.prisma.$transaction(async (tx) => {
+      await lockDraftVersion(tx, item.versionId);
+      await tx.curriculumItem.delete({ where: { id: itemId } });
+    });
     this.logger.log(
       `Curriculum item ${itemId} (${item.course.courseCode}) removed by ${access.userId}`,
     );
@@ -187,6 +195,7 @@ export class CurriculumService {
       programTarget(version.program),
     );
     await this.prisma.$transaction(async (tx) => {
+      await lockDraftVersion(tx, versionId);
       const current = await tx.curriculumItem.findMany({
         where: { versionId, plannedSemester: dto.plannedSemester },
         select: { id: true },
@@ -235,6 +244,23 @@ export class CurriculumService {
         },
       ],
     );
+  }
+}
+
+async function lockDraftVersion(
+  tx: Prisma.TransactionClient,
+  versionId: string,
+): Promise<void> {
+  await tx.$queryRaw`SELECT "id" FROM "ProgramVersion" WHERE "id" = ${versionId} FOR UPDATE`;
+  const current = await tx.programVersion.findUnique({
+    where: { id: versionId },
+    select: { status: true },
+  });
+  if (!current) {
+    throw new AppException(CURRICULUM_ERRORS.VERSION_NOT_FOUND);
+  }
+  if (current.status !== ProgramVersionStatus.DRAFT) {
+    throw new AppException(CURRICULUM_ERRORS.VERSION_NOT_EDITABLE);
   }
 }
 

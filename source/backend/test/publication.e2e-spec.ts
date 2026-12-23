@@ -5,10 +5,10 @@ import type request from 'supertest';
 import { vi } from 'vitest';
 import { createAccount, loginAgent } from './fixtures/accounts.js';
 import {
-  graduationHarness,
-  seedGraduationFixture,
-  type GraduationFixture,
-} from './fixtures/graduation.js';
+  releasedProgramHarness,
+  seedReleasedProgramFixture,
+  type ReleasedProgramFixture,
+} from './fixtures/released-program.js';
 
 const CSRF = { 'X-Requested-With': 'XMLHttpRequest' };
 
@@ -44,13 +44,13 @@ describe('Graphs, PDF, timeline and health (F-24)', () => {
   });
   afterAll(() => vi.unstubAllEnvs());
 
-  const harness = graduationHarness();
-  let fixture: GraduationFixture;
+  const harness = releasedProgramHarness();
+  let fixture: ReleasedProgramFixture;
   const base = () =>
     `/api/programs/${fixture.programId}/versions/${fixture.versionId}`;
 
   beforeAll(async () => {
-    fixture = await seedGraduationFixture(harness.app, harness.office);
+    fixture = await seedReleasedProgramFixture(harness.app, harness.office);
   });
 
   it('projects the frame as a semester graph and refuses a version of another program (US-110)', async () => {

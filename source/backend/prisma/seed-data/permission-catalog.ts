@@ -93,13 +93,6 @@ export const PERMISSION_CATALOG: readonly PermissionSeed[] = [
     cells: { R1: X },
   },
   {
-    code: PERMISSIONS.SYNC_CONFIGURE,
-    name: 'Cấu hình kết nối và lịch đồng bộ, xem nhật ký đồng bộ',
-    group: FunctionGroup.SYSTEM_ADMIN,
-    source: 'FR-98, FR-99, FR-100, US-102',
-    cells: { R1: X },
-  },
-  {
     code: PERMISSIONS.BACKUP_VIEW,
     name: 'Xem sao lưu và diễn tập phục hồi',
     group: FunctionGroup.SYSTEM_ADMIN,
@@ -322,34 +315,6 @@ export const PERMISSION_CATALOG: readonly PermissionSeed[] = [
     group: FunctionGroup.DATA_REPORT,
     source: 'FR-102, FR-103, US-105',
     cells: { R1: X, R2: X, R3: X, R4: X },
-  },
-  {
-    code: PERMISSIONS.STUDENT_VIEW_PROGRESS,
-    name: 'Xem tiến độ học tập',
-    group: FunctionGroup.STUDENT_LOOKUP,
-    source: '3.4, L-10',
-    cells: { R1: X, R3: P, R6: P },
-  },
-  {
-    code: PERMISSIONS.STUDENT_VIEW_REGISTRATION_ELIGIBILITY,
-    name: 'Xem điều kiện đăng ký học phần',
-    group: FunctionGroup.STUDENT_LOOKUP,
-    source: '3.4, L-10',
-    cells: { R1: X, R3: P, R6: P },
-  },
-  {
-    code: PERMISSIONS.GRADUATION_VIEW,
-    name: 'Xem kết quả xét tốt nghiệp',
-    group: FunctionGroup.STUDENT_LOOKUP,
-    source: '3.4, L-10',
-    cells: { R1: X, R3: P, R6: P },
-  },
-  {
-    code: PERMISSIONS.GRADUATION_AUDIT,
-    name: 'Xét tốt nghiệp một sinh viên hoặc theo lô',
-    group: FunctionGroup.STUDENT_LOOKUP,
-    source: 'FR-84, FR-87, US-087, US-090',
-    cells: { R1: X, R3: P },
   },
 ];
 

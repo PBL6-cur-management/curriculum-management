@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
+  CourseRelationType,
   CourseStatus,
   Prisma,
   ProgramVersionStatus,
@@ -20,6 +21,7 @@ import { canEditCopy } from '../../shared/change-requests/request-draft.js';
 import type { Env } from '../../shared/config/env.validation.js';
 import { courseTarget } from '../../shared/courses/course-target.js';
 import { CourseUsageReader } from '../../shared/courses/course-usage.reader.js';
+import { rowCourse } from '../../shared/curriculum/row-course.js';
 import { AppException } from '../../shared/exception/app.exception.js';
 import {
   ATTACHMENT_FILE_TYPES,
@@ -181,8 +183,8 @@ export class SyllabiService {
     };
   }
 
-  // The revision a released version pins is what that version's viewers read (US-074, US-079): never today's Published
-  // by default, and a Historical revision is shown as such. A version row with no pin reads like a Draft does.
+  // A course-only URL is unambiguous only when every matching track points at
+  // the same revision. Only a draft program can preview an unpinned syllabus.
   private async forVersion(
     course: SyllabusCourseRow,
     versionId: string,
@@ -201,13 +203,35 @@ export class SyllabiService {
         programName: true,
         program: { select: { id: true, facultyId: true, programCode: true } },
         curriculumItems: {
-          where: { courseId: course.id },
+          // Read the version's names for neighbours and both directions of a
+          // corequisite. Only relevant edges are needed for the syllabus.
           select: {
             id: true,
             courseId: true,
+            courseNameSnapshot: true,
+            creditsSnapshot: true,
+            course: { select: { courseCode: true, courseName: true } },
             syllabusId: true,
             isElective: true,
             plannedSemester: true,
+            requisites: {
+              where: {
+                OR: [
+                  { item: { courseId: course.id } },
+                  {
+                    sourceCourseId: course.id,
+                    relationType: CourseRelationType.COREQUISITE,
+                  },
+                ],
+              },
+              select: {
+                relationType: true,
+                sourceCourseId: true,
+                sourceCourse: {
+                  select: { courseCode: true, courseName: true },
+                },
+              },
+            },
           },
         },
       },
@@ -219,18 +243,60 @@ export class SyllabiService {
       throw new AppException(SYLLABUS_ERRORS.SYLLABUS_NOT_FOUND);
     }
     access.assertCan(PERMISSIONS.PROGRAM_VIEW, programTarget(version.program));
-    const [item] = version.curriculumItems;
-    const revision = (await revisionForItems(this.prisma, [item])).get(item.id);
-    const row = revision
-      ? await this.prisma.syllabus.findUniqueOrThrow({
-          where: { id: revision.id },
-          include: SYLLABUS_INCLUDE,
-        })
-      : null;
+    const items = version.curriculumItems.filter(
+      (item) => item.courseId === course.id,
+    );
+    const [first] = items;
+    if (!first) throw new AppException(SYLLABUS_ERRORS.SYLLABUS_NOT_FOUND);
+    const revisions = await revisionForItems(
+      this.prisma,
+      items,
+      version.status,
+    );
+    const revision = revisions.get(first.id);
+    const row =
+      revision &&
+      items.every((item) => revisions.get(item.id)?.id === revision.id)
+        ? await this.prisma.syllabus.findUniqueOrThrow({
+            where: { id: revision.id },
+            include: SYLLABUS_INCLUDE,
+          })
+        : null;
+    const names = new Map(
+      version.curriculumItems.map((entry) => [
+        entry.courseId,
+        entry.courseNameSnapshot,
+      ]),
+    );
+    const versionCourse = rowCourse({ ...first, course });
+    versionCourse.relationsAsTarget = items.flatMap((item) =>
+      item.requisites.map(({ relationType, sourceCourseId, sourceCourse }) => ({
+        relationType,
+        sourceCourse: {
+          courseCode: sourceCourse.courseCode,
+          courseName: names.get(sourceCourseId) ?? sourceCourse.courseName,
+        },
+      })),
+    );
+    versionCourse.relationsAsSource = version.curriculumItems
+      .filter((entry) =>
+        entry.requisites.some(
+          (edge) =>
+            edge.sourceCourseId === course.id &&
+            edge.relationType === CourseRelationType.COREQUISITE,
+        ),
+      )
+      .map((entry) => ({
+        relationType: CourseRelationType.COREQUISITE,
+        targetCourse: {
+          courseCode: entry.course.courseCode,
+          courseName: entry.courseNameSnapshot ?? entry.course.courseName,
+        },
+      }));
     return {
-      course: toSyllabusCourseDto(course),
+      course: toSyllabusCourseDto(versionCourse),
       // Sections 7 and 12 belong to this version, even after it leaves active use.
-      programsUsing: version.curriculumItems.map((entry) => ({
+      programsUsing: items.map((entry) => ({
         curriculumItemId: entry.id,
         versionId: version.id,
         isElective: entry.isElective,
@@ -248,7 +314,10 @@ export class SyllabiService {
       gradingEditPath: null,
       canEditGradingFormula: false,
       attachmentRules: this.attachmentRules(),
-      canAttachToPublished: row !== null && canAttachTo(access, course),
+      canAttachToPublished:
+        row !== null &&
+        row.status !== SyllabusStatus.DRAFT &&
+        canAttachTo(access, course),
       version: {
         id: version.id,
         programId: version.program.id,
@@ -311,7 +380,7 @@ export class SyllabiService {
     });
     assertCourseVisible(course, access);
     const row = await this.prisma.syllabus.findFirst({
-      where: { id: syllabusId, courseId },
+      where: { id: syllabusId, courseId, sourceRequestId: null },
       include: SYLLABUS_INCLUDE,
     });
     if (!row || (row.status === SyllabusStatus.DRAFT && !seesDrafts(access))) {
@@ -366,16 +435,12 @@ export class SyllabiService {
   }
 
   // DC-02: only the sections present in the body change; each is sanitized, empty becomes null.
+  // Locks the Syllabus row inside a transaction and re-verifies DRAFT status before writing (P0-12).
   async update(
     syllabusId: string,
     dto: UpdateSyllabusDto,
     access: AccessContext,
   ): Promise<SyllabusDto> {
-    const row = await this.prisma.syllabus.findUnique({
-      where: { id: syllabusId },
-      select: SYLLABUS_ACCESS_SELECT,
-    });
-    await assertDraftWrite(this.prisma, access, row);
     const data: Prisma.SyllabusUpdateInput = {};
     for (const field of SYLLABUS_SECTION_FIELDS) {
       if (dto[field] !== undefined) {
@@ -394,10 +459,18 @@ export class SyllabiService {
           ? Prisma.JsonNull
           : (dto.approvalSigners as unknown as Prisma.InputJsonValue);
     }
-    const updated = await this.prisma.syllabus.update({
-      where: { id: syllabusId },
-      data,
-      include: SYLLABUS_INCLUDE,
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Syllabus" WHERE "id" = ${syllabusId} FOR UPDATE`;
+      const row = await tx.syllabus.findUnique({
+        where: { id: syllabusId },
+        select: SYLLABUS_ACCESS_SELECT,
+      });
+      await assertDraftWrite(tx, access, row);
+      return tx.syllabus.update({
+        where: { id: syllabusId },
+        data,
+        include: SYLLABUS_INCLUDE,
+      });
     });
     return toSyllabusDto(
       updated,

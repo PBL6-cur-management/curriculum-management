@@ -88,6 +88,8 @@ describe('FinalApprovalApplier', () => {
     programVersion: Record<string, ReturnType<typeof vi.fn>>;
     syllabus: Record<string, ReturnType<typeof vi.fn>>;
     semester: { findUnique: ReturnType<typeof vi.fn> };
+    approvalStep: { findMany: ReturnType<typeof vi.fn> };
+    program: { findMany: ReturnType<typeof vi.fn> };
     changeItem: { findMany: ReturnType<typeof vi.fn> };
     curriculumItem: { updateMany: ReturnType<typeof vi.fn> };
   };
@@ -107,15 +109,17 @@ describe('FinalApprovalApplier', () => {
     db = {
       cohort: { count: vi.fn().mockResolvedValue(0) },
       programVersion: {
-        findUniqueOrThrow: vi
-          .fn()
-          .mockResolvedValue({ id: 'copy', programId: 'p1' }),
+        findUniqueOrThrow: vi.fn().mockResolvedValue({
+          id: 'copy',
+          programId: 'p1',
+          baseVersionId: base.id,
+        }),
         findFirst: vi.fn().mockResolvedValue(base),
         findMany: vi
           .fn()
           .mockResolvedValue([
-            { versionNumber: '1.0' },
-            { versionNumber: '1.2' },
+            { ...base, id: 'old', versionNumber: '1.0' },
+            base,
           ]),
         create: vi.fn().mockResolvedValue({ id: 'shell' }),
       },
@@ -126,6 +130,31 @@ describe('FinalApprovalApplier', () => {
         findUnique: vi.fn().mockResolvedValue({
           startDate: new Date('2026-01-01T00:00:00.000Z'),
         }),
+      },
+      approvalStep: {
+        findMany: vi
+          .fn()
+          .mockResolvedValue([
+            ...['pa', 'pb', 'pc', 'p-cntt', 'p-dtvt', 'p1', 'p2'].map(
+              (forProgramId) => ({
+                approvalLevel: 2,
+                forProgramId,
+                action: 'APPROVE',
+                isSkipped: false,
+              }),
+            ),
+            {
+              approvalLevel: 3,
+              forFacultyId: 'f',
+              action: 'APPROVE',
+              isSkipped: false,
+            },
+          ]),
+      },
+      program: {
+        findMany: vi.fn(({ where }: { where: { id: { in: string[] } } }) =>
+          Promise.resolve(where.id.in.map((id) => ({ id, facultyId: 'f' }))),
+        ),
       },
       changeItem: { findMany: vi.fn().mockResolvedValue([]) },
       curriculumItem: {
@@ -180,6 +209,19 @@ describe('FinalApprovalApplier', () => {
       expect(publisher.promote.mock.calls[0][1].versionNumber).toBe('1.3');
     });
 
+    it('rejects a competing release that won the program lock after the initial stale check', async () => {
+      db.programVersion.findFirst.mockResolvedValue(null);
+      db.programVersion.findMany.mockResolvedValue([
+        base,
+        { ...base, id: 'competing', status: 'PENDING', versionNumber: '1.3' },
+      ]);
+
+      await expect(run(requestOf({}))).rejects.toMatchObject({
+        code: 'STALE_BASE',
+      });
+      expect(publisher.promote).not.toHaveBeenCalled();
+    });
+
     it('promotes without blocking on advisory consistency checks', async () => {
       const released = await run(requestOf({}));
       expect(consistency.assertPasses).not.toHaveBeenCalled();
@@ -223,6 +265,7 @@ describe('FinalApprovalApplier', () => {
       versionNumber: '1.0',
       createdAt: new Date(),
       program: { programCode: programId },
+      _count: { curriculumItems: 1 },
       effectiveSemester: { startDate: new Date('2026-01-01T00:00:00.000Z') },
       status: 'ACTIVE',
     });
@@ -250,6 +293,14 @@ describe('FinalApprovalApplier', () => {
         }),
       );
       expect(released).toHaveLength(3);
+      expect(db.programVersion.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          programId: 'pa',
+          sourceRequestId: syllabusRequest.id,
+          baseVersionId: 'base-pa',
+        }),
+        select: { id: true },
+      });
       expect(copier.copy).toHaveBeenCalledTimes(3);
       expect(db.curriculumItem.updateMany).toHaveBeenCalledTimes(3);
       expect(db.curriculumItem.updateMany).toHaveBeenCalledWith({
@@ -276,12 +327,32 @@ describe('FinalApprovalApplier', () => {
       );
     });
 
+    it('aborts if a copied curriculum failed to pin the changed course', async () => {
+      db.programVersion.findMany.mockResolvedValue([target('pa')]);
+      db.curriculumItem.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(run(syllabusRequest)).rejects.toMatchObject({
+        code: 'ITEM_APPLY_FAILED',
+        message: expect.stringContaining('pa'),
+      });
+      expect(publisher.promote).not.toHaveBeenCalled();
+    });
+
     it('publishes the revision and creates no version when no program holds the course', async () => {
       db.programVersion.findMany.mockResolvedValue([]);
 
       expect(await run(syllabusRequest)).toEqual([]);
       expect(syllabi.publishFromRequest).toHaveBeenCalledTimes(1);
       expect(publisher.promote).not.toHaveBeenCalled();
+    });
+
+    it('rejects cohort assignments when there is no program to receive them', async () => {
+      db.cohort.count.mockResolvedValue(1);
+      db.programVersion.findMany.mockResolvedValue([]);
+      await expect(
+        run(syllabusRequest, { dto: { ...context.dto, cohortIds: ['k1'] } }),
+      ).rejects.toMatchObject({ code: 'COHORTS_NOT_ALLOWED' });
+      expect(syllabi.publishFromRequest).not.toHaveBeenCalled();
     });
 
     it('applies cohorts to each affected program version when fanning out across multiple programs', async () => {

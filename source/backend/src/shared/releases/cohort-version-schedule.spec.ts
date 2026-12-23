@@ -39,6 +39,7 @@ function assignment(
       effectiveSemester: first,
     },
     fromSemester,
+    disabledAt: null,
     createdAt: new Date(createdAt),
   };
 }
@@ -66,6 +67,12 @@ describe('cohort schedule selection', () => {
     expect(compareAssignmentsNewestFirst(right, right)).toBe(0);
     expect(compareAssignmentsNewestFirst(left, right)).toBeGreaterThan(0);
   });
+  it('uses the prior enabled boundary when a newer assignment is disabled', () => {
+    const original = assignment('original');
+    const disabled = { ...assignment('new', last), disabledAt: new Date() };
+    expect(pickAppliedAssignment([disabled, original], last)).toBe(original);
+    expect(pickAppliedAssignment([disabled], last)).toBeNull();
+  });
   it('does not mutate the supplied rows', () => {
     const rows = [assignment('old'), assignment('new', last)];
     const copy = [...rows];
@@ -80,6 +87,8 @@ describe('schedule revision', () => {
     links: [
       {
         id: 'b',
+        statusRevision: 0,
+        disabledAt: null,
         cohortId: 'c',
         programVersionId: 'v1',
         fromSemesterId: 's1',
@@ -87,6 +96,8 @@ describe('schedule revision', () => {
       },
       {
         id: 'a',
+        statusRevision: 0,
+        disabledAt: null,
         cohortId: 'other',
         programVersionId: 'v2',
         fromSemesterId: 's2',
@@ -106,6 +117,8 @@ describe('schedule revision', () => {
         ...input,
         links: [...input.links].reverse().map((row) => ({
           createdAt: row.createdAt,
+          disabledAt: row.disabledAt,
+          statusRevision: row.statusRevision,
           fromSemesterId: row.fromSemesterId,
           programVersionId: row.programVersionId,
           cohortId: row.cohortId,
@@ -140,6 +153,13 @@ describe('schedule revision', () => {
     expect(assignmentRevision({ ...input, programId: 'other' })).not.toBe(
       digest,
     );
+  });
+  it('changes even if the row has been disabled and restored since confirmation', () => {
+    const restored = {
+      ...input,
+      links: input.links.map((row) => ({ ...row, statusRevision: 2 })),
+    };
+    expect(assignmentRevision(restored)).not.toBe(assignmentRevision(input));
   });
   it('does not include mutable lifecycle metadata', () => {
     const withStatus = {

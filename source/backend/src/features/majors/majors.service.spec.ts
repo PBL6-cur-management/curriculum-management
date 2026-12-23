@@ -54,7 +54,6 @@ describe('MajorsService', () => {
   let major: Record<string, ReturnType<typeof vi.fn>>;
   let orgUnit: Record<string, ReturnType<typeof vi.fn>>;
   let program: Record<string, ReturnType<typeof vi.fn>>;
-  let programEnrollment: Record<string, ReturnType<typeof vi.fn>>;
   let cohortVersion: Record<string, ReturnType<typeof vi.fn>>;
   let subjectGroup: Record<string, ReturnType<typeof vi.fn>>;
   let curriculumItem: Record<string, ReturnType<typeof vi.fn>>;
@@ -82,12 +81,6 @@ describe('MajorsService', () => {
         .mockResolvedValue([{ majorId: 'm1', _count: { _all: 2 } }]),
       findMany: vi.fn().mockResolvedValue([]),
     };
-    programEnrollment = {
-      findMany: vi.fn().mockResolvedValue([
-        { studentId: 's1', program: { majorId: 'm1' } },
-        { studentId: 's2', program: { majorId: 'm1' } },
-      ]),
-    };
     cohortVersion = { findMany: vi.fn().mockResolvedValue([]) };
     subjectGroup = { findMany: vi.fn().mockResolvedValue([]) };
     curriculumItem = { findMany: vi.fn().mockResolvedValue([]) };
@@ -96,7 +89,6 @@ describe('MajorsService', () => {
       major,
       orgUnit,
       program,
-      programEnrollment,
       cohortVersion,
       subjectGroup,
       curriculumItem,
@@ -112,7 +104,7 @@ describe('MajorsService', () => {
     expect(page.items[0]?.majorCode).toBe('7480201');
     expect(page.items[0]?.programCount).toBe(4);
     expect(page.items[0]?.activeProgramCount).toBe(2);
-    expect(page.items[0]?.studentCount).toBe(2);
+    expect(page.items[0]?.studentCount).toBe(0);
     expect(program.groupBy).toHaveBeenCalledTimes(1);
   });
 
@@ -132,7 +124,7 @@ describe('MajorsService', () => {
   it('detail includes stats and 404s unknown major', async () => {
     const d = await service.detail('m1');
     expect(d.activeProgramCount).toBe(2);
-    expect(d.studentCount).toBe(2);
+    expect(d.studentCount).toBe(0);
     major.findUnique.mockResolvedValueOnce(null);
     await expect(service.detail('x')).rejects.toMatchObject({
       code: 'MAJOR_NOT_FOUND',
@@ -175,7 +167,6 @@ describe('MajorsService', () => {
         }),
       );
       expect(program.findMany).not.toHaveBeenCalled();
-      expect(programEnrollment.findMany).not.toHaveBeenCalled();
     },
   );
 
@@ -214,13 +205,6 @@ describe('MajorsService', () => {
           majorId: { in: ['m1'] },
           status: 'ACTIVE',
           AND: [{ id: { in: ['p1'] } }],
-        },
-      }),
-    );
-    expect(programEnrollment.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: {
-          program: { majorId: { in: ['m1'] }, AND: [{ id: { in: ['p1'] } }] },
         },
       }),
     );
@@ -279,26 +263,6 @@ describe('MajorsService', () => {
         ]),
         prog('p3', 'P3', ProgramStatus.INACTIVE, []),
       ]);
-      programEnrollment.findMany.mockResolvedValue([
-        {
-          studentId: 's1',
-          programId: 'p1',
-          cohortId: 'c1',
-          cohort: { cohortCode: '2021' },
-        },
-        {
-          studentId: 's2',
-          programId: 'p1',
-          cohortId: 'c2',
-          cohort: { cohortCode: '2022' },
-        },
-        {
-          studentId: 's1',
-          programId: 'p2',
-          cohortId: 'c1',
-          cohort: { cohortCode: '2021' },
-        },
-      ]);
       cohortVersion.findMany.mockResolvedValue([
         { cohort: { cohortCode: '2020' }, programVersion: { programId: 'p1' } },
       ]);
@@ -334,16 +298,16 @@ describe('MajorsService', () => {
         hasReleasedVersion: true,
         releasedVersionCount: 2,
         courseCount: 2,
-        studentCount: 2,
+        studentCount: 0,
         ploCount: 5,
         trackCount: 1,
         totalCredits: 150,
-        cohorts: ['2020', '2021', '2022'],
+        cohorts: ['2020'],
       });
       expect(o.programs[1]).toMatchObject({
         hasReleasedVersion: false,
         courseCount: 2,
-        studentCount: 1,
+        studentCount: 0,
       });
       expect(o.programs[2]).toMatchObject({
         programName: 'P3',
@@ -360,17 +324,17 @@ describe('MajorsService', () => {
         draftPrograms: 1,
         inactivePrograms: 1,
         releasedVersions: 2,
-        totalStudents: 2,
+        totalStudents: 0,
         totalCourses: 3,
         publishedSyllabi: 1,
         totalPlos: 10,
         subjectGroupCount: 1,
       });
-      expect(o.major.studentCount).toBe(2);
+      expect(o.major.studentCount).toBe(0);
       expect(o.major.activeProgramCount).toBe(2);
     });
 
-    it('applies assigned program scope to overview programs, enrollments and cohorts', async () => {
+    it('applies assigned program scope to overview programs and cohorts', async () => {
       const director = new AccessContext(
         'director',
         [
@@ -392,17 +356,17 @@ describe('MajorsService', () => {
       expect(program.findMany).toHaveBeenCalledWith(
         expect.objectContaining({ where: programWhere }),
       );
-      expect(programEnrollment.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { program: programWhere } }),
-      );
       expect(cohortVersion.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { programVersion: { program: programWhere } },
+          where: {
+            disabledAt: null,
+            programVersion: { program: programWhere },
+          },
         }),
       );
     });
 
-    it('sorts courses and cohort breakdown', async () => {
+    it('sorts courses and returns empty cohort breakdown', async () => {
       const o = await service.overview('m1');
       expect(
         o.courses.map((c) => [
@@ -415,17 +379,7 @@ describe('MajorsService', () => {
         ['B', 1, true],
         ['C', 1, false],
       ]);
-      expect(
-        o.cohortBreakdown.map((b) => [
-          b.cohortCode,
-          b.programCode,
-          b.studentCount,
-        ]),
-      ).toEqual([
-        ['2022', 'P1', 1],
-        ['2021', 'P1', 1],
-        ['2021', 'P2', 1],
-      ]);
+      expect(o.cohortBreakdown).toEqual([]);
       expect(o.subjectGroups[0]).toMatchObject({
         memberCount: 2,
         courseCount: 3,

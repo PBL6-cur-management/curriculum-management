@@ -6,13 +6,23 @@ import { ReleaseActivationProcessor } from './release-activation.processor.js';
 const TODAY = new Date('2026-10-19T00:00:00.000Z');
 
 describe('ReleaseActivationProcessor', () => {
-  let due: { id: string }[];
+  const pending = (id: string, versionNumber: string, startDate = TODAY) => ({
+    id,
+    versionNumber,
+    status: 'PENDING',
+    effectiveSemester: { startDate },
+  });
+  let due: ReturnType<typeof pending>[];
   let activate: ReturnType<typeof vi.fn>;
   let findMany: ReturnType<typeof vi.fn>;
   let processor: ReleaseActivationProcessor;
 
   beforeEach(() => {
-    due = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+    due = [
+      pending('c', '1.10'),
+      pending('b', '1.9'),
+      pending('a', '3.0', new Date('2026-09-01')),
+    ];
     findMany = vi.fn(() => Promise.resolve(due));
     activate = vi.fn().mockResolvedValue(true);
     const prisma = {
@@ -33,8 +43,12 @@ describe('ReleaseActivationProcessor', () => {
         status: 'PENDING',
         effectiveSemester: { startDate: { lte: TODAY } },
       },
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      select: { id: true },
+      select: {
+        id: true,
+        status: true,
+        versionNumber: true,
+        effectiveSemester: { select: { startDate: true } },
+      },
     });
     expect(activate.mock.calls.map((call) => call[1])).toEqual(['a', 'b', 'c']);
     expect(activate).toHaveBeenCalledWith('tx', 'a', TODAY);
@@ -94,7 +108,7 @@ describe('ReleaseActivationProcessor', () => {
         return Promise.resolve();
       });
       attachWorker(close);
-      due = [{ id: 'a' }];
+      due = [pending('a', '1.0')];
 
       const running = processor.process({ name: 'reconcile-due-versions' });
       await vi.waitFor(() => expect(activate).toHaveBeenCalled());

@@ -78,6 +78,9 @@ export class SemesterDetailSummaryDto {
 
   @ApiProperty({ format: 'date', nullable: true, type: String })
   startDate!: string | null;
+
+  @ApiProperty()
+  startDateEstimated!: boolean;
 }
 
 export class SemesterDetailCountsDto {

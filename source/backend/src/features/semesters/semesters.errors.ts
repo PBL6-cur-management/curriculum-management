@@ -12,6 +12,12 @@ export const SEMESTER_ERRORS = {
     code: 'COHORT_NOT_FOUND',
     message: 'Không tìm thấy khóa tuyển sinh.',
   },
+  BEFORE_COHORT_INTAKE: {
+    status: HttpStatus.CONFLICT,
+    code: 'BEFORE_COHORT_INTAKE',
+    message:
+      'Không thể áp dụng nhanh vào học kỳ trước năm tuyển sinh. Hãy chọn lại khóa hoặc học kỳ.',
+  },
   SEMESTER_IN_USE: {
     status: HttpStatus.CONFLICT,
     code: 'SEMESTER_IN_USE',

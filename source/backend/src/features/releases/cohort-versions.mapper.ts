@@ -32,6 +32,7 @@ export function toCohortAssignmentDto(
     version: toIssuedVersionDto(fact.version),
     fromSemester: toSemesterDto(fact.fromSemester),
     createdAt: fact.createdAt.toISOString(),
+    disabledAt: fact.disabledAt?.toISOString() ?? null,
   };
 }
 export function toAppliedCohortVersionDto(

@@ -20,12 +20,14 @@ function setup() {
     sortOrder: 0,
     blockSymbol: null,
     isElective: false,
+    isCore: true,
     electiveGroup: { groupCode: 'G' },
     htDa: false,
     tqDa: false,
     minStudiedScore: null,
     minTransferScore: null,
     note: '',
+    syllabusId: syllabus.id,
     syllabus,
     requisites: [
       {
@@ -38,9 +40,12 @@ function setup() {
     ploMappings: [
       {
         id: 'map',
-        plo: { ploCode: 'P1' },
+        plo: { ploCode: 'P1', versionId: 'v' },
         weight: new Prisma.Decimal('0.1234'),
-        cloLinks: [{ id: 'link', clo: { cloCode: 'CLO1' } }],
+        contributionLevel: 'M',
+        cloLinks: [
+          { id: 'link', clo: { cloCode: 'CLO1', syllabus: { ...syllabus } } },
+        ],
       },
     ],
   };
@@ -109,13 +114,18 @@ describe('released version snapshot reader', () => {
       snapshot.entries.find((row) => row.entityType === 'CURRICULUM_ITEM'),
     ).toMatchObject({
       label: 'C1 Frozen name',
-      value: { courseName: 'Frozen name', credits: '3', note: '' },
+      value: {
+        courseName: 'Frozen name',
+        credits: '3',
+        note: '',
+        isCore: 'true',
+      },
     });
     expect(
       snapshot.entries.find((row) => row.entityType === 'COURSE_PLO'),
     ).toMatchObject({
       itemKey: JSON.stringify(['C1', 'P1']),
-      value: { weight: '0.1234' },
+      value: { weight: '0.1234', contributionLevel: 'M' },
     });
     expect(
       snapshot.entries.find((row) => row.entityType === 'CURRICULUM_REQUISITE')
@@ -177,7 +187,34 @@ describe('released version snapshot reader', () => {
       readReleasedVersionSnapshot(tx, 'p', 'v'),
     ).rejects.toMatchObject({ code: 'VERSION_NOT_ISSUED' });
   });
+  it('preserves frozen facts and mappings without inventing a pin', async () => {
+    const { tx, item } = setup();
+    Object.assign(item, {
+      syllabusId: null,
+      syllabus: null,
+      creditsSnapshot: new Prisma.Decimal(0),
+    });
+    const result = await readReleasedVersionSnapshot(tx, 'p', 'v');
+    expect(result.unpinned).toEqual([
+      { courseId: 'course', label: 'C1 Frozen name' },
+    ]);
+    expect(result.pinsByCourseCode.size).toBe(0);
+    expect(result.entries.map((row) => row.entityType)).not.toContain(
+      'PINNED_SYLLABUS',
+    );
+    expect(result.entries.map((row) => row.entityType)).toEqual(
+      expect.arrayContaining(['CURRICULUM_REQUISITE', 'COURSE_PLO', 'CLO_PLO']),
+    );
+    expect(
+      result.entries.find((row) => row.entityType === 'CURRICULUM_ITEM')?.value
+        .credits,
+    ).toBe('0');
+  });
   it.each([
+    { syllabusId: null, syllabus: null, courseNameSnapshot: null },
+    { syllabusId: null, syllabus: null, creditsSnapshot: null },
+    { syllabusId: null },
+    { syllabusId: 'other' },
     { courseNameSnapshot: null },
     { creditsSnapshot: null },
     { syllabus: null },
@@ -200,6 +237,73 @@ describe('released version snapshot reader', () => {
       readReleasedVersionSnapshot(tx, 'p', 'v'),
     ).rejects.toMatchObject({ code: 'VERSION_SNAPSHOT_INCOMPLETE' });
   });
+
+  it('rejects a matrix cell whose PLO belongs to a different program version', async () => {
+    const { tx, item } = setup();
+    item.ploMappings[0].plo.versionId = 'other-version';
+    await expect(
+      readReleasedVersionSnapshot(tx, 'p', 'v'),
+    ).rejects.toMatchObject({
+      code: 'VERSION_SNAPSHOT_INCOMPLETE',
+    });
+  });
+
+  it('rejects a CLO that has the right code but comes from a different revision', async () => {
+    const { tx, item } = setup();
+    item.ploMappings[0].cloLinks[0].clo.syllabus.id = 'other-revision';
+    await expect(
+      readReleasedVersionSnapshot(tx, 'p', 'v'),
+    ).rejects.toMatchObject({
+      code: 'VERSION_SNAPSHOT_INCOMPLETE',
+    });
+  });
+
+  it.each([
+    { courseId: 'other' },
+    { status: 'DRAFT' },
+    { sourceRequestId: 'working-copy' },
+    { revisionNumber: null },
+  ])(
+    'refuses an invalid CLO owner %j even when a legacy row has no pin',
+    async (patch) => {
+      const { tx, item } = setup();
+      Object.assign(item, { syllabusId: null, syllabus: null });
+      Object.assign(item.ploMappings[0].cloLinks[0].clo.syllabus, patch);
+      await expect(
+        readReleasedVersionSnapshot(tx, 'p', 'v'),
+      ).rejects.toMatchObject({
+        code: 'VERSION_SNAPSHOT_INCOMPLETE',
+      });
+    },
+  );
+
+  it.each([null, 'another-pin'])(
+    'blocks ambiguous course-only drilldown when another track has pin %s',
+    async (id) => {
+      const { tx, version, item, syllabus } = setup();
+      Object.assign(version, {
+        curriculumItems: [
+          { ...item, track: { trackCode: 'AI' } },
+          {
+            ...item,
+            id: 'second',
+            track: { trackCode: 'SE' },
+            syllabusId: id,
+            syllabus: id ? { ...syllabus, id, revisionNumber: 2 } : null,
+            ploMappings: [],
+          },
+        ],
+      });
+      const snapshot = await readReleasedVersionSnapshot(tx, 'p', 'v');
+      expect(snapshot.pinsByCourseCode.size).toBe(0);
+      expect(
+        snapshot.entries.filter((row) => row.entityType === 'PINNED_SYLLABUS'),
+      ).toHaveLength(id ? 2 : 1);
+      expect(snapshot.unpinned.map((item) => item.label)).toEqual(
+        id ? [] : ['C1 Frozen name [SE]'],
+      );
+    },
+  );
 
   it('includes PROGRAM_TRACK entries and disambiguates same course across tracks', async () => {
     const { tx, version, item } = setup();

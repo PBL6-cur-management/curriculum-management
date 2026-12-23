@@ -34,6 +34,7 @@ describe('cohort version mappers', () => {
       publishedAt: date,
     },
     fromSemester: semester,
+    disabledAt: null,
     createdAt: date,
   };
   it('returns explicit wire fields, ISO dates and string version numbers without internal metadata', () => {

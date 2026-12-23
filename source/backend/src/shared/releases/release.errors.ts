@@ -50,6 +50,24 @@ export const RELEASE_ERRORS = {
     code: 'SYLLABUS_INCOMPLETE',
     message: 'Có đề cương chưa đủ điều kiện ban hành.',
   },
+  APPROVAL_SCOPE_CHANGED: {
+    status: HttpStatus.CONFLICT,
+    code: 'APPROVAL_SCOPE_CHANGED',
+    message:
+      'Có CTĐT chưa đủ bước duyệt. Trả lại đề xuất để trình lại đúng phạm vi.',
+  },
+  APPROVAL_PREVIEW_CHANGED: {
+    status: HttpStatus.CONFLICT,
+    code: 'APPROVAL_PREVIEW_CHANGED',
+    message:
+      'Phạm vi hoặc phiên bản nền đã thay đổi. Kiểm tra lại danh sách trước khi xác nhận.',
+  },
+  INCOMPLETE_RELEASE_BASE: {
+    status: HttpStatus.CONFLICT,
+    code: 'INCOMPLETE_RELEASE_BASE',
+    message:
+      'Phiên bản nền thiếu tên hoặc tín chỉ đã chốt. Cần đối soát trước khi ban hành.',
+  },
   ITEM_APPLY_FAILED: {
     status: HttpStatus.CONFLICT,
     code: 'ITEM_APPLY_FAILED',

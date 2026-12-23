@@ -10,6 +10,7 @@ import {
   IsOptional,
   IsString,
   Length,
+  Matches,
   MaxLength,
 } from 'class-validator';
 import { ChangeRequestType } from '../../generated/prisma/client.js';
@@ -17,10 +18,7 @@ import { CurriculumWarningDto } from '../../shared/curriculum/curriculum-warning
 import { emptyToNull } from '../../shared/dtos/transforms.js';
 import { DECISION_NUMBER_MAX } from '../../shared/releases/release-decision.dto.js';
 import { SyllabusReleaseIssueDto } from '../../shared/releases/release-issue.dto.js';
-import {
-  CohortDto,
-  SemesterDto,
-} from '../../shared/releases/semester.dto.js';
+import { CohortDto, SemesterDto } from '../../shared/releases/semester.dto.js';
 import { ISO_DAY_LENGTH } from '../../shared/time/today.js';
 
 export const FINAL_APPROVAL_LIMITS = {
@@ -38,10 +36,19 @@ export type FinalApprovalKind = (typeof FINAL_APPROVAL_KINDS)[number];
 // MH-43: the decision and optional semester/cohorts override (defaults to the CR's proposed values).
 export class FinalApproveDto {
   @ApiPropertyOptional({
+    description:
+      'Dấu kiểm tra các phiên bản nền đã xem trước khi duyệt đề cương.',
+  })
+  @IsOptional()
+  @Matches(/^[a-f0-9]{64}$/)
+  expectedImpactRevision?: string;
+
+  @ApiPropertyOptional({
     example: 'QĐ-123/ĐHBK',
     nullable: true,
     type: String,
-    description: 'Văn bản phê duyệt (không bắt buộc — có thể bỏ trống với đề xuất ĐCCT).',
+    description:
+      'Văn bản phê duyệt (không bắt buộc — có thể bỏ trống với đề xuất ĐCCT).',
   })
   @Transform(emptyToNull)
   @IsOptional()
@@ -109,7 +116,32 @@ export class FinalApprovalProgramDto {
   droppedCloLinks!: number;
 }
 
+export class FinalApprovalAssignmentDto {
+  @ApiProperty() programCode!: string;
+  @ApiProperty() cohortId!: string;
+  @ApiProperty({ format: 'date' }) startDate!: string;
+}
+
 export class FinalApprovalPreviewDto {
+  @ApiPropertyOptional({
+    type: [FinalApprovalAssignmentDto],
+    description: 'Các mốc gán khóa hiện dùng để kiểm tra trùng ngày bắt đầu.',
+  })
+  assignmentStarts?: FinalApprovalAssignmentDto[];
+  @ApiPropertyOptional({
+    format: 'date',
+    description: 'Ngày hiệu lực muộn nhất của các phiên bản nền.',
+  })
+  earliestStartDate?: string;
+
+  @ApiPropertyOptional()
+  impactRevision?: string;
+  @ApiPropertyOptional({
+    type: [String],
+    description: 'Mã CTĐT thiếu bước duyệt bắt buộc trong lượt trình hiện tại.',
+  })
+  unreviewedProgramCodes?: string[];
+
   @ApiProperty() requestId!: string;
   @ApiProperty() requestCode!: string;
   @ApiProperty({ enum: ChangeRequestType, enumName: 'ChangeRequestType' })

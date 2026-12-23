@@ -20,8 +20,6 @@ export class ScopeSourceReader {
     switch (source) {
       case ScopeSource.PROGRAM_DIRECTOR:
         return { programIds: await this.directedProgramIds(userId, today) };
-      case ScopeSource.OWN_ENROLLMENT:
-        return this.ownStudent(userId);
       case ScopeSource.SUBJECT_GROUP_COORDINATOR:
         return {
           subjectGroupIds: await this.activeGroupIds(
@@ -33,18 +31,6 @@ export class ScopeSourceReader {
       case ScopeSource.SUBJECT_GROUP_MEMBER:
         return { subjectGroupIds: await this.activeGroupIds(userId, today) };
     }
-  }
-
-  // Only the student's own record: a program the student is enrolled in does not open staff program, version or
-  // outcome reads (F-20 BE-06). The portal reads the applied version through the session instead.
-  // An account with no student record derives nothing.
-  private async ownStudent(userId: string): Promise<ScopeTarget> {
-    const student = await this.prisma.student.findUnique({
-      where: { userId },
-      select: { id: true },
-    });
-    if (!student) return {};
-    return { studentIds: [student.id] };
   }
 
   private async directedProgramIds(

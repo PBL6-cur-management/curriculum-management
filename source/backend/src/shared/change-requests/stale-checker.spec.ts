@@ -35,7 +35,16 @@ describe('StaleChecker', () => {
     const copy = (baseVersionId: string) => ({
       programVersion: {
         findUniqueOrThrow: vi.fn().mockResolvedValue({ baseVersionId }),
-        findFirst: vi.fn().mockResolvedValue({ id: 'v2' }),
+        findMany: vi
+          .fn()
+          .mockResolvedValue([
+            {
+              id: 'v2',
+              programId: 'p1',
+              versionNumber: '2.0',
+              status: 'PENDING',
+            },
+          ]),
       },
     });
 

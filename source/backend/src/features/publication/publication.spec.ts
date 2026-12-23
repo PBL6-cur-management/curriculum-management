@@ -6,7 +6,10 @@ import {
   type PublicationVersion,
 } from './publication-source.reader.js';
 import type { TimelineEventDto } from './publication.dto.js';
-import { compareEvents } from './version-timeline.reader.js';
+import {
+  compareEvents,
+  VersionTimelineReader,
+} from './version-timeline.reader.js';
 
 const D = (value: number) => new Prisma.Decimal(value);
 
@@ -73,6 +76,35 @@ function version(items: ReturnType<typeof item>[]): PublicationVersion {
 }
 
 describe('toCourseGraph (US-110)', () => {
+  it('preserves frozen labels, shares external nodes and keeps corequisite direction', () => {
+    const frame = version([
+      item('a', 1, [{ sourceCourseId: 'x', relationType: 'PRIOR' }]),
+      item('b', 1, [
+        { sourceCourseId: 'c-a', relationType: 'COREQUISITE' },
+        { sourceCourseId: 'x', relationType: 'PREREQUISITE' },
+      ]),
+    ]);
+    frame.status = 'HISTORICAL';
+    frame.curriculumItems[0]!.courseNameSnapshot = 'Tên đã ban hành';
+    frame.curriculumItems[0]!.creditsSnapshot = D(4);
+    const graph = toCourseGraph(frame);
+    expect(graph.nodes[0]).toMatchObject({
+      courseName: 'Tên đã ban hành',
+      credits: '4',
+    });
+    expect(graph.nodes.filter((node) => node.external)).toHaveLength(1);
+    expect(
+      graph.edges.filter((edge) => edge.source === 'course:x'),
+    ).toHaveLength(2);
+    expect(graph.edges).toContainEqual(
+      expect.objectContaining({
+        source: 'item:a',
+        target: 'item:b',
+        relationType: 'COREQUISITE',
+      }),
+    );
+  });
+
   it('keeps version requisites, marks outside-frame sources external and drops replacements', () => {
     const graph = toCourseGraph(
       version([
@@ -101,6 +133,22 @@ describe('toCourseGraph (US-110)', () => {
 });
 
 describe('compareEvents (US-112)', () => {
+  it('reads only enabled assignments in the published timeline', async () => {
+    const findUnique = vi.fn().mockResolvedValue({
+      id: 'p1',
+      programCode: 'CT',
+      facultyId: 'f1',
+      versions: [],
+    });
+    const reader = new VersionTimelineReader({
+      program: { findUnique },
+    } as never);
+    await reader.read({ modeFor: () => 'DIRECT' } as never, 'p1');
+    expect(
+      findUnique.mock.calls[0][0].select.versions.select.cohortVersions.where,
+    ).toEqual({ disabledAt: null });
+  });
+
   const event = (id: string, start: string | null, published: string | null) =>
     ({
       versionId: id,

@@ -3,6 +3,7 @@ import { Logger, type OnModuleDestroy } from '@nestjs/common';
 import { ProgramVersionStatus } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
 import { VersionActivator } from '../../shared/releases/version.activator.js';
+import { compareProgramVersionsDesc } from '../../shared/releases/version-sort.js';
 import { todayDate } from '../../shared/time/today.js';
 import {
   RELEASE_ACTIVATION_JOB,
@@ -34,18 +35,28 @@ export class ReleaseActivationProcessor
     return run;
   }
 
-  // Oldest release first, one transaction per version: a failing version is logged and the others still go.
-  // The job then fails so BullMQ retries it; a version already Active is a no-op on the retry (K-7).
+  // Process by effective day then numeric version. The activator rechecks
+  // precedence under lock because retries can arrive in any order (K-7).
   async reconcile(today: Date = todayDate()): Promise<number> {
     const due = await this.prisma.programVersion.findMany({
       where: {
         status: ProgramVersionStatus.PENDING,
         effectiveSemester: { startDate: { lte: today } },
       },
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      select: { id: true },
+      select: {
+        id: true,
+        status: true,
+        versionNumber: true,
+        effectiveSemester: { select: { startDate: true } },
+      },
     });
-    let activated = 0;
+    due.sort(
+      (a, b) =>
+        (a.effectiveSemester?.startDate?.getTime() ?? 0) -
+          (b.effectiveSemester?.startDate?.getTime() ?? 0) ||
+        compareProgramVersionsDesc(b, a),
+    );
+    let processed = 0;
     const failed: string[] = [];
     for (const version of due) {
       try {
@@ -53,8 +64,8 @@ export class ReleaseActivationProcessor
           this.activator.activate(tx, version.id, today),
         );
         if (done) {
-          activated += 1;
-          this.logger.log(`Version ${version.id} activated`);
+          processed += 1;
+          this.logger.log(`Version ${version.id} processed`);
         }
       } catch (error) {
         failed.push(version.id);
@@ -66,12 +77,12 @@ export class ReleaseActivationProcessor
     if (failed.length > 0) {
       throw new Error(`Activation failed for ${failed.join(', ')}`);
     }
-    return activated;
+    return processed;
   }
 
   // The job in progress is given a moment to finish its transaction. The worker is then closed by force: a graceful
   // close waits on Redis's answer, which never comes when Redis is gone, and app.close() must always return. A job cut
-  // off here is retried and finds its versions already Active or still Pending (K-7).
+  // off here is retried and only processes versions still Pending (K-7).
   async onModuleDestroy(): Promise<void> {
     let timer: NodeJS.Timeout | undefined;
     const grace = new Promise<void>((resolve) => {

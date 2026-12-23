@@ -92,7 +92,10 @@ describe('CurriculumService', () => {
     ReturnType<typeof vi.fn>
   >;
   let course: { findUnique: ReturnType<typeof vi.fn> };
-  let programVersion: { findFirst: ReturnType<typeof vi.fn> };
+  let programVersion: {
+    findFirst: ReturnType<typeof vi.fn>;
+    findUnique: ReturnType<typeof vi.fn>;
+  };
   let programTrack: { findFirst: ReturnType<typeof vi.fn> };
   let reader: Record<
     'findVersion' | 'findItem' | 'itemDto',
@@ -114,7 +117,12 @@ describe('CurriculumService', () => {
         .mockResolvedValue({ _max: { sortOrder: null as number | null } }),
     };
     course = { findUnique: vi.fn().mockResolvedValue(COURSE) };
-    programVersion = { findFirst: vi.fn().mockResolvedValue(null) };
+    programVersion = {
+      findFirst: vi.fn().mockResolvedValue(null),
+      findUnique: vi
+        .fn()
+        .mockResolvedValue({ status: ProgramVersionStatus.DRAFT }),
+    };
     programTrack = { findFirst: vi.fn().mockResolvedValue({ id: 't1' }) };
     reader = {
       findVersion: vi.fn().mockResolvedValue(VERSION),
@@ -127,6 +135,7 @@ describe('CurriculumService', () => {
       course,
       programVersion,
       programTrack,
+      $queryRaw: vi.fn().mockResolvedValue([]),
     };
     client.$transaction = (work: unknown) =>
       typeof work === 'function'
@@ -147,6 +156,16 @@ describe('CurriculumService', () => {
         select: { id: true },
       });
       expect(curriculumItem.create.mock.calls[0][0].data.trackId).toBe('t1');
+    });
+
+    it('rejects a version promoted to ACTIVE while waiting on the lock (P0-12)', async () => {
+      programVersion.findUnique.mockResolvedValueOnce({
+        status: ProgramVersionStatus.ACTIVE,
+      });
+      await expect(service.createItem('v1', DTO, R1)).rejects.toMatchObject({
+        code: 'VERSION_NOT_EDITABLE',
+      });
+      expect(curriculumItem.create).not.toHaveBeenCalled();
     });
 
     it('rejects a missing track or one belonging to another version', async () => {

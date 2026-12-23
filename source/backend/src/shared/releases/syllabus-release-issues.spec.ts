@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { Prisma } from '../../generated/prisma/client.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   assertNoSyllabusIssues,
@@ -7,7 +8,12 @@ import {
 } from './syllabus-release-issues.js';
 
 function dbWith(
-  items: { courseId: string; code: string; syllabusId?: string }[],
+  items: {
+    courseId: string;
+    code: string;
+    syllabusId?: string;
+    frozen?: boolean;
+  }[],
   revisions: Record<string, unknown>[],
 ) {
   return {
@@ -16,6 +22,8 @@ function dbWith(
         items.map((item) => ({
           courseId: item.courseId,
           syllabusId: item.syllabusId ?? null,
+          courseNameSnapshot: item.frozen ? 'Tên cũ' : null,
+          creditsSnapshot: item.frozen ? new Prisma.Decimal(0) : null,
           course: { courseCode: item.code },
         })),
       ),
@@ -78,6 +86,48 @@ describe('syllabusPublishIssues', () => {
 });
 
 describe('collectSyllabusIssues', () => {
+  it.each(['DRAFT', 'PUBLISHED'])(
+    'reports a missing historical pin despite a complete %s revision on the course',
+    async (status) => {
+      const db = dbWith(
+        [
+          { courseId: 'c', code: 'C', frozen: true },
+          { courseId: 'other', code: 'OTHER', frozen: true },
+          { courseId: 'other', code: 'OTHER' },
+          { courseId: 'new', code: 'NEW' },
+        ],
+        ['c', 'other', 'new'].map((courseId) => ({
+          id: 'r-' + courseId,
+          courseId,
+          status,
+          ...FULL,
+        })),
+      );
+      expect(await collectSyllabusIssues(db, 'v1')).toEqual([
+        {
+          courseId: 'c',
+          courseCode: 'C',
+          code: 'MISSING_SYLLABUS',
+          details: [],
+        },
+        {
+          courseId: 'other',
+          courseCode: 'OTHER',
+          code: 'MISSING_SYLLABUS',
+          details: [],
+        },
+      ]);
+      const lookup = vi.mocked(db.syllabus.findMany).mock.calls[0][0];
+      expect(lookup?.where?.OR?.[1].courseId).toEqual({ in: ['other', 'new'] });
+      expect(
+        vi.mocked(db.curriculumItem.findMany).mock.calls[0][0]?.select,
+      ).toMatchObject({
+        courseNameSnapshot: true,
+        creditsSnapshot: true,
+      });
+    },
+  );
+
   it('judges the pin, else the Published revision, else the Draft, and names the rest per course', async () => {
     const db = dbWith(
       [

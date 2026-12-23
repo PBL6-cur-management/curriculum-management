@@ -23,6 +23,7 @@ import {
   AppliedVersionQueryDto,
   AssignCohortVersionsDto,
   CohortVersionListDto,
+  SetCohortVersionStatusDto,
   UpdateCohortVersionDto,
 } from './dto/cohort-version.dto.js';
 
@@ -63,6 +64,18 @@ export class CohortVersionsController {
     @CurrentAccess() access: AccessContext,
   ): Promise<CohortVersionListDto> {
     return this.cohorts.update(programId, assignmentId, dto, access);
+  }
+
+  @Patch('cohort-versions/:assignmentId/status')
+  @RequirePermission(PERMISSIONS.VERSION_ASSIGN_COHORT)
+  @ApiOkResponse({ type: CohortVersionListDto })
+  setStatus(
+    @Param('programId') programId: string,
+    @Param('assignmentId') assignmentId: string,
+    @Body() dto: SetCohortVersionStatusDto,
+    @CurrentAccess() access: AccessContext,
+  ): Promise<CohortVersionListDto> {
+    return this.cohorts.setStatus(programId, assignmentId, dto, access);
   }
 
   @Get('cohorts/:cohortId/applied-version')

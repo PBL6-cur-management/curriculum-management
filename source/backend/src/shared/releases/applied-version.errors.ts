@@ -23,6 +23,12 @@ export const APPLIED_VERSION_ERRORS = {
     code: 'COHORT_ASSIGNMENT_NOT_FOUND',
     message: 'Không tìm thấy dòng gán phiên bản cho khóa.',
   },
+  ASSIGNMENT_DISABLED: {
+    status: HttpStatus.CONFLICT,
+    code: 'COHORT_ASSIGNMENT_DISABLED',
+    message:
+      'Dòng áp dụng đã bị vô hiệu hóa. Hãy khôi phục tại dòng đó trước khi chỉnh sửa.',
+  },
   COHORT_VERSION_EXISTS: {
     status: HttpStatus.CONFLICT,
     code: 'COHORT_VERSION_EXISTS',
@@ -39,6 +45,12 @@ export const APPLIED_VERSION_ERRORS = {
     status: HttpStatus.CONFLICT,
     code: 'ASSIGNMENT_BEFORE_VERSION',
     message: 'Học kỳ áp dụng không được sớm hơn học kỳ hiệu lực của phiên bản.',
+  },
+  BEFORE_COHORT_INTAKE: {
+    status: HttpStatus.CONFLICT,
+    code: 'BEFORE_COHORT_INTAKE',
+    message:
+      'Học kỳ áp dụng không được sớm hơn năm tuyển sinh của khóa. Hãy chọn lại khóa hoặc học kỳ.',
   },
   ASSIGNMENT_STATE_CHANGED: {
     status: HttpStatus.CONFLICT,

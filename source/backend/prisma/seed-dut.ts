@@ -90,12 +90,6 @@ try {
     console.log(
       `lecturers: created ${seeded.lecturers.created}; skipped ${seeded.lecturers.skipped}`,
     );
-    console.log(
-      `students: created ${seeded.students.created}; skipped ${seeded.students.skipped}`,
-    );
-    console.log(
-      `results: created ${seeded.results.created} (exempt ${seeded.results.exempt}); past term without outcome ${seeded.results.skippedWithoutOutcome}; course outside the catalog ${seeded.results.skippedUnknownCourse}`,
-    );
     if (seeded.credentialsFile)
       console.log(`lecturer temporary passwords: ${seeded.credentialsFile}`);
   }

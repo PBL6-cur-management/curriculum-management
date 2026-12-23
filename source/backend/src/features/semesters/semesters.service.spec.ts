@@ -76,15 +76,16 @@ describe('SemestersService', () => {
   };
   let cohortVersion: {
     createMany: ReturnType<typeof vi.fn>;
+    updateManyAndReturn: ReturnType<typeof vi.fn>;
     count: ReturnType<typeof vi.fn>;
     findMany: ReturnType<typeof vi.fn>;
   };
+  let cohortVersionEvent: { createMany: ReturnType<typeof vi.fn> };
   let changeRequest: {
     count: ReturnType<typeof vi.fn>;
     findMany: ReturnType<typeof vi.fn>;
   };
   let activate: ReturnType<typeof vi.fn>;
-  let programEnrollment: { count: ReturnType<typeof vi.fn> };
   let queryRaw: ReturnType<typeof vi.fn>;
   let service: SemestersService;
   const current = {
@@ -93,6 +94,7 @@ describe('SemestersService', () => {
     academicYear: '2026-2027',
     termInYear: 2,
     startDate: new Date('2027-01-18T00:00:00.000Z'),
+    startDateEstimated: false,
   };
 
   beforeEach(() => {
@@ -120,22 +122,25 @@ describe('SemestersService', () => {
     };
     cohortVersion = {
       createMany: vi.fn().mockResolvedValue({ count: 1 }),
+      updateManyAndReturn: vi.fn().mockResolvedValue([]),
       count: vi.fn().mockResolvedValue(0),
       findMany: vi.fn().mockResolvedValue([]),
+    };
+    cohortVersionEvent = {
+      createMany: vi.fn().mockResolvedValue({ count: 1 }),
     };
     changeRequest = {
       count: vi.fn().mockResolvedValue(0),
       findMany: vi.fn().mockResolvedValue([]),
     };
     activate = vi.fn().mockResolvedValue(true);
-    programEnrollment = { count: vi.fn().mockResolvedValue(0) };
     queryRaw = vi.fn().mockResolvedValue([]);
     const db = {
       semester,
       programVersion,
-      programEnrollment,
       cohort,
       cohortVersion,
+      cohortVersionEvent,
       changeRequest,
       $queryRaw: queryRaw,
     };
@@ -157,6 +162,7 @@ describe('SemestersService', () => {
         academicYear: '2026-2027',
         termInYear: 2,
         startDate: '2027-01-18',
+        startDateEstimated: false,
       },
     ]);
     expect(semester.findMany.mock.calls[0][0].orderBy).toEqual([
@@ -238,10 +244,212 @@ describe('SemestersService', () => {
   });
 
   describe('updateSemester', () => {
+    const pending = {
+      programId: 'p1',
+      effectiveSemesterId: 's1',
+      originRequestId: null,
+      status: ProgramVersionStatus.PENDING,
+    };
+    const earlier = { id: 's0', startDate: new Date('2027-01-10') };
+    const later = { id: 's2', startDate: new Date('2027-01-30') };
+    const edition = {
+      previousVersion: { effectiveSemester: earlier },
+      nextVersions: [{ effectiveSemester: later }],
+    };
+    function pendingEdition(row = edition) {
+      programVersion.findMany
+        .mockResolvedValueOnce([pending])
+        .mockResolvedValueOnce([row]);
+    }
+    const linked = {
+      cohortId: 'k27',
+      disabledAt: null,
+      fromSemester: current,
+      programVersion: {
+        programId: 'p1',
+        effectiveSemester: { id: 's0', startDate: new Date('2026-09-01') },
+      },
+    };
+
+    it('never clears a pending start, even without any cohort or enrollment', async () => {
+      programVersion.findMany.mockResolvedValueOnce([pending]);
+      await expect(
+        service.updateSemester('s1', { startDate: null }, R1),
+      ).rejects.toMatchObject({ code: 'SEMESTER_IN_USE' });
+      expect(semester.update).not.toHaveBeenCalled();
+      expect(activate).not.toHaveBeenCalled();
+    });
+
+    it('allows clearing an unused date', async () => {
+      await expect(
+        service.updateSemester('s1', { startDate: null }, R1),
+      ).resolves.toMatchObject({ startDate: null });
+    });
+
+    it.each(['2027-01-09', '2027-01-31'])(
+      'rejects crossing a predecessor or successor on %s before writing or activating',
+      async (startDate) => {
+        pendingEdition();
+        await expect(
+          service.updateSemester('s1', { startDate }, R1),
+        ).rejects.toMatchObject({ code: 'EFFECTIVE_BEFORE_BASE' });
+        expect(semester.update).not.toHaveBeenCalled();
+        expect(activate).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(['2027-01-10', '2027-01-20', '2027-01-30'])(
+      'allows a pending date within the inclusive bounds on %s',
+      async (startDate) => {
+        pendingEdition();
+        await expect(
+          service.updateSemester('s1', { startDate }, R1),
+        ).resolves.toMatchObject({ startDate });
+        expect(queryRaw).toHaveBeenCalledTimes(2);
+        expect(queryRaw.mock.invocationCallOrder[1]).toBeLessThan(
+          programVersion.findMany.mock.invocationCallOrder[1],
+        );
+      },
+    );
+
+    it('moves both ends of a dependency in the same semester together', async () => {
+      pendingEdition({
+        previousVersion: { effectiveSemester: current },
+        nextVersions: [{ effectiveSemester: current }],
+      });
+      await service.updateSemester('s1', { startDate: '2027-02-15' }, R1);
+      expect(semester.update).toHaveBeenCalledTimes(1);
+    });
+
+    it('checks disabled links for date validity without reserving their start', async () => {
+      cohortVersion.findMany.mockResolvedValue([
+        { ...linked, disabledAt: new Date('2026-12-01') },
+      ]);
+      await expect(
+        service.updateSemester('s1', { startDate: null }, R1),
+      ).rejects.toMatchObject({ code: 'SEMESTER_IN_USE' });
+      await expect(
+        service.updateSemester('s1', { startDate: '2026-08-01' }, R1),
+      ).rejects.toMatchObject({ code: 'ASSIGNMENT_BEFORE_VERSION' });
+      await service.updateSemester('s1', { startDate: '2027-01-20' }, R1);
+      expect(cohortVersion.findMany).toHaveBeenCalledTimes(3);
+      expect(semester.update).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects clearing or moving an assignment before the version takes effect', async () => {
+      cohortVersion.findMany.mockResolvedValue([linked]);
+      await expect(
+        service.updateSemester('s1', { startDate: null }, R1),
+      ).rejects.toMatchObject({ code: 'SEMESTER_IN_USE' });
+      await expect(
+        service.updateSemester('s1', { startDate: '2026-08-31' }, R1),
+      ).rejects.toMatchObject({ code: 'ASSIGNMENT_BEFORE_VERSION' });
+      expect(semester.update).not.toHaveBeenCalled();
+    });
+
+    it('rejects moving a pending effective date beyond its assignment', async () => {
+      cohortVersion.findMany.mockResolvedValue([
+        {
+          ...linked,
+          fromSemester: { id: 's2', startDate: new Date('2027-02-01') },
+          programVersion: { programId: 'p1', effectiveSemester: current },
+        },
+      ]);
+      await expect(
+        service.updateSemester('s1', { startDate: '2027-02-02' }, R1),
+      ).rejects.toMatchObject({ code: 'ASSIGNMENT_BEFORE_VERSION' });
+      expect(semester.update).not.toHaveBeenCalled();
+    });
+
+    it('checks only enabled assignments for a conflicting start on another semester', async () => {
+      cohortVersion.findMany
+        .mockResolvedValueOnce([linked])
+        .mockResolvedValueOnce([linked]);
+      await expect(
+        service.updateSemester('s1', { startDate: '2027-02-02' }, R1),
+      ).rejects.toMatchObject({ code: 'ASSIGNMENT_START_CONFLICT' });
+      expect(cohortVersion.findMany.mock.calls[1][0].where).toEqual({
+        disabledAt: null,
+        cohortId: { in: ['k27'] },
+        fromSemesterId: { not: 's1' },
+        fromSemester: { startDate: new Date('2027-02-02') },
+      });
+      expect(semester.update).not.toHaveBeenCalled();
+    });
+
+    it('permits moving a pending effective date and its own start together', async () => {
+      cohortVersion.findMany.mockResolvedValueOnce([
+        {
+          ...linked,
+          programVersion: { programId: 'p1', effectiveSemester: current },
+        },
+      ]);
+      await service.updateSemester('s1', { startDate: '2026-01-01' }, R1);
+      expect(semester.update).toHaveBeenCalledTimes(1);
+    });
+
     it('locks the semester row before it reads or writes', async () => {
       await service.updateSemester('s1', { semesterCode: 'Mới' }, R1);
 
       expect(queryRaw).toHaveBeenCalledTimes(1);
+    });
+
+    it('locks requests before programs when an edit brings a release into effect', async () => {
+      programVersion.findMany
+        .mockResolvedValueOnce([
+          { ...pending, originRequestId: 'r1' },
+          { ...pending, originRequestId: 'r1', programId: 'p2' },
+        ])
+        .mockResolvedValueOnce([
+          { previousVersion: null, nextVersions: [] },
+          { previousVersion: null, nextVersions: [] },
+        ])
+        .mockResolvedValueOnce([{ id: 'v1' }, { id: 'v2' }]);
+      await service.updateSemester('s1', { startDate: '2020-01-01' }, R1);
+      const sql = queryRaw.mock.calls.map(([strings]) => strings.join('?'));
+      expect(sql).toEqual([
+        expect.stringContaining('FROM "Semester"'),
+        expect.stringContaining('FROM "ChangeRequest"'),
+        expect.stringContaining('FROM "Program"'),
+      ]);
+      expect(activate.mock.calls[0][2]).toEqual(
+        programVersion.findMany.mock.calls[2][0].where.effectiveSemester
+          .startDate.lte,
+      );
+    });
+
+    it.each([
+      ['P2034', undefined],
+      ['P2010', '40001'],
+      ['P2010', '40P01'],
+    ] as const)(
+      'reports a concurrent write conflict (%s, %s) without updating',
+      async (code, state) => {
+        queryRaw.mockRejectedValueOnce(
+          new Prisma.PrismaClientKnownRequestError('conflict', {
+            code,
+            clientVersion: 'test',
+            meta: { code: state },
+          }),
+        );
+        await expect(
+          service.updateSemester('s1', { startDate: '2027-01-20' }, R1),
+        ).rejects.toMatchObject({ code: 'ASSIGNMENT_STATE_CHANGED' });
+        expect(semester.update).not.toHaveBeenCalled();
+        expect(activate).not.toHaveBeenCalled();
+      },
+    );
+
+    it('propagates unrelated database failures', async () => {
+      const failure = new Prisma.PrismaClientKnownRequestError('other', {
+        code: 'P2010',
+        clientVersion: 'test',
+        meta: { code: '42P01' },
+      });
+      queryRaw.mockRejectedValueOnce(failure);
+      await expect(
+        service.updateSemester('s1', { startDate: '2027-01-20' }, R1),
+      ).rejects.toBe(failure);
     });
 
     it('refuses a new start date once an Active or Historical version stands on the semester', async () => {
@@ -265,37 +473,6 @@ describe('SemestersService', () => {
       expect(semester.update).toHaveBeenCalledTimes(2);
     });
 
-    it.each(['fromSemesterId', 'untilSemesterId'] as const)(
-      'refuses changing or clearing an enrollment %s boundary',
-      async (boundary) => {
-        programEnrollment.count.mockImplementation(
-          async (input: { where: { OR: Record<string, string>[] } }) =>
-            input.where.OR.some((clause) => clause[boundary] === 's1') ? 1 : 0,
-        );
-
-        for (const startDate of ['2027-01-25', null]) {
-          await expect(
-            service.updateSemester('s1', { startDate }, R1),
-          ).rejects.toMatchObject({ code: 'SEMESTER_IN_USE' });
-        }
-        expect(programEnrollment.count).toHaveBeenCalledWith({
-          where: {
-            OR: [{ fromSemesterId: 's1' }, { untilSemesterId: 's1' }],
-          },
-        });
-        expect(semester.update).not.toHaveBeenCalled();
-        expect(activate).not.toHaveBeenCalled();
-      },
-    );
-
-    it('permits unchanged dates and metadata edits for an enrollment boundary', async () => {
-      programEnrollment.count.mockResolvedValue(1);
-      await service.updateSemester('s1', { startDate: '2027-01-18' }, R1);
-      await service.updateSemester('s1', { academicYear: '2026-2027' }, R1);
-      expect(programEnrollment.count).not.toHaveBeenCalled();
-      expect(semester.update).toHaveBeenCalledTimes(2);
-    });
-
     it('clears the estimated flag when a start date is saved, and keeps it on metadata-only edits', async () => {
       await service.updateSemester('s1', { startDate: '2027-01-18' }, R1);
       await service.updateSemester('s1', { academicYear: '2026-2027' }, R1);
@@ -309,7 +486,13 @@ describe('SemestersService', () => {
     });
 
     it('moves the date of a semester only Pending versions wait on, and activates those it has now reached', async () => {
-      programVersion.findMany.mockResolvedValue([{ id: 'v1' }, { id: 'v2' }]);
+      programVersion.findMany
+        .mockResolvedValueOnce([pending, { ...pending, programId: 'p2' }])
+        .mockResolvedValueOnce([
+          { previousVersion: null, nextVersions: [] },
+          { previousVersion: null, nextVersions: [] },
+        ])
+        .mockResolvedValueOnce([{ id: 'v1' }, { id: 'v2' }]);
 
       await service.updateSemester('s1', { startDate: '2020-01-01' }, R1);
 
@@ -326,11 +509,46 @@ describe('SemestersService', () => {
   });
 
   describe('getSemesterDetail', () => {
+    it('picks 1.10 over 1.9 numerically and returns startDateEstimated in semester detail (P1-19)', async () => {
+      semester.findUnique.mockResolvedValueOnce({
+        ...current,
+        startDateEstimated: true,
+      });
+      programVersion.findMany.mockResolvedValueOnce([
+        {
+          id: 'v19',
+          programId: 'p1',
+          programName: 'CNTT',
+          versionNumber: '1.9',
+          decisionNumber: 'QD-9',
+          status: ProgramVersionStatus.HISTORICAL,
+          effectiveSemesterId: 's1',
+          effectiveSemester: { startDate: current.startDate },
+          program: { programCode: 'CNTT' },
+        },
+        {
+          id: 'v110',
+          programId: 'p1',
+          programName: 'CNTT',
+          versionNumber: '1.10',
+          decisionNumber: 'QD-10',
+          status: ProgramVersionStatus.ACTIVE,
+          effectiveSemesterId: 's1',
+          effectiveSemester: { startDate: current.startDate },
+          program: { programCode: 'CNTT' },
+        },
+      ]);
+
+      const detail = await service.getSemesterDetail('s1');
+      expect(detail.semester.startDateEstimated).toBe(true);
+      expect(detail.releasedVersions).toHaveLength(1);
+      expect(detail.releasedVersions[0]?.versionNumber).toBe('1.10');
+    });
+
     it('returns semester summary, counts, and linked lists when found', async () => {
       programVersion.count.mockResolvedValue(3);
       cohortVersion.count.mockResolvedValue(2);
       changeRequest.count.mockResolvedValue(1);
-      programEnrollment.count.mockResolvedValue(42);
       programVersion.findMany.mockResolvedValue([
         {
           id: 'v1',
@@ -378,12 +596,13 @@ describe('SemestersService', () => {
           academicYear: '2026-2027',
           term: 2,
           startDate: '2027-01-18',
+          startDateEstimated: false,
         },
         counts: {
           releasedVersions: 1,
           cohortAssignments: 1,
           changeRequests: 1,
-          enrollmentsStarted: 42,
+          enrollmentsStarted: 0,
           classSections: 0,
           activeStudents: 0,
         },
@@ -442,6 +661,7 @@ describe('SemestersService', () => {
       expect(cohortVersion.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
+            disabledAt: null,
             fromSemester: { startDate: { lte: current.startDate } },
             cohort: { intakeYear: { gte: 2022, lte: 2026 } },
           },
@@ -454,9 +674,6 @@ describe('SemestersService', () => {
           take: 100,
         }),
       );
-      expect(programEnrollment.count).toHaveBeenCalledWith({
-        where: { fromSemesterId: 's1' },
-      });
     });
 
     it('excludes legacy programs with no active cohorts in the 5-year window unless issued in this semester', async () => {
@@ -503,6 +720,15 @@ describe('SemestersService', () => {
         'p-active',
       ]);
       expect(detail.counts.releasedVersions).toBe(1);
+    });
+
+    it('does not show all past programs after the last assignment is disabled', async () => {
+      programVersion.findMany.mockResolvedValue([
+        { id: 'v1', programId: 'p1', effectiveSemesterId: 'earlier' },
+      ]);
+      const detail = await service.getSemesterDetail('s1');
+      expect(detail.releasedVersions).toEqual([]);
+      expect(detail.counts.cohortAssignments).toBe(0);
     });
 
     it('includes up to 500 released versions and 1000 active cohort assignments', async () => {
@@ -559,7 +785,6 @@ describe('SemestersService', () => {
       expect(programVersion.count).not.toHaveBeenCalled();
       expect(cohortVersion.count).not.toHaveBeenCalled();
       expect(changeRequest.count).not.toHaveBeenCalled();
-      expect(programEnrollment.count).not.toHaveBeenCalled();
     });
   });
 
@@ -627,15 +852,24 @@ describe('SemestersService', () => {
     ]);
 
     const preview = await service.listCohortActivePrograms('k27', assignHolder);
+    expect(
+      cohortVersion.findMany.mock.calls.map(([args]) => args.where),
+    ).toEqual([{ cohortId: 'k27' }, { disabledAt: null }]);
+    expect(cohortVersion.findMany.mock.calls[0][0].select).toMatchObject({
+      programVersionId: true,
+      disabledAt: true,
+    });
     expect(preview).toHaveLength(2);
     expect(preview[0]).toMatchObject({
       programCode: 'CNTT',
       alreadyAssigned: true,
+      assignmentDisabled: false,
       assignedVersionNumber: '4.0',
     });
     expect(preview[1]).toMatchObject({
       programCode: 'KTPM',
       alreadyAssigned: false,
+      assignmentDisabled: false,
     });
 
     const result = await service.bulkAssignCohortPrograms(
@@ -652,6 +886,21 @@ describe('SemestersService', () => {
     });
   });
 
+  it('excludes disabled assignments when summarizing a cohort', async () => {
+    cohort.findUnique.mockResolvedValue({
+      id: 'k27',
+      cohortCode: 'K2027',
+      intakeYear: 2027,
+    });
+    const detail = await service.getCohortDetail('k27');
+    expect(cohortVersion.findMany.mock.calls[0][0].where).toEqual({
+      cohortId: 'k27',
+      disabledAt: null,
+    });
+    expect(detail.counts.programs).toBe(0);
+    expect(detail.programVersions).toEqual([]);
+  });
+
   describe('bulkAssignCohortPrograms safety', () => {
     const dto = { fromSemesterId: 's1', versionIds: ['v1'] };
     const version = {
@@ -660,12 +909,209 @@ describe('SemestersService', () => {
       effectiveSemester: { startDate: new Date('2026-08-10T00:00:00.000Z') },
     };
 
+    const disabled = {
+      id: 'link',
+      programVersionId: 'v1',
+      programVersion: { programId: 'p1' },
+      disabledAt: new Date('2026-11-01'),
+      fromSemesterId: 's1',
+    };
+
+    it.each([
+      { academicYear: '2027-2028', startDate: new Date('2028-01-01') },
+      { academicYear: '2028-2029', startDate: new Date('2027-08-02') },
+    ])(
+      'refuses a quick assignment before intake even from an old client %j',
+      async (term) => {
+        cohort.findUnique.mockResolvedValue({
+          id: 'k28',
+          cohortCode: 'K2028',
+          intakeYear: 2028,
+        });
+        semester.findUnique.mockResolvedValue({ ...current, ...term });
+        await expect(
+          service.bulkAssignCohortPrograms('k28', dto, COHORT_ASSIGNER),
+        ).rejects.toMatchObject({ code: 'BEFORE_COHORT_INTAKE' });
+        expect(cohortVersion.createMany).not.toHaveBeenCalled();
+      },
+    );
+
+    it('distinguishes a disabled exact pair from enabled schedules and disabled older versions in preview', async () => {
+      programVersion.findMany.mockResolvedValue(
+        ['p1', 'p2', 'p3'].map((programId, index) => ({
+          ...version,
+          id: `v${index + 1}`,
+          programId,
+          versionNumber: '2.0',
+          program: { programCode: programId, faculty: { unitName: 'CNTT' } },
+        })),
+      );
+      cohortVersion.findMany
+        .mockResolvedValueOnce([
+          disabled,
+          {
+            ...disabled,
+            programVersionId: 'old2',
+            programVersion: { programId: 'p2' },
+          },
+          {
+            ...disabled,
+            programVersionId: 'v3',
+            programVersion: { programId: 'p3' },
+          },
+          {
+            disabledAt: null,
+            programVersionId: 'old3',
+            programVersion: { programId: 'p3', versionNumber: '1.0' },
+          },
+        ])
+        .mockResolvedValueOnce([
+          { cohort: { intakeYear: 2025 }, programVersion: { programId: 'p1' } },
+        ]);
+
+      const preview = await service.listCohortActivePrograms(
+        'k27',
+        COHORT_ASSIGNER,
+      );
+      expect(preview).toMatchObject([
+        {
+          activeVersionId: 'v1',
+          assignmentDisabled: true,
+          alreadyAssigned: false,
+          assignedVersionNumber: null,
+          appliedIntakeYears: [2025],
+        },
+        {
+          activeVersionId: 'v2',
+          assignmentDisabled: false,
+          alreadyAssigned: false,
+          assignedVersionNumber: null,
+        },
+        {
+          activeVersionId: 'v3',
+          assignmentDisabled: true,
+          alreadyAssigned: true,
+          assignedVersionNumber: '1.0',
+        },
+      ]);
+    });
+
+    it('skips the exact disabled pair even in its original semester without changing status or events', async () => {
+      programVersion.findMany.mockResolvedValue([version]);
+      cohortVersion.findMany.mockResolvedValue([disabled]);
+      await expect(
+        service.bulkAssignCohortPrograms('k27', dto, COHORT_ASSIGNER),
+      ).resolves.toEqual({ assigned: 0, skipped: 1 });
+      expect(cohortVersion.createMany).not.toHaveBeenCalled();
+      expect(cohortVersion.updateManyAndReturn).not.toHaveBeenCalled();
+      expect(cohortVersionEvent.createMany).not.toHaveBeenCalled();
+    });
+
+    it('only inserts an eligible alternative when a disabled version is included in the same request', async () => {
+      programVersion.findMany.mockResolvedValue([
+        version,
+        {
+          ...version,
+          id: 'v2',
+          effectiveSemester: { startDate: current.startDate },
+        },
+      ]);
+      cohortVersion.findMany.mockResolvedValue([disabled]);
+      await expect(
+        service.bulkAssignCohortPrograms(
+          'k27',
+          { ...dto, versionIds: ['v1', 'v2'] },
+          COHORT_ASSIGNER,
+        ),
+      ).resolves.toEqual({ assigned: 1, skipped: 1 });
+      expect(cohortVersion.createMany).toHaveBeenCalledWith({
+        data: [
+          { cohortId: 'k27', programVersionId: 'v2', fromSemesterId: 's1' },
+        ],
+        skipDuplicates: true,
+      });
+      expect(cohortVersion.updateManyAndReturn).not.toHaveBeenCalled();
+      expect(cohortVersionEvent.createMany).not.toHaveBeenCalled();
+    });
+
+    it('skips disabled and alternative versions when the selected term is too early', async () => {
+      cohortVersion.findMany.mockResolvedValue([disabled]);
+      programVersion.findMany.mockResolvedValue([
+        {
+          ...version,
+          effectiveSemester: { startDate: new Date('2027-01-19') },
+        },
+        {
+          ...version,
+          id: 'v2',
+          effectiveSemester: { startDate: new Date('2027-01-19') },
+        },
+      ]);
+      await expect(
+        service.bulkAssignCohortPrograms(
+          'k27',
+          { ...dto, versionIds: ['v1', 'v2'] },
+          COHORT_ASSIGNER,
+        ),
+      ).resolves.toEqual({ assigned: 0, skipped: 2 });
+      expect(cohortVersion.createMany).not.toHaveBeenCalled();
+      expect(cohortVersion.updateManyAndReturn).not.toHaveBeenCalled();
+      expect(cohortVersionEvent.createMany).not.toHaveBeenCalled();
+    });
+
+    it('claims a program once even when a batch contains two candidates', async () => {
+      programVersion.findMany.mockResolvedValue([
+        version,
+        { ...version, id: 'v2' },
+      ]);
+      await expect(
+        service.bulkAssignCohortPrograms(
+          'k27',
+          { ...dto, versionIds: ['v1', 'v2'] },
+          COHORT_ASSIGNER,
+        ),
+      ).resolves.toEqual({ assigned: 1, skipped: 1 });
+      expect(cohortVersion.createMany.mock.calls[0][0].data).toHaveLength(1);
+    });
+
+    it('does not restore into another semester or over an enabled timeline', async () => {
+      programVersion.findMany.mockResolvedValue([version]);
+      for (const existing of [
+        [{ ...disabled, fromSemesterId: 'other' }],
+        [
+          disabled,
+          { ...disabled, programVersionId: 'older', disabledAt: null },
+        ],
+      ]) {
+        cohortVersion.findMany.mockResolvedValue(existing);
+        await expect(
+          service.bulkAssignCohortPrograms('k27', dto, COHORT_ASSIGNER),
+        ).resolves.toEqual({ assigned: 0, skipped: 1 });
+      }
+      expect(cohortVersion.createMany).not.toHaveBeenCalled();
+      expect(cohortVersion.updateManyAndReturn).not.toHaveBeenCalled();
+      expect(cohortVersionEvent.createMany).not.toHaveBeenCalled();
+    });
+
+    it('ignores a disabled link to a different version', async () => {
+      programVersion.findMany.mockResolvedValue([version]);
+      cohortVersion.findMany.mockResolvedValue([
+        { ...disabled, programVersionId: 'older' },
+      ]);
+      await expect(
+        service.bulkAssignCohortPrograms('k27', dto, COHORT_ASSIGNER),
+      ).resolves.toEqual({ assigned: 1, skipped: 0 });
+      expect(cohortVersion.createMany).toHaveBeenCalledTimes(1);
+      expect(cohortVersion.updateManyAndReturn).not.toHaveBeenCalled();
+      expect(cohortVersionEvent.createMany).not.toHaveBeenCalled();
+    });
+
     it('selects only ACTIVE versions of ACTIVE programs, excluding request working copies', async () => {
       programVersion.findMany.mockResolvedValue([version]);
       await expect(
         service.bulkAssignCohortPrograms('k27', dto, COHORT_ASSIGNER),
       ).resolves.toEqual({ assigned: 1, skipped: 0 });
-      expect(programVersion.findMany.mock.calls[0][0].where).toEqual({
+      expect(programVersion.findMany.mock.calls.at(-1)?.[0].where).toEqual({
         id: { in: ['v1'] },
         sourceRequestId: null,
         status: ProgramVersionStatus.ACTIVE,
@@ -702,6 +1148,21 @@ describe('SemestersService', () => {
         ],
         skipDuplicates: true,
       });
+    });
+
+    it('preserves a prior assignment of a different version even when the requested start is later', async () => {
+      programVersion.findMany.mockResolvedValue([version]);
+      cohortVersion.findMany.mockResolvedValue([
+        {
+          programVersionId: 'older',
+          programVersion: { programId: 'p1' },
+          fromSemester: { startDate: new Date('2025-09-01T00:00:00.000Z') },
+        },
+      ]);
+      await expect(
+        service.bulkAssignCohortPrograms('k27', dto, COHORT_ASSIGNER),
+      ).resolves.toEqual({ assigned: 0, skipped: 1 });
+      expect(cohortVersion.createMany).not.toHaveBeenCalled();
     });
 
     it('skips ineligible version ids without creating assignments', async () => {

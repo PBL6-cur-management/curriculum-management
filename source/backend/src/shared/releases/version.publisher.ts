@@ -8,6 +8,7 @@ import { AppException } from '../exception/app.exception.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { mapUniqueViolation } from '../prisma/unique-violation.js';
 import { toIsoDay } from '../time/today.js';
+import { APPLIED_VERSION_ERRORS } from './applied-version.errors.js';
 import { lockCourses } from './release-locks.js';
 import { RELEASE_ERRORS } from './release.errors.js';
 import { SyllabusPublisher } from './syllabus.publisher.js';
@@ -28,6 +29,8 @@ export interface PromoteVersionInput {
   today: Date;
   previousVersionId?: string;
   originRequestId?: string;
+  // A syllabus decision must not publish another course's draft or reconstruct a partial historical row.
+  preserveSnapshots?: boolean;
   correctionOfId?: string;
   correctionReason?: string;
   cohortIds: readonly string[];
@@ -54,7 +57,22 @@ export class VersionPublisher {
     ) {
       throw new AppException(RELEASE_ERRORS.ALREADY_RELEASED);
     }
-    await this.freezeRows(tx, source.id, input.now);
+    if (input.cohortIds.length) {
+      const duplicate = await tx.cohortVersion.findFirst({
+        where: {
+          disabledAt: null,
+          cohortId: { in: [...input.cohortIds] },
+          programVersion: { programId: input.programId },
+          fromSemester: { startDate: input.effectiveStart },
+        },
+        select: { id: true },
+      });
+      if (duplicate)
+        throw new AppException(
+          APPLIED_VERSION_ERRORS.ASSIGNMENT_START_CONFLICT,
+        );
+    }
+    await this.freezeRows(tx, source.id, input.now, input.preserveSnapshots);
     const status: ReleasedStatus =
       input.statusOverride ??
       (toIsoDay(input.effectiveStart) <= toIsoDay(input.today)
@@ -114,9 +132,15 @@ export class VersionPublisher {
     tx: Prisma.TransactionClient,
     versionId: string,
     now: Date,
+    preserveSnapshots = false,
   ): Promise<void> {
     const items = await tx.curriculumItem.findMany({
-      where: { versionId },
+      // An absent pin on a frozen row records missing history. Releasing a
+      // different course must never publish this course's unrelated draft.
+      where: {
+        versionId,
+        OR: [{ courseNameSnapshot: null }, { creditsSnapshot: null }],
+      },
       select: {
         id: true,
         courseId: true,
@@ -127,11 +151,15 @@ export class VersionPublisher {
       },
       orderBy: { id: 'asc' },
     });
+    if (items.length === 0) return;
+    if (preserveSnapshots)
+      throw new AppException(RELEASE_ERRORS.INCOMPLETE_RELEASE_BASE);
     await lockCourses(
       tx,
       items.map((item) => item.courseId),
     );
     const pinned = new Map<string, string | null>();
+    const pinnedByItem = new Map<string, string | null>();
     for (const item of items) {
       let syllabusId: string | null = item.syllabusId;
       if (!syllabusId) {
@@ -146,6 +174,7 @@ export class VersionPublisher {
           pinned.set(item.courseId, syllabusId);
         }
       }
+      pinnedByItem.set(item.id, syllabusId);
       await tx.curriculumItem.update({
         where: { id: item.id },
         data: {
@@ -153,6 +182,62 @@ export class VersionPublisher {
           courseNameSnapshot: item.courseNameSnapshot ?? item.course.courseName,
           creditsSnapshot: item.creditsSnapshot ?? item.course.credits,
         },
+      });
+    }
+    await this.reconcilePinnedCloLinks(tx, pinnedByItem);
+  }
+
+  // Ensures every CLOPLOMapping on a newly frozen item points to a CLO of the pinned syllabus revision.
+  // Same cloCode on an older revision is repointed cleanly; a vanished cloCode fails the release atomically.
+  private async reconcilePinnedCloLinks(
+    tx: Prisma.TransactionClient,
+    pinnedByItem: ReadonlyMap<string, string | null>,
+  ): Promise<void> {
+    if (pinnedByItem.size === 0 || !tx.cLOPLOMapping) return;
+    const links = await tx.cLOPLOMapping.findMany({
+      where: { curriculumItemId: { in: [...pinnedByItem.keys()] } },
+      select: {
+        id: true,
+        curriculumItemId: true,
+        cloId: true,
+        clo: { select: { cloCode: true, syllabusId: true } },
+      },
+    });
+    if (links.length === 0) return;
+    const syllabusIds = [
+      ...new Set(
+        [...pinnedByItem.values()].filter((id): id is string => id !== null),
+      ),
+    ];
+    const clos =
+      syllabusIds.length > 0
+        ? await tx.cLO.findMany({
+            where: { syllabusId: { in: syllabusIds } },
+            select: { id: true, cloCode: true, syllabusId: true },
+          })
+        : [];
+    const cloBySyllabusAndCode = new Map<string, string>();
+    for (const clo of clos) {
+      cloBySyllabusAndCode.set(`${clo.syllabusId}:${clo.cloCode}`, clo.id);
+    }
+    for (const link of links) {
+      const targetSyllabusId = pinnedByItem.get(link.curriculumItemId) ?? null;
+      if (!targetSyllabusId) {
+        throw new AppException(APPLIED_VERSION_ERRORS.SNAPSHOT_INCOMPLETE);
+      }
+      if (link.clo.syllabusId === targetSyllabusId) continue;
+      const replacementCloId = cloBySyllabusAndCode.get(
+        `${targetSyllabusId}:${link.clo.cloCode}`,
+      );
+      if (!replacementCloId) {
+        throw new AppException({
+          ...APPLIED_VERSION_ERRORS.SNAPSHOT_INCOMPLETE,
+          message: `Liên kết CLO ${link.clo.cloCode} không còn tồn tại trong bản đề cương được ghim.`,
+        });
+      }
+      await tx.cLOPLOMapping.update({
+        where: { id: link.id },
+        data: { cloId: replacementCloId },
       });
     }
   }

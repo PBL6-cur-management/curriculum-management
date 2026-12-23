@@ -57,11 +57,12 @@ const original = {
 describe('CorrectionsService', () => {
   let calls: string[];
   let programVersion: Record<string, ReturnType<typeof vi.fn>>;
-  let cohortVersion: { updateMany: ReturnType<typeof vi.fn> };
-  let programEnrollment: {
+  let cohortVersion: {
     count: ReturnType<typeof vi.fn>;
     updateMany: ReturnType<typeof vi.fn>;
   };
+  let program: { update: ReturnType<typeof vi.fn> };
+  let major: { findUnique: ReturnType<typeof vi.fn> };
   let programTrack: { findMany: ReturnType<typeof vi.fn> };
   let copier: { copy: ReturnType<typeof vi.fn> };
   let publisher: { promote: ReturnType<typeof vi.fn> };
@@ -104,11 +105,12 @@ describe('CorrectionsService', () => {
       }),
       delete: vi.fn().mockResolvedValue({}),
     };
-    cohortVersion = { updateMany: vi.fn().mockResolvedValue({ count: 2 }) };
-    programEnrollment = {
+    cohortVersion = {
       count: vi.fn().mockResolvedValue(0),
-      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      updateMany: vi.fn().mockResolvedValue({ count: 2 }),
     };
+    program = { update: vi.fn().mockResolvedValue({}) };
+    major = { findUnique: vi.fn().mockResolvedValue({ id: 'm2' }) };
     programTrack = { findMany: vi.fn().mockResolvedValue([]) };
     copier = { copy: vi.fn().mockResolvedValue(undefined) };
     publisher = {
@@ -123,7 +125,8 @@ describe('CorrectionsService', () => {
     const db = {
       programVersion,
       cohortVersion,
-      programEnrollment,
+      program,
+      major,
       programTrack,
       curriculumItem: { findMany: vi.fn().mockResolvedValue([]) },
       syllabus: { findMany: vi.fn().mockResolvedValue([]) },
@@ -200,6 +203,22 @@ describe('CorrectionsService', () => {
       });
     });
 
+    it('ignores disabled links and permits correction for a historical version with active cohort links', async () => {
+      programVersion.findFirst.mockResolvedValue({
+        ...original,
+        status: 'HISTORICAL',
+      });
+      await expect(service.create('p1', 'v1', R1)).rejects.toMatchObject({
+        code: 'VERSION_NOT_CORRECTABLE',
+      });
+      expect(cohortVersion.count).toHaveBeenCalledWith({
+        where: { programVersionId: 'v1', disabledAt: null },
+      });
+      cohortVersion.count.mockResolvedValue(1);
+      await service.create('p1', 'v1', R1);
+      expect(programVersion.create).toHaveBeenCalledTimes(1);
+    });
+
     it('is for R1 only', async () => {
       await expect(service.create('p1', 'v1', R3)).rejects.toMatchObject({
         code: 'PERMISSION_DENIED',
@@ -238,7 +257,7 @@ describe('CorrectionsService', () => {
     it('moves the cohorts by default and leaves them when asked to', async () => {
       await service.issue('p1', 'v1', 'd1', { reason: 'x' }, R1);
       expect(cohortVersion.updateMany).toHaveBeenCalledWith({
-        where: { programVersionId: 'v1' },
+        where: { programVersionId: 'v1', disabledAt: null },
         data: { programVersionId: 'd1' },
       });
 
@@ -251,43 +270,6 @@ describe('CorrectionsService', () => {
         R1,
       );
       expect(cohortVersion.updateMany).not.toHaveBeenCalled();
-    });
-
-    it('moves open historical enrollments to the matching tracks on the corrected version', async () => {
-      programVersion.findFirst
-        .mockResolvedValueOnce({ ...original, status: 'HISTORICAL' })
-        .mockResolvedValueOnce({ id: 'd1', status: 'DRAFT' })
-        .mockResolvedValueOnce({ id: 'newer-active' });
-      publisher.promote.mockResolvedValue({ id: 'd1', status: 'HISTORICAL' });
-      programEnrollment.count.mockResolvedValue(3);
-      programTrack.findMany
-        .mockResolvedValueOnce([
-          { id: 'old-track', trackCode: 'CNPM' },
-          { id: 'deleted-track', trackCode: 'HTTT' },
-        ])
-        .mockResolvedValueOnce([{ id: 'new-track', trackCode: 'CNPM' }]);
-
-      await service.issue('p1', 'v1', 'd1', { reason: 'x' }, R1);
-
-      const open = { appliedVersionId: 'v1', untilSemesterId: null };
-      expect(programTrack.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { versionId: 'd1' },
-        }),
-      );
-      expect(
-        programEnrollment.updateMany.mock.calls.map(([args]) => args),
-      ).toEqual([
-        {
-          where: { ...open, trackId: 'old-track' },
-          data: { appliedVersionId: 'd1', trackId: 'new-track' },
-        },
-        {
-          where: { ...open, trackId: 'deleted-track' },
-          data: { appliedVersionId: 'd1', trackId: null },
-        },
-        { where: { ...open, trackId: null }, data: { appliedVersionId: 'd1' } },
-      ]);
     });
 
     it('keeps a Pending correction Pending and activates it at once only if its semester has begun', async () => {
@@ -317,6 +299,47 @@ describe('CorrectionsService', () => {
 
       expect(activator.activate).not.toHaveBeenCalled();
     });
+
+    it.each([
+      ['ACTIVE', 'M', 0],
+      ['ACTIVE', 'M2', 1],
+      ['PENDING', 'M2', 0],
+      ['HISTORICAL', 'M2', 0],
+    ] as const)(
+      'syncs the catalog only for a changed active major (%s, %s)',
+      async (status, majorCode, updates) => {
+        programVersion.findFirst
+          .mockResolvedValueOnce({ ...original, status })
+          .mockResolvedValueOnce({ id: 'd1', status: 'DRAFT' })
+          .mockResolvedValueOnce({ id: 'current' });
+        cohortVersion.count.mockResolvedValue(1);
+        programVersion.findUnique
+          .mockResolvedValueOnce(original)
+          .mockResolvedValueOnce(original);
+        publisher.promote.mockResolvedValue({
+          id: 'd1',
+          programId: 'p1',
+          status,
+          majorCode,
+          correctionOfId: 'v1',
+          previousVersionId: 'v1',
+        });
+        await service.issue(
+          'p1',
+          'v1',
+          'd1',
+          { reason: 'Đính chính ngành' },
+          R1,
+        );
+        expect(major.findUnique).toHaveBeenCalledTimes(updates);
+        expect(program.update).toHaveBeenCalledTimes(updates);
+        if (updates)
+          expect(program.update).toHaveBeenCalledWith({
+            where: { id: 'p1' },
+            data: { majorId: 'm2' },
+          });
+      },
+    );
 
     it("refuses a correction Draft that is not this version's, writing nothing", async () => {
       programVersion.findFirst.mockImplementation(

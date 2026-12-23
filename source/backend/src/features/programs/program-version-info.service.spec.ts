@@ -87,11 +87,16 @@ const copyRow = (patch: object = {}) => ({
 });
 
 describe('ProgramVersionInfoService', () => {
-  const prisma = {
+  const tx = {
+    $queryRaw: vi.fn().mockResolvedValue([{ id: 'cr1' }]),
     programVersion: {
       findUnique: vi.fn(),
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
+  };
+  const prisma = {
+    ...tx,
+    $transaction: (run: (client: typeof tx) => Promise<void>) => run(tx),
   };
   const facts = { maxPlannedSemester: vi.fn().mockResolvedValue(null) };
   let service: ProgramVersionInfoService;
@@ -126,9 +131,45 @@ describe('ProgramVersionInfoService', () => {
   it('writes the version fields of a copy, only while it is a Draft', async () => {
     await service.update('v-copy', { programName: 'Tên mới' }, DIRECTOR);
     expect(prisma.programVersion.updateMany).toHaveBeenCalledWith({
-      where: { id: 'v-copy', status: ProgramVersionStatus.DRAFT },
+      where: {
+        id: 'v-copy',
+        status: ProgramVersionStatus.DRAFT,
+        sourceRequestId: 'cr1',
+        updatedAt: copyRow().updatedAt,
+      },
       data: expect.objectContaining({ programName: 'Tên mới' }),
     });
+    expect(tx.$queryRaw).toHaveBeenCalledBefore(tx.programVersion.updateMany);
+  });
+
+  it('rejects a request submitted after validation even while its version is still a draft', async () => {
+    tx.$queryRaw.mockResolvedValueOnce([]);
+    await expect(
+      service.update('v-copy', { programName: 'Trễ' }, DIRECTOR),
+    ).rejects.toMatchObject({ code: 'REQUEST_NOT_DRAFT' });
+    expect(tx.programVersion.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('reports a conflict when a concurrent release or edit wins the conditional write', async () => {
+    tx.programVersion.updateMany.mockResolvedValueOnce({ count: 0 });
+    await expect(
+      service.update('v-copy', { programName: 'Trễ' }, DIRECTOR),
+    ).rejects.toMatchObject({ code: 'PROGRAM_VERSION_NOT_EDITABLE' });
+    expect(tx.programVersion.findUnique).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns read-only state if publication follows a successful write before the response', async () => {
+    tx.programVersion.findUnique
+      .mockResolvedValueOnce(copyRow())
+      .mockResolvedValueOnce(
+        copyRow({ status: ProgramVersionStatus.ACTIVE, sourceRequest: null }),
+      );
+    const info = await service.update(
+      'v-copy',
+      { programName: 'Tên mới' },
+      DIRECTOR,
+    );
+    expect(info.canEdit).toBe(false);
   });
 
   it('refuses another user, a submitted request and a version that left Draft', async () => {
@@ -201,7 +242,7 @@ describe('ProgramVersionInfoService', () => {
     ).rejects.toMatchObject({ code: 'SEMESTERS_BELOW_CURRICULUM' });
     expect(prisma.programVersion.updateMany).not.toHaveBeenCalled();
 
-    await service.update(
+    const updated = await service.update(
       'v-copy',
       {
         semesterCount: 8,
@@ -211,8 +252,14 @@ describe('ProgramVersionInfoService', () => {
       },
       CURRICULUM_EDITOR,
     );
+    expect(updated.canEdit).toBe(true);
     expect(prisma.programVersion.updateMany).toHaveBeenCalledWith({
-      where: { id: 'v-copy', status: ProgramVersionStatus.DRAFT },
+      where: {
+        id: 'v-copy',
+        status: ProgramVersionStatus.DRAFT,
+        sourceRequestId: 'cr2',
+        updatedAt: copyRow().updatedAt,
+      },
       data: expect.objectContaining({
         semesterCount: 8,
         totalCredits: '130',

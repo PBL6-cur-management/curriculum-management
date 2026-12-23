@@ -1,15 +1,10 @@
 import { plainToInstance } from 'class-transformer';
 import { LOG_LEVELS } from '../logging/log-levels.js';
 import {
-  ELIGIBILITY_DEFAULTS,
-  ELIGIBILITY_LIMITS,
-} from '../registration-eligibility/eligibility.constants.js';
-import {
   IsIn,
   IsInt,
   IsNotEmpty,
   IsOptional,
-  Matches,
   MinLength,
   IsString,
   Max,
@@ -25,8 +20,6 @@ const SESSION_SECRET_MIN_LENGTH = 32;
 const DEFAULT_SESSION_IDLE_MINUTES = 60;
 const DEFAULT_FILES_ROOT = 'files';
 const DEFAULT_ATTACHMENT_MAX_MB = 50;
-// 32 bytes in base64: 43 characters and one padding sign.
-const CREDENTIAL_KEY_PATTERN = /^[A-Za-z0-9+/]{43}=$/;
 
 // Keep the explicit types: implicit conversion reads design:type, which is Object for an unannotated property,
 // so a numeric variable would stay a string and fail @IsInt.
@@ -145,27 +138,6 @@ export class Env {
   @IsNotEmpty()
   BULLMQ_PREFIX?: string;
 
-  // AES-256 key (base64 of 32 bytes) that protects the one-time initial-password file. Absent: the app starts, but a student import that must create accounts is refused.
-  @IsOptional()
-  @Matches(CREDENTIAL_KEY_PATTERN, {
-    message:
-      'STUDENT_CREDENTIAL_ENCRYPTION_KEY must be the base64 of exactly 32 bytes',
-  })
-  STUDENT_CREDENTIAL_ENCRYPTION_KEY?: string;
-
-  // AES-256 key (base64 of 32 bytes) that seals the school database password (F-22). Absent: the connection cannot be saved.
-  @IsOptional()
-  @Matches(CREDENTIAL_KEY_PATTERN, {
-    message:
-      'SCHOOL_SYNC_ENCRYPTION_KEY must be the base64 of exactly 32 bytes',
-  })
-  SCHOOL_SYNC_ENCRYPTION_KEY?: string;
-
-  // Comma-separated school SQL Server host names the operator allows. Empty: only the local simulator.
-  @IsOptional()
-  @IsString()
-  SCHOOL_SYNC_EXTERNAL_HOSTS?: string;
-
   // F-26: daily database + attachment backups. Off until an operator names a root on another disk.
   @IsIn(['true', 'false'])
   BACKUP_ENABLED: 'true' | 'false' = 'false';
@@ -182,11 +154,6 @@ export class Env {
   @IsString()
   @IsNotEmpty()
   PG_RESTORE_PATH: string = 'pg_restore';
-
-  @IsInt()
-  @Min(ELIGIBILITY_LIMITS.MIN_DEPTH)
-  @Max(ELIGIBILITY_LIMITS.MAX_DEPTH)
-  ELIGIBILITY_MAX_DEPTH: number = ELIGIBILITY_DEFAULTS.MAX_DEPTH;
 
   // F-27: structured log verbosity in production.
   @IsIn(LOG_LEVELS)

@@ -234,6 +234,37 @@ describe('AuthoredItemsService', () => {
       ...patch,
     });
 
+    it('rejects minScore on PRIOR relations immediately during draft authoring (P1-15)', async () => {
+      await expect(
+        service.replace(
+          'cr1',
+          dto(add({ relationType: 'PRIOR', minScore: '2.0' })),
+          ANYONE,
+        ),
+      ).rejects.toMatchObject({ code: 'MIN_SCORE_NOT_ALLOWED' });
+
+      prisma.courseRelation.findUnique.mockResolvedValue({
+        id: 'r-prior',
+        relationType: 'PRIOR',
+        minScore: null,
+        sourceCourseId: 'c1',
+        targetCourseId: 'c2',
+        sourceCourse: { courseCode: 'IT1' },
+        targetCourse: { courseCode: 'IT2' },
+      });
+      await expect(
+        service.replace(
+          'cr1',
+          dto({
+            operation: 'UPDATE_RELATION',
+            relationId: 'r-prior',
+            minScore: '2.0',
+          }),
+          ANYONE,
+        ),
+      ).rejects.toMatchObject({ code: 'MIN_SCORE_NOT_ALLOWED' });
+    });
+
     it('needs the request course on one end and refuses a relation that exists', async () => {
       await expect(
         service.replace(

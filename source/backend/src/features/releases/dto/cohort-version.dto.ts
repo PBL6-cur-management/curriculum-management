@@ -4,6 +4,7 @@ import {
   ArrayMinSize,
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsNotEmpty,
   IsString,
   Matches,
@@ -44,6 +45,15 @@ export class UpdateCohortVersionDto {
   @Matches(ASSIGNMENT_REVISION_PATTERN)
   expectedRevision!: string;
 }
+export class SetCohortVersionStatusDto {
+  @ApiProperty()
+  @IsBoolean()
+  disabled!: boolean;
+
+  @ApiProperty()
+  @Matches(ASSIGNMENT_REVISION_PATTERN)
+  expectedRevision!: string;
+}
 export class AppliedVersionQueryDto {
   @ApiProperty() @IsString() @IsNotEmpty() semesterId!: string;
 }
@@ -53,6 +63,8 @@ export class CohortVersionAssignmentDto {
   @ApiProperty({ type: IssuedVersionDto }) version!: IssuedVersionDto;
   @ApiProperty({ type: SemesterDto }) fromSemester!: SemesterDto;
   @ApiProperty() createdAt!: string;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  disabledAt!: string | null;
 }
 export class CohortVersionListDto {
   @ApiProperty() programId!: string;

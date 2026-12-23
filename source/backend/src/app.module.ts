@@ -31,10 +31,6 @@ import { NotificationsModule } from './features/notifications/notifications.modu
 import { ReleasesModule } from './features/releases/releases.module.js';
 import { SemestersModule } from './features/semesters/semesters.module.js';
 import { ImportsModule } from './features/imports/imports.module.js';
-import { StudentsModule } from './features/students/students.module.js';
-import { RegistrationEligibilityModule } from './features/registration-eligibility/registration-eligibility.module.js';
-import { GraduationModule } from './features/graduation/graduation.module.js';
-import { SchoolSyncModule } from './features/school-db-sync/school-sync.module.js';
 import { DdutApiModule } from './features/ddut-api/ddut-api.module.js';
 import { IntegrationClientsModule } from './features/integration-clients/integration-clients.module.js';
 import { ApprovalDelegationsModule } from './features/approval-delegations/approval-delegations.module.js';
@@ -42,7 +38,6 @@ import { BackupsModule } from './features/backups/backups.module.js';
 import { NotificationDeliveryModule } from './features/notification-delivery/notification-delivery.module.js';
 import { PublicationModule } from './features/publication/publication.module.js';
 import { ReportsModule } from './features/reports/reports.module.js';
-import { StudentPortalModule } from './features/student-portal/student-portal.module.js';
 
 @Module({
   imports: [
@@ -73,11 +68,6 @@ import { StudentPortalModule } from './features/student-portal/student-portal.mo
     SemestersModule,
     ReleasesModule,
     ImportsModule,
-    StudentsModule,
-    RegistrationEligibilityModule,
-    GraduationModule,
-    SchoolSyncModule,
-    StudentPortalModule,
     IntegrationClientsModule,
     DdutApiModule,
     ReportsModule,

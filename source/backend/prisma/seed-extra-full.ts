@@ -1,21 +1,16 @@
 import 'dotenv/config';
-import { createReadStream, existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
-  AcademicResultStatus,
   CourseStatus,
   CourseType,
-  EnrollmentStatus,
-  EnrollmentType,
   Prisma,
   PrismaClient,
   ProgramStatus,
   ProgramVersionStatus,
   ScopeType,
-  StudentDataSource,
   SubjectGroupMemberRole,
   SyllabusStatus,
   UserStatus,
@@ -430,19 +425,6 @@ function buildTeachingMethodsHtml(
     return `<p>Thực tập thực tế tại doanh nghiệp / đơn vị chuyên môn (${credits.toString()} tín chỉ), có giảng viên hướng dẫn và đánh giá báo cáo.</p>`;
   }
   return `<p>Kết hợp giảng dạy lý thuyết tương tác, thảo luận nhóm, bài tập ứng dụng và tự học có hướng dẫn (${credits.toString()} tín chỉ).</p>`;
-}
-
-function resultStatus(
-  result: Pick<DutResult, 'letterGrade' | 'termCode' | 'exempt'>,
-  openTermCode: string,
-): AcademicResultStatus | null {
-  if (result.exempt) return AcademicResultStatus.EXEMPT;
-  const letter = result.letterGrade?.toUpperCase() ?? '';
-  if (PASSING_LETTERS.has(letter)) return AcademicResultStatus.PASSED;
-  if (letter === FAILED_LETTER) return AcademicResultStatus.FAILED;
-  return result.termCode === openTermCode
-    ? AcademicResultStatus.IN_PROGRESS
-    : null;
 }
 
 function selectPloIndicesForItem(
@@ -1281,291 +1263,6 @@ async function seedPlosAndMatrices(
   return counts;
 }
 
-async function seedStudentsAndResults(
-  extraData: ExtraFacultiesFile,
-  people: ExtraPeopleFile,
-  resultsPath: string,
-) {
-  const counts = {
-    semestersCreated: 0,
-    cohortsCreated: 0,
-    studentsCreated: 0,
-    studentsSkipped: 0,
-    enrollmentsCreated: 0,
-    resultsCreated: 0,
-    resultsExempt: 0,
-    resultsSkippedNoOutcome: 0,
-    resultsSkippedUnknownRef: 0,
-  };
-
-  // 4a. Ensure all referenced Semesters exist
-  const existingSemesters = await prisma.semester.findMany({
-    select: { id: true, semesterCode: true, academicYear: true, termInYear: true },
-  });
-  const semesterIdByCode = new Map(
-    existingSemesters.map((s) => [s.semesterCode, s.id]),
-  );
-  const existingYearTerm = new Set(
-    existingSemesters.map((s) => `${s.academicYear}:${s.termInYear}`),
-  );
-
-  for (const term of people.terms) {
-    if (semesterIdByCode.has(term.semesterCode)) continue;
-    const ytKey = `${term.academicYear}:${term.termInYear}`;
-    if (existingYearTerm.has(ytKey)) {
-      const match = existingSemesters.find(
-        (s) =>
-          s.academicYear === term.academicYear &&
-          s.termInYear === term.termInYear,
-      );
-      if (match) semesterIdByCode.set(term.semesterCode, match.id);
-      continue;
-    }
-    const created = await prisma.semester.create({
-      data: {
-        semesterCode: term.semesterCode,
-        academicYear: term.academicYear,
-        termInYear: term.termInYear,
-        startDate: new Date(`${term.startDate}T00:00:00.000Z`),
-        startDateEstimated: term.startDateEstimated,
-      },
-      select: { id: true },
-    });
-    semesterIdByCode.set(term.semesterCode, created.id);
-    existingYearTerm.add(ytKey);
-    counts.semestersCreated++;
-  }
-
-  // 4b. Ensure all referenced Cohorts exist
-  const existingCohorts = await prisma.cohort.findMany({
-    select: { id: true, cohortCode: true },
-  });
-  const cohortIdByCode = new Map(existingCohorts.map((c) => [c.cohortCode, c.id]));
-
-  const missingCohorts = new Map<string, number>();
-  for (const student of people.students) {
-    if (!cohortIdByCode.has(student.cohortCode)) {
-      const parsed = cohortFromLegacyCode(student.admissionTermCode);
-      missingCohorts.set(parsed.cohortCode, parsed.intakeYear);
-    }
-  }
-  if (missingCohorts.size > 0) {
-    const createdCohorts = await prisma.cohort.createManyAndReturn({
-      data: [...missingCohorts.entries()].map(([cohortCode, intakeYear]) => ({
-        cohortCode,
-        intakeYear,
-      })),
-      skipDuplicates: true,
-      select: { id: true, cohortCode: true },
-    });
-    for (const c of createdCohorts) cohortIdByCode.set(c.cohortCode, c.id);
-    counts.cohortsCreated = createdCohorts.length;
-  }
-
-  // 4c. Map frameCode -> (programId, versionId, majorName)
-  const dbPrograms = await prisma.program.findMany({
-    where: {
-      programCode: { in: extraData.programs.map((p) => p.programCode) },
-    },
-    select: {
-      id: true,
-      programCode: true,
-      versions: {
-        where: { sourceRequestId: null },
-        orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
-        select: {
-          id: true,
-          status: true,
-          programName: true,
-          majorName: true,
-          effectiveSemester: { select: { semesterCode: true } },
-        },
-      },
-    },
-  });
-  const dbProgramByCode = new Map(dbPrograms.map((p) => [p.programCode, p]));
-
-  const frameTarget = new Map<
-    string,
-    { programId: string; versionId: string; majorName: string }
-  >();
-  for (const program of extraData.programs) {
-    const dbProgram = dbProgramByCode.get(program.programCode);
-    if (!dbProgram || dbProgram.versions.length === 0) continue;
-    const fallbackVersion =
-      dbProgram.versions.find((v) => v.status === ProgramVersionStatus.ACTIVE) ??
-      dbProgram.versions[0];
-
-    for (const version of program.versions) {
-      const matched =
-        dbProgram.versions.find(
-          (v) =>
-            version.startSemesterCode !== null &&
-            v.effectiveSemester?.semesterCode === version.startSemesterCode,
-        ) ??
-        dbProgram.versions.find((v) => v.programName === version.programName) ??
-        fallbackVersion;
-
-      frameTarget.set(version.frameCode, {
-        programId: dbProgram.id,
-        versionId: matched.id,
-        majorName: matched.majorName,
-      });
-    }
-  }
-
-  // 4d. Batch-insert missing Students
-  const statusSemesterId = semesterIdByCode.get(people.openTermCode);
-  if (!statusSemesterId) {
-    throw new Error(`Missing semester for openTermCode ${people.openTermCode}`);
-  }
-
-  const existingStudents = await prisma.student.findMany({
-    where: {
-      studentCode: { in: people.students.map((s) => s.studentCode) },
-    },
-    select: { id: true, studentCode: true },
-  });
-  const studentIdByCode = new Map(
-    existingStudents.map((s) => [s.studentCode, s.id]),
-  );
-
-  const newStudents: Prisma.StudentCreateManyInput[] = [];
-  for (const student of people.students) {
-    if (studentIdByCode.has(student.studentCode)) {
-      counts.studentsSkipped++;
-      continue;
-    }
-    const target = frameTarget.get(student.frameCode);
-    const cohortId = cohortIdByCode.get(student.cohortCode);
-    const admissionSemesterId = semesterIdByCode.get(student.admissionTermCode);
-    if (!target || !cohortId || !admissionSemesterId) continue;
-
-    newStudents.push({
-      studentCode: student.studentCode,
-      fullName: student.fullName,
-      cohortId,
-      admissionSemesterId,
-      statusSemesterId,
-      major: target.majorName,
-      status: student.status,
-      dataSource: StudentDataSource.SCHOOL_DB,
-    });
-  }
-
-  for (let i = 0; i < newStudents.length; i += STUDENT_BATCH_SIZE) {
-    const batch = newStudents.slice(i, i + STUDENT_BATCH_SIZE);
-    const created = await prisma.student.createManyAndReturn({
-      data: batch,
-      skipDuplicates: true,
-      select: { id: true, studentCode: true },
-    });
-    for (const row of created) studentIdByCode.set(row.studentCode, row.id);
-    counts.studentsCreated += created.length;
-  }
-
-  // 4e. Batch-insert missing ProgramEnrollments
-  const allStudentIds = [...studentIdByCode.values()];
-  const existingEnrollments = await prisma.programEnrollment.findMany({
-    where: { studentId: { in: allStudentIds } },
-    select: { studentId: true, programId: true },
-  });
-  const enrolledKeys = new Set(
-    existingEnrollments.map((e) => `${e.studentId}:${e.programId}`),
-  );
-
-  const newEnrollments: Prisma.ProgramEnrollmentCreateManyInput[] = [];
-  for (const student of people.students) {
-    const studentId = studentIdByCode.get(student.studentCode);
-    const target = frameTarget.get(student.frameCode);
-    const cohortId = cohortIdByCode.get(student.cohortCode);
-    const admissionSemesterId = semesterIdByCode.get(student.admissionTermCode);
-    if (!studentId || !target || !cohortId || !admissionSemesterId) continue;
-
-    const key = `${studentId}:${target.programId}`;
-    if (enrolledKeys.has(key)) continue;
-    enrolledKeys.add(key);
-
-    newEnrollments.push({
-      studentId,
-      programId: target.programId,
-      cohortId,
-      appliedVersionId: target.versionId,
-      admissionVersionId: target.versionId,
-      fromSemesterId: admissionSemesterId,
-      enrollmentType: EnrollmentType.PRIMARY,
-      status: EnrollmentStatus.ACTIVE,
-    });
-  }
-
-  for (let i = 0; i < newEnrollments.length; i += STUDENT_BATCH_SIZE) {
-    const batch = newEnrollments.slice(i, i + STUDENT_BATCH_SIZE);
-    const inserted = await prisma.programEnrollment.createMany({
-      data: batch,
-    });
-    counts.enrollmentsCreated += inserted.count;
-  }
-
-  // 4f. Stream extra-results.jsonl and batch-insert AcademicResult
-  if (existsSync(resultsPath)) {
-    const allCourses = await prisma.course.findMany({
-      select: { id: true, courseCode: true },
-    });
-    const courseIdByCode = new Map(
-      allCourses.map((c) => [c.courseCode, c.id]),
-    );
-
-    let batch: Prisma.AcademicResultCreateManyInput[] = [];
-    const flush = async () => {
-      if (batch.length === 0) return;
-      const inserted = await prisma.academicResult.createMany({
-        data: batch,
-        skipDuplicates: true,
-      });
-      counts.resultsCreated += inserted.count;
-      batch = [];
-    };
-
-    const rl = createInterface({
-      input: createReadStream(resultsPath, 'utf8'),
-      crlfDelay: Infinity,
-    });
-    for await (const line of rl) {
-      if (!line.trim()) continue;
-      const row = JSON.parse(line) as DutResult;
-      const status = resultStatus(row, people.openTermCode);
-      if (!status) {
-        counts.resultsSkippedNoOutcome++;
-        continue;
-      }
-      const studentId = studentIdByCode.get(row.studentCode);
-      const courseId = courseIdByCode.get(row.courseCode);
-      const semesterId = semesterIdByCode.get(row.termCode);
-      if (!studentId || !courseId || !semesterId) {
-        counts.resultsSkippedUnknownRef++;
-        continue;
-      }
-      if (status === AcademicResultStatus.EXEMPT) counts.resultsExempt++;
-      batch.push({
-        studentId,
-        courseId,
-        semesterId,
-        score10: row.score10,
-        score4: row.score4,
-        letterGrade: row.letterGrade,
-        status,
-        dataSource: StudentDataSource.SCHOOL_DB,
-      });
-      if (batch.length >= RESULT_BATCH_SIZE) {
-        await flush();
-      }
-    }
-    await flush();
-  }
-
-  return counts;
-}
-
 async function main() {
   const startedAt = Date.now();
   const extraFacultiesPath = new URL(
@@ -1586,17 +1283,16 @@ async function main() {
 
   const privateDir = resolvePrivateDir();
   const peoplePath = resolve(privateDir, 'extra-people.json');
-  const resultsPath = resolve(privateDir, 'extra-results.jsonl');
 
   let people: ExtraPeopleFile | null = null;
   if (existsSync(peoplePath)) {
     people = JSON.parse(readFileSync(peoplePath, 'utf8')) as ExtraPeopleFile;
     console.log(
-      `Loaded private PII data from ${privateDir}: ${people.lecturers.length} lecturers, ${people.students.length} students`,
+      `Loaded private PII data from ${privateDir}: ${people.lecturers.length} lecturers`,
     );
   } else {
     console.warn(
-      `[WARN] Private PII file not found at ${peoplePath}. Proceeding to seed all non-PII data (subject groups, demo governance staff, syllabi/CLOs, PLOs/matrices) without real students/lecturers.`,
+      `[WARN] Private PII file not found at ${peoplePath}. Proceeding to seed all non-PII data (subject groups, demo governance staff, syllabi/CLOs, PLOs/matrices) without real lecturers.`,
     );
   }
 
@@ -1615,11 +1311,6 @@ async function main() {
   // 3. PLOs + Course-PLO + CLO-PLO matrices
   const ploCounts = await seedPlosAndMatrices(syllabiOutcomes, extraData);
 
-  // 4. Students, enrollments, and academic results (if private dir available)
-  const studentCounts = people
-    ? await seedStudentsAndResults(extraData, people, resultsPath)
-    : null;
-
   const elapsedSec = ((Date.now() - startedAt) / 1000).toFixed(1);
   console.log(`\n=== Extra Full Seed Summary (${elapsedSec}s) ===`);
   console.log(
@@ -1637,13 +1328,6 @@ async function main() {
   console.log(
     `PLOs & Matrices: versionsPopulated=${ploCounts.versionsPopulated}, versionsSkipped=${ploCounts.versionsSkipped}, plosCreated=${ploCounts.plosCreated}, coursePloMappings=${ploCounts.coursePloMappingsCreated}, cloPloMappings=${ploCounts.cloPloMappingsCreated}`,
   );
-  if (studentCounts) {
-    console.log(
-      `Students & Results: semestersCreated=${studentCounts.semestersCreated}, cohortsCreated=${studentCounts.cohortsCreated}, studentsCreated=${studentCounts.studentsCreated}, studentsSkipped=${studentCounts.studentsSkipped}, enrollmentsCreated=${studentCounts.enrollmentsCreated}, resultsCreated=${studentCounts.resultsCreated} (exempt=${studentCounts.resultsExempt}, skippedNoOutcome=${studentCounts.resultsSkippedNoOutcome}, skippedUnknownRef=${studentCounts.resultsSkippedUnknownRef})`,
-    );
-  } else {
-    console.log('Students & Results: skipped (private directory not present)');
-  }
 }
 
 try {

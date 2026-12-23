@@ -5,9 +5,17 @@ import type {
 } from '../../generated/prisma/client.js';
 import { AppException } from '../exception/app.exception.js';
 import { RELEASE_ERRORS } from './release.errors.js';
+import {
+  compareProgramVersionsDesc,
+  type SortableProgramVersion,
+} from './version-sort.js';
 
 export const VERSION_NUMBER_PATTERN = /^\d{1,3}\.\d{1,3}$/;
 export const FIRST_VERSION_NUMBER = '1.0';
+
+// Historical 0.<MaKhung> references use the seven-digit FRAME_CODE from
+// prisma/seed-data/dut/extract/program-map.ts. Only persisted values may use it.
+const LEGACY_FRAME_REFERENCE = /^0\.\d{7}$/;
 
 export const VERSION_BUMP = { MAJOR: 'MAJOR', MINOR: 'MINOR' } as const;
 export type VersionBump = (typeof VERSION_BUMP)[keyof typeof VERSION_BUMP];
@@ -21,6 +29,24 @@ export function parseVersionNumber(value: string): {
   }
   const [major, minor] = value.split('.').map(Number);
   return { major, minor };
+}
+
+function heldNumber(value: string | null) {
+  if (value === null)
+    throw new AppException(RELEASE_ERRORS.VERSION_NUMBER_INVALID);
+  return LEGACY_FRAME_REFERENCE.test(value) ? null : parseVersionNumber(value);
+}
+
+// At equal effective dates a frame reference predates even a 0.x release.
+// Keep the existing numeric, status and id ordering within each kind.
+export function compareHeldVersionsDesc(
+  a: SortableProgramVersion,
+  b: SortableProgramVersion,
+): number {
+  const aLegacy = heldNumber(a.versionNumber) === null;
+  const bLegacy = heldNumber(b.versionNumber) === null;
+  if (aLegacy !== bLegacy) return aLegacy ? 1 : -1;
+  return compareProgramVersionsDesc(a, b);
 }
 
 export function nextVersionNumber(base: string, bump: VersionBump): string {
@@ -57,16 +83,19 @@ export function nextReleaseNumber(
   existing: readonly (string | null)[],
   bump: VersionBump,
 ): string {
-  const held = [base, ...existing].flatMap((value) =>
-    value === null ? [] : [parseVersionNumber(value)],
-  );
-  if (bump === VERSION_BUMP.MAJOR) {
-    return `${Math.max(...held.map((v) => v.major)) + 1}.0`;
+  // A correction of an imported frame starts at 0.1 or follows the highest
+  // real 0.x minor. The frame code itself never consumes a release number.
+  const { major, minor } = heldNumber(base) ?? { major: 0, minor: 0 };
+  let highestMajor = major;
+  let highestMinor = minor;
+  for (const value of existing) {
+    if (value === null) continue;
+    const held = heldNumber(value);
+    if (!held) continue;
+    highestMajor = Math.max(highestMajor, held.major);
+    if (held.major === major) highestMinor = Math.max(highestMinor, held.minor);
   }
-  const { major } = parseVersionNumber(base);
-  const minors = held.filter((v) => v.major === major).map((v) => v.minor);
-  return nextVersionNumber(
-    `${major}.${Math.max(...minors)}`,
-    VERSION_BUMP.MINOR,
-  );
+  return bump === VERSION_BUMP.MAJOR
+    ? nextVersionNumber(`${highestMajor}.0`, bump)
+    : nextVersionNumber(`${major}.${highestMinor}`, bump);
 }

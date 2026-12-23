@@ -109,7 +109,7 @@ export class CreateProgramTrackDto {
 export class UpdateProgramTrackDto extends PartialType(CreateProgramTrackDto) {}
 
 export const TRACK_INCLUDE = {
-  _count: { select: { curriculumItems: true, enrollments: true } },
+  _count: { select: { curriculumItems: true } },
 } as const satisfies Prisma.ProgramTrackInclude;
 
 export type TrackRow = Prisma.ProgramTrackGetPayload<{
@@ -131,7 +131,7 @@ export function toProgramTrackDto(row: TrackRow): ProgramTrackDto {
     electiveCredits:
       row.electiveCredits === null ? null : toWireDecimal(row.electiveCredits),
     itemCount: row._count.curriculumItems,
-    studentCount: row._count.enrollments ?? 0,
+    studentCount: 0,
   };
 }
 

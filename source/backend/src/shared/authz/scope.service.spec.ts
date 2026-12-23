@@ -100,16 +100,11 @@ describe('ScopeService', () => {
         'R4',
       ]);
       for (const permission of [
-        PERMISSIONS.STUDENT_VIEW_PROGRESS,
-        PERMISSIONS.STUDENT_VIEW_REGISTRATION_ELIGIBILITY,
-        PERMISSIONS.GRADUATION_VIEW,
-        PERMISSIONS.GRADUATION_AUDIT,
         PERMISSIONS.USER_MANAGE,
         PERMISSIONS.PERMISSION_MANAGE,
         PERMISSIONS.DELEGATION_MANAGE,
         PERMISSIONS.DIRECTOR_ASSIGN,
         PERMISSIONS.DATA_IMPORT_EXCEL,
-        PERMISSIONS.SYNC_CONFIGURE,
         PERMISSIONS.INTEGRATION_CLIENT_MANAGE,
         PERMISSIONS.BACKUP_VIEW,
         PERMISSIONS.AUDIT_LOG_VIEW,
@@ -242,7 +237,7 @@ describe('ScopeService', () => {
     const roles = [
       { roleCode: 'R4', scopeSource: ScopeSource.SUBJECT_GROUP_COORDINATOR },
       { roleCode: 'R3', scopeSource: ScopeSource.PROGRAM_DIRECTOR },
-      { roleCode: 'R6', scopeSource: ScopeSource.OWN_ENROLLMENT },
+      { roleCode: 'R5', scopeSource: ScopeSource.SUBJECT_GROUP_MEMBER },
     ].map((role) => ({
       ...role,
       id: `role-${role.roleCode}`,

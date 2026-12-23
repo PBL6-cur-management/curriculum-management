@@ -84,6 +84,7 @@ describe('AppliedProgramVersionReader', () => {
       expect.objectContaining({
         where: {
           cohortId: { in: ['c2', 'c1'] },
+          disabledAt: null,
           programVersion: { programId: 'p' },
         },
       }),

@@ -14,18 +14,18 @@ import { APPLIED_VERSION_ERRORS } from '../../shared/releases/applied-version.er
 import { RELEASE_ERRORS } from '../../shared/releases/release.errors.js';
 import type {
   PinnedSyllabusComparisonDto,
-  VersionComparisonDto,
   VersionComparisonQueryDto,
 } from './dto/version-comparison.dto.js';
 import { readReleasedVersionSnapshot } from './released-version-snapshot.reader.js';
 import { presentVersionComparison } from './version-comparison.presenter.js';
+import type { VersionComparisonResponse } from './version-comparison.response.js';
 
 export interface VersionComparisonOperations {
   compare(
     programId: string,
     query: VersionComparisonQueryDto,
     access: AccessContext,
-  ): Promise<VersionComparisonDto>;
+  ): Promise<VersionComparisonResponse>;
   syllabi(
     programId: string,
     courseId: string,
@@ -42,7 +42,7 @@ export class VersionComparisonService implements VersionComparisonOperations {
     programId: string,
     query: VersionComparisonQueryDto,
     access: AccessContext,
-  ): Promise<VersionComparisonDto> {
+  ): Promise<VersionComparisonResponse> {
     return this.prisma.$transaction(
       async (tx) => {
         await this.scopedProgram(tx, programId, access);
@@ -129,7 +129,14 @@ export class VersionComparisonService implements VersionComparisonOperations {
             revisionNumber: newPin[1].revisionNumber,
             status: afterSyllabus.status,
           },
-          sections: ['SYLLABUS_FIELD', 'WEEKLY_CONTENTS', 'CLO'].map(
+          sections: [
+            'SYLLABUS_FIELD',
+            'WEEKLY_CONTENTS',
+            'CLO',
+            'FORMULA',
+            'COMPONENT',
+            'CLO_MAPPING',
+          ].map(
             (entityType) =>
               changes.find((section) => section.entityType === entityType) ?? {
                 entityType,

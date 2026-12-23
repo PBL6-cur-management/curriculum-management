@@ -16,6 +16,9 @@ const { copySyllabusRevision } =
 
 const BASE = {
   id: 'v-base',
+  programId: 'p1',
+  versionNumber: '1.0',
+  status: ProgramVersionStatus.ACTIVE,
   programName: 'Kỹ thuật máy tính',
   majorCode: '7480106',
   majorName: 'KTMT',
@@ -42,7 +45,7 @@ const owner = (patch: Partial<CopyOwner>): CopyOwner => ({
 describe('WorkingCopyService', () => {
   const copier = { copy: vi.fn().mockResolvedValue(undefined) };
   const programVersion = {
-    findFirst: vi.fn(),
+    findMany: vi.fn(),
     create: vi.fn(),
     deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
   };
@@ -60,7 +63,7 @@ describe('WorkingCopyService', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    programVersion.findFirst.mockResolvedValue(BASE);
+    programVersion.findMany.mockResolvedValue([BASE]);
     programVersion.create.mockResolvedValue({ id: 'v-copy' });
     syllabus.findFirst.mockResolvedValue({ id: 's-base' });
     service = new WorkingCopyService(copier as unknown as VersionContentCopier);
@@ -68,10 +71,13 @@ describe('WorkingCopyService', () => {
 
   it('copies the newest released, non-copy version into an unnumbered Draft and copies its content', async () => {
     await service.create(tx, owner({}));
-    expect(programVersion.findFirst.mock.calls[0][0].where).toEqual({
+    expect(programVersion.findMany.mock.calls[0][0].where).toEqual({
       programId: 'p1',
       sourceRequestId: null,
-      status: { not: ProgramVersionStatus.DRAFT },
+      versionNumber: { not: null },
+      status: {
+        in: [ProgramVersionStatus.ACTIVE, ProgramVersionStatus.PENDING],
+      },
     });
     const data = programVersion.create.mock.calls[0][0].data;
     expect(data).toMatchObject({
@@ -86,7 +92,7 @@ describe('WorkingCopyService', () => {
   });
 
   it('refuses a program that only has its own Draft', async () => {
-    programVersion.findFirst.mockResolvedValue(null);
+    programVersion.findMany.mockResolvedValue([]);
     await expect(service.create(tx, owner({}))).rejects.toMatchObject({
       code: 'TARGET_NOT_RELEASED',
     });

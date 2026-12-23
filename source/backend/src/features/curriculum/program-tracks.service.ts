@@ -186,7 +186,6 @@ export class ProgramTracksService {
       where: { id: trackId },
       include: {
         version: { select: VERSION_SELECT },
-        _count: { select: { enrollments: true } },
       },
     });
     if (!existing) throw new AppException(TRACK_ERRORS.TRACK_NOT_FOUND);
@@ -196,9 +195,6 @@ export class ProgramTracksService {
       existing.version,
       programTarget(existing.version.program),
     );
-    if (existing._count.enrollments > 0) {
-      throw new AppException(TRACK_ERRORS.TRACK_IN_USE_BY_STUDENTS);
-    }
     await this.prisma.$transaction(async (tx) => {
       const items = await tx.curriculumItem.findMany({
         where: { trackId },

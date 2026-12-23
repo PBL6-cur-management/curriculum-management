@@ -759,7 +759,7 @@ describe('grade formula and assessment-CLO mapping (F-12)', () => {
       await submitRequest(memberA, requestId).expect(200);
     });
 
-    it('requires explicit R1 confirmation for a started semester, including embedded grading changes', async () => {
+    it('blocks started semesters for GRADING_FORMULA even with allowPastSemester, while allowing confirmed SYLLABUS_CONTENT', async () => {
       const { course } = await releasedCourse(1);
       const past = await createSemester(app, -90);
 
@@ -776,13 +776,20 @@ describe('grade formula and assessment-CLO mapping (F-12)', () => {
       const preview = await admin
         .get(`/api/change-requests/${grading.requestId}/final-approval`)
         .expect(200);
-      expect(preview.body.canAllowPastSemester).toBe(true);
+      expect(preview.body.canAllowPastSemester).toBe(false);
       const refused = await finalApprove(
         admin,
         grading.requestId,
         past.id,
       ).expect(409);
       expect(refused.body.code).toBe('SEMESTER_ALREADY_STARTED');
+      const refusedEvenConfirmed = await finalApprove(
+        admin,
+        grading.requestId,
+        past.id,
+        { allowPastSemester: true },
+      ).expect(409);
+      expect(refusedEvenConfirmed.body.code).toBe('SEMESTER_ALREADY_STARTED');
 
       const embedded = await openGradingRequest(
         admin2,
@@ -822,7 +829,7 @@ describe('grade formula and assessment-CLO mapping (F-12)', () => {
         .get(`/api/change-requests/${content.requestId}/final-approval`)
         .expect(200);
       expect(allowed.body.canAllowPastSemester).toBe(true);
-      const confirmed = await finalApprove(admin, grading.requestId, past.id, {
+      const confirmed = await finalApprove(admin, content.requestId, past.id, {
         allowPastSemester: true,
       }).expect(200);
       expect(confirmed.body).toMatchObject({

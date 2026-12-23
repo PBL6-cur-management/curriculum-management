@@ -6,10 +6,10 @@ import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
 import { RequirePermission } from '../../shared/authz/require-permission.decorator.js';
 import {
   PinnedSyllabusComparisonDto,
-  VersionComparisonDto,
   VersionComparisonQueryDto,
 } from './dto/version-comparison.dto.js';
 import { VersionComparisonService } from './version-comparison.service.js';
+import { VersionComparisonResponse } from './version-comparison.response.js';
 
 @ApiTags('releases')
 @ApiCookieAuth()
@@ -19,12 +19,12 @@ export class VersionComparisonController {
 
   @Get()
   @RequirePermission(PERMISSIONS.VERSION_COMPARE)
-  @ApiOkResponse({ type: VersionComparisonDto })
+  @ApiOkResponse({ type: VersionComparisonResponse })
   compare(
     @Param('programId') programId: string,
     @Query() query: VersionComparisonQueryDto,
     @CurrentAccess() access: AccessContext,
-  ): Promise<VersionComparisonDto> {
+  ): Promise<VersionComparisonResponse> {
     return this.comparison.compare(programId, query, access);
   }
 

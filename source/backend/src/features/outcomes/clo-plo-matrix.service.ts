@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { ProgramVersionStatus } from '../../generated/prisma/client.js';
 import type { AccessContext } from '../../shared/authz/access-context.js';
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
 import { groupBy } from '../../shared/collections/group-by.js';
@@ -153,18 +154,29 @@ export class CloPloMatrixService {
       throw new AppException(OUTCOME_ERRORS.PLO_NOT_MAPPED_TO_COURSE);
     }
     try {
-      await this.prisma.$transaction([
-        this.prisma.cLOPLOMapping.deleteMany({
+      await this.prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "ProgramVersion" WHERE "id" = ${item.versionId} FOR UPDATE`;
+        const version = await tx.programVersion.findUnique({
+          where: { id: item.versionId },
+          select: { status: true },
+        });
+        if (!version) {
+          throw new AppException(OUTCOME_ERRORS.VERSION_NOT_FOUND);
+        }
+        if (version.status !== ProgramVersionStatus.DRAFT) {
+          throw new AppException(OUTCOME_ERRORS.VERSION_NOT_EDITABLE);
+        }
+        await tx.cLOPLOMapping.deleteMany({
           where: { curriculumItemId: itemId },
-        }),
-        this.prisma.cLOPLOMapping.createMany({
+        });
+        await tx.cLOPLOMapping.createMany({
           data: links.map(({ cloId, ploId }) => ({
             curriculumItemId: itemId,
             cloId,
             ploId,
           })),
-        }),
-      ]);
+        });
+      });
     } catch (error) {
       // A course cell cleared between the check and the write.
       if (isForeignKeyViolation(error)) {

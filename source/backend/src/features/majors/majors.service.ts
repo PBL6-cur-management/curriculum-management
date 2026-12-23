@@ -270,42 +270,27 @@ export class MajorsService {
     );
   }
 
-  /** Batched per-major stats (no N+1): 2 queries regardless of page size. */
+  /** Batched per-major stats (no N+1). */
   private async statsFor(
     majorIds: string[],
     programFilter: Prisma.ProgramWhereInput = {},
   ): Promise<Map<string, MajorStats>> {
     const result = new Map<string, MajorStats>();
     if (majorIds.length === 0) return result;
-    const [active, enrollments] = await Promise.all([
-      this.prisma.program.groupBy({
-        by: ['majorId'],
-        where: {
-          majorId: { in: majorIds },
-          status: ProgramStatus.ACTIVE,
-          AND: [programFilter],
-        },
-        _count: { _all: true },
-      }),
-      this.prisma.programEnrollment.findMany({
-        where: { program: { majorId: { in: majorIds }, AND: [programFilter] } },
-        select: { studentId: true, program: { select: { majorId: true } } },
-        distinct: ['studentId', 'programId'],
-      }),
-    ]);
-    const students = new Map<string, Set<string>>();
-    for (const e of enrollments) {
-      const mid = e.program.majorId;
-      if (!mid) continue;
-      const set = students.get(mid) ?? new Set<string>();
-      set.add(e.studentId);
-      students.set(mid, set);
-    }
+    const active = await this.prisma.program.groupBy({
+      by: ['majorId'],
+      where: {
+        majorId: { in: majorIds },
+        status: ProgramStatus.ACTIVE,
+        AND: [programFilter],
+      },
+      _count: { _all: true },
+    });
     const activeBy = new Map(active.map((g) => [g.majorId, g._count._all]));
     for (const id of majorIds) {
       result.set(id, {
         activeProgramCount: activeBy.get(id) ?? 0,
-        studentCount: students.get(id)?.size ?? 0,
+        studentCount: 0,
       });
     }
     return result;
@@ -337,90 +322,80 @@ export class MajorsService {
       OR: [{ validTo: null }, { validTo: { gte: today } }],
     };
 
-    const [programRows, enrollments, cohortLinks, groupRows] =
-      await Promise.all([
-        this.prisma.program.findMany({
-          where: {
-            majorId,
-            ...(Object.keys(programFilter).length > 0 && {
-              AND: [programFilter],
-            }),
-          },
-          orderBy: [{ createdAt: 'desc' }, { programCode: 'asc' }],
-          select: {
-            id: true,
-            programCode: true,
-            degreeLevel: true,
-            status: true,
-            faculty: { select: ORG_UNIT_REF_SELECT },
-            directors: {
-              where: activeWindow,
-              select: {
-                director: {
-                  select: { id: true, userCode: true, fullName: true },
-                },
-              },
-            },
-            versions: {
-              where: { sourceRequestId: null },
-              orderBy: { createdAt: 'desc' },
-              select: {
-                id: true,
-                versionNumber: true,
-                status: true,
-                programName: true,
-                totalCredits: true,
-                publishedAt: true,
-                createdAt: true,
-                _count: { select: { tracks: true, plos: true } },
+    const [programRows, cohortLinks, groupRows] = await Promise.all([
+      this.prisma.program.findMany({
+        where: {
+          majorId,
+          ...(Object.keys(programFilter).length > 0 && {
+            AND: [programFilter],
+          }),
+        },
+        orderBy: [{ createdAt: 'desc' }, { programCode: 'asc' }],
+        select: {
+          id: true,
+          programCode: true,
+          degreeLevel: true,
+          status: true,
+          faculty: { select: ORG_UNIT_REF_SELECT },
+          directors: {
+            where: activeWindow,
+            select: {
+              director: {
+                select: { id: true, userCode: true, fullName: true },
               },
             },
           },
-        }),
-        this.prisma.programEnrollment.findMany({
-          where: { program: { majorId, AND: [programFilter] } },
-          select: {
-            studentId: true,
-            programId: true,
-            cohortId: true,
-            cohort: { select: { cohortCode: true } },
+          versions: {
+            where: { sourceRequestId: null },
+            orderBy: { createdAt: 'desc' },
+            select: {
+              id: true,
+              versionNumber: true,
+              status: true,
+              programName: true,
+              totalCredits: true,
+              publishedAt: true,
+              createdAt: true,
+              _count: { select: { tracks: true, plos: true } },
+            },
           },
-          distinct: ['studentId', 'programId'],
-        }),
-        this.prisma.cohortVersion.findMany({
-          where: {
-            programVersion: { program: { majorId, AND: [programFilter] } },
-          },
-          select: {
-            cohort: { select: { cohortCode: true } },
-            programVersion: { select: { programId: true } },
-          },
-        }),
-        row.facultyId
-          ? this.prisma.subjectGroup.findMany({
-              where: {
-                facultyId: row.facultyId,
-                status: SubjectGroupStatus.ACTIVE,
-                ...(Object.keys(groupFilter).length > 0 && {
-                  AND: [groupFilter],
-                }),
-              },
-              orderBy: { groupCode: 'asc' },
-              select: {
-                id: true,
-                groupCode: true,
-                groupName: true,
-                status: true,
-                members: { where: activeWindow, select: { id: true } },
-                _count: {
-                  select: {
-                    ownedCourses: { where: { status: CourseStatus.ACTIVE } },
-                  },
+        },
+      }),
+      this.prisma.cohortVersion.findMany({
+        where: {
+          disabledAt: null,
+          programVersion: { program: { majorId, AND: [programFilter] } },
+        },
+        select: {
+          cohort: { select: { cohortCode: true } },
+          programVersion: { select: { programId: true } },
+        },
+      }),
+      row.facultyId
+        ? this.prisma.subjectGroup.findMany({
+            where: {
+              facultyId: row.facultyId,
+              status: SubjectGroupStatus.ACTIVE,
+              ...(Object.keys(groupFilter).length > 0 && {
+                AND: [groupFilter],
+              }),
+            },
+            orderBy: { groupCode: 'asc' },
+            select: {
+              id: true,
+              groupCode: true,
+              groupName: true,
+              status: true,
+              members: { where: activeWindow, select: { id: true } },
+              _count: {
+                select: {
+                  ownedCourses: { where: { status: CourseStatus.ACTIVE } },
                 },
               },
-            })
-          : Promise.resolve([]),
-      ]);
+            },
+          })
+        : Promise.resolve([]),
+    ]);
 
     const reps = new Map<string, VersionLite | undefined>();
     for (const p of programRows) reps.set(p.id, pickRepresentative(p.versions));
@@ -480,36 +455,7 @@ export class MajorsService {
       courseMap.set(it.course.id, entry);
     }
 
-    const studentsByProgram = new Map<string, Set<string>>();
-    const allStudents = new Set<string>();
     const cohortsByProgram = new Map<string, Set<string>>();
-    const breakdown = new Map<
-      string,
-      {
-        programId: string;
-        cohortId: string;
-        cohortCode: string;
-        students: Set<string>;
-      }
-    >();
-    for (const e of enrollments) {
-      allStudents.add(e.studentId);
-      const s = studentsByProgram.get(e.programId) ?? new Set<string>();
-      s.add(e.studentId);
-      studentsByProgram.set(e.programId, s);
-      const c = cohortsByProgram.get(e.programId) ?? new Set<string>();
-      c.add(e.cohort.cohortCode);
-      cohortsByProgram.set(e.programId, c);
-      const key = `${e.programId}|${e.cohortId}`;
-      const b = breakdown.get(key) ?? {
-        programId: e.programId,
-        cohortId: e.cohortId,
-        cohortCode: e.cohort.cohortCode,
-        students: new Set<string>(),
-      };
-      b.students.add(e.studentId);
-      breakdown.set(key, b);
-    }
     for (const link of cohortLinks) {
       const pid = link.programVersion.programId;
       const c = cohortsByProgram.get(pid) ?? new Set<string>();
@@ -539,7 +485,7 @@ export class MajorsService {
         trackCount: rep?._count.tracks ?? 0,
         ploCount: rep?._count.plos ?? 0,
         courseCount: rep ? (versionCourses.get(rep.id)?.size ?? 0) : 0,
-        studentCount: studentsByProgram.get(p.id)?.size ?? 0,
+        studentCount: 0,
         cohorts: [...(cohortsByProgram.get(p.id) ?? [])].sort(),
       };
     });
@@ -572,30 +518,7 @@ export class MajorsService {
       }),
     );
 
-    const programById = new Map(programs.map((p) => [p.id, p]));
-    const cohortBreakdown: MajorOverviewCohortBreakdownDto[] = [
-      ...breakdown.values(),
-    ]
-      .flatMap((b) => {
-        const p = programById.get(b.programId);
-        return p
-          ? [
-              {
-                programId: p.id,
-                programCode: p.programCode,
-                programName: p.programName,
-                cohortId: b.cohortId,
-                cohortCode: b.cohortCode,
-                studentCount: b.students.size,
-              },
-            ]
-          : [];
-      })
-      .sort(
-        (a, b) =>
-          b.cohortCode.localeCompare(a.cohortCode) ||
-          a.programCode.localeCompare(b.programCode),
-      );
+    const cohortBreakdown: MajorOverviewCohortBreakdownDto[] = [];
 
     const activeStatus = (p: MajorOverviewProgramDto): boolean =>
       p.status === ProgramStatus.ACTIVE;
@@ -603,7 +526,7 @@ export class MajorsService {
     return {
       major: toMajorDto(row, {
         activeProgramCount: programs.filter(activeStatus).length,
-        studentCount: allStudents.size,
+        studentCount: 0,
       }),
       stats: {
         totalPrograms: programs.length,
@@ -620,7 +543,7 @@ export class MajorsService {
           (n, p) => n + p.releasedVersionCount,
           0,
         ),
-        totalStudents: allStudents.size,
+        totalStudents: 0,
         totalCourses: courseMap.size,
         publishedSyllabi: courses.filter((c) => c.hasPublishedSyllabus).length,
         totalPlos: programs.reduce((n, p) => n + p.ploCount, 0),

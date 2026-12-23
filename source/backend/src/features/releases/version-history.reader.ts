@@ -33,6 +33,7 @@ import type {
 const REF_INCLUDE = {
   effectiveSemester: true,
   cohortVersions: {
+    where: { disabledAt: null },
     include: { cohort: true },
     orderBy: { cohort: { intakeYear: 'desc' } },
   },
@@ -132,11 +133,8 @@ export class VersionHistoryReader {
   ): Promise<VersionDetailDto> {
     const revisions = await revisionForItems(
       this.prisma,
-      row.curriculumItems.map((item) => ({
-        id: item.id,
-        courseId: item.courseId,
-        syllabusId: item.syllabusId,
-      })),
+      row.curriculumItems,
+      row.status,
     );
     const rows: VersionRowDto[] = row.curriculumItems.map((item) => {
       const course = rowCourse(item);
@@ -164,19 +162,11 @@ export class VersionHistoryReader {
         : null;
     const issuedCorrection =
       row.correctedBy !== null && draftCorrection === null;
-    const activeEnrollments =
-      row.status === ProgramVersionStatus.HISTORICAL &&
-      row.cohortVersions.length === 0 &&
-      this.prisma.programEnrollment
-        ? await this.prisma.programEnrollment.count({
-            where: { appliedVersionId: row.id, untilSemesterId: null },
-          })
-        : 0;
     const released =
       row.status === ProgramVersionStatus.ACTIVE ||
       row.status === ProgramVersionStatus.PENDING ||
       (row.status === ProgramVersionStatus.HISTORICAL &&
-        (row.cohortVersions.length > 0 || activeEnrollments > 0));
+        row.cohortVersions.length > 0);
     return Object.assign(toVersionRef(row), {
       programId: row.programId,
       programCode: program.programCode,

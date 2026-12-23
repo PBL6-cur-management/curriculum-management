@@ -20,6 +20,7 @@ import {
 import { emptyToNullUpperCase } from '../../../shared/dtos/transforms.js';
 
 export const COHORT_LIMITS = {
+  BULK_VERSIONS_MAX: 300,
   CODE_MAX: 30,
   YEAR_MIN: 1900,
   YEAR_MAX: 2200,
@@ -30,7 +31,8 @@ export class CreateCohortDto {
     example: 'K2026',
     nullable: true,
     type: String,
-    description: 'Để trống để hệ thống tự sinh theo năm tuyển sinh (vd: K2026).',
+    description:
+      'Để trống để hệ thống tự sinh theo năm tuyển sinh (vd: K2026).',
   })
   @Transform(emptyToNullUpperCase)
   @IsOptional()
@@ -120,11 +122,18 @@ export class CohortBulkAssignPreviewItemDto {
   @ApiProperty({ type: String, nullable: true })
   effectiveSemesterStartDate!: string | null;
   @ApiProperty() alreadyAssigned!: boolean;
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      'Dòng gán của khóa với đúng phiên bản hiện hành đã bị vô hiệu hóa. Chỉ có thể khôi phục từ lịch sử gán.',
+  })
+  assignmentDisabled?: boolean;
   @ApiProperty({ type: String, nullable: true })
   assignedVersionNumber!: string | null;
   @ApiProperty({
     type: [Number],
-    description: 'Các năm/khóa trước đã áp dụng chương trình đào tạo này (dùng để lọc đơn theo 1 năm khi clone sang khóa mới).',
+    description:
+      'Các năm/khóa trước đã áp dụng chương trình đào tạo này (dùng để lọc đơn theo 1 năm khi clone sang khóa mới).',
   })
   appliedIntakeYears!: number[];
 }
@@ -135,10 +144,17 @@ export class BulkAssignCohortProgramsDto {
   @IsNotEmpty()
   fromSemesterId!: string;
 
-  @ApiProperty({ type: [String] })
+  @ApiProperty({
+    type: [String],
+    minItems: 1,
+    maxItems: COHORT_LIMITS.BULK_VERSIONS_MAX,
+    uniqueItems: true,
+  })
   @IsArray()
   @ArrayMinSize(1)
-  @ArrayMaxSize(300)
+  @ArrayMaxSize(COHORT_LIMITS.BULK_VERSIONS_MAX, {
+    message: 'Chọn tối đa 300 chương trình mỗi lần gán.',
+  })
   @ArrayUnique()
   @IsString({ each: true })
   @IsNotEmpty({ each: true })

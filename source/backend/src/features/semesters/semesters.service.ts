@@ -17,7 +17,12 @@ import {
 import { AppException } from '../../shared/exception/app.exception.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
 import { mapUniqueViolation } from '../../shared/prisma/unique-violation.js';
-import { lockSemester } from '../../shared/releases/release-locks.js';
+import { APPLIED_VERSION_ERRORS } from '../../shared/releases/applied-version.errors.js';
+import {
+  lockPrograms,
+  lockSemester,
+  RELEASE_TRANSACTION,
+} from '../../shared/releases/release-locks.js';
 import { requireSemesterStart } from '../../shared/releases/semester-start.js';
 import {
   CohortDto,
@@ -26,6 +31,7 @@ import {
   toSemesterDto,
 } from '../../shared/releases/semester.dto.js';
 import { VersionActivator } from '../../shared/releases/version.activator.js';
+import { compareProgramVersionsDesc } from '../../shared/releases/version-sort.js';
 import { fromIsoDay, toIsoDay, todayDate } from '../../shared/time/today.js';
 import {
   BulkAssignCohortProgramsDto,
@@ -42,6 +48,7 @@ import {
   SemesterDetailDto,
   UpdateSemesterDto,
 } from './dto/semester.dto.js';
+import { assertSemesterStartChange } from './semester-start-check.js';
 import { SEMESTER_ERRORS } from './semesters.errors.js';
 
 const DETAIL_LIMITS = {
@@ -112,31 +119,13 @@ export class SemestersService {
 
     const [
       changeRequestsCount,
-      enrollmentsStarted,
-      classSectionsCount,
-      activeStudentRows,
       releasedVersionRows,
       cohortAssignmentRows,
       changeRequestRows,
     ] = await Promise.all([
       this.prisma.changeRequest.count({ where: changeRequestWhere }),
-      this.prisma.programEnrollment.count({ where: { fromSemesterId: id } }),
-      this.prisma.schoolClassMirror?.count
-        ? this.prisma.schoolClassMirror.count({ where: { semesterId: id } })
-        : Promise.resolve(0),
-      this.prisma.academicResult?.groupBy
-        ? this.prisma.academicResult.groupBy({
-            by: ['studentId'],
-            where: { semesterId: id },
-          })
-        : Promise.resolve([]),
       this.prisma.programVersion.findMany({
         where: releasedWhere,
-        orderBy: [
-          { program: { programCode: 'asc' } },
-          { effectiveSemester: { startDate: 'desc' } },
-          { versionNumber: 'desc' },
-        ],
         select: {
           id: true,
           programId: true,
@@ -145,15 +134,18 @@ export class SemestersService {
           decisionNumber: true,
           status: true,
           effectiveSemesterId: true,
+          effectiveSemester: { select: { startDate: true } },
           program: { select: { programCode: true } },
         },
       }),
       this.prisma.cohortVersion.findMany({
-        where: cohortAssignmentWhere,
+        where: { ...cohortAssignmentWhere, disabledAt: null },
         orderBy: [
           { cohort: { intakeYear: 'desc' } },
           { programVersion: { program: { programCode: 'asc' } } },
           { fromSemester: { startDate: 'desc' } },
+          { createdAt: 'desc' },
+          { id: 'desc' },
         ],
         select: {
           id: true,
@@ -186,6 +178,17 @@ export class SemestersService {
       }),
     ]);
 
+    const sortedReleasedVersions = [...releasedVersionRows].sort((a, b) => {
+      const byProgram = a.program.programCode.localeCompare(
+        b.program.programCode,
+      );
+      if (byProgram !== 0) return byProgram;
+      const aTime = a.effectiveSemester?.startDate?.getTime() ?? -Infinity;
+      const bTime = b.effectiveSemester?.startDate?.getTime() ?? -Infinity;
+      if (aTime !== bTime) return bTime - aTime;
+      return compareProgramVersionsDesc(a, b);
+    });
+
     // Deduplicate to the latest cohort-version assignment per (cohort, program) within the 5-year active cohort window.
     const latestAssignmentByKey = new Map<
       string,
@@ -210,11 +213,10 @@ export class SemestersService {
       string,
       (typeof releasedVersionRows)[number]
     >();
-    for (const version of releasedVersionRows) {
+    for (const version of sortedReleasedVersions) {
       if (latestVersionByProgram.has(version.programId)) continue;
       if (
         hasStart &&
-        activeCohortProgramIds.size > 0 &&
         !activeCohortProgramIds.has(version.programId) &&
         version.effectiveSemesterId !== id
       ) {
@@ -234,14 +236,15 @@ export class SemestersService {
         academicYear: row.academicYear,
         term: row.termInYear,
         startDate: dayOrNull(row.startDate),
+        startDateEstimated: row.startDateEstimated,
       },
       counts: {
         releasedVersions: latestVersionByProgram.size,
         cohortAssignments: latestAssignmentByKey.size,
         changeRequests: changeRequestsCount,
-        enrollmentsStarted,
-        classSections: classSectionsCount,
-        activeStudents: activeStudentRows.length,
+        enrollmentsStarted: 0,
+        classSections: 0,
+        activeStudents: 0,
       },
       releasedVersions: activeVersions.map((version) => ({
         versionId: version.id,
@@ -364,38 +367,35 @@ export class SemestersService {
         const current = await tx.semester.findUnique({ where: { id } });
         if (!current)
           throw new AppException(SEMESTER_ERRORS.SEMESTER_NOT_FOUND);
+        const today = todayDate();
         if (
           dto.startDate !== undefined &&
-          (dto.startDate ?? null) !== dayOrNull(current.startDate)
+          dto.startDate !== dayOrNull(current.startDate)
         ) {
-          const standing = await tx.programVersion.count({
-            where: {
-              effectiveSemesterId: id,
-              status: {
-                in: [
-                  ProgramVersionStatus.ACTIVE,
-                  ProgramVersionStatus.HISTORICAL,
-                ],
-              },
-            },
-          });
-          const enrollmentCount = await tx.programEnrollment.count({
-            where: {
-              OR: [{ fromSemesterId: id }, { untilSemesterId: id }],
-            },
-          });
-          if (standing > 0 || enrollmentCount > 0)
-            throw new AppException(SEMESTER_ERRORS.SEMESTER_IN_USE);
+          await assertSemesterStartChange(
+            tx,
+            id,
+            dto.startDate ? fromIsoDay(dto.startDate) : null,
+            today,
+          );
         }
         const updated = await tx.semester.update({
           where: { id },
           data: semesterData(dto),
         });
-        await this.activateDue(tx, updated.id);
+        await this.activateDue(tx, updated.id, today);
         return updated;
-      });
+      }, RELEASE_TRANSACTION);
       return toSemesterDto(row);
     } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        (error.code === 'P2034' ||
+          (error.code === 'P2010' &&
+            (error.meta?.code === '40001' || error.meta?.code === '40P01')))
+      ) {
+        throw new AppException(APPLIED_VERSION_ERRORS.ASSIGNMENT_STATE_CHANGED);
+      }
       throw mapUniqueViolation(
         error,
         SEMESTER_ERRORS.SEMESTER_EXISTS,
@@ -418,18 +418,14 @@ export class SemestersService {
       },
     );
 
-    const [
-      cohortVersions,
-      totalStudents,
-      studentsByProgram,
-      semesters,
-      changeRequests,
-    ] = await Promise.all([
+    const [cohortVersions, semesters, changeRequests] = await Promise.all([
       this.prisma.cohortVersion.findMany({
-        where: { cohortId: id },
+        where: { cohortId: id, disabledAt: null },
         orderBy: [
           { programVersion: { program: { programCode: 'asc' } } },
           { fromSemester: { startDate: 'desc' } },
+          { createdAt: 'desc' },
+          { id: 'desc' },
         ],
         select: {
           id: true,
@@ -448,19 +444,6 @@ export class SemestersService {
           },
         },
       }),
-      this.prisma.student?.count
-        ? this.prisma.student.count({ where: { cohortId: id } })
-        : Promise.resolve(0),
-      this.prisma.programEnrollment?.groupBy
-        ? this.prisma.programEnrollment.groupBy({
-            by: ['programId'],
-            where: {
-              untilSemesterId: null,
-              student: { cohortId: id },
-            },
-            _count: { studentId: true },
-          })
-        : Promise.resolve([]),
       this.prisma.semester.findMany({
         where: { academicYear: { in: spanYears } },
         orderBy: [{ academicYear: 'desc' }, { termInYear: 'desc' }],
@@ -480,11 +463,6 @@ export class SemestersService {
       }),
     ]);
 
-    const studentCountMap = new Map<string, number>();
-    for (const entry of studentsByProgram) {
-      studentCountMap.set(entry.programId, entry._count.studentId);
-    }
-
     const latestByProgram = new Map<string, (typeof cohortVersions)[number]>();
     for (const assignment of cohortVersions) {
       if (!latestByProgram.has(assignment.programVersion.programId)) {
@@ -503,8 +481,7 @@ export class SemestersService {
       fromSemesterId: assignment.fromSemester.id,
       fromSemesterCode: assignment.fromSemester.semesterCode,
       fromAcademicYear: assignment.fromSemester.academicYear,
-      studentCount:
-        studentCountMap.get(assignment.programVersion.programId) ?? 0,
+      studentCount: 0,
     }));
 
     return {
@@ -515,7 +492,7 @@ export class SemestersService {
       },
       counts: {
         programs: programVersions.length,
-        students: totalStudents,
+        students: 0,
         semesters: semesters.length,
         changeRequests: changeRequests.length,
       },
@@ -632,14 +609,18 @@ export class SemestersService {
           orderBy: [
             { fromSemester: { startDate: 'desc' } },
             { createdAt: 'desc' },
+            { id: 'desc' },
           ],
           select: {
+            programVersionId: true,
+            disabledAt: true,
             programVersion: {
               select: { programId: true, versionNumber: true },
             },
           },
         }),
         this.prisma.cohortVersion.findMany({
+          where: { disabledAt: null },
           select: {
             cohort: { select: { intakeYear: true } },
             programVersion: { select: { programId: true } },
@@ -657,7 +638,12 @@ export class SemestersService {
     }
 
     const assignedByProgram = new Map<string, string | null>();
+    const disabledVersionIds = new Set<string>();
     for (const assignment of existingAssignments) {
+      if (assignment.disabledAt) {
+        disabledVersionIds.add(assignment.programVersionId);
+        continue;
+      }
       if (!assignedByProgram.has(assignment.programVersion.programId)) {
         assignedByProgram.set(
           assignment.programVersion.programId,
@@ -687,6 +673,7 @@ export class SemestersService {
           version.effectiveSemester?.startDate ?? null,
         ),
         alreadyAssigned,
+        assignmentDisabled: disabledVersionIds.has(version.id),
         assignedVersionNumber: assignedByProgram.get(version.programId) ?? null,
         appliedIntakeYears: years,
       });
@@ -703,61 +690,71 @@ export class SemestersService {
     return this.prisma.$transaction(async (tx) => {
       const cohort = await tx.cohort.findUnique({
         where: { id: cohortId },
-        select: { id: true, cohortCode: true },
+        select: { id: true, cohortCode: true, intakeYear: true },
       });
       if (!cohort) {
         throw new AppException(SEMESTER_ERRORS.COHORT_NOT_FOUND);
       }
+      // Serialize with both semester activation and manual schedule edits. Recheck
+      // eligibility after taking the program locks, since the preview can be stale.
+      await lockSemester(tx, dto.fromSemesterId);
       const semester = await requireSemesterStart(tx, dto.fromSemesterId);
-      const [versions, existing] = await Promise.all([
-        tx.programVersion.findMany({
-          where: {
-            id: { in: dto.versionIds },
-            sourceRequestId: null,
-            status: ProgramVersionStatus.ACTIVE,
-            program: { status: ProgramStatus.ACTIVE },
-          },
-          select: {
-            id: true,
-            programId: true,
-            effectiveSemester: { select: { startDate: true } },
-          },
-        }),
-        tx.cohortVersion.findMany({
-          where: { cohortId },
-          select: {
-            programVersionId: true,
-            fromSemester: { select: { startDate: true } },
-            programVersion: { select: { programId: true } },
-          },
-        }),
-      ]);
-
-      const existingVersionIds = new Set(
-        existing.map((row) => row.programVersionId),
-      );
-      const existingProgramStartKeys = new Set(
-        existing
-          .filter((row) => row.fromSemester.startDate !== null)
-          .map(
-            (row) =>
-              `${row.programVersion.programId}:${row.fromSemester.startDate!.getTime()}`,
-          ),
-      );
+      if (
+        Number(semester.academicYear.slice(0, 4)) < cohort.intakeYear ||
+        semester.startDate.getUTCFullYear() < cohort.intakeYear
+      )
+        throw new AppException(SEMESTER_ERRORS.BEFORE_COHORT_INTAKE);
+      const candidates = await tx.programVersion.findMany({
+        where: { id: { in: dto.versionIds } },
+        select: { programId: true },
+      });
+      const programIds = candidates.map((row) => row.programId);
+      await lockPrograms(tx, programIds);
+      const versions = await tx.programVersion.findMany({
+        where: {
+          id: { in: dto.versionIds },
+          sourceRequestId: null,
+          status: ProgramVersionStatus.ACTIVE,
+          program: { status: ProgramStatus.ACTIVE },
+        },
+        select: {
+          id: true,
+          programId: true,
+          effectiveSemester: { select: { startDate: true } },
+        },
+      });
+      const existing = await tx.cohortVersion.findMany({
+        where: { cohortId, programVersion: { programId: { in: programIds } } },
+        select: {
+          disabledAt: true,
+          programVersionId: true,
+          programVersion: { select: { programId: true } },
+        },
+      });
 
       const toCreate: {
         cohortId: string;
         programVersionId: string;
         fromSemesterId: string;
       }[] = [];
+      // Quick assignment only fills gaps. Adding a new interval for a cohort
+      // that already has a timeline requires the explicit, revision-checked form.
       const claimedPrograms = new Set<string>();
+      // A disabled pair is reserved for explicit restoration from history,
+      // even when the requested semester matches the original one.
+      const disabledVersionIds = new Set<string>();
+      for (const link of existing) {
+        if (link.disabledAt) disabledVersionIds.add(link.programVersionId);
+        else claimedPrograms.add(link.programVersion.programId);
+      }
       const targetTime = semester.startDate.getTime();
 
       for (const version of versions) {
-        if (claimedPrograms.has(version.programId)) continue;
-        if (existingVersionIds.has(version.id)) continue;
-        const startKey = `${version.programId}:${targetTime}`;
-        if (existingProgramStartKeys.has(startKey)) continue;
+        if (
+          disabledVersionIds.has(version.id) ||
+          claimedPrograms.has(version.programId)
+        )
+          continue;
         const effStart = version.effectiveSemester?.startDate;
         if (!effStart || targetTime < effStart.getTime()) continue;
         claimedPrograms.add(version.programId);
@@ -819,17 +816,19 @@ export class SemestersService {
   private async activateDue(
     tx: Prisma.TransactionClient,
     semesterId: string,
+    today: Date,
   ): Promise<void> {
     const due = await tx.programVersion.findMany({
       where: {
         effectiveSemesterId: semesterId,
         status: ProgramVersionStatus.PENDING,
-        effectiveSemester: { startDate: { lte: todayDate() } },
+        effectiveSemester: { startDate: { lte: today } },
       },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: { id: true },
     });
-    for (const version of due) await this.activator.activate(tx, version.id);
+    for (const version of due)
+      await this.activator.activate(tx, version.id, today);
   }
 }
 
