@@ -26,3 +26,19 @@ Microsoft/
 docs/uat-feedback/*.m4a
 __pycache__/
 *.pyc
+
+# Local AI agent instructions & tooling (kept on local disk, not tracked in Git)
+.claude/
+.agent/
+.impeccable/
+.impeccable-ref/
+CLAUDE.md
+AGENTS.md
+
+# Internal school DB discovery, raw API dumps, and ad-hoc local notes (never commit)
+source/ddut-app-api/
+source/backend/scripts/school-discovery/
+docs/reference/dut-school-db-discovery.md
+docs/uat-feedback/scrap-note.txt
+DATA_AUDIT.md
+docs/demo/demo-cheat-sheet.md
