@@ -39,7 +39,7 @@ interface RenderOptions {
   // GET url -> body; anything else answers 404.
   reads?: Record<string, unknown>;
   permissions?: string[];
-  writeResponse?: (write: Write) => Response | undefined;
+  writeResponse?: (write: Write) => Response | Promise<Response> | undefined;
   // Other routes the page may navigate to; each renders its path so a test can see where it landed.
   extraRoutes?: { path: string; element: ReactElement }[];
 }
@@ -94,17 +94,14 @@ export function renderReleasePage(options: RenderOptions) {
     ],
     { initialEntries: [options.entry] },
   );
+  const client = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false },
+      mutations: { retry: false },
+    },
+  });
   render(
-    <QueryClientProvider
-      client={
-        new QueryClient({
-          defaultOptions: {
-            queries: { retry: false },
-            mutations: { retry: false },
-          },
-        })
-      }
-    >
+    <QueryClientProvider client={client}>
       <ConfigProvider theme={{ token: { motion: false } }}>
         <App>
           <RouterProvider router={router} />
@@ -112,7 +109,7 @@ export function renderReleasePage(options: RenderOptions) {
       </ConfigProvider>
     </QueryClientProvider>,
   );
-  return { writes, reads, router };
+  return { writes, reads, router, client };
 }
 
 export const SEMESTER = {
@@ -187,6 +184,7 @@ export function cohortSchedule(
         version: comparison().before,
         fromSemester: SEMESTER,
         createdAt: '2026-01-01T00:00:00Z',
+        disabledAt: null,
       },
     ],
     ...patch,

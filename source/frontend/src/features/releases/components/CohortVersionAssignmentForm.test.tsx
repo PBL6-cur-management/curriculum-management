@@ -89,6 +89,79 @@ async function createConfirmation() {
   return title.closest<HTMLElement>('[role=dialog]')!;
 }
 describe('CohortVersionAssignmentForm', () => {
+  it('guides a duplicate to restore but allows a different version on a disabled start date', async () => {
+    const row = cohortSchedule().assignments[0];
+    const { writes } = renderReleasePage({
+      path: '/',
+      entry: '/',
+      element: (
+        <CohortVersionAssignmentForm
+          assignments={cohortSchedule({
+            assignments: [{ ...row, disabledAt: '2026-11-03T05:00:00Z' }],
+          })}
+          versions={[
+            versionRef(),
+            versionRef({ id: 'v2', versionNumber: '2.0' }),
+          ]}
+          initialCohortId="k1"
+          onCancel={vi.fn()}
+          onSaved={vi.fn()}
+        />
+      ),
+      reads: { '/api/cohorts': [COHORT], '/api/semesters': [SEMESTER] },
+      writeResponse: () => json(cohortSchedule()),
+    });
+    await selectReleaseOption('Phiên bản ban hành', '1.0 · QĐ-100/2026');
+    expect(
+      await screen.findByText(/Khóa K2026.*1.0.*Khôi phục/),
+    ).toBeInTheDocument();
+    const submit = screen.getByRole('button', { name: 'Tiếp tục xác nhận' });
+    expect(submit).toBeDisabled();
+    expect(writes).toEqual([]);
+    const dialog = await createConfirmation();
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Xác nhận gán phiên bản' }),
+    );
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]).toEqual({
+      method: 'POST',
+      url: '/api/programs/p1/cohort-versions',
+      body: {
+        cohortIds: ['k1'],
+        programVersionId: 'v2',
+        fromSemesterId: 's1',
+        expectedRevision: 'a'.repeat(64),
+      },
+    });
+  });
+
+  it('blocks semester editing if the selected row has been disabled', async () => {
+    const row = cohortSchedule().assignments[0];
+    const { writes } = renderReleasePage({
+      path: '/',
+      entry: '/',
+      element: (
+        <CohortVersionAssignmentForm
+          assignments={cohortSchedule({
+            assignments: [{ ...row, disabledAt: '2026-11-03T05:00:00Z' }],
+          })}
+          versions={[versionRef()]}
+          assignmentId={row.id}
+          onCancel={vi.fn()}
+          onSaved={vi.fn()}
+        />
+      ),
+      reads: { '/api/cohorts': [COHORT], '/api/semesters': [SEMESTER] },
+    });
+    expect(
+      await screen.findByText(/Dòng gán đã bị vô hiệu hóa.*Khôi phục/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Tiếp tục xác nhận' }),
+    ).toBeDisabled();
+    expect(screen.getByLabelText('Từ học kỳ')).toBeDisabled();
+    expect(writes).toEqual([]);
+  });
   it('keeps the editable form and choices after a non-stale server refusal', async () => {
     const { writes, saved } = renderForm({ refused: true });
     const dialog = await createConfirmation();

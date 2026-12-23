@@ -57,9 +57,7 @@ export function group(patch: Partial<ElectiveGroup> = {}): ElectiveGroup {
   };
 }
 
-export function trackFixture(
-  patch: Partial<ProgramTrack> = {},
-): ProgramTrack {
+export function trackFixture(patch: Partial<ProgramTrack> = {}): ProgramTrack {
   return {
     id: 't-cnpm',
     trackCode: 'CNPM',

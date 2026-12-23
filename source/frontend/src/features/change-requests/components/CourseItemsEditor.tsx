@@ -404,13 +404,15 @@ function RelationTable({
                 </Button>
               ) : (
                 <Flex gap="small">
-                  <Button
-                    type="link"
-                    size="small"
-                    onClick={() => setEditing(relation)}
-                  >
-                    Sửa ngưỡng
-                  </Button>
+                  {relation.relationType === 'PREREQUISITE' && (
+                    <Button
+                      type="link"
+                      size="small"
+                      onClick={() => setEditing(relation)}
+                    >
+                      Sửa ngưỡng
+                    </Button>
+                  )}
                   <Button
                     type="link"
                     danger
@@ -549,6 +551,11 @@ function AddRelationModal({
   onAdd,
 }: AddRelationModalProps) {
   const [form] = Form.useForm<AddValues>();
+  const choiceKey = Form.useWatch('choice', form);
+  // The score threshold only applies to a prerequisite; a PRIOR relation is rejected by the server with one.
+  const allowsMinScore =
+    RELATION_CHOICES.find((item) => item.key === choiceKey)?.type ===
+    'PREREQUISITE';
   return (
     <Modal
       open
@@ -567,7 +574,9 @@ function AddRelationModal({
               values.choice,
               currentId,
               values.otherId,
-              values.minScore?.trim() ? values.minScore.trim() : null,
+              allowsMinScore && values.minScore?.trim()
+                ? values.minScore.trim()
+                : null,
             ),
           )
         }
@@ -592,19 +601,21 @@ function AddRelationModal({
         >
           <CourseSelect excludeIds={[currentId]} />
         </Form.Item>
-        <Form.Item
-          name="minScore"
-          label="Ngưỡng điểm"
-          extra={MIN_SCORE_HINT}
-          rules={[
-            {
-              pattern: SCORE_SCALE_10_PATTERN,
-              message: SCORE_SCALE_10_MESSAGE,
-            },
-          ]}
-        >
-          <Input inputMode="decimal" />
-        </Form.Item>
+        {allowsMinScore && (
+          <Form.Item
+            name="minScore"
+            label="Ngưỡng điểm"
+            extra={MIN_SCORE_HINT}
+            rules={[
+              {
+                pattern: SCORE_SCALE_10_PATTERN,
+                message: SCORE_SCALE_10_MESSAGE,
+              },
+            ]}
+          >
+            <Input inputMode="decimal" />
+          </Form.Item>
+        )}
       </Form>
     </Modal>
   );

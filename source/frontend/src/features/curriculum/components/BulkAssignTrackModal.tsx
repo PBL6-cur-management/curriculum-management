@@ -108,8 +108,7 @@ function projectTrackCredits(
     map.set(tid, (map.get(tid) ?? 0) + delta);
   };
 
-  const overrideElective =
-    kind === 'KEEP' ? undefined : kind === 'ELECTIVE';
+  const overrideElective = kind === 'KEEP' ? undefined : kind === 'ELECTIVE';
 
   for (const itemId of selectedItemIds) {
     const source = itemById.get(itemId);
@@ -163,8 +162,7 @@ function projectTrackCredits(
       track.electiveCredits !== null
         ? toHundredths(track.electiveCredits)
         : null;
-    const exceedsBB =
-      targetBB !== null && projBB > targetBB && projBB > curBB;
+    const exceedsBB = targetBB !== null && projBB > targetBB && projBB > curBB;
     return [
       {
         track,

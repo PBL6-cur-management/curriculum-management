@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+﻿import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App } from 'antd';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -242,7 +242,7 @@ describe('MajorDetailPage', () => {
     expect(screen.getByText('CNTT-DT')).toBeInTheDocument();
   });
 
-  it('switches across courses, students, organization, and outcomes tabs', async () => {
+  it('switches across courses, cohorts, organization, and outcomes tabs', async () => {
     renderDetailPage();
     await screen.findByRole('heading', { name: 'Công nghệ Thông tin' });
 
@@ -261,20 +261,12 @@ describe('MajorDetailPage', () => {
     expect(screen.queryByText('IT101')).not.toBeInTheDocument();
     expect(screen.getByText('IT202')).toBeInTheDocument();
 
-    // Tab 3: Students & Cohorts
-    fireEvent.click(
-      screen.getByRole('tab', { name: /Sinh viên & Khóa tuyển sinh/ }),
-    );
+    // Tab 3: Cohorts
+    fireEvent.click(screen.getByRole('tab', { name: /Khóa tuyển sinh/ }));
     expect(screen.getAllByText('K22').length).toBeGreaterThanOrEqual(1);
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Thao tác khóa K22' }),
-    );
     expect(
-      await screen.findByRole('link', { name: 'Danh sách SV' }),
-    ).toHaveAttribute('href', '/students?programId=p1');
-    expect(
-      screen.getByRole('link', { name: 'Xét tốt nghiệp' }),
-    ).toHaveAttribute('href', '/graduation');
+      screen.queryByRole('link', { name: 'Danh sách SV' }),
+    ).not.toBeInTheDocument();
 
     // Tab 4: Organization
     fireEvent.click(
@@ -295,16 +287,14 @@ describe('MajorDetailPage', () => {
     ).not.toBeInTheDocument();
   }, 15_000);
 
-  it('shows empty state with link to students when cohortBreakdown is empty', async () => {
+  it('shows an empty state when cohortBreakdown is empty', async () => {
     renderDetailPage({ ...SAMPLE_OVERVIEW, cohortBreakdown: [] });
     await screen.findByRole('heading', { name: 'Công nghệ Thông tin' });
 
-    fireEvent.click(
-      screen.getByRole('tab', { name: /Sinh viên & Khóa tuyển sinh/ }),
-    );
+    fireEvent.click(screen.getByRole('tab', { name: /Khóa tuyển sinh/ }));
     expect(
-      await screen.findByRole('link', { name: 'Mở danh sách sinh viên' }),
-    ).toHaveAttribute('href', '/students');
+      screen.queryByRole('link', { name: 'Mở danh sách sinh viên' }),
+    ).not.toBeInTheDocument();
   });
 
   it('edits major and toggles status when permitted', async () => {
@@ -336,3 +326,5 @@ describe('MajorDetailPage', () => {
     });
   });
 });
+
+

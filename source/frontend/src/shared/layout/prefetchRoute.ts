@@ -1,4 +1,4 @@
-// Tải trước chunk của trang khi hover mục menu, để chuyển trang không phải chờ tải mã.
+﻿// Tải trước chunk của trang khi hover mục menu, để chuyển trang không phải chờ tải mã.
 import { ROUTES } from '../../routes';
 
 const LOADERS: Record<string, () => Promise<unknown>> = {
@@ -19,12 +19,6 @@ const LOADERS: Record<string, () => Promise<unknown>> = {
     import('../../features/equivalence-groups/pages/EquivalenceGroupsPage'),
   [ROUTES.semesters]: () =>
     import('../../features/releases/pages/SemestersPage'),
-  [ROUTES.students]: () =>
-    import('../../features/students/pages/StudentListPage'),
-  [ROUTES.graduationBatches]: () =>
-    import('../../features/graduation/pages/GraduationBatchesPage'),
-  [ROUTES.graduation]: () =>
-    import('../../features/graduation/pages/GraduationReviewPage'),
   [ROUTES.reportComparison]: () =>
     import('../../features/reports/pages/ProgramComparisonPage'),
   [ROUTES.reportCredits]: () =>

@@ -1,4 +1,4 @@
-import {
+﻿import {
   AuditOutlined,
   BarChartOutlined,
   BellOutlined,
@@ -24,7 +24,6 @@ export interface AppMenuItem {
   permission?: PermissionCode;
   anyPermissions?: readonly PermissionCode[];
   // Hidden when every role the caller holds is listed (display only; the server refuses anyway).
-  hideForRoles?: readonly string[];
   // Shown only to someone who can approve: an approver role or a usable delegation (MeDto.canApprove).
   requiresApprover?: boolean;
   // Other pages that belong to this leaf (its section tabs), selected with it.
@@ -35,9 +34,6 @@ export interface AppMenuItem {
   icon?: ReactNode;
   children?: readonly AppMenuItem[];
 }
-
-// R6: students see their program through the portal (F-20), not the school-wide list (US-018 AC3).
-export const STUDENT_ROLE_CODE = 'R6';
 
 export const APP_MENU: readonly AppMenuItem[] = [
   // Hai việc chính lên đầu: chương trình đào tạo và đề xuất/phê duyệt. Việc phụ gom vào nhóm bên dưới.
@@ -56,13 +52,11 @@ export const APP_MENU: readonly AppMenuItem[] = [
         path: ROUTES.majors,
         label: 'Ngành đào tạo',
         permission: PERMISSIONS.programView,
-        hideForRoles: [STUDENT_ROLE_CODE],
       },
       {
         path: ROUTES.programs,
         label: 'Danh sách chương trình',
         permission: PERMISSIONS.programView,
-        hideForRoles: [STUDENT_ROLE_CODE],
       },
       {
         // Nhóm tương đương là một tab của trang học phần.
@@ -195,24 +189,11 @@ type MenuEntry =
 
 const groupKey = (item: AppMenuItem) => `group:${item.label}`;
 
-function isHiddenForRoles(
-  item: AppMenuItem,
-  roleCodes: readonly string[],
-): boolean {
-  return (
-    item.hideForRoles !== undefined &&
-    roleCodes.length > 0 &&
-    roleCodes.every((roleCode) => item.hideForRoles?.includes(roleCode))
-  );
-}
-
 function isVisible(
   item: AppMenuItem,
   permissions: readonly PermissionCode[],
-  roleCodes: readonly string[],
   canApprove: boolean,
 ): boolean {
-  if (isHiddenForRoles(item, roleCodes)) return false;
   if (item.requiresApprover && !canApprove) return false;
   if (
     item.anyPermissions &&
@@ -220,47 +201,42 @@ function isVisible(
   )
     return false;
   return item.children
-    ? item.children.some((child) =>
-        isVisible(child, permissions, roleCodes, canApprove),
-      )
+    ? item.children.some((child) => isVisible(child, permissions, canApprove))
     : !item.permission || permissions.includes(item.permission);
 }
 
 export function toMenuItems(
   items: readonly AppMenuItem[],
   permissions: readonly PermissionCode[],
-  roleCodes: readonly string[] = [],
+  _roleCodes: readonly string[] = [],
   canApprove = true,
 ): MenuEntry[] {
-  return items
-    .filter((item) => isVisible(item, permissions, roleCodes, canApprove))
-    .map((item) =>
-      item.children
-        ? {
-            key: groupKey(item),
-            label: item.label,
-            icon: item.icon,
-            children: toMenuItems(
-              item.children,
-              permissions,
-              roleCodes,
-              canApprove,
-            ),
-          }
-        : {
-            key: item.path ?? item.label,
-            icon: item.icon,
-            label: (
-              <Link
-                to={item.path ?? ROUTES.home}
-                onMouseEnter={() => item.path && prefetchRoute(item.path)}
-                onFocus={() => item.path && prefetchRoute(item.path)}
-              >
-                {item.label}
-              </Link>
-            ),
-          },
-    );
+  const build = (entries: readonly AppMenuItem[]): MenuEntry[] =>
+    entries
+      .filter((item) => isVisible(item, permissions, canApprove))
+      .map((item) =>
+        item.children
+          ? {
+              key: groupKey(item),
+              label: item.label,
+              icon: item.icon,
+              children: build(item.children),
+            }
+          : {
+              key: item.path ?? item.label,
+              icon: item.icon,
+              label: (
+                <Link
+                  to={item.path ?? ROUTES.home}
+                  onMouseEnter={() => item.path && prefetchRoute(item.path)}
+                  onFocus={() => item.path && prefetchRoute(item.path)}
+                >
+                  {item.label}
+                </Link>
+              ),
+            },
+      );
+  return build(items);
 }
 
 function leaves(items: readonly AppMenuItem[]): AppMenuItem[] {
@@ -305,14 +281,12 @@ export function openMenuGroups(
 export function visibleLeaves(
   items: readonly AppMenuItem[],
   permissions: readonly PermissionCode[],
-  roleCodes: readonly string[] = [],
+  _roleCodes: readonly string[] = [],
   canApprove = true,
 ): AppMenuItem[] {
-  return items
-    .filter((item) => isVisible(item, permissions, roleCodes, canApprove))
-    .flatMap((item) =>
-      item.children
-        ? visibleLeaves(item.children, permissions, roleCodes, canApprove)
-        : [item],
-    );
+  const collect = (entries: readonly AppMenuItem[]): AppMenuItem[] =>
+    entries
+      .filter((item) => isVisible(item, permissions, canApprove))
+      .flatMap((item) => (item.children ? collect(item.children) : [item]));
+  return collect(items);
 }

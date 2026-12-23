@@ -13,7 +13,6 @@ type Entry = ReturnType<typeof toMenuItems>[number];
 
 const PROGRAMS = 'group:Chương trình đào tạo';
 const APPROVALS = 'group:Đề xuất và phê duyệt';
-const STUDENTS = 'group:Sinh viên';
 const ADMIN = 'group:Quản trị';
 
 function childKeys(menu: Entry[], group: string): unknown[] | undefined {
@@ -54,11 +53,9 @@ describe('app menu', () => {
         'semester.manage',
         'changeRequest.view',
         'delegation.manage',
-        'student.viewProgress',
-        'graduation.view',
         'report.benchmark',
         'data.importExcel',
-        'sync.configure',
+        'integrationClient.manage',
         'user.manage',
         'permission.view',
       ],
@@ -73,7 +70,6 @@ describe('app menu', () => {
     expect(everything).toEqual(
       expect.arrayContaining(['group:Báo cáo', ROUTES.dataIntegration, ADMIN]),
     );
-    expect(everything).not.toContain(STUDENTS);
   });
 
   it('opens only the current page group, falling back to the program group', () => {
@@ -83,26 +79,6 @@ describe('app menu', () => {
     ]);
     expect(openMenuGroups(APP_MENU, ROUTES.users)).toEqual([ADMIN]);
     expect(openMenuGroups([], ROUTES.home)).toEqual([]);
-  });
-
-  it('hides graduation and student records from sidebar navigation (UAT Round 2 scope boundary)', () => {
-    for (const roles of [
-      ['R1'],
-      ['R3'],
-      ['R6', 'R3'],
-      ['R2'],
-      ['R5'],
-      ['R6'],
-    ]) {
-      const menu = toMenuItems(
-        APP_MENU,
-        ['graduation.view', 'graduation.audit', 'student.viewProgress'],
-        roles,
-      );
-      expect(menu.map((item) => item.key)).not.toContain(STUDENTS);
-      expect(leafKeys(menu)).not.toContain(ROUTES.graduation);
-      expect(leafKeys(menu)).not.toContain(ROUTES.students);
-    }
   });
 
   it('hides legacy Excel and accreditation entries even with their permissions', () => {
@@ -138,18 +114,11 @@ describe('app menu', () => {
     expect(keys).toContain(ADMIN);
   });
 
-  it('lists the programs for staff and hides them for a caller who only holds the student role', () => {
+  it('lists the programs for staff', () => {
     const permissions = ['program.view' as const];
     expect(leafKeys(toMenuItems(APP_MENU, permissions, ['R2']))).toContain(
       ROUTES.programs,
     );
-    expect(leafKeys(toMenuItems(APP_MENU, permissions, ['R6']))).not.toContain(
-      ROUTES.programs,
-    );
-    // A student who also holds a staff role keeps the entry.
-    expect(
-      leafKeys(toMenuItems(APP_MENU, permissions, ['R6', 'R5'])),
-    ).toContain(ROUTES.programs);
     expect(selectedMenuPath(APP_MENU, '/programs/p1/edit')).toBe(
       ROUTES.programs,
     );
@@ -177,7 +146,6 @@ describe('app menu', () => {
 
   it.each([
     'backup.view',
-    'sync.configure',
     'integrationClient.manage',
   ] as const)('shows one data integration entry with %s', (permission) => {
     const menu = toMenuItems(APP_MENU, [permission]);
@@ -185,11 +153,7 @@ describe('app menu', () => {
       menu.filter((item) => item.key === ROUTES.dataIntegration),
     ).toHaveLength(1);
     const keys = leafKeys(menu);
-    for (const path of [
-      ROUTES.schoolSync,
-      ROUTES.integrationClients,
-      ROUTES.backups,
-    ]) {
+    for (const path of [ROUTES.integrationClients, ROUTES.backups]) {
       expect(keys).not.toContain(path);
     }
     expect(leafKeys(toMenuItems(APP_MENU, ['course.view']))).not.toContain(
@@ -217,7 +181,7 @@ describe('app menu', () => {
     expect(childKeys(delegate, APPROVALS)).toContain(ROUTES.approvalQueue);
   });
 
-  it('keeps the Quản trị group from a lecturer or a student', () => {
+  it('keeps the Quản trị group from a lecturer', () => {
     const groups = (permissions: string[], roles: string[]) =>
       toMenuItems(APP_MENU, permissions as never, roles, false).map(
         (item) => item.key,
@@ -225,7 +189,6 @@ describe('app menu', () => {
     expect(groups(['changeRequest.view', 'course.view'], ['R5'])).not.toContain(
       ADMIN,
     );
-    expect(groups(['student.viewProgress'], ['R6'])).not.toContain(ADMIN);
     expect(
       leafKeys(toMenuItems(APP_MENU, ['user.manage', 'backup.view'])),
     ).not.toContain(ROUTES.health);
@@ -240,9 +203,6 @@ describe('section tabs', () => {
     expect(activeSectionPath(SECTIONS.imports, ROUTES.imports)).toBe(
       ROUTES.imports,
     );
-    expect(
-      activeSectionPath(SECTIONS.graduation, '/graduation/batches/b1'),
-    ).toBe(ROUTES.graduationBatches);
     expect(activeSectionPath(SECTIONS.courses, '/elsewhere')).toBeUndefined();
   });
 });

@@ -50,6 +50,61 @@ describe('VersionComparisonPage', () => {
     );
     expect(writes).toEqual([]);
   });
+  it('reports missing pins on both sides without claiming equal syllabi', async () => {
+    renderPage(undefined, {
+      ...comparison(),
+      unpinnedBefore: ['C1 Toán [AI]'],
+      unpinnedAfter: ['C1 Toán [AI]', 'C2 Lý'],
+    });
+    expect(
+      await screen.findByText(
+        'Phiên bản trước chưa ghim đề cương cho C1 Toán [AI].',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Phiên bản sau chưa ghim đề cương cho C1 Toán [AI], C2 Lý.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('Không thay đổi')).toHaveLength(5);
+    expect(
+      screen.queryByText('Xem khác biệt đề cương'),
+    ).not.toBeInTheDocument();
+  });
+  it('keeps valid drilldowns available next to a missing pin on one side', async () => {
+    const data = comparison({ unpinnedAfter: ['C2 Lý'] });
+    data.sections[5].rows.push({
+      itemKey: 'C1',
+      label: 'C1 Toán',
+      change: 'CHANGED',
+      fields: [
+        {
+          name: 'revisionNumber',
+          label: 'Số bản đề cương',
+          before: '1',
+          after: '2',
+        },
+      ],
+      syllabusComparison: {
+        courseId: 'c1',
+        beforeSyllabusId: 's1',
+        afterSyllabusId: 's2',
+      },
+    });
+    renderPage(undefined, data);
+    expect(
+      await screen.findByText('Phiên bản sau chưa ghim đề cương cho C2 Lý.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Phiên bản trước chưa ghim/),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Xem khác biệt đề cương' }),
+    ).toHaveAttribute(
+      'href',
+      '/programs/p1/version-comparison/syllabi/c1?beforeVersionId=v1&afterVersionId=v2',
+    );
+  });
   it('allows the identical URL pair without coercion', async () => {
     const { reads } = renderPage('?beforeVersionId=v1&afterVersionId=v1');
     expect(await screen.findAllByText('Không thay đổi')).toHaveLength(6);

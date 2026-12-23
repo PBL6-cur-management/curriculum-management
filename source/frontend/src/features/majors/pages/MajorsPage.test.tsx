@@ -30,9 +30,7 @@ const MAJOR_PAGE = {
   pageSize: 20,
 };
 
-function renderPage(
-  permissions: string[] = ['program.view', 'major.manage'],
-) {
+function renderPage(permissions: string[] = ['program.view', 'major.manage']) {
   const writes: { method: string; url: string; body: unknown }[] = [];
   const requestedUrls: string[] = [];
 

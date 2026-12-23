@@ -4,14 +4,7 @@ import {
   PlusOutlined,
   SwapOutlined,
 } from '@ant-design/icons';
-import {
-  App,
-  Button,
-  Flex,
-  Popconfirm,
-  Tooltip,
-  Typography,
-} from 'antd';
+import { App, Button, Flex, Popconfirm, Tooltip, Typography } from 'antd';
 import type { CSSProperties, ReactNode } from 'react';
 import { palette, radius } from '../../../shared/design-system/tokens';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
@@ -138,9 +131,7 @@ export function ProgramTrackBar({
         if (value === track.id) onChange('ALL');
       },
       onError: (reason) => {
-        void message.error(
-          errorMessage(reason, 'Không xóa được định hướng.'),
-        );
+        void message.error(errorMessage(reason, 'Không xóa được định hướng.'));
       },
     });
   };
@@ -250,7 +241,11 @@ export function ProgramTrackBar({
         {canEdit && (
           <Flex wrap align="center" gap={6}>
             {onBulkAssign && (
-              <Button size="small" icon={<SwapOutlined />} onClick={onBulkAssign}>
+              <Button
+                size="small"
+                icon={<SwapOutlined />}
+                onClick={onBulkAssign}
+              >
                 Gán học phần
               </Button>
             )}
@@ -274,7 +269,9 @@ export function ProgramTrackBar({
         >
           <Flex wrap align="center" gap={6} className="tabular">
             <Typography.Text style={{ fontSize: 12.5 }}>
-              <Typography.Text strong>{selectedTrack.trackName}</Typography.Text>
+              <Typography.Text strong>
+                {selectedTrack.trackName}
+              </Typography.Text>
             </Typography.Text>
             {creditSummary && (
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>

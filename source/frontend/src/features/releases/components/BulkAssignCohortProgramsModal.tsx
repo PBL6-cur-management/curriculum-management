@@ -15,12 +15,18 @@ import {
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
+import { StatusTag } from '../../../shared/design-system/StatusTag';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
+import type { Semester } from '../../../shared/releases/semesters';
 import {
   useCohorts,
   useSemesters,
 } from '../../../shared/releases/useReleaseOptions';
 import type { CohortBulkAssignPreviewItem } from '../api/releases';
+import {
+  ASSIGNMENT_STATUS_COLORS,
+  ASSIGNMENT_STATUS_LABELS,
+} from '../constants/releaseLabels';
 import {
   useBulkAssignCohortPrograms,
   useCohortActivePrograms,
@@ -31,6 +37,16 @@ interface BulkAssignCohortProgramsModalProps {
   initialCohortId?: string;
   lockCohort?: boolean;
   onClose: () => void;
+}
+
+// BulkAssignCohortProgramsDto limits one request to 300 distinct version IDs.
+const MAX_ASSIGNMENTS = 300;
+
+function isIntakeSemester(semester: Semester, year: number) {
+  return (
+    semester.academicYear.startsWith(`${year}-`) &&
+    Boolean(semester.startDate && semester.startDate >= `${year}-01-01`)
+  );
 }
 
 export function BulkAssignCohortProgramsModal({
@@ -54,36 +70,54 @@ export function BulkAssignCohortProgramsModal({
     keys: string[];
   } | null>(null);
 
-  const effectiveCohortId =
-    selectedCohortId || initialCohortId || cohorts.data?.[0]?.id || '';
-  const selectedCohort = (cohorts.data ?? []).find(
-    (c) => c.id === effectiveCohortId,
-  );
-
   const startedSemesters = useMemo(
     () => (semesters.data ?? []).filter((s) => Boolean(s.startDate)),
     [semesters.data],
   );
 
-  // Auto-suggest HK1 of the cohort's intake year (e.g. 2710 for K2027) when user hasn't picked one yet.
-  const suggestedSemesterId = useMemo(() => {
-    if (!selectedCohort) return startedSemesters[0]?.id ?? '';
-    const yearPrefix = `${selectedCohort.intakeYear}-`;
-    const intakeFall = startedSemesters.find(
-      (s) => s.academicYear.startsWith(yearPrefix) && s.termInYear === 1,
-    );
-    return intakeFall?.id ?? startedSemesters[0]?.id ?? '';
-  }, [selectedCohort, startedSemesters]);
-
-  const effectiveSemesterId = selectedSemesterId || suggestedSemesterId;
-  const selectedSemester = startedSemesters.find(
-    (s) => s.id === effectiveSemesterId,
+  const latestCohort = useMemo(
+    () =>
+      (cohorts.data ?? [])
+        .filter((cohort) =>
+          startedSemesters.some((term) =>
+            isIntakeSemester(term, cohort.intakeYear),
+          ),
+        )
+        .toSorted((a, b) => b.intakeYear - a.intakeYear)[0],
+    [cohorts.data, startedSemesters],
   );
+  const effectiveCohortId =
+    selectedCohortId || initialCohortId || latestCohort?.id || '';
+  const selectedCohort = cohorts.data?.find((c) => c.id === effectiveCohortId);
+  const suggestedSemester = selectedCohort
+    ? startedSemesters
+        .filter((term) => isIntakeSemester(term, selectedCohort.intakeYear))
+        .toSorted((a, b) => a.termInYear - b.termInYear)[0]
+    : undefined;
+  const selectedSemester = selectedSemesterId
+    ? startedSemesters.find((s) => s.id === selectedSemesterId)
+    : suggestedSemester;
+  const effectiveSemesterId = selectedSemester?.id;
+  const semStart = selectedSemester?.startDate;
+  const beforeIntake =
+    selectedCohort &&
+    selectedSemester?.startDate &&
+    (Number(selectedSemester.academicYear.slice(0, 4)) <
+      selectedCohort.intakeYear ||
+      selectedSemester.startDate < `${selectedCohort.intakeYear}-01-01`);
 
-  const preview = useCohortActivePrograms(effectiveCohortId, open);
+  const preview = useCohortActivePrograms(
+    effectiveCohortId,
+    open && Boolean(selectedCohort),
+  );
   const bulkAssign = useBulkAssignCohortPrograms();
+  const loading = cohorts.isPending || semesters.isPending || preview.isLoading;
+  const optionsFailed = cohorts.isError || semesters.isError;
 
-  const items = useMemo(() => preview.data ?? [], [preview.data]);
+  const items = useMemo<CohortBulkAssignPreviewItem[]>(
+    () => preview.data ?? [],
+    [preview.data],
+  );
 
   // The reference year determines which programs to copy. Search only hides rows.
   const yearItems = useMemo(
@@ -96,22 +130,17 @@ export function BulkAssignCohortProgramsModal({
     [items, referenceYear],
   );
 
-  const eligibleIds = useMemo(() => {
-    const semStart = selectedSemester?.startDate ?? null;
-    return yearItems
-      .filter((item) => {
-        if (item.alreadyAssigned) return false;
-        if (
-          semStart &&
-          item.effectiveSemesterStartDate &&
-          semStart < item.effectiveSemesterStartDate
-        ) {
-          return false;
-        }
-        return true;
-      })
-      .map((item) => item.activeVersionId);
-  }, [yearItems, selectedSemester?.startDate]);
+  const eligibleIds = semStart
+    ? yearItems
+        .filter(
+          (item) =>
+            !item.alreadyAssigned &&
+            !item.assignmentDisabled &&
+            item.effectiveSemesterStartDate &&
+            semStart >= item.effectiveSemesterStartDate,
+        )
+        .map((item) => item.activeVersionId)
+    : [];
 
   const availableYears = useMemo(() => {
     const set = new Set<number>();
@@ -135,18 +164,17 @@ export function BulkAssignCohortProgramsModal({
     });
   }, [yearItems, searchText]);
 
-  const filteredEligibleIds = useMemo(() => {
-    const allowed = new Set(eligibleIds);
-    return filteredItems
-      .map((item) => item.activeVersionId)
-      .filter((id) => allowed.has(id));
-  }, [filteredItems, eligibleIds]);
-
   const eligibleIdSet = new Set(eligibleIds);
+  const filteredEligibleIds = filteredItems
+    .map((item) => item.activeVersionId)
+    .filter((id) => eligibleIdSet.has(id));
+
   const selectedKeys = (
     userSelection && userSelection.cohortId === effectiveCohortId
       ? userSelection.keys
-      : eligibleIds
+      : eligibleIds.length <= MAX_ASSIGNMENTS
+        ? eligibleIds
+        : []
   ).filter((id) => eligibleIdSet.has(id));
   const visibleIds = new Set(filteredItems.map((item) => item.activeVersionId));
   const hiddenSelectedCount = selectedKeys.filter(
@@ -157,18 +185,27 @@ export function BulkAssignCohortProgramsModal({
     setSelectedCohortId(nextId);
     setSelectedSemesterId('');
     setUserSelection(null);
+    setAttemptedSubmit(false);
   };
 
   const missingFields = [
-    !effectiveCohortId && 'Chọn khóa tuyển sinh.',
+    !selectedCohort && 'Chọn khóa tuyển sinh.',
     !effectiveSemesterId && 'Chọn học kỳ áp dụng có ngày bắt đầu.',
     selectedKeys.length === 0 &&
       'Chọn ít nhất 1 chương trình đào tạo để áp dụng.',
   ].filter(Boolean);
 
   const handleSubmit = async () => {
-    if (preview.isError || bulkAssign.isPending) return;
-    if (missingFields.length > 0) {
+    if (
+      loading ||
+      optionsFailed ||
+      preview.isError ||
+      bulkAssign.isPending ||
+      selectedKeys.length > MAX_ASSIGNMENTS ||
+      beforeIntake
+    )
+      return;
+    if (!effectiveSemesterId || missingFields.length > 0) {
       setAttemptedSubmit(true);
       return;
     }
@@ -221,27 +258,39 @@ export function BulkAssignCohortProgramsModal({
       width: 135,
       render: (_, row) => (
         <Tag color="blue" style={{ marginInlineEnd: 0 }}>
-          v{row.versionNumber ?? '1.0'}
+          {row.versionNumber ? `v${row.versionNumber}` : 'Chưa có số'}
         </Tag>
       ),
     },
     {
       title: 'Trạng thái khóa',
       key: 'status',
-      width: 140,
+      width: 160,
       render: (_, row) => {
-        if (row.alreadyAssigned) {
+        if (row.assignmentDisabled || row.alreadyAssigned) {
           return (
-            <Tag color="green" style={{ marginInlineEnd: 0 }}>
-              Đã gán v{row.assignedVersionNumber ?? '?'}
-            </Tag>
+            <Flex vertical align="start" gap={4}>
+              {row.assignmentDisabled && (
+                <StatusTag
+                  status="DISABLED"
+                  labelMap={ASSIGNMENT_STATUS_LABELS}
+                  colorMap={ASSIGNMENT_STATUS_COLORS}
+                />
+              )}
+              {row.alreadyAssigned && (
+                <Tag color="green" style={{ marginInlineEnd: 0 }}>
+                  Đã gán
+                  {row.assignedVersionNumber &&
+                    ` v${row.assignedVersionNumber}`}
+                </Tag>
+              )}
+            </Flex>
           );
         }
-        if (
-          selectedSemester?.startDate &&
-          row.effectiveSemesterStartDate &&
-          selectedSemester.startDate < row.effectiveSemesterStartDate
-        ) {
+        if (!row.effectiveSemesterStartDate) {
+          return <Tag color="warning">Thiếu ngày hiệu lực</Tag>;
+        }
+        if (semStart && semStart < row.effectiveSemesterStartDate) {
           return (
             <Tag color="warning" style={{ marginInlineEnd: 0 }}>
               Hiệu lực sau kỳ chọn
@@ -262,17 +311,63 @@ export function BulkAssignCohortProgramsModal({
       cancelText="Hủy"
       afterClose={() => setAttemptedSubmit(false)}
       confirmLoading={bulkAssign.isPending}
-      okButtonProps={{ disabled: preview.isError }}
+      okButtonProps={{
+        disabled:
+          loading ||
+          optionsFailed ||
+          preview.isError ||
+          selectedKeys.length > MAX_ASSIGNMENTS ||
+          Boolean(beforeIntake) ||
+          Boolean(
+            selectedCohort && (!effectiveSemesterId || !selectedKeys.length),
+          ),
+      }}
       onOk={() => void handleSubmit()}
       onCancel={onClose}
       destroyOnHidden
     >
       <Flex vertical gap={12}>
-        <Alert
-          type="info"
-          showIcon
-          title="Chọn khóa tuyển sinh và học kỳ bắt đầu. Lọc theo năm để chọn các CTĐT đã áp dụng cho khóa năm đó. Hệ thống sẽ gán phiên bản hiện hành của từng CTĐT được chọn."
-        />
+        {optionsFailed ? (
+          <Alert
+            type="error"
+            showIcon
+            title="Không tải được khóa tuyển sinh hoặc học kỳ."
+            action={
+              <Button
+                onClick={() => {
+                  void cohorts.refetch();
+                  void semesters.refetch();
+                }}
+              >
+                Tải lại
+              </Button>
+            }
+          />
+        ) : beforeIntake ? (
+          <Alert
+            type="warning"
+            showIcon
+            title={`Học kỳ đã chọn trước năm tuyển sinh của ${selectedCohort?.cohortCode}. Hãy chọn học kỳ từ năm tuyển sinh trở đi để có thể áp dụng.`}
+          />
+        ) : !loading && selectedCohort && !effectiveSemesterId ? (
+          <Alert
+            type="warning"
+            showIcon
+            title={`Chưa có lịch học cho khóa ${selectedCohort.intakeYear}. Hãy cập nhật ngày bắt đầu hoặc chọn học kỳ khác.`}
+          />
+        ) : !loading && !selectedCohort && !latestCohort ? (
+          <Alert
+            type="warning"
+            showIcon
+            title="Chưa có khóa tuyển sinh khớp với lịch học. Hãy kiểm tra khóa và ngày bắt đầu học kỳ."
+          />
+        ) : (
+          <Alert
+            type="info"
+            showIcon
+            title="Lọc theo năm để chọn các CTĐT khóa trước đã áp dụng. Mỗi CTĐT được gán theo phiên bản hiện hành."
+          />
+        )}
         {attemptedSubmit && missingFields.length > 0 && (
           <Alert
             type="warning"
@@ -318,12 +413,19 @@ export function BulkAssignCohortProgramsModal({
               showSearch
               optionFilterProp="label"
               loading={semesters.isPending}
+              status={
+                !loading &&
+                selectedCohort &&
+                (!effectiveSemesterId || beforeIntake)
+                  ? 'warning'
+                  : undefined
+              }
               value={effectiveSemesterId || undefined}
               onChange={setSelectedSemesterId}
               placeholder="Chọn học kỳ đã có ngày bắt đầu"
               options={startedSemesters.map((semester) => ({
                 value: semester.id,
-                label: `${semester.semesterCode} · ${semester.academicYear} (bắt đầu ${semester.startDate})`,
+                label: `${semester.semesterCode} · ${semester.academicYear} (bắt đầu ${semester.startDate}${semester.startDateEstimated ? ', ước lượng' : ''})`,
               }))}
             />
           </Col>
@@ -364,6 +466,10 @@ export function BulkAssignCohortProgramsModal({
             </Typography.Text>
             <Button
               size="small"
+              disabled={
+                filteredEligibleIds.length === 0 ||
+                filteredEligibleIds.length > MAX_ASSIGNMENTS
+              }
               onClick={() =>
                 setUserSelection({
                   cohortId: effectiveCohortId,
@@ -375,6 +481,7 @@ export function BulkAssignCohortProgramsModal({
             </Button>
             <Button
               size="small"
+              disabled={!selectedKeys.length}
               onClick={() =>
                 setUserSelection({ cohortId: effectiveCohortId, keys: [] })
               }
@@ -384,29 +491,57 @@ export function BulkAssignCohortProgramsModal({
           </Space>
         </Flex>
 
+        {loading && (
+          <Typography.Text role="status">
+            Đang tải dữ liệu gán CTĐT…
+          </Typography.Text>
+        )}
+        {eligibleIds.length > MAX_ASSIGNMENTS && (
+          <Alert
+            showIcon
+            type={selectedKeys.length > MAX_ASSIGNMENTS ? 'error' : 'info'}
+            title={`Tối đa ${MAX_ASSIGNMENTS} CTĐT mỗi lần. Lọc theo năm hoặc chọn từng chương trình trong danh sách.`}
+          />
+        )}
+        {!preview.isError &&
+          filteredItems.some((row) => row.assignmentDisabled) && (
+            <Typography.Text>
+              Dòng gán đã vô hiệu hóa không thể chọn hàng loạt. Để dùng lại,
+              chọn “Khôi phục” trên đúng dòng khóa và phiên bản trong lịch sử
+              gán.
+            </Typography.Text>
+          )}
         <Table<CohortBulkAssignPreviewItem>
           rowKey="activeVersionId"
           size="small"
-          loading={preview.isLoading}
+          loading={loading}
           dataSource={preview.isError ? [] : filteredItems}
           columns={columns}
-          pagination={false}
+          pagination={{
+            pageSize: 25,
+            showSizeChanger: false,
+            hideOnSinglePage: true,
+            showTotal: (total) => `${total.toLocaleString('vi-VN')} CTĐT`,
+          }}
           scroll={{ y: 340, x: 760 }}
           locale={{
-            emptyText: preview.isError ? (
-              <Alert
-                type="error"
-                showIcon
-                title="Không tải được danh sách CTĐT hiện hành."
-                action={
-                  <Button onClick={() => void preview.refetch()}>
-                    Tải lại danh sách CTĐT
-                  </Button>
-                }
-              />
-            ) : (
-              'Không có CTĐT hiện hành nào phù hợp.'
-            ),
+            emptyText:
+              loading || optionsFailed ? null : preview.isError ? (
+                <Alert
+                  type="error"
+                  showIcon
+                  title="Không tải được danh sách CTĐT hiện hành."
+                  action={
+                    <Button onClick={() => void preview.refetch()}>
+                      Tải lại danh sách CTĐT
+                    </Button>
+                  }
+                />
+              ) : selectedCohort ? (
+                'Không có CTĐT hiện hành nào phù hợp.'
+              ) : (
+                'Chọn khóa tuyển sinh để xem danh sách CTĐT.'
+              ),
           }}
           rowSelection={{
             preserveSelectedRowKeys: true,

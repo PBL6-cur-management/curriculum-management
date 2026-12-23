@@ -1,5 +1,12 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { RELEASE_QUERY_KEYS } from '../hooks/useReleases';
 import {
   COHORT,
   SEMESTER,
@@ -12,6 +19,245 @@ import {
 import { CohortVersionAssignmentsPage } from './CohortVersionAssignmentsPage';
 
 afterEach(() => vi.unstubAllGlobals());
+
+const schedulePath = '/api/programs/p1/cohort-versions';
+const disabledSchedule = cohortSchedule({
+  revision: 'b'.repeat(64),
+  assignments: [
+    { ...cohortSchedule().assignments[0], disabledAt: '2026-11-03T05:00:00Z' },
+  ],
+});
+
+function renderStatusPage(
+  schedule = cohortSchedule(),
+  writeResponse?: Parameters<typeof renderReleasePage>[0]['writeResponse'],
+) {
+  const responses: Record<string, unknown> = {
+    [schedulePath]: schedule,
+    '/api/programs/p1/versions': { versions: [versionRef()] },
+    '/api/cohorts': [COHORT],
+    '/api/semesters': [SEMESTER],
+  };
+  return {
+    ...renderReleasePage({
+      path: '/programs/:programId/cohort-versions',
+      entry: '/programs/p1/cohort-versions?cohortId=k1',
+      element: <CohortVersionAssignmentsPage />,
+      reads: responses,
+      writeResponse,
+    }),
+    responses,
+  };
+}
+
+async function openStatusDialog(action: 'Vô hiệu hóa' | 'Khôi phục') {
+  fireEvent.click(await screen.findByRole('button', { name: action }));
+  const dialog = within(await screen.findByRole('dialog'));
+  const confirm = dialog.getByRole('button', {
+    name: `Xác nhận ${action.toLowerCase()}`,
+  });
+  return { dialog, confirm };
+}
+
+describe('CohortVersionAssignmentsPage status changes', () => {
+  it('refreshes the selected semester after disabling and never presents a disabled row as applied', async () => {
+    const { responses, reads } = renderStatusPage(cohortSchedule(), () =>
+      json(disabledSchedule),
+    );
+    const lookup = '/api/programs/p1/cohorts/k1/applied-version?semesterId=s1';
+    const context = { programId: 'p1', cohort: COHORT, semester: SEMESTER };
+    responses[lookup] = {
+      ...context,
+      state: 'ASSIGNED',
+      assignment: cohortSchedule().assignments[0],
+    };
+    await screen.findByText('QD-1');
+    await selectReleaseOption('Học kỳ tra cứu', '2026-2027-2 · 2027-01-18');
+    expect(
+      await screen.findByRole('link', { name: '1.0 (QD-1)' }),
+    ).toBeInTheDocument();
+    const { confirm } = await openStatusDialog('Vô hiệu hóa');
+    responses[lookup] = {
+      ...context,
+      state: 'ASSIGNED',
+      assignment: disabledSchedule.assignments[0],
+    };
+    fireEvent.click(confirm);
+    const retry = await screen.findByRole('button', { name: 'Tra cứu lại' });
+    expect(screen.queryByRole('link', { name: '1.0 (QD-1)' })).toBeNull();
+    responses[lookup] = { ...context, state: 'UNASSIGNED', assignment: null };
+    fireEvent.click(retry);
+    expect(
+      await screen.findByText('Khóa chưa được gán phiên bản trong học kỳ này.'),
+    ).toBeInTheDocument();
+    expect(reads.filter((url) => url === lookup)).toHaveLength(3);
+    expect(screen.getByRole('button', { name: 'Khôi phục' })).toBeEnabled();
+  });
+
+  it('leaves the active row intact when the status write is forbidden', async () => {
+    const { writes } = renderStatusPage(cohortSchedule(), () =>
+      json(
+        { code: 'FORBIDDEN', message: 'Bạn không có quyền thay đổi lịch gán.' },
+        403,
+      ),
+    );
+    const { dialog, confirm } = await openStatusDialog('Vô hiệu hóa');
+    fireEvent.click(confirm);
+    expect(
+      await dialog.findByText('Bạn không có quyền thay đổi lịch gán.'),
+    ).toBeInTheDocument();
+    expect(confirm).toBeDisabled();
+    expect(screen.getByText('Trong lịch')).toBeInTheDocument();
+    expect(writes).toHaveLength(1);
+  });
+
+  it('keeps the row, confirms both directions and uses the new revision when restoring', async () => {
+    const respond = vi
+      .fn()
+      .mockReturnValueOnce(json(disabledSchedule))
+      .mockReturnValueOnce(json(cohortSchedule({ revision: 'c'.repeat(64) })));
+    const { writes } = renderStatusPage(cohortSchedule(), respond);
+    const initial = await openStatusDialog('Vô hiệu hóa');
+    expect(
+      initial.dialog.getByText(/Khóa K2026 · Phiên bản 1.0/),
+    ).toBeInTheDocument();
+    expect(
+      initial.dialog.getByText(/Từ học kỳ 2026-2027-2/),
+    ).toBeInTheDocument();
+    expect(
+      initial.dialog.getByText(
+        /lịch sử ghi danh của sinh viên được giữ nguyên/,
+      ),
+    ).toBeInTheDocument();
+    expect(initial.dialog.getByText(/bỏ qua dòng này/)).toBeInTheDocument();
+    fireEvent.click(initial.dialog.getByRole('button', { name: 'Hủy' }));
+    expect(writes).toEqual([]);
+    const disable = await openStatusDialog('Vô hiệu hóa');
+    fireEvent.click(disable.confirm);
+    const row = await screen.findByRole('row', {
+      name: /K2026.*Đã vô hiệu hóa/,
+    });
+    expect(within(row).getByRole('link', { name: '1.0' })).toHaveAttribute(
+      'href',
+      '/programs/p1/versions/v1',
+    );
+    expect(
+      within(row).queryByRole('button', { name: 'Sửa học kỳ áp dụng' }),
+    ).toBeNull();
+    expect(within(row).queryByRole('button', { name: /Xóa/ })).toBeNull();
+    expect(
+      within(row).getByRole('button', { name: 'Khôi phục' }),
+    ).toBeEnabled();
+    const restore = await openStatusDialog('Khôi phục');
+    expect(
+      restore.dialog.getByText(/được xét lại từ học kỳ/),
+    ).toBeInTheDocument();
+    fireEvent.click(restore.confirm);
+    expect(
+      await screen.findByRole('button', { name: 'Sửa học kỳ áp dụng' }),
+    ).toBeEnabled();
+    expect(screen.getByText('Trong lịch')).toBeInTheDocument();
+    expect(writes).toEqual([
+      {
+        method: 'PATCH',
+        url: `${schedulePath}/a1/status`,
+        body: { disabled: true, expectedRevision: 'a'.repeat(64) },
+      },
+      {
+        method: 'PATCH',
+        url: `${schedulePath}/a1/status`,
+        body: { disabled: false, expectedRevision: 'b'.repeat(64) },
+      },
+    ]);
+  });
+
+  it('locks controls during a pending write, ignores repeated clicks and waits for the server', async () => {
+    let resolve!: (response: Response) => void;
+    const response = new Promise<Response>((done) => {
+      resolve = done;
+    });
+    const { writes } = renderStatusPage(cohortSchedule(), () => response);
+    const { dialog, confirm } = await openStatusDialog('Vô hiệu hóa');
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+    await waitFor(() => expect(confirm).toBeDisabled());
+    expect(dialog.getByRole('button', { name: 'Hủy' })).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Gán phiên bản' }),
+    ).toBeDisabled();
+    expect(screen.queryByText('Đã vô hiệu hóa')).toBeNull();
+    expect(writes).toHaveLength(1);
+    resolve(json(disabledSchedule));
+    expect(
+      await screen.findByRole('button', { name: 'Khôi phục' }),
+    ).toBeEnabled();
+    expect(writes).toHaveLength(1);
+  });
+
+  it('keeps a conflicting restore disabled and surfaces the reason without retrying', async () => {
+    const { writes } = renderStatusPage(disabledSchedule, () =>
+      json(
+        {
+          code: 'ASSIGNMENT_START_CONFLICT',
+          message: 'Đã có phiên bản cùng ngày bắt đầu.',
+        },
+        409,
+      ),
+    );
+    const { dialog, confirm } = await openStatusDialog('Khôi phục');
+    fireEvent.click(confirm);
+    expect(
+      await dialog.findByText('Đã có phiên bản cùng ngày bắt đầu.'),
+    ).toBeInTheDocument();
+    expect(confirm).toBeDisabled();
+    fireEvent.click(dialog.getByRole('button', { name: 'Hủy' }));
+    expect(screen.getByText('Đã vô hiệu hóa')).toBeInTheDocument();
+    expect(writes).toHaveLength(1);
+  });
+
+  it('reloads after stale 409 and requires a new confirmation for the fresh row', async () => {
+    const { responses, writes, reads } = renderStatusPage(
+      cohortSchedule(),
+      () =>
+        json(
+          { code: 'ASSIGNMENT_STATE_CHANGED', message: 'Lịch đã đổi.' },
+          409,
+        ),
+    );
+    const { dialog, confirm } = await openStatusDialog('Vô hiệu hóa');
+    responses[schedulePath] = disabledSchedule;
+    fireEvent.click(confirm);
+    expect(
+      await dialog.findByText(/Lịch gán hoặc lịch học kỳ đã thay đổi/),
+    ).toBeInTheDocument();
+    fireEvent.click(dialog.getByRole('button', { name: 'Nạp lại dữ liệu' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(
+      await screen.findByRole('button', { name: 'Khôi phục' }),
+    ).toBeEnabled();
+    expect(reads.filter((url) => url === schedulePath)).toHaveLength(2);
+    expect(writes).toHaveLength(1);
+  });
+
+  it('does not submit a confirmation opened before a background schedule change', async () => {
+    const { client, writes } = renderStatusPage();
+    const { dialog } = await openStatusDialog('Vô hiệu hóa');
+    act(() => {
+      client.setQueryData(
+        RELEASE_QUERY_KEYS.cohortVersions('p1'),
+        disabledSchedule,
+      );
+    });
+    expect(
+      await dialog.findByText(/Lịch gán hoặc lịch học kỳ đã thay đổi/),
+    ).toBeInTheDocument();
+    expect(
+      dialog.queryByRole('button', { name: 'Xác nhận vô hiệu hóa' }),
+    ).toBeNull();
+    expect(writes).toEqual([]);
+  });
+});
+
 describe('CohortVersionAssignmentsPage', () => {
   it('shows all mappings and asks the server for each explicit as-of semester without ACTIVE fallback', async () => {
     const { reads, writes } = renderReleasePage({

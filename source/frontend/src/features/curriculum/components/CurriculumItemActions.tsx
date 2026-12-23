@@ -20,17 +20,15 @@ interface CurriculumItemActionsProps {
   versionId: string;
   item: CurriculumItem;
   syllabusTo?: string;
-  studentMode?: boolean;
   onEdit: (item: CurriculumItem) => void;
   onRequisites: (item: CurriculumItem) => void;
 }
 
-// Edit/requisite/delete actions appear only when not in studentMode and the server sets item.canEdit.
+// Edit/requisite/delete actions appear only when the server sets item.canEdit.
 export function CurriculumItemActions({
   versionId,
   item,
   syllabusTo,
-  studentMode = false,
   onEdit,
   onRequisites,
 }: CurriculumItemActionsProps) {
@@ -47,7 +45,7 @@ export function CurriculumItemActions({
           },
         ]
       : []),
-    ...(!studentMode && item.canEdit
+    ...(item.canEdit
       ? [
           {
             key: 'edit',

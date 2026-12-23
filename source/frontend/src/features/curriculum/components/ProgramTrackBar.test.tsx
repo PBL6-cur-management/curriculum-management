@@ -62,7 +62,9 @@ describe('ProgramTrackBar', () => {
   it('renders base structure badge when no tracks exist', () => {
     renderBar({}, fixture({ tracks: [] }));
     expect(
-      screen.getByText('Chuyên ngành: Chưa tách chuyên ngành (dùng chung 1 khung)'),
+      screen.getByText(
+        'Chuyên ngành: Chưa tách chuyên ngành (dùng chung 1 khung)',
+      ),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: /Thêm định hướng/ }),
@@ -71,11 +73,36 @@ describe('ProgramTrackBar', () => {
 
   it('shows compact track codes when there are more than 3 tracks to prevent overflow', () => {
     const tracks = [
-      trackFixture({ id: 't1', trackCode: 'CNPM', trackName: 'Công nghệ phần mềm', itemCount: 6 }),
-      trackFixture({ id: 't2', trackCode: 'HTTT', trackName: 'Hệ thống thông tin', itemCount: 5 }),
-      trackFixture({ id: 't3', trackCode: 'MMT', trackName: 'Mạng máy tính', itemCount: 4 }),
-      trackFixture({ id: 't4', trackCode: 'AI', trackName: 'Trí tuệ nhân tạo', itemCount: 7 }),
-      trackFixture({ id: 't5', trackCode: 'ATTT', trackName: 'An toàn thông tin', itemCount: 5 }),
+      trackFixture({
+        id: 't1',
+        trackCode: 'CNPM',
+        trackName: 'Công nghệ phần mềm',
+        itemCount: 6,
+      }),
+      trackFixture({
+        id: 't2',
+        trackCode: 'HTTT',
+        trackName: 'Hệ thống thông tin',
+        itemCount: 5,
+      }),
+      trackFixture({
+        id: 't3',
+        trackCode: 'MMT',
+        trackName: 'Mạng máy tính',
+        itemCount: 4,
+      }),
+      trackFixture({
+        id: 't4',
+        trackCode: 'AI',
+        trackName: 'Trí tuệ nhân tạo',
+        itemCount: 7,
+      }),
+      trackFixture({
+        id: 't5',
+        trackCode: 'ATTT',
+        trackName: 'An toàn thông tin',
+        itemCount: 5,
+      }),
     ];
     renderBar({}, fixture({ tracks }));
     expect(screen.getByText('Chuyên ngành:')).toBeInTheDocument();

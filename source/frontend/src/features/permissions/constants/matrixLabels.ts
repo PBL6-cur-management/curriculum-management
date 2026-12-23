@@ -49,7 +49,6 @@ export const FUNCTION_GROUP_LABELS: Record<
   APPROVAL: 'Quy trình phê duyệt',
   VERSION: 'Phiên bản',
   DATA_REPORT: 'Dữ liệu và báo cáo',
-  STUDENT_LOOKUP: 'Tra cứu sinh viên',
 };
 
 export function cellKeyOf(

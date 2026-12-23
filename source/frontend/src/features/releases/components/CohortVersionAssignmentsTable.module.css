@@ -1,0 +1,15 @@
+.disabled > :is(th, td) {
+  color: var(--ctdt-color-text-secondary);
+  background-color: var(--ctdt-color-fill-tertiary);
+}
+
+/* Links and plain text inside a disabled row fade together. */
+.disabled > td a:not(:global(.ant-btn)) {
+  color: var(--ctdt-color-text-secondary);
+  opacity: 0.75;
+}
+
+/* The restore action stays at full strength and easy to hit. */
+.disabled > td :is(button, [role='button'], :global(.ant-btn)) {
+  opacity: 1;
+}

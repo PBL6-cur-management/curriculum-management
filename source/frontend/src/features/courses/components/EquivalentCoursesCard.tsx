@@ -1,4 +1,5 @@
-import { Card, Space, Typography } from 'antd';
+import { Button, Card, Flex, Typography } from 'antd';
+import { useId, useState } from 'react';
 import { Link, generatePath } from 'react-router';
 import { ROUTES } from '../../../routes';
 import type { CourseDetail } from '../api/courses';
@@ -10,10 +11,13 @@ interface EquivalentCoursesCardProps {
 
 export function EquivalentCoursesCard({ course }: EquivalentCoursesCardProps) {
   const group = course.equivalenceGroup;
+  const [expanded, setExpanded] = useState(false);
+  const membersId = useId();
+  const collapsible = (group?.members.length ?? 0) > 3;
   return (
     <Card title="Học phần tương đương">
       {group ? (
-        <Space direction="vertical">
+        <Flex vertical gap="small" align="start">
           <Typography.Text>
             Nhóm{' '}
             <Link
@@ -22,21 +26,37 @@ export function EquivalentCoursesCard({ course }: EquivalentCoursesCardProps) {
               {group.groupCode}
             </Link>
           </Typography.Text>
-          <ul style={{ margin: 0, paddingLeft: 20 }}>
-            {group.members.map((member) => (
-              <li key={member.id}>
-                <Link
-                  to={generatePath(ROUTES.courseDetail, {
-                    courseId: member.id,
-                  })}
-                >
-                  {member.courseCode} — {member.courseName}
-                </Link>{' '}
-                ({member.credits} TC)
-              </li>
-            ))}
+          {collapsible && (
+            <Button
+              aria-controls={membersId}
+              aria-expanded={expanded}
+              onClick={() => setExpanded(!expanded)}
+            >
+              {expanded
+                ? 'Thu gọn danh sách'
+                : `Xem ${group.members.length} học phần tương đương`}
+            </Button>
+          )}
+          <ul
+            id={membersId}
+            hidden={collapsible && !expanded}
+            style={{ margin: 0, paddingLeft: 20 }}
+          >
+            {(!collapsible || expanded) &&
+              group.members.map((member) => (
+                <li key={member.id}>
+                  <Link
+                    to={generatePath(ROUTES.courseDetail, {
+                      courseId: member.id,
+                    })}
+                  >
+                    {member.courseCode} — {member.courseName}
+                  </Link>{' '}
+                  ({member.credits} TC)
+                </li>
+              ))}
           </ul>
-        </Space>
+        </Flex>
       ) : (
         <Typography.Text type="secondary">
           {NO_EQUIVALENT_GROUP_TEXT}

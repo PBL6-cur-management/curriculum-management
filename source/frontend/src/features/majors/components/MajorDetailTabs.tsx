@@ -7,7 +7,6 @@ import {
   HistoryOutlined,
   SafetyCertificateOutlined,
   TableOutlined,
-  TeamOutlined,
 } from '@ant-design/icons';
 import {
   Button,
@@ -135,9 +134,7 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
         {
           key: 'plos',
           icon: <AimOutlined />,
-          label: (
-            <Link to={generatePath(ROUTES.plos, versionParams)}>PLO</Link>
-          ),
+          label: <Link to={generatePath(ROUTES.plos, versionParams)}>PLO</Link>,
         },
         {
           key: 'coursePloMatrix',
@@ -259,17 +256,6 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
       ),
     },
     {
-      title: 'Sinh viên',
-      key: 'studentCount',
-      width: 95,
-      align: 'right',
-      render: (_, row) => (
-        <Link to={withQuery(ROUTES.students, { programId: row.id })}>
-          {row.studentCount.toLocaleString('vi-VN')}
-        </Link>
-      ),
-    },
-    {
       title: 'Khóa áp dụng',
       key: 'cohorts',
       width: 150,
@@ -282,7 +268,9 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
               </Tag>
             ))}
             {row.cohorts.length > 3 && (
-              <Tag style={{ marginInlineEnd: 0 }}>+{row.cohorts.length - 3}</Tag>
+              <Tag style={{ marginInlineEnd: 0 }}>
+                +{row.cohorts.length - 3}
+              </Tag>
             )}
           </Space>
         ) : (
@@ -434,7 +422,9 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
       dataIndex: 'cohortCode',
       key: 'cohortCode',
       width: 110,
-      render: (code: string) => <Tag color="blue">{formatCohortCode(code)}</Tag>,
+      render: (code: string) => (
+        <Tag color="blue">{formatCohortCode(code)}</Tag>
+      ),
     },
     {
       title: 'Chương trình đào tạo',
@@ -452,44 +442,6 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
         </Flex>
       ),
     },
-    {
-      title: 'Số sinh viên',
-      dataIndex: 'studentCount',
-      key: 'studentCount',
-      width: 140,
-      align: 'right',
-      render: (count: number) => count.toLocaleString('vi-VN'),
-    },
-    {
-      title: 'Thao tác',
-      key: 'actions',
-      width: 72,
-      align: 'center',
-      fixed: 'right',
-      render: (_, row) => (
-        <RowActionMenu
-          ariaLabel={`Thao tác khóa ${formatCohortCode(row.cohortCode)}`}
-          items={[
-            {
-              key: 'students',
-              icon: <TeamOutlined />,
-              label: (
-                <Link
-                  to={withQuery(ROUTES.students, { programId: row.programId })}
-                >
-                  Danh sách SV
-                </Link>
-              ),
-            },
-            {
-              key: 'graduation',
-              icon: <SafetyCertificateOutlined />,
-              label: <Link to={ROUTES.graduation}>Xét tốt nghiệp</Link>,
-            },
-          ]}
-        />
-      ),
-    },
   ];
 
   const subjectGroupColumns: ColumnsType<MajorOverviewSubjectGroup> = [
@@ -504,9 +456,7 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
       title: 'Tên nhóm chuyên môn',
       key: 'groupName',
       render: (_, row) => (
-        <Link
-          to={generatePath(ROUTES.subjectGroupDetail, { groupId: row.id })}
-        >
+        <Link to={generatePath(ROUTES.subjectGroupDetail, { groupId: row.id })}>
           {row.groupName}
         </Link>
       ),
@@ -648,17 +598,13 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
     },
     {
       key: 'students',
-      label: `Sinh viên & Khóa tuyển sinh (${cohortBreakdown.length})`,
+      label: `Khóa tuyển sinh (${cohortBreakdown.length})`,
       children:
         cohortBreakdown.length === 0 ? (
           <Empty
             image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description="Chưa có dữ liệu sinh viên theo khóa tuyển sinh cho ngành này."
-          >
-            <Link to={ROUTES.students}>
-              <Button type="primary">Mở danh sách sinh viên</Button>
-            </Link>
-          </Empty>
+            description="Chưa có khóa tuyển sinh áp dụng cho ngành này."
+          ></Empty>
         ) : (
           <Table<MajorOverviewCohortBreakdown>
             rowKey={(row) => `${row.programId}-${row.cohortId}`}

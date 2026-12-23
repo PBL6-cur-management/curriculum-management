@@ -1,4 +1,4 @@
-import { ThunderboltOutlined } from '@ant-design/icons';
+﻿import { ThunderboltOutlined } from '@ant-design/icons';
 import { useState } from 'react';
 import {
   Button,
@@ -127,9 +127,6 @@ export function CohortDetailPage() {
               >
                 <Button>Xem CTĐT khóa {cohort.cohortCode}</Button>
               </Link>
-              <Link to={ROUTES.students}>
-                <Button>Danh sách sinh viên</Button>
-              </Link>
             </Space>
           }
         />
@@ -227,22 +224,6 @@ export function CohortDetailPage() {
                           })}
                         >
                           {row.fromSemesterCode} · {row.fromAcademicYear}
-                        </Link>
-                      ),
-                    },
-                    {
-                      title: 'Sinh viên',
-                      dataIndex: 'studentCount',
-                      width: 105,
-                      align: 'right',
-                      className: 'tabular',
-                      render: (count: number, row) => (
-                        <Link
-                          to={withQuery(ROUTES.students, {
-                            programId: row.programId,
-                          })}
-                        >
-                          {count.toLocaleString('vi-VN')}
                         </Link>
                       ),
                     },

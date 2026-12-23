@@ -5,7 +5,9 @@ import {
   type NodeData,
 } from '@antv/g6';
 import { useEffect, useRef, useState } from 'react';
+import { fontStack, palette } from '../../../shared/design-system/tokens';
 import type { GraphEdge } from '../api/publication';
+import { GRAPH_LINK_STYLES, type CanvasRelation } from './courseGraphStyles';
 import { wrapCourseLabel } from '../graph/wrapCourseLabel';
 import {
   COLUMN_WIDTH,
@@ -16,100 +18,121 @@ import {
   type PlacedNode,
 } from '../graph/courseGraphLayout';
 
+export interface CanvasNode extends Pick<
+  PlacedNode,
+  'id' | 'courseCode' | 'courseName' | 'x' | 'y'
+> {
+  external?: boolean;
+  caption?: string;
+  width?: number;
+  height?: number;
+  ports?: { key: string; placement: [number, number] }[];
+}
+
+export interface CanvasEdge extends Pick<
+  GraphEdge,
+  'id' | 'source' | 'target'
+> {
+  relationType: CanvasRelation;
+  port?: string;
+}
+
 interface CourseGraphCanvasProps {
-  nodes: PlacedNode[];
-  edges: GraphEdge[];
-  columns: GraphColumn[];
+  nodes: CanvasNode[];
+  edges: CanvasEdge[];
+  columns?: GraphColumn[];
   width: number;
   height: number;
-  selected: string | null;
-  chain: {
+  selected?: string | null;
+  chain?: {
     ancestors: Set<string>;
     descendants: Set<string>;
     corequisites: Set<string>;
   } | null;
   onSelect: (nodeId: string | null) => void;
+  focus?: string;
+  vertical?: boolean;
+  ariaLabel?: string;
+  onUnavailable?: () => void;
 }
 
-// Light-mode tokens of the app (DESIGN.md): brand blue, slate ink, pass green, warning amber.
-const COLOR = {
-  brand: '#0071a6',
-  ink: '#0f172a',
-  muted: '#94a3b8',
-  border: '#cbd5e1',
-  surface: '#ffffff',
-  external: '#f1f5f9',
-  ancestor: '#059669',
-  descendant: '#d97706',
-  prerequisite: '#dc2626',
-  prior: '#0284c7',
-  corequisite: '#d97706',
-};
-
 function nodeData(
-  node: PlacedNode,
+  node: CanvasNode,
   measure: (text: string) => number,
+  focus?: string,
 ): NodeData {
+  const width = node.width ?? NODE_WIDTH;
+  const current = node.id === focus;
+  const name = wrapCourseLabel(node.courseName, width - 12, measure);
   return {
     id: node.id,
     data: { external: node.external },
     style: {
       x: node.x,
       y: node.y,
-      size: [NODE_WIDTH, NODE_HEIGHT],
+      size: [width, node.height ?? NODE_HEIGHT],
+      ports: node.ports,
       radius: 8,
-      fill: node.external ? COLOR.external : COLOR.surface,
-      stroke: COLOR.border,
-      lineWidth: 1,
+      fill: current
+        ? palette.brandSoft
+        : node.external
+          ? palette.slate100
+          : palette.white,
+      stroke: current ? palette.brand : palette.slate300,
+      lineWidth: current ? 2.5 : 1,
       opacity: 1,
       lineDash: node.external ? [4, 3] : undefined,
-      labelText: `${node.courseCode}\n${wrapCourseLabel(node.courseName, NODE_WIDTH - 12, measure)}`,
+      labelText: [node.courseCode, name, node.caption]
+        .filter(Boolean)
+        .join('\n'),
       labelWordWrap: false,
-      labelMaxWidth: NODE_WIDTH - 12,
-      labelMaxLines: 3,
+      labelMaxWidth: width - 12,
+      labelMaxLines: node.caption ? 4 : 3,
       labelPlacement: 'center',
-      labelFill: COLOR.ink,
-      labelFontSize: 12,
-      labelLineHeight: 14,
-      cursor: 'pointer',
+      labelFill: current ? palette.brandStrong : palette.slate900,
+      labelFontFamily: fontStack,
+      labelFontWeight: current ? 600 : 400,
+      labelFontSize: focus ? 14 : 12,
+      labelLineHeight: focus ? 18 : 14,
+      cursor: current ? 'default' : 'pointer',
     },
   };
 }
 
-function edgeColor(relationType: GraphEdge['relationType']): string {
-  if (relationType === 'PREREQUISITE') return COLOR.prerequisite;
-  if (relationType === 'COREQUISITE') return COLOR.corequisite;
-  return COLOR.prior;
-}
-
-function edgeData(edge: GraphEdge): EdgeData {
-  const stroke = edgeColor(edge.relationType);
+function edgeData(edge: CanvasEdge, focused: boolean): EdgeData {
+  const style = GRAPH_LINK_STYLES[edge.relationType];
   return {
     id: edge.id,
     source: edge.source,
     target: edge.target,
     data: { relationType: edge.relationType },
     style: {
-      stroke,
-      lineWidth: edge.relationType === 'PREREQUISITE' ? 2 : 1.5,
-      opacity: edge.relationType === 'PREREQUISITE' ? 0.95 : 0.7,
-      endArrow: edge.relationType !== 'COREQUISITE',
-      endArrowFill: stroke,
-      lineDash: edge.relationType === 'COREQUISITE' ? [5, 4] : undefined,
+      ...style,
+      sourcePort: edge.port,
+      targetPort: edge.port,
+      opacity: focused ? 1 : edge.relationType === 'PREREQUISITE' ? 0.95 : 0.7,
+      endArrow: focused || edge.relationType !== 'COREQUISITE',
+      endArrowFill: style.stroke,
+      startArrow: edge.relationType === 'EQUIVALENT',
+      startArrowFill: style.stroke,
     },
   };
 }
 
-// The G6 picture. Positions come from the fixed semester layout; G6 only draws, pans and zooms.
+// Positions come from either the semester layout or the focused course's neighbours.
 export function CourseGraphCanvas({
   nodes,
   edges,
-  columns,
+  columns = [],
   width,
   height,
   selected,
   chain,
   onSelect,
+  focus,
+  vertical = false,
+  ariaLabel = 'Cây chương trình đào tạo theo học kỳ. Danh sách phụ thuộc bên dưới có cùng nội dung.',
+  onUnavailable,
 }: CourseGraphCanvasProps) {
   const scrollBox = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement>(null);
@@ -124,52 +147,64 @@ export function CourseGraphCanvas({
     const host = container.current;
     if (!host) return;
     const context = document.createElement('canvas').getContext('2d');
-    if (context) context.font = '12px system-ui, sans-serif';
+    if (!context && onUnavailable) {
+      onUnavailable();
+      return;
+    }
+    if (context) context.font = `${focus ? 14 : 12}px ${fontStack}`;
     const measure = (text: string) =>
       context?.measureText(text).width ?? Array.from(text).length * 7;
-    const instance = new Graph({
-      container: host,
-      width,
-      height,
-      data: {
-        nodes: nodes.map((node) => nodeData(node, measure)),
-        edges: edges.map(edgeData),
-      },
-      node: {
-        type: 'rect',
-        state: {
-          // Every lit state names its opacity: G6 keeps a state-only attribute after the state is
-          // cleared, so a node dimmed by one selection would stay faded when the next one lights it.
-          selected: { stroke: COLOR.brand, lineWidth: 3, opacity: 1 },
-          ancestor: { stroke: COLOR.ancestor, lineWidth: 2, opacity: 1 },
-          descendant: { stroke: COLOR.descendant, lineWidth: 2, opacity: 1 },
-          dimmed: { opacity: 0.35 },
+    let instance: Graph;
+    try {
+      instance = new Graph({
+        container: host,
+        width,
+        height,
+        animation: false,
+        data: {
+          nodes: nodes.map((node) => nodeData(node, measure, focus)),
+          edges: edges.map((edge) => edgeData(edge, Boolean(focus))),
         },
-      },
-      edge: {
-        type: 'cubic-horizontal',
-        state: {
-          activePrerequisite: {
-            stroke: COLOR.prerequisite,
-            lineWidth: 3,
-            opacity: 1,
+        node: {
+          type: 'rect',
+          state: {
+            // Every lit state names its opacity: G6 keeps a state-only attribute after the state is
+            // cleared, so a node dimmed by one selection would stay faded when the next one lights it.
+            selected: { stroke: palette.brand, lineWidth: 3, opacity: 1 },
+            ancestor: { stroke: palette.pass, lineWidth: 2, opacity: 1 },
+            descendant: { stroke: palette.warn, lineWidth: 2, opacity: 1 },
+            dimmed: { opacity: 0.35 },
           },
-          activePrior: {
-            stroke: COLOR.prior,
-            lineWidth: 2.5,
-            opacity: 1,
-          },
-          activeCorequisite: {
-            stroke: COLOR.corequisite,
-            lineWidth: 2.5,
-            opacity: 1,
-          },
-          dimmed: { opacity: 0.12 },
         },
-      },
-      // Fixed scale: semester columns line up with the headers above; the wrapper scrolls instead.
-      behaviors: [],
-    });
+        edge: {
+          type: vertical ? 'cubic-vertical' : 'cubic-horizontal',
+          state: {
+            activePrerequisite: {
+              stroke: GRAPH_LINK_STYLES.PREREQUISITE.stroke,
+              lineWidth: 3,
+              opacity: 1,
+            },
+            activePrior: {
+              stroke: GRAPH_LINK_STYLES.PRIOR.stroke,
+              lineWidth: 2.5,
+              opacity: 1,
+            },
+            activeCorequisite: {
+              stroke: GRAPH_LINK_STYLES.COREQUISITE.stroke,
+              lineWidth: 2.5,
+              opacity: 1,
+            },
+            dimmed: { opacity: 0.12 },
+          },
+        },
+        // Fixed scale: semester columns line up with the headers above; the wrapper scrolls instead.
+        behaviors: [],
+      });
+    } catch (error) {
+      if (!onUnavailable) throw error;
+      onUnavailable();
+      return;
+    }
     instance.on('node:pointerenter', (event: IElementEvent) => {
       const node = nodes.find((item) => item.id === event.target.id);
       if (node) host.title = `${node.courseCode} — ${node.courseName}`;
@@ -189,18 +224,20 @@ export function CourseGraphCanvas({
         graph.current = instance;
         setDrawn((count) => count + 1);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (alive) onUnavailable?.();
+      });
     return () => {
       alive = false;
       host.removeAttribute('title');
       graph.current = null;
       void rendered.finally(() => instance.destroy());
     };
-  }, [nodes, edges, width, height]);
+  }, [nodes, edges, width, height, focus, vertical, onUnavailable]);
 
   useEffect(() => {
     const instance = graph.current;
-    if (!instance) return;
+    if (!instance || focus) return;
     const states: Record<string, string[]> = {};
     for (const node of nodes) {
       if (!selected || !chain) states[node.id] = [];
@@ -235,7 +272,7 @@ export function CourseGraphCanvas({
             ]
           : ['dimmed'];
     void instance.setElementState(states, false).catch(() => undefined);
-  }, [selected, chain, nodes, edges, drawn]);
+  }, [selected, chain, nodes, edges, drawn, focus]);
 
   useEffect(() => {
     if (!selected) return;
@@ -245,7 +282,12 @@ export function CourseGraphCanvas({
     if (!target) return;
     const left = Math.max(0, target.x - box.clientWidth / 2);
     if (typeof box.scrollTo === 'function') {
-      box.scrollTo({ left, behavior: 'smooth' });
+      box.scrollTo({
+        left,
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          ? 'auto'
+          : 'smooth',
+      });
     } else {
       box.scrollLeft = left;
     }
@@ -253,7 +295,13 @@ export function CourseGraphCanvas({
 
   return (
     <div ref={scrollBox} style={{ overflowX: 'auto', paddingBottom: 8 }}>
-      <div style={{ position: 'relative', width }}>
+      <div
+        style={{
+          position: 'relative',
+          width,
+          marginInline: focus ? 'auto' : undefined,
+        }}
+      >
         {columns.map((column) => (
           <div
             key={column.key}
@@ -281,7 +329,7 @@ export function CourseGraphCanvas({
         <div
           ref={container}
           role="img"
-          aria-label="Cây chương trình đào tạo theo học kỳ. Danh sách phụ thuộc bên dưới có cùng nội dung."
+          aria-label={ariaLabel}
           style={{ width, height }}
         />
       </div>

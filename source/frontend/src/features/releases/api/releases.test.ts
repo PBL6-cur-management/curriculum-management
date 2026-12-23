@@ -7,11 +7,32 @@ import {
   fetchPinnedSyllabusComparison,
   fetchVersionComparison,
   updateCohortVersion,
+  updateCohortVersionStatus,
 } from './releases';
 import { cohortSchedule, json } from '../testRender';
 
 afterEach(() => vi.unstubAllGlobals());
 describe('typed comparison and assignment adapters', () => {
+  it('PATCHes the status of exactly one encoded assignment with the captured revision', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(() =>
+      Promise.resolve(json(cohortSchedule())),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const body = { disabled: false, expectedRevision: 'b'.repeat(64) };
+    expect(await updateCohortVersionStatus('p/x', 'a/x', body)).toEqual(
+      cohortSchedule(),
+    );
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
+      '/api/programs/p%2Fx/cohort-versions/a%2Fx/status',
+      expect.objectContaining({
+        method: 'PATCH',
+        body: JSON.stringify(body),
+        headers: expect.objectContaining({
+          'X-Requested-With': 'XMLHttpRequest',
+        }),
+      }),
+    );
+  });
   it('encodes all six route contexts and uses the shared CSRF client', async () => {
     const fetch = vi.fn<typeof globalThis.fetch>(() =>
       Promise.resolve(json(cohortSchedule())),

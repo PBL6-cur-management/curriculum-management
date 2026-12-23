@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  hashKey,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { CHANGE_REQUEST_QUERY_ROOT } from '../../../shared/change-requests/changeRequestQueryRoot';
 import { COURSE_QUERY_ROOT } from '../../../shared/courses/courseQueryKeys';
 import { CURRICULUM_QUERY_ROOT } from '../../../shared/curriculum/curriculumQueryRoot';
@@ -15,10 +20,12 @@ import {
   assignCohortVersions,
   bulkAssignCohortPrograms,
   updateCohortVersion,
+  updateCohortVersionStatus,
   type AssignmentProgramQuery,
   type AssignCohortVersionsInput,
   type BulkAssignCohortProgramsInput,
   type UpdateCohortVersionInput,
+  type UpdateCohortVersionStatusInput,
   createSemester,
   discardCorrection,
   fetchCohortActivePrograms,
@@ -169,6 +176,28 @@ export function useUpdateCohortVersion(
   });
 }
 
+export function useUpdateCohortVersionStatus(programId: string) {
+  const client = useQueryClient();
+  const key = RELEASE_QUERY_KEYS.cohortVersions(programId);
+  const invalidate = useInvalidateReleased(hashKey(key));
+  return useMutation({
+    mutationFn: ({
+      assignmentId,
+      body,
+    }: {
+      assignmentId: string;
+      body: UpdateCohortVersionStatusInput;
+    }) => updateCohortVersionStatus(programId, assignmentId, body),
+    retry: false,
+    onSuccess: async (schedule) => {
+      // The PATCH returns the complete schedule and its next revision.
+      await client.cancelQueries({ queryKey: key });
+      client.setQueryData(key, schedule);
+      await invalidate();
+    },
+  });
+}
+
 export function useReleaseCheck(programId: string, versionId: string) {
   return useQuery({
     queryKey: RELEASE_QUERY_KEYS.check(programId, versionId),
@@ -234,7 +263,7 @@ export function useBulkAssignCohortPrograms() {
   });
 }
 
-function useInvalidateReleased() {
+function useInvalidateReleased(updatedScheduleHash?: string) {
   const queryClient = useQueryClient();
   return () =>
     Promise.all(
@@ -248,7 +277,14 @@ function useInvalidateReleased() {
         CONSISTENCY_ROOT,
         CHANGE_REQUEST_QUERY_ROOT,
         PUBLICATION_QUERY_ROOT,
-      ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+      ].map((queryKey) =>
+        queryClient.invalidateQueries({
+          queryKey,
+          ...(updatedScheduleHash && queryKey === RELEASE_QUERY_ROOT
+            ? { predicate: (query) => query.queryHash !== updatedScheduleHash }
+            : {}),
+        }),
+      ),
     );
 }
 

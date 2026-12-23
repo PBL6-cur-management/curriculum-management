@@ -22,7 +22,7 @@ function renderLogin(
     [
       { path: ROUTES.login, element: <LoginPage /> },
       { path: ROUTES.account, element: <AccountPage /> },
-      { path: ROUTES.studentProgress, element: <div>progress marker</div> },
+      { path: ROUTES.courses, element: <div>courses marker</div> },
       { path: ROUTES.home, element: <div>home marker</div> },
     ],
     {
@@ -58,7 +58,7 @@ describe('LoginPage', () => {
       .mockResolvedValueOnce(Response.json(student))
       .mockResolvedValueOnce(new Response(null, { status: 204 }))
       .mockResolvedValueOnce(Response.json(updated));
-    renderLogin(fetchMock, client, ROUTES.studentProgress);
+    renderLogin(fetchMock, client, ROUTES.courses);
     fireEvent.change(await screen.findByLabelText('Tên đăng nhập'), {
       target: { value: student.username },
     });
@@ -75,7 +75,7 @@ describe('LoginPage', () => {
       });
     }
     fireEvent.click(screen.getByRole('button', { name: 'Đổi mật khẩu' }));
-    expect(await screen.findByText('progress marker')).toBeInTheDocument();
+    expect(await screen.findByText('courses marker')).toBeInTheDocument();
     expect(fetchMock).toHaveBeenNthCalledWith(
       3,
       '/api/auth/change-password',

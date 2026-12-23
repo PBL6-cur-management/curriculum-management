@@ -1,17 +1,10 @@
-import { lazy } from 'react';
+﻿import { lazy } from 'react';
 import { Button, Result } from 'antd';
-import { RequireStudentStaff } from './features/students/components/RequireStudentStaff';
-import { RequireGraduationStaff } from './features/graduation/components/RequireGraduationStaff';
 import { createBrowserRouter, Link, Navigate } from 'react-router';
 import { LoginPage } from './features/auth/pages/LoginPage';
 import { ROUTES } from './routes';
 import { RequireAuth } from './shared/auth/RequireAuth';
 import { AppLayout } from './shared/layout/AppLayout';
-import { StudentLayout } from './features/student-portal/components/StudentLayout';
-import {
-  HomeGate,
-  RequireStudent,
-} from './features/student-portal/components/HomeGate';
 import { RequireAnyPermission } from './shared/auth/RequireAnyPermission';
 import { RequirePermission } from './shared/auth/RequirePermission';
 import {
@@ -19,27 +12,6 @@ import {
   PERMISSIONS,
 } from './shared/auth/permissions';
 import { ComingSoonPage } from './shared/components/ComingSoon';
-
-const GraduationReviewPage = lazy(() =>
-  import('./features/graduation/pages/GraduationReviewPage').then((module) => ({
-    default: module.GraduationReviewPage,
-  })),
-);
-const GraduationAuditPage = lazy(() =>
-  import('./features/graduation/pages/GraduationAuditPage').then((module) => ({
-    default: module.GraduationAuditPage,
-  })),
-);
-const GraduationBatchesPage = lazy(() =>
-  import('./features/graduation/pages/GraduationBatchesPage').then(
-    (module) => ({ default: module.GraduationBatchesPage }),
-  ),
-);
-const GraduationBatchPage = lazy(() =>
-  import('./features/graduation/pages/GraduationBatchPage').then((module) => ({
-    default: module.GraduationBatchPage,
-  })),
-);
 
 const UserListPage = lazy(() =>
   import('./features/users/pages/UserListPage').then((module) => ({
@@ -299,46 +271,6 @@ const HealthPage = lazy(() =>
   })),
 );
 
-const PortalHomePage = lazy(() =>
-  import('./features/student-portal/pages/PortalHomePage').then((module) => ({
-    default: module.PortalHomePage,
-  })),
-);
-const PortalCurriculumPage = lazy(() =>
-  import('./features/student-portal/pages/PortalCurriculumPage').then(
-    (module) => ({
-      default: module.PortalCurriculumPage,
-    }),
-  ),
-);
-const PortalSyllabusPage = lazy(() =>
-  import('./features/student-portal/pages/PortalSyllabusPage').then(
-    (module) => ({
-      default: module.PortalSyllabusPage,
-    }),
-  ),
-);
-const PortalProgressPage = lazy(() =>
-  import('./features/student-portal/pages/PortalProgressPage').then(
-    (module) => ({
-      default: module.PortalProgressPage,
-    }),
-  ),
-);
-const PortalRegistrationPage = lazy(() =>
-  import('./features/student-portal/pages/PortalRegistrationPage').then(
-    (module) => ({
-      default: module.PortalRegistrationPage,
-    }),
-  ),
-);
-const PortalGraduationPage = lazy(() =>
-  import('./features/student-portal/pages/PortalGraduationPage').then(
-    (module) => ({
-      default: module.PortalGraduationPage,
-    }),
-  ),
-);
 const CourseGraphPage = lazy(
   () => import('./features/publication/pages/CourseGraphPage'),
 );
@@ -358,94 +290,16 @@ const ChangeRequestStatisticsPage = lazy(
   () => import('./features/reports/pages/ChangeRequestStatisticsPage'),
 );
 
-const StudentListPage = lazy(() =>
-  import('./features/students/pages/StudentListPage').then((module) => ({
-    default: module.StudentListPage,
-  })),
-);
-const StudentDetailPage = lazy(() =>
-  import('./features/students/pages/StudentDetailPage').then((module) => ({
-    default: module.StudentDetailPage,
-  })),
-);
-
 export const router = createBrowserRouter([
   { path: ROUTES.login, element: <LoginPage /> },
   {
     element: <RequireAuth />,
     children: [
       {
-        path: ROUTES.studentPortal,
-        element: (
-          <RequireStudent>
-            <StudentLayout />
-          </RequireStudent>
-        ),
-        children: [
-          { index: true, element: <PortalHomePage /> },
-          { path: ROUTES.studentCurriculum, element: <PortalCurriculumPage /> },
-          { path: ROUTES.studentSyllabus, element: <PortalSyllabusPage /> },
-          { path: ROUTES.studentProgress, element: <PortalProgressPage /> },
-          {
-            path: ROUTES.studentRegistration,
-            element: <PortalRegistrationPage />,
-          },
-          { path: ROUTES.studentGraduation, element: <PortalGraduationPage /> },
-        ],
-      },
-      {
         path: ROUTES.home,
         element: <AppLayout />,
         children: [
-          { index: true, element: <HomeGate staffHome={<HomePage />} /> },
-          {
-            path: ROUTES.graduation,
-            element: (
-              <RequireGraduationStaff>
-                <GraduationReviewPage />
-              </RequireGraduationStaff>
-            ),
-          },
-          {
-            path: ROUTES.graduationAudit,
-            element: (
-              <RequireGraduationStaff>
-                <GraduationAuditPage />
-              </RequireGraduationStaff>
-            ),
-          },
-          {
-            path: ROUTES.graduationBatches,
-            element: (
-              <RequireGraduationStaff permission="graduation.audit">
-                <GraduationBatchesPage />
-              </RequireGraduationStaff>
-            ),
-          },
-          {
-            path: ROUTES.graduationBatch,
-            element: (
-              <RequireGraduationStaff permission="graduation.audit">
-                <GraduationBatchPage />
-              </RequireGraduationStaff>
-            ),
-          },
-          {
-            path: ROUTES.students,
-            element: (
-              <RequireStudentStaff>
-                <StudentListPage />
-              </RequireStudentStaff>
-            ),
-          },
-          {
-            path: ROUTES.studentDetail,
-            element: (
-              <RequireStudentStaff>
-                <StudentDetailPage />
-              </RequireStudentStaff>
-            ),
-          },
+          { index: true, element: <HomePage /> },
           {
             path: ROUTES.reportComparison,
             element: (
@@ -478,13 +332,7 @@ export const router = createBrowserRouter([
               </RequireAnyPermission>
             ),
           },
-          ...[
-            ROUTES.schoolSync,
-            ROUTES.schoolSyncRuns,
-            ROUTES.schoolSyncRunDetail,
-            ROUTES.integrationClients,
-            ROUTES.backups,
-          ].map((path) => ({
+          ...[ROUTES.integrationClients, ROUTES.backups].map((path) => ({
             path,
             element: <Navigate to={ROUTES.dataIntegration} replace />,
           })),
@@ -526,7 +374,10 @@ export const router = createBrowserRouter([
           {
             path: ROUTES.orgUnits,
             element: (
-              <RequirePermission code={PERMISSIONS.orgUnitManage} excludePublicDemo>
+              <RequirePermission
+                code={PERMISSIONS.orgUnitManage}
+                excludePublicDemo
+              >
                 <OrgUnitTreePage />
               </RequirePermission>
             ),

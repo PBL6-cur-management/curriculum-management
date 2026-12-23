@@ -36,6 +36,7 @@ import {
   useAssignCohortVersions,
   useUpdateCohortVersion,
 } from '../hooks/useReleases';
+import { cohortAssignmentIssue } from '../utils/cohortAssignmentIssue';
 import { isIssuedVersion } from '../utils/versionComparison';
 import { formatDecisionNumber } from '../../../shared/releases/decisionNumber';
 
@@ -67,13 +68,28 @@ export function CohortVersionAssignmentForm({
   const current = assignments.assignments.find(
     (row) => row.id === assignmentId,
   );
+  const selectedVersionId = Form.useWatch('programVersionId', form);
+  const selectedCohortIds = Form.useWatch('cohortIds', form);
+  const selectedSemesterId = Form.useWatch('fromSemesterId', form);
+  const unavailable = Boolean(assignmentId && (!current || current.disabledAt));
+  const issue = cohortAssignmentIssue({
+    rows: assignments.assignments,
+    assignmentId,
+    cohortIds: current ? [current.cohort.id] : (selectedCohortIds ?? []),
+    version:
+      current?.version ?? versions.find((row) => row.id === selectedVersionId),
+    semester: semesters.data?.find((row) => row.id === selectedSemesterId),
+  });
   const { modal, message } = App.useApp();
   const queryClient = useQueryClient();
   const [error, setError] = useState<string>();
   const [reloadRequired, setReloadRequired] = useState(false);
   const [reloading, setReloading] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  // Latest revision seen from background refetches.
   const revision = useRef(assignments.revision);
+  // Revision at the moment the edit form opened; the optimistic lock compares against this one.
+  const openedRevision = useRef(assignments.revision);
   const saving = useRef(false);
   const confirmation = useRef<ReturnType<typeof modal.confirm> | null>(null);
   const prefilled = useRef(false);
@@ -86,9 +102,13 @@ export function CohortVersionAssignmentForm({
         confirmation.current = null;
         setConfirming(false);
         setError(ASSIGNMENT_REVISION_CHANGED);
+        if (assignmentId) setReloadRequired(true);
+      } else if (assignmentId && !saving.current) {
+        setError(ASSIGNMENT_REVISION_CHANGED);
+        setReloadRequired(true);
       }
     }
-  }, [assignments.revision]);
+  }, [assignments.revision, assignmentId]);
   useEffect(() => () => confirmation.current?.destroy(), []);
   useEffect(() => {
     if (!prefilled.current && cohorts.data) {
@@ -113,6 +133,7 @@ export function CohortVersionAssignmentForm({
           { throwOnError: true },
         ),
       ]);
+      openedRevision.current = revision.current;
       setReloadRequired(false);
       setError('Dữ liệu đã nạp lại. Kiểm tra lựa chọn và xác nhận lại.');
     } catch {
@@ -122,6 +143,7 @@ export function CohortVersionAssignmentForm({
     }
   };
   const submit = (values: Values) => {
+    if (unavailable || issue || pending || saving.current) return;
     const semester = semesters.data?.find(
       (row) => row.id === values.fromSemesterId,
     );
@@ -140,7 +162,10 @@ export function CohortVersionAssignmentForm({
       confirming
     )
       return;
-    const capturedRevision = assignments.revision;
+    // Editing keeps the revision from when the form opened, so a silent refetch cannot hide a concurrent change.
+    const capturedRevision = assignmentId
+      ? openedRevision.current
+      : assignments.revision;
     const body = {
       programVersionId: version.id,
       fromSemesterId: values.fromSemesterId,
@@ -180,8 +205,10 @@ export function CohortVersionAssignmentForm({
         setConfirming(false);
       },
       onOk: async () => {
+        if (saving.current) return;
         if (revision.current !== capturedRevision) {
           setError(ASSIGNMENT_REVISION_CHANGED);
+          if (assignmentId) setReloadRequired(true);
           confirmation.current?.destroy();
           setConfirming(false);
           return;
@@ -241,11 +268,23 @@ export function CohortVersionAssignmentForm({
       keyboard={!pending && !confirming}
       mask={{ closable: !pending && !confirming }}
     >
-      {assignmentId && (
+      {unavailable ? (
         <Alert
           type="warning"
-          title="Sửa học kỳ áp dụng có thể làm thay đổi kết quả tra cứu của các học kỳ trước. Để chuyển sang phiên bản khác từ học kỳ mới, hãy tạo dòng gán mới."
+          showIcon
+          title={
+            current?.disabledAt
+              ? 'Dòng gán đã bị vô hiệu hóa. Hãy đóng cửa sổ và chọn “Khôi phục” trên dòng này trước khi sửa học kỳ.'
+              : 'Không tìm thấy dòng gán. Hãy đóng cửa sổ và kiểm tra lại lịch gán.'
+          }
         />
+      ) : (
+        assignmentId && (
+          <Alert
+            type="warning"
+            title="Sửa học kỳ áp dụng có thể làm thay đổi kết quả tra cứu của các học kỳ trước. Để chuyển sang phiên bản khác từ học kỳ mới, hãy tạo dòng gán mới."
+          />
+        )
       )}
       {error && <Alert type="error" showIcon title={error} />}
       {(cohorts.error || semesters.error) && (
@@ -259,7 +298,7 @@ export function CohortVersionAssignmentForm({
         layout="vertical"
         initialValues={{ fromSemesterId: current?.fromSemester.id }}
         onFinish={submit}
-        disabled={pending || confirming}
+        disabled={pending || confirming || unavailable}
       >
         {current ? (
           <Typography.Paragraph>
@@ -268,46 +307,56 @@ export function CohortVersionAssignmentForm({
             {formatDecisionNumber(current.version.decisionNumber)}
           </Typography.Paragraph>
         ) : (
-          <>
-            <Form.Item
-              name="programVersionId"
-              label="Phiên bản ban hành"
-              rules={[
-                { required: true, message: 'Chọn phiên bản đã ban hành.' },
-              ]}
-            >
-              <Select
-                showSearch
-                optionFilterProp="label"
-                options={versions.filter(isIssuedVersion).map((row) => ({
-                  value: row.id,
-                  label: `${row.versionNumber} · ${formatDecisionNumber(row.decisionNumber)}`,
-                }))}
-              />
-            </Form.Item>
-            <Form.Item
-              name="cohortIds"
-              label="Các khóa được chọn (tick chọn nhiều khóa)"
-              rules={[
-                {
-                  required: true,
-                  type: 'array',
-                  min: 1,
-                  message: 'Chọn ít nhất một khóa.',
-                },
-              ]}
-            >
-              <Checkbox.Group style={{ width: '100%' }}>
-                <Flex wrap gap="small" style={{ maxHeight: 180, overflowY: 'auto', padding: '4px 0' }}>
-                  {(cohorts.data ?? []).map((cohort) => (
-                    <Checkbox key={cohort.id} value={cohort.id}>
-                      {cohort.cohortCode} ({cohort.intakeYear})
-                    </Checkbox>
-                  ))}
-                </Flex>
-              </Checkbox.Group>
-            </Form.Item>
-          </>
+          !assignmentId && (
+            <>
+              <Form.Item
+                name="programVersionId"
+                label="Phiên bản ban hành"
+                rules={[
+                  { required: true, message: 'Chọn phiên bản đã ban hành.' },
+                ]}
+              >
+                <Select
+                  showSearch
+                  optionFilterProp="label"
+                  options={versions.filter(isIssuedVersion).map((row) => ({
+                    value: row.id,
+                    label: `${row.versionNumber} · ${formatDecisionNumber(row.decisionNumber)}`,
+                  }))}
+                />
+              </Form.Item>
+              <Form.Item
+                name="cohortIds"
+                label="Các khóa được chọn (tick chọn nhiều khóa)"
+                rules={[
+                  {
+                    required: true,
+                    type: 'array',
+                    min: 1,
+                    message: 'Chọn ít nhất một khóa.',
+                  },
+                ]}
+              >
+                <Checkbox.Group style={{ width: '100%' }}>
+                  <Flex
+                    wrap
+                    gap="small"
+                    style={{
+                      maxHeight: 180,
+                      overflowY: 'auto',
+                      padding: '4px 0',
+                    }}
+                  >
+                    {(cohorts.data ?? []).map((cohort) => (
+                      <Checkbox key={cohort.id} value={cohort.id}>
+                        {cohort.cohortCode} ({cohort.intakeYear})
+                      </Checkbox>
+                    ))}
+                  </Flex>
+                </Checkbox.Group>
+              </Form.Item>
+            </>
+          )
         )}
         <Form.Item
           name="fromSemesterId"
@@ -316,12 +365,22 @@ export function CohortVersionAssignmentForm({
         >
           <SemesterSelect />
         </Form.Item>
+        {!unavailable && issue && (
+          <Alert
+            type="warning"
+            showIcon
+            title={issue}
+            style={{ marginBottom: 16 }}
+          />
+        )}
         <Flex gap="small">
           <Button
             type="primary"
             htmlType="submit"
             loading={pending}
             disabled={
+              unavailable ||
+              Boolean(issue) ||
               reloadRequired ||
               reloading ||
               Boolean(cohorts.error || semesters.error)
@@ -329,7 +388,9 @@ export function CohortVersionAssignmentForm({
           >
             Tiếp tục xác nhận
           </Button>
-          <Button onClick={onCancel}>Hủy</Button>
+          <Button disabled={pending || confirming} onClick={onCancel}>
+            Hủy
+          </Button>
         </Flex>
       </Form>
       {reloadRequired && (

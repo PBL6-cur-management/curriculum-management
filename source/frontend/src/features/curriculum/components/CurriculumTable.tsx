@@ -23,15 +23,8 @@ import { useSemesterReorder } from '../hooks/useSemesterReorder';
 import { CurriculumItemActions } from './CurriculumItemActions';
 import { itemElementId } from './CurriculumWarningsPanel';
 import { RequisiteTags } from './RequisiteTags';
-import { EligibilityStatus } from '../../../shared/registration-eligibility/EligibilityStatus';
-import type { EligibilityByItemId } from '../../../shared/registration-eligibility/eligibilityLabels';
-import { VERSION_ID_PARAM } from '../../../shared/releases/versionParams';
-import { ELIGIBILITY_COLUMN_TITLE } from '../constants/curriculumLabels';
 
 interface CurriculumTableProps {
-  studentMode?: boolean;
-  eligibilityByItemId?: EligibilityByItemId;
-  onShowEligibility?: (itemId: string) => void;
   curriculum: Curriculum;
   items: CurriculumItem[];
   // Drag is off while a filter hides rows, or when the caller may not reorder.
@@ -53,34 +46,11 @@ export function CurriculumTable({
   onEdit,
   onRequisites,
   focusId,
-  studentMode = false,
-  eligibilityByItemId,
-  onShowEligibility,
   selectedItemIds,
   onSelectItems,
 }: CurriculumTableProps) {
   const { sensors, onDragEnd, isSaving } = useSemesterReorder(curriculum);
   const columns: TableColumnsType<CurriculumItem> = [
-    ...(studentMode
-      ? [
-          {
-            title: ELIGIBILITY_COLUMN_TITLE,
-            key: 'eligibility',
-            width: 124,
-            render: (_value: unknown, item: CurriculumItem) => {
-              const answer = eligibilityByItemId?.get(item.id);
-              return answer ? (
-                <EligibilityStatus
-                  item={answer}
-                  onShowReasons={() => onShowEligibility?.(item.id)}
-                />
-              ) : (
-                <span>Chưa có kết quả; hãy tính lại.</span>
-              );
-            },
-          },
-        ]
-      : []),
     ...(sortable
       ? [{ key: 'drag', width: 40, render: () => <DragHandle /> }]
       : []),
@@ -206,8 +176,7 @@ export function CurriculumTable({
         <CurriculumItemActions
           versionId={curriculum.version.id}
           item={item}
-          syllabusTo={`${generatePath(ROUTES.syllabus, { courseId: item.course.id })}${studentMode ? `?${new URLSearchParams({ [VERSION_ID_PARAM]: curriculum.version.id })}` : ''}`}
-          studentMode={studentMode}
+          syllabusTo={`${generatePath(ROUTES.syllabus, { courseId: item.course.id })}`}
           onEdit={onEdit}
           onRequisites={onRequisites}
         />
@@ -231,7 +200,7 @@ export function CurriculumTable({
           : undefined
       }
       dataSource={items}
-      scroll={{ x: studentMode ? 1140 : 1020 }}
+      scroll={{ x: 1020 }}
       components={sortable ? { body: { row: SortableRow } } : undefined}
       rowClassName={(item) =>
         item.id === focusId ? 'ant-table-row-selected' : ''
