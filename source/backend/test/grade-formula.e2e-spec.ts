@@ -9,20 +9,22 @@ import {
   SubjectGroupMemberRole,
 } from '../src/generated/prisma/client.js';
 import { PERMISSIONS } from '../src/shared/authz/permission-codes.js';
+import { HOME_FACULTY_CODE } from '../src/shared/org-units/home-faculty.js';
 import { PrismaService } from '../src/shared/prisma/prisma.service.js';
 import { todayDate } from '../src/shared/time/today.js';
 import { createAccount, loginAgent } from './fixtures/accounts.js';
 import {
-  decide,
+  approveAs,
   openRequest,
+  postRequest,
   publishedCourse,
   readRequest,
   submitRequest,
 } from './fixtures/change-requests.js';
-import { createCourse } from './fixtures/courses.js';
+import { assignCourseLecturer, createCourse } from './fixtures/courses.js';
 import { addCurriculumItem } from './fixtures/curriculum.js';
 import { createClo } from './fixtures/outcomes.js';
-import { createProgram } from './fixtures/programs.js';
+import { assignDirector, createProgram } from './fixtures/programs.js';
 import {
   createSemester,
   isoDay,
@@ -51,6 +53,7 @@ interface FormulaBody {
   components: {
     id: string;
     componentCode: string;
+    componentName: string;
     weight: string;
     isConditional: boolean;
     conditionThreshold: string | null;
@@ -85,7 +88,10 @@ describe('grade formula and assessment-CLO mapping (F-12)', () => {
   let prisma: PrismaService;
   let admin: Agent;
   let admin2: Agent;
-  let viewer: Agent;
+  let faculty: Agent;
+  let director: Agent;
+  let directorId: string;
+  let memberId: string;
   let memberA: Agent;
   let coordA: Agent;
   let outsider: Agent;
@@ -109,8 +115,17 @@ describe('grade formula and assessment-CLO mapping (F-12)', () => {
     const gb = (await createSubjectGroup(app, 'GF_GB')).id;
     admin = await loginAgent(app, await createAccount(app, 'gfadmin', 'R1'));
     admin2 = await loginAgent(app, await createAccount(app, 'gfadmin2', 'R1'));
-    viewer = await loginAgent(app, await createAccount(app, 'gfviewer', 'R2'));
+    faculty = await loginAgent(
+      app,
+      await createAccount(app, 'gffaculty', 'R2', {
+        unitCode: HOME_FACULTY_CODE,
+      }),
+    );
+    const directorAccount = await createAccount(app, 'gfdirector');
+    directorId = directorAccount.id;
+    director = await loginAgent(app, directorAccount);
     const memberAccount = await createAccount(app, 'gfmember');
+    memberId = memberAccount.id;
     await addMembership(app, { groupId: ga, userId: memberAccount.id });
     memberA = await loginAgent(app, memberAccount);
     const coordAccount = await createAccount(app, 'gfcoord');
@@ -319,7 +334,7 @@ describe('grade formula and assessment-CLO mapping (F-12)', () => {
           (row: FormulaBody['components'][number]) => [row.id, row],
         ),
       );
-      expect([...byId.keys()].sort()).toEqual([a.id, b.id].sort());
+      expect(new Set(byId.keys())).toEqual(new Set([a.id, b.id]));
       expect(byId.get(a.id)).toMatchObject({
         componentCode: 'B',
         mappings: [{ cloId: clo1.id, cloWeight: '100' }],
@@ -470,7 +485,7 @@ describe('grade formula and assessment-CLO mapping (F-12)', () => {
       };
 
       expect(
-        (await putFormula(viewer, syllabusId, body).expect(403)).body.code,
+        (await putFormula(faculty, syllabusId, body).expect(403)).body.code,
       ).toBe('PERMISSION_DENIED');
       expect(
         (await putFormula(outsider, syllabusId, body).expect(403)).body.code,
@@ -540,17 +555,14 @@ describe('grade formula and assessment-CLO mapping (F-12)', () => {
   });
 
   describe('a grading-formula request on a released course', () => {
-    const level3 = async (requestId: string) => {
-      for (let round = 0; round < 4; round += 1) {
-        if (
-          (await readRequest(admin, requestId)).status ===
-          'PENDING_ACADEMIC_OFFICE'
-        ) {
-          return;
-        }
-        await decide(coordA, requestId, 'approve');
-      }
-      expect((await readRequest(admin, requestId)).status).toBe(
+    const advanceToOffice = async (requestId: string) => {
+      expect((await approveAs(coordA, requestId)).status).toBe(
+        'PENDING_DIRECTOR',
+      );
+      expect((await approveAs(director, requestId)).status).toBe(
+        'PENDING_FACULTY_LEADERSHIP',
+      );
+      expect((await approveAs(faculty, requestId)).status).toBe(
         'PENDING_ACADEMIC_OFFICE',
       );
     };
@@ -577,11 +589,16 @@ describe('grade formula and assessment-CLO mapping (F-12)', () => {
         courseCode: code('GFX'),
         groupId: ga,
       });
+      await assignCourseLecturer(coordA, course.id, memberId);
       const draft = await createSyllabusDraft(admin, course.id);
       const clo = await createClo(admin, draft.id, 'CLO1');
       const programs: { programId: string; versionId: string }[] = [];
       for (let index = 0; index < programCount; index += 1) {
         const program = await createProgram(app, { programCode: code('GFP') });
+        await assignDirector(app, {
+          programId: program.id,
+          userId: directorId,
+        });
         const versionId = program.versions[0].id;
         await addCurriculumItem(admin, versionId, {
           courseId: course.id,
@@ -661,7 +678,7 @@ describe('grade formula and assessment-CLO mapping (F-12)', () => {
         ].map((row, index) => (index === 0 ? { ...row, weight: '60' } : row)),
       }).expect(200);
       await submitRequest(memberA, requestId).expect(200);
-      await level3(requestId);
+      await advanceToOffice(requestId);
 
       const semester = await createSemester(app, 60);
       const approved = await finalApprove(admin, requestId, semester.id).expect(
@@ -715,6 +732,13 @@ describe('grade formula and assessment-CLO mapping (F-12)', () => {
 
     it('does not mistake a failing-score-only change for no change', async () => {
       const course = await publishedCourse(app, admin, code('GFN'), ga);
+      const unassigned = await postRequest(memberA, {
+        requestType: 'GRADING_FORMULA',
+        targetType: 'COURSE',
+        targetId: course.id,
+      }).expect(403);
+      expect(unassigned.body.code).toBe('PERMISSION_DENIED');
+      await assignCourseLecturer(coordA, course.id, memberId);
       const { requestId, copyId } = await openGradingRequest(
         memberA,
         course.id,
@@ -724,13 +748,18 @@ describe('grade formula and assessment-CLO mapping (F-12)', () => {
       await putFormula(memberA, copyId, {
         expectedUpdatedAt: copy.updatedAt,
         failingScore: '4',
-        components: [{ ...component(ck.componentCode, '100'), id: ck.id }],
+        components: [
+          component(ck.componentCode, ck.weight, {
+            id: ck.id,
+            componentName: ck.componentName,
+          }),
+        ],
       }).expect(200);
 
       await submitRequest(memberA, requestId).expect(200);
     });
 
-    it('refuses a started semester for grading changes even from the academic office with the flag, and keeps the exception for other changes', async () => {
+    it('requires explicit R1 confirmation for a started semester, including embedded grading changes', async () => {
       const { course } = await releasedCourse(1);
       const past = await createSemester(app, -90);
 
@@ -743,14 +772,16 @@ describe('grade formula and assessment-CLO mapping (F-12)', () => {
         components: [{ ...component(ck.componentCode, '100'), id: ck.id }],
       }).expect(200);
       await submitRequest(admin2, grading.requestId).expect(200);
-      await level3(grading.requestId);
+      await advanceToOffice(grading.requestId);
       const preview = await admin
         .get(`/api/change-requests/${grading.requestId}/final-approval`)
         .expect(200);
-      expect(preview.body.canAllowPastSemester).toBe(false);
-      const refused = await finalApprove(admin, grading.requestId, past.id, {
-        allowPastSemester: true,
-      }).expect(409);
+      expect(preview.body.canAllowPastSemester).toBe(true);
+      const refused = await finalApprove(
+        admin,
+        grading.requestId,
+        past.id,
+      ).expect(409);
       expect(refused.body.code).toBe('SEMESTER_ALREADY_STARTED');
 
       const embedded = await openGradingRequest(
@@ -766,12 +797,12 @@ describe('grade formula and assessment-CLO mapping (F-12)', () => {
         components: [{ ...component(row.componentCode, '100'), id: row.id }],
       }).expect(200);
       await submitRequest(admin2, embedded.requestId).expect(200);
-      await level3(embedded.requestId);
+      await advanceToOffice(embedded.requestId);
       const embeddedRefused = await finalApprove(
         admin,
         embedded.requestId,
         past.id,
-        { allowPastSemester: true },
+        { allowPastSemester: false },
       ).expect(409);
       expect(embeddedRefused.body.code).toBe('SEMESTER_ALREADY_STARTED');
 
@@ -786,15 +817,25 @@ describe('grade formula and assessment-CLO mapping (F-12)', () => {
         .send({ objectives: '<p>Chỉ sửa mục tiêu</p>' })
         .expect(200);
       await submitRequest(admin2, content.requestId).expect(200);
-      await level3(content.requestId);
+      await advanceToOffice(content.requestId);
       const allowed = await admin
         .get(`/api/change-requests/${content.requestId}/final-approval`)
         .expect(200);
       expect(allowed.body.canAllowPastSemester).toBe(true);
+      const confirmed = await finalApprove(admin, grading.requestId, past.id, {
+        allowPastSemester: true,
+      }).expect(200);
+      expect(confirmed.body).toMatchObject({
+        status: 'EFFECTIVE',
+        release: {
+          pastSemesterAllowed: true,
+          effectiveSemester: { id: past.id },
+        },
+      });
     });
   });
 
-  describe('publication and submission cannot be raced into an incomplete state', () => {
+  describe('concurrent assessment edits, publication and submission', () => {
     it('serialises a mapping save against a component deletion', async () => {
       const { course, syllabusId, clo1 } = await newDraft();
       let draft = await draftOf(admin, course.id);
@@ -818,7 +859,9 @@ describe('grade formula and assessment-CLO mapping (F-12)', () => {
         }),
       ]);
 
-      expect([mapping.status, deletion.status].sort()).toEqual([200, 409]);
+      expect([mapping.status, deletion.status].sort((x, y) => x - y)).toEqual([
+        200, 409,
+      ]);
       const loser = mapping.status === 409 ? mapping : deletion;
       expect(loser.body.code).toBe('ASSESSMENT_STALE');
       const links = await prisma.assessmentCLOMapping.findMany({
@@ -833,7 +876,7 @@ describe('grade formula and assessment-CLO mapping (F-12)', () => {
       }
     });
 
-    it('never publishes a revision whose CLO lost its coverage while the release ran', async () => {
+    it('pins the last committed mapping state and prevents edits after publication', async () => {
       const { course, syllabusId } = await newDraft();
       await makeSyllabusReady(admin, course.id);
       const program = await createProgram(app, { programCode: code('GFQ') });
@@ -843,6 +886,8 @@ describe('grade formula and assessment-CLO mapping (F-12)', () => {
         plannedSemester: 1,
       });
       const draft = await draftOf(admin, course.id);
+      expect(draft.gradingFormula.warnings).toEqual([]);
+      expect(draft.gradingFormula.components[0].mappings).toHaveLength(2);
 
       const [released, cleared] = await Promise.all([
         postRelease(app, admin, {
@@ -856,23 +901,43 @@ describe('grade formula and assessment-CLO mapping (F-12)', () => {
         }),
       ]);
 
-      expect([201, 409]).toContain(released.status);
-      expect([200, 409]).toContain(cleared.status);
-      const published = await prisma.syllabus.findFirst({
-        where: { courseId: course.id, status: 'PUBLISHED' },
-        include: { clos: { include: { assessmentLinks: true } } },
-      });
-      if (published) {
-        for (const clo of published.clos) {
-          expect(clo.assessmentLinks.length).toBeGreaterThan(0);
-        }
+      expect(released.status).toBe(201);
+      expect(released.body.rows).toMatchObject([
+        {
+          courseId: course.id,
+          syllabus: { id: syllabusId, status: 'PUBLISHED' },
+        },
+      ]);
+      const pinned = await admin
+        .get(`/api/courses/${course.id}/syllabus?versionId=${versionId}`)
+        .expect(200);
+      const published = pinned.body.published as DraftBody;
+      expect(published.id).toBe(syllabusId);
+      // A first release reports missing coverage as advisory. A clear can only commit on the Draft.
+      if (cleared.status === 200) {
+        expect(published.gradingFormula.components[0].mappings).toEqual([]);
+        expect(published.gradingFormula.warnings).toMatchObject(
+          draft.clos.map(({ id, cloCode }) => ({
+            code: 'ASSESSMENT_CLO_UNCOVERED',
+            cloId: id,
+            cloCode,
+          })),
+        );
       } else {
-        expect(released.status).toBe(409);
+        expect(cleared.status).toBe(409);
+        expect(cleared.body.code).toBe('CHANGE_REQUEST_REQUIRED');
+        expect(published.gradingFormula).toEqual(draft.gradingFormula);
       }
+      const frozen = await putMappings(admin2, syllabusId, {
+        expectedUpdatedAt: published.updatedAt,
+        mappings: [],
+      }).expect(409);
+      expect(frozen.body.code).toBe('CHANGE_REQUEST_REQUIRED');
     });
 
     it('never submits a copy that lost a CLO mapping while the submit ran', async () => {
       const course = await publishedCourse(app, admin, code('GFS'), ga);
+      await assignCourseLecturer(coordA, course.id, memberId);
       const { requestId, copyId } = await (async () => {
         const created = await openRequest(memberA, {
           requestType: 'GRADING_FORMULA',
@@ -908,15 +973,22 @@ describe('grade formula and assessment-CLO mapping (F-12)', () => {
         }),
       ]);
 
-      expect([200, 409]).toContain(submitted.status);
-      expect([200, 409]).toContain(cleared.status);
+      expect([submitted.status, cleared.status].sort((x, y) => x - y)).toEqual([
+        200, 409,
+      ]);
       // A request that lost the race stays a Draft, which only its creator can read.
       const status = (await readRequest(memberA, requestId)).status;
-      if (status !== 'DRAFT') {
-        const rows = await prisma.assessmentCLOMapping.count({
-          where: { cloId: added.body.id },
-        });
+      const rows = await prisma.assessmentCLOMapping.count({
+        where: { cloId: added.body.id },
+      });
+      if (submitted.status === 200) {
+        expect(status).toBe('PENDING_COORDINATOR');
+        expect(cleared.body.code).toBe('REQUEST_NOT_DRAFT');
         expect(rows).toBe(1);
+      } else {
+        expect(status).toBe('DRAFT');
+        expect(submitted.body.code).toBe('ASSESSMENT_NOT_READY');
+        expect(rows).toBe(0);
       }
     });
   });

@@ -30,7 +30,11 @@ export function CoursePloMatrixPage() {
             {versionLabel(version)})
           </>
         }
-        subtitle="Đánh dấu (tick) học phần đóng góp cho PLO; mức độ đóng góp phụ thuộc vào số tín chỉ học phần."
+        subtitle={
+          data.canEdit
+            ? 'Đánh dấu các PLO mà từng học phần đóng góp.'
+            : 'Dấu tích hoặc mức đóng góp cho biết học phần có đóng góp cho PLO. Dấu gạch ngang là ô chưa liên kết.'
+        }
       />
       <RequestDraftBanner request={version.sourceRequest} />
       <OutcomeEditNotice

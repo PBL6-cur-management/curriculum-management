@@ -1,8 +1,12 @@
 import { hasPermission, type PermissionCode } from './permissions';
 import { useMe } from './useMe';
 
-export function useCan(code: PermissionCode): boolean {
+export function useCan(
+  code: PermissionCode,
+  options?: { excludePublicDemo?: boolean },
+): boolean {
   const { data: me } = useMe();
+  if (options?.excludePublicDemo && me?.isPublicDemo) return false;
   return hasPermission(me, code);
 }
 

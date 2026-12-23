@@ -85,7 +85,10 @@ export const COURSE_INCLUDE = {
   },
   lecturers: {
     select: COURSE_LECTURER_SELECT,
-    orderBy: [{ isPrimary: 'desc' as const }, { lecturer: { fullName: 'asc' as const } }],
+    orderBy: [
+      { isPrimary: 'desc' as const },
+      { lecturer: { fullName: 'asc' as const } },
+    ],
   },
 } as const satisfies Prisma.CourseInclude;
 
@@ -93,7 +96,10 @@ export type CourseRow = Prisma.CourseGetPayload<{
   include: typeof COURSE_INCLUDE;
 }>;
 
-export function toCourseSummaryDto(row: CourseRow): CourseSummaryDto {
+export function toCourseSummaryDto(
+  row: CourseRow,
+  publicDemo = false,
+): CourseSummaryDto {
   return {
     id: row.id,
     courseCode: row.courseCode,
@@ -110,6 +116,8 @@ export function toCourseSummaryDto(row: CourseRow): CourseSummaryDto {
     ownerFaculty: row.ownerFaculty,
     ownerGroup: row.ownerGroup,
     isForeign: row.ownerFaculty.unitCode !== HOME_FACULTY_CODE,
-    lecturers: (row.lecturers ?? []).map(toCourseLecturerDto),
+    lecturers: (row.lecturers ?? []).map((assignment) =>
+      toCourseLecturerDto(assignment, publicDemo),
+    ),
   };
 }

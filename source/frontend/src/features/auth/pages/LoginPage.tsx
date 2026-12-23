@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { LockOutlined, UserOutlined } from '@ant-design/icons';
 import { Alert, Button, Form, Input, Typography } from 'antd';
-import { Navigate, useLocation, useNavigate } from 'react-router';
+import { Navigate, useLocation } from 'react-router';
 import type { LoginRedirectState } from '../../../shared/auth/RequireAuth';
 import { useMe } from '../../../shared/auth/useMe';
 import { palette } from '../../../shared/design-system/tokens';
@@ -31,16 +31,14 @@ const BRAND_VARS = {
 export function LoginPage() {
   const { data: me } = useMe();
   const loginMutation = useLogin();
-  const navigate = useNavigate();
   const [form] = Form.useForm<LoginRequest>();
   const from =
     (useLocation().state as LoginRedirectState | null)?.from ?? ROUTES.home;
+  if (me?.mustChangePassword)
+    return <Navigate to={ROUTES.account} state={{ from }} replace />;
   if (me) return <Navigate to={from} replace />;
 
-  const onFinish = (values: LoginRequest) =>
-    loginMutation.mutate(values, {
-      onSuccess: () => void navigate(from, { replace: true }),
-    });
+  const onFinish = (values: LoginRequest) => loginMutation.mutate(values);
 
   return (
     <div className={styles.page} style={BRAND_VARS}>
@@ -90,56 +88,56 @@ export function LoginPage() {
           </div>
 
           {loginMutation.isError && (
-                <Alert
-                  type="error"
-                  showIcon
-                  title={loginMutation.error.message}
-                  style={{ marginBottom: 20 }}
-                />
-              )}
+            <Alert
+              type="error"
+              showIcon
+              title={loginMutation.error.message}
+              style={{ marginBottom: 20 }}
+            />
+          )}
 
-              <Form<LoginRequest>
-                form={form}
-                layout="vertical"
-                onFinish={onFinish}
-                requiredMark={false}
-              >
-                <Form.Item
-                  name="username"
-                  label="Tên đăng nhập"
-                  rules={REQUIRED_USERNAME}
-                >
-                  <Input
-                    size="large"
-                    prefix={<UserOutlined style={{ color: palette.slate400 }} />}
-                    placeholder="Nhập mã cán bộ hoặc tên đăng nhập"
-                    autoComplete="username"
-                    autoFocus
-                  />
-                </Form.Item>
-                <Form.Item
-                  name="password"
-                  label="Mật khẩu"
-                  rules={REQUIRED_PASSWORD}
-                  style={{ marginBottom: 24 }}
-                >
-                  <Input.Password
-                    size="large"
-                    prefix={<LockOutlined style={{ color: palette.slate400 }} />}
-                    placeholder="Nhập mật khẩu"
-                    autoComplete="current-password"
-                  />
-                </Form.Item>
-                <Button
-                  type="primary"
-                  htmlType="submit"
-                  size="large"
-                  block
-                  loading={loginMutation.isPending}
-                  className={styles.submitBtn}
-                >
-                  Đăng nhập
-                </Button>
+          <Form<LoginRequest>
+            form={form}
+            layout="vertical"
+            onFinish={onFinish}
+            requiredMark={false}
+          >
+            <Form.Item
+              name="username"
+              label="Tên đăng nhập"
+              rules={REQUIRED_USERNAME}
+            >
+              <Input
+                size="large"
+                prefix={<UserOutlined style={{ color: palette.slate400 }} />}
+                placeholder="Nhập mã cán bộ hoặc tên đăng nhập"
+                autoComplete="username"
+                autoFocus
+              />
+            </Form.Item>
+            <Form.Item
+              name="password"
+              label="Mật khẩu"
+              rules={REQUIRED_PASSWORD}
+              style={{ marginBottom: 24 }}
+            >
+              <Input.Password
+                size="large"
+                prefix={<LockOutlined style={{ color: palette.slate400 }} />}
+                placeholder="Nhập mật khẩu"
+                autoComplete="current-password"
+              />
+            </Form.Item>
+            <Button
+              type="primary"
+              htmlType="submit"
+              size="large"
+              block
+              loading={loginMutation.isPending}
+              className={styles.submitBtn}
+            >
+              Đăng nhập
+            </Button>
           </Form>
         </div>
       </main>

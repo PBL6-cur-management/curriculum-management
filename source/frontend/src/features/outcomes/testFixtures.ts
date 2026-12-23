@@ -69,6 +69,7 @@ export function coursePloMatrix(
     rows: [
       {
         itemId: 'i1',
+        trackCode: null,
         plannedSemester: 1,
         course: {
           id: 'c1',
@@ -87,6 +88,7 @@ export function coursePloMatrix(
       },
       {
         itemId: 'i2',
+        trackCode: null,
         plannedSemester: 2,
         course: {
           id: 'c2',

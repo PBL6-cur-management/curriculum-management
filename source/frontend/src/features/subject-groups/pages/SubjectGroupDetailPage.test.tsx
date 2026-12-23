@@ -10,6 +10,7 @@ import { App } from 'antd';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SubjectGroupDetailPage } from './SubjectGroupDetailPage';
+import { SUBJECT_GROUP_QUERY_KEYS } from '../hooks/useSubjectGroupAdmin';
 
 const canManage = vi.hoisted(() => vi.fn(() => false));
 vi.mock('../../../shared/auth/useCan', () => ({ useCan: canManage }));
@@ -17,6 +18,50 @@ vi.mock('../../../shared/auth/useCan', () => ({ useCan: canManage }));
 afterEach(() => vi.unstubAllGlobals());
 
 describe('SubjectGroupDetailPage', () => {
+  it('hides stale group data during a role refresh and after a denial', async () => {
+    canManage.mockReturnValue(true);
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    client.setQueryData(SUBJECT_GROUP_QUERY_KEYS.detail('g'), {
+      id: 'g',
+      groupName: 'Nhóm riêng',
+      status: 'ACTIVE',
+      faculty: { unitName: 'Khoa CNTT' },
+      members: [],
+      activeCoordinators: [],
+    });
+    let deny!: (response: Response) => void;
+    const response = new Promise<Response>((resolve) => {
+      deny = resolve;
+    });
+    const fetchMock = vi.fn(() => response);
+    vi.stubGlobal('fetch', fetchMock);
+    const router = createMemoryRouter(
+      [
+        {
+          path: '/subject-groups/:groupId',
+          element: <SubjectGroupDetailPage />,
+        },
+      ],
+      { initialEntries: ['/subject-groups/g'] },
+    );
+    render(
+      <QueryClientProvider client={client}>
+        <App>
+          <RouterProvider router={router} />
+        </App>
+      </QueryClientProvider>,
+    );
+    expect(screen.queryByText(/Nhóm riêng/)).not.toBeInTheDocument();
+    deny(Response.json({ code: 'OUT_OF_SCOPE' }, { status: 403 }));
+    expect(
+      await screen.findByText('Nhóm này nằm ngoài phạm vi của bạn'),
+    ).toBeVisible();
+    expect(screen.queryByText(/Nhóm riêng/)).not.toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('shows member and coordinator sections and the missing coordinator warning', async () => {
     canManage.mockReturnValue(false);
     const detail = {
@@ -230,7 +275,9 @@ describe('SubjectGroupDetailPage', () => {
     const [demoteHeading] = await screen.findAllByText(
       'Hạ quyền Điều phối của Trần Bình?',
     );
-    const demoteDialog = demoteHeading.closest('[role="dialog"]') as HTMLElement;
+    const demoteDialog = demoteHeading.closest(
+      '[role="dialog"]',
+    ) as HTMLElement;
     fireEvent.click(
       within(demoteDialog).getByRole('button', {
         name: 'Hạ xuống Thành viên',

@@ -14,7 +14,17 @@ import { useCourseHistory } from '../hooks/useCourses';
 type RevisionItem = CourseHistory['revisions'][number];
 type RequestItem = CourseHistory['changeRequests'][number];
 
-export function CourseHistorySection({ courseId }: { courseId: string }) {
+interface CourseHistorySectionProps {
+  courseId: string;
+  canViewSyllabus?: boolean;
+  canViewRequests?: boolean;
+}
+
+export function CourseHistorySection({
+  courseId,
+  canViewSyllabus,
+  canViewRequests,
+}: CourseHistorySectionProps) {
   const { data, isPending, isError, refetch } = useCourseHistory(courseId);
 
   if (isError) {
@@ -88,7 +98,7 @@ export function CourseHistorySection({ courseId }: { courseId: string }) {
       title: 'Đề xuất gốc',
       minWidth: 200,
       render: (_v, row) =>
-        row.originRequestId ? (
+        row.originRequestId && canViewRequests ? (
           <Link
             to={generatePath(ROUTES.changeRequestDetail, {
               requestId: row.originRequestId,
@@ -97,7 +107,7 @@ export function CourseHistorySection({ courseId }: { courseId: string }) {
             {row.originRequestCode} — {row.originRequestTitle}
           </Link>
         ) : (
-          '—'
+          (row.originRequestCode ?? '—')
         ),
     },
   ];
@@ -106,13 +116,16 @@ export function CourseHistorySection({ courseId }: { courseId: string }) {
     {
       title: 'Mã đề xuất',
       width: 115,
-      render: (_v, row) => (
-        <Link
-          to={generatePath(ROUTES.changeRequestDetail, { requestId: row.id })}
-        >
-          {row.requestCode}
-        </Link>
-      ),
+      render: (_v, row) =>
+        canViewRequests ? (
+          <Link
+            to={generatePath(ROUTES.changeRequestDetail, { requestId: row.id })}
+          >
+            {row.requestCode}
+          </Link>
+        ) : (
+          row.requestCode
+        ),
     },
     {
       title: 'Loại thay đổi',
@@ -160,9 +173,11 @@ export function CourseHistorySection({ courseId }: { courseId: string }) {
       <Card
         title="Các phiên bản Đề cương chi tiết của học phần"
         extra={
-          <Link to={generatePath(ROUTES.syllabus, { courseId })}>
-            Mở trang Đề cương riêng
-          </Link>
+          canViewSyllabus && (
+            <Link to={generatePath(ROUTES.syllabus, { courseId })}>
+              Mở trang Đề cương riêng
+            </Link>
+          )
         }
       >
         <Table<RevisionItem>
@@ -176,7 +191,7 @@ export function CourseHistorySection({ courseId }: { courseId: string }) {
           locale={{ emptyText: 'Chưa có phiên bản đề cương chi tiết nào.' }}
         />
       </Card>
-      <Card title="Lịch sử các đề xuất điều chỉnh học phần">
+      <Card title="Các đề xuất điều chỉnh đã phê duyệt hoặc có hiệu lực">
         <Table<RequestItem>
           rowKey="id"
           size="small"
@@ -186,7 +201,7 @@ export function CourseHistorySection({ courseId }: { courseId: string }) {
           columns={requestColumns}
           dataSource={data?.changeRequests ?? []}
           locale={{
-            emptyText: 'Chưa có đề xuất điều chỉnh nào cho học phần này.',
+            emptyText: 'Chưa có đề xuất điều chỉnh nào được phê duyệt.',
           }}
         />
       </Card>

@@ -40,6 +40,7 @@ export function CourseDetailPage() {
   const { courseId = '' } = useParams();
   const { data: course, isPending, error } = useCourse(courseId);
   const canViewSyllabus = useCan(PERMISSIONS.syllabusView);
+  const canViewRequests = useCan(PERMISSIONS.changeRequestView);
   const canCreateRequest = useCan(PERMISSIONS.changeRequestCreate);
   const canEditSyllabus = useCan(PERMISSIONS.syllabusEdit);
   if (isPending) return <PageSkeleton />;
@@ -48,7 +49,15 @@ export function CourseDetailPage() {
       return (
         <Result status="403" title="Bạn không có quyền xem học phần này" />
       );
-    return <Result status="404" title="Không tìm thấy học phần" />;
+    if (error instanceof ApiError && error.status === 404)
+      return <Result status="404" title="Không tìm thấy học phần" />;
+    return (
+      <Result
+        status="error"
+        title="Không tải được thông tin học phần"
+        extra={<Link to={ROUTES.courses}>Về danh mục học phần</Link>}
+      />
+    );
   }
   const proposeMenuItems: MenuProps['items'] = [
     ...(canEditSyllabus
@@ -141,7 +150,7 @@ export function CourseDetailPage() {
                 >
                   <CourseInfoCard course={course} />
                   <Divider />
-                  <CourseLecturersSection course={course} />
+                  <CourseLecturersSection key={course.id} course={course} />
                   {canViewSyllabus && (
                     <>
                       <Divider />
@@ -163,7 +172,13 @@ export function CourseDetailPage() {
           {
             key: 'history',
             label: 'Lịch sử điều chỉnh',
-            children: <CourseHistorySection courseId={course.id} />,
+            children: (
+              <CourseHistorySection
+                courseId={course.id}
+                canViewSyllabus={canViewSyllabus}
+                canViewRequests={canViewRequests}
+              />
+            ),
           },
         ]}
       />

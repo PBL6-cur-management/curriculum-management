@@ -6,6 +6,7 @@ import {
   ProgramVersionStatus,
   SubjectGroupMemberRole,
 } from '../src/generated/prisma/client.js';
+import { seedKnowledgeBlocks } from '../prisma/seed-data/knowledge-blocks.js';
 import { seedAccessControl } from '../prisma/seed-data/seed-access-control.js';
 import { PrismaService } from '../src/shared/prisma/prisma.service.js';
 import { createAccount, loginAgent } from './fixtures/accounts.js';
@@ -50,6 +51,7 @@ describe('curriculum, requisites and elective groups', () => {
     app = await createTestApp();
     prisma = app.get(PrismaService);
     await seedAccessControl(prisma);
+    await seedKnowledgeBlocks(prisma);
     g1Id = (await createSubjectGroup(app, 'CUR_G1')).id;
     g2Id = (await createSubjectGroup(app, 'CUR_G2')).id;
     admin = await loginAgent(app, await createAccount(app, 'curadmin', 'R1'));
@@ -193,12 +195,22 @@ describe('curriculum, requisites and elective groups', () => {
       htDa: false,
       tqDa: true,
     });
+    const boundary = await admin
+      .patch(`/api/curriculum-items/${created.body.id}`)
+      .set(CSRF)
+      .send({ minStudiedScore: '10', minTransferScore: '5' })
+      .expect(200);
+    expect(boundary.body).toMatchObject({
+      minStudiedScore: '10',
+      minTransferScore: '5',
+    });
     const bad = await admin
       .patch(`/api/curriculum-items/${created.body.id}`)
       .set(CSRF)
-      .send({ minStudiedScore: '5' })
+      .send({ minStudiedScore: '10.01' })
       .expect(400);
     expect(bad.body.code).toBe('VALIDATION_FAILED');
+    expect(bad.body.details[0].field).toBe('minStudiedScore');
     await admin
       .patch(`/api/curriculum-items/${created.body.id}`)
       .set(CSRF)
@@ -742,10 +754,26 @@ describe('curriculum, requisites and elective groups', () => {
       userId: director.id,
     });
     const agent = await loginAgent(app, director);
-    const row = await course('A');
-    await addCurriculumItem(agent, mine.versionId, {
+    const block = await prisma.knowledgeBlock.findUniqueOrThrow({
+      where: { blockCode: 'CSN' },
+    });
+    const row = await createCourse(app, {
+      courseCode: `CUR${seq}_A`,
+      knowledgeBlockId: block.id,
+    });
+    const item = await addCurriculumItem(agent, mine.versionId, {
       courseId: row.id,
       plannedSemester: 1,
+    });
+    const edited = await agent
+      .patch(`/api/curriculum-items/${item.id}`)
+      .set(CSRF)
+      .send({ note: 'Do giám đốc sửa' })
+      .expect(200);
+    expect(edited.body).toMatchObject({
+      canEdit: true,
+      blockSymbol: block.blockCode,
+      blockName: block.blockName,
     });
     const outside = await postItem(agent, theirs.versionId, {
       courseId: row.id,
@@ -757,6 +785,10 @@ describe('curriculum, requisites and elective groups', () => {
       editPath: 'DIRECT',
       canEditStructure: true,
       canAddItems: true,
+      items: [{ id: item.id, note: 'Do giám đốc sửa', blockSymbol: 'CSN' }],
+      blocks: [
+        { symbol: 'CSN', blockName: block.blockName, totalCredits: '3' },
+      ],
     });
     const read = await readCurriculum(agent, theirs.versionId);
     expect(read).toMatchObject({
@@ -766,25 +798,30 @@ describe('curriculum, requisites and elective groups', () => {
     });
   });
 
-  it('lets R4 add and edit rows of its own group only (US-023 AC5)', async () => {
+  it('keeps the curriculum read-only for R4, even for its own group (US-023 AC5)', async () => {
     const { versionId } = await draft();
     const mine = await course('MINE', { groupId: g1Id });
     const theirs = await course('THEIRS', { groupId: g2Id });
-    const created = await postItem(coordinator, versionId, {
+    const own = await postItem(coordinator, versionId, {
       courseId: mine.id,
       plannedSemester: 1,
-    }).expect(201);
-    expect(created.body.canEdit).toBe(true);
+    }).expect(403);
+    expect(own.body.code).toBe('PERMISSION_DENIED');
     const refused = await postItem(coordinator, versionId, {
       courseId: theirs.id,
       plannedSemester: 1,
     }).expect(403);
-    expect(refused.body.code).toBe('OUT_OF_SCOPE');
-    await coordinator
-      .patch(`/api/curriculum-items/${created.body.id}`)
+    expect(refused.body.code).toBe('PERMISSION_DENIED');
+    const created = await addCurriculumItem(admin, versionId, {
+      courseId: mine.id,
+      plannedSemester: 1,
+    });
+    const edit = await coordinator
+      .patch(`/api/curriculum-items/${created.id}`)
       .set(CSRF)
       .send({ note: 'Do tổ trưởng sửa' })
-      .expect(200);
+      .expect(403);
+    expect(edit.body.code).toBe('PERMISSION_DENIED');
 
     const groupRow = await admin
       .post(`/api/program-versions/${versionId}/elective-groups`)
@@ -796,7 +833,7 @@ describe('curriculum, requisites and elective groups', () => {
       .set(CSRF)
       .send({ groupCode: 'TC2', groupName: 'x', minCourses: 1 })
       .expect(403);
-    expect(group.body.code).toBe('OUT_OF_SCOPE');
+    expect(group.body.code).toBe('PERMISSION_DENIED');
     await put(
       `/api/elective-groups/${groupRow.body.id}/items`,
       { itemIds: [] },
@@ -804,10 +841,10 @@ describe('curriculum, requisites and elective groups', () => {
     ).expect(403);
     const reorder = await put(
       `/api/program-versions/${versionId}/curriculum-order`,
-      { plannedSemester: 1, itemIds: [created.body.id] },
+      { plannedSemester: 1, itemIds: [created.id] },
       coordinator,
     ).expect(403);
-    expect(reorder.body.code).toBe('OUT_OF_SCOPE');
+    expect(reorder.body.code).toBe('PERMISSION_DENIED');
 
     const adminRow = await addCurriculumItem(admin, versionId, {
       courseId: theirs.id,
@@ -821,13 +858,13 @@ describe('curriculum, requisites and elective groups', () => {
 
     const curriculum = await readCurriculum(coordinator, versionId);
     expect(curriculum).toMatchObject({
-      canAddItems: true,
+      canAddItems: false,
       canEditStructure: false,
       editPath: null,
     });
     expect(
       curriculum.items.map((item: { canEdit: boolean }) => item.canEdit),
-    ).toEqual([true, false]);
+    ).toEqual([false, false]);
   });
 
   it('freezes a released version and sends edits through a request (FR-55)', async () => {

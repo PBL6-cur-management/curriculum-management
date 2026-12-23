@@ -143,6 +143,7 @@ export async function setEligibilityResult(
   status: AcademicResultStatus,
   score4: string | null,
   actorId: string,
+  score10: string | null = null,
 ) {
   const prisma = app.get(PrismaService);
   return prisma.$transaction(async (tx) => {
@@ -169,7 +170,7 @@ export async function setEligibilityResult(
               semesterId: fixture.semesterId,
               status,
               score4,
-              score10: null,
+              score10,
               letterGrade: null,
             },
           },

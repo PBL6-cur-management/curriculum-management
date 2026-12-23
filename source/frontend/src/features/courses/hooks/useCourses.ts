@@ -7,6 +7,8 @@ import {
 import { COURSE_RELATION_ROOT_KEY } from './useCourseRelations';
 import { COURSE_QUERY_ROOT } from '../../../shared/courses/courseQueryKeys';
 import { subjectGroupsQueryKey } from '../../../shared/subject-groups/subjectGroups';
+import { KNOWLEDGE_BLOCKS_QUERY_KEY } from '../../knowledge-blocks/hooks/useKnowledgeBlocks';
+import { SYLLABUS_QUERY_KEYS } from '../../syllabi/hooks/useSyllabus';
 import {
   addCourseLecturer,
   changeCourseStatus,
@@ -20,6 +22,7 @@ import {
   updateCourseLecturer,
   type CourseAction,
   type CourseDetail,
+  type CourseLecturer,
   type CourseQuery,
   type DiscontinueCourseRequest,
   type UpdateCourseRequest,
@@ -30,6 +33,8 @@ export const COURSE_QUERY_KEYS = {
   list: (query: CourseQuery) => [...COURSE_QUERY_ROOT, 'list', query] as const,
   detail: (courseId: string) =>
     [...COURSE_QUERY_ROOT, 'detail', courseId] as const,
+  candidatesRoot: (courseId: string) =>
+    [...COURSE_QUERY_ROOT, 'lecturer-candidates', courseId] as const,
   lecturerCandidates: (courseId: string, search: string) =>
     [...COURSE_QUERY_ROOT, 'lecturer-candidates', courseId, search] as const,
   history: (courseId: string) =>
@@ -60,7 +65,11 @@ export function useCourseHistory(courseId: string, enabled = true) {
   });
 }
 
-export function useCourseLecturerCandidates(courseId: string, search: string, enabled: boolean) {
+export function useCourseLecturerCandidates(
+  courseId: string,
+  search: string,
+  enabled: boolean,
+) {
   return useQuery({
     queryKey: COURSE_QUERY_KEYS.lecturerCandidates(courseId, search.trim()),
     queryFn: () => fetchCourseLecturerCandidates(courseId, search),
@@ -68,44 +77,53 @@ export function useCourseLecturerCandidates(courseId: string, search: string, en
   });
 }
 
-export function useAddCourseLecturer(courseId: string) {
+function useLecturerMutation<TVariables>(
+  courseId: string,
+  mutationFn: (variables: TVariables) => Promise<CourseLecturer[]>,
+) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { lecturerId: string; isPrimary?: boolean }) =>
-      addCourseLecturer(courseId, body),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: COURSE_QUERY_KEYS.detail(courseId) });
-      void qc.invalidateQueries({ queryKey: [...COURSE_QUERY_KEYS.all, 'list'] });
+    mutationFn,
+    onSuccess: (lecturers) => {
+      qc.setQueryData<CourseDetail>(
+        COURSE_QUERY_KEYS.detail(courseId),
+        (course) => (course ? { ...course, lecturers } : undefined),
+      );
+      // Candidate searches exclude assigned lecturers. The embedded syllabus
+      // has its own copy of the primary and co-lecturer names.
+      return Promise.all([
+        qc.invalidateQueries({
+          queryKey: COURSE_QUERY_KEYS.candidatesRoot(courseId),
+        }),
+        qc.invalidateQueries({ queryKey: [...COURSE_QUERY_KEYS.all, 'list'] }),
+        qc.invalidateQueries({
+          queryKey: SYLLABUS_QUERY_KEYS.courseRoot(courseId),
+        }),
+      ]);
     },
   });
+}
+
+export function useAddCourseLecturer(courseId: string) {
+  return useLecturerMutation(
+    courseId,
+    (body: { lecturerId: string; isPrimary?: boolean }) =>
+      addCourseLecturer(courseId, body),
+  );
 }
 
 export function useUpdateCourseLecturer(courseId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      lecturerId,
-      isPrimary,
-    }: {
-      lecturerId: string;
-      isPrimary: boolean;
-    }) => updateCourseLecturer(courseId, lecturerId, { isPrimary }),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: COURSE_QUERY_KEYS.detail(courseId) });
-      void qc.invalidateQueries({ queryKey: [...COURSE_QUERY_KEYS.all, 'list'] });
-    },
-  });
+  return useLecturerMutation(
+    courseId,
+    ({ lecturerId, isPrimary }: { lecturerId: string; isPrimary: boolean }) =>
+      updateCourseLecturer(courseId, lecturerId, { isPrimary }),
+  );
 }
 
 export function useRemoveCourseLecturer(courseId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (lecturerId: string) => removeCourseLecturer(courseId, lecturerId),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: COURSE_QUERY_KEYS.detail(courseId) });
-      void qc.invalidateQueries({ queryKey: [...COURSE_QUERY_KEYS.all, 'list'] });
-    },
-  });
+  return useLecturerMutation(courseId, (lecturerId: string) =>
+    removeCourseLecturer(courseId, lecturerId),
+  );
 }
 
 // Every course mutation returns the full detail, so it replaces the cached detail without a refetch.
@@ -122,6 +140,15 @@ function useCourseMutation<TVars>(
         queryKey: [...COURSE_QUERY_KEYS.all, 'list'],
       });
       void queryClient.invalidateQueries({ queryKey: subjectGroupsQueryKey });
+      void queryClient.invalidateQueries({
+        queryKey: KNOWLEDGE_BLOCKS_QUERY_KEY,
+      });
+      void queryClient.invalidateQueries({
+        queryKey: SYLLABUS_QUERY_KEYS.courseRoot(course.id),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: [...COURSE_QUERY_KEYS.all, 'search'],
+      });
       // A discontinue can write a REPLACEMENT relation; every course's relation list may have changed.
       void queryClient.invalidateQueries({
         queryKey: COURSE_RELATION_ROOT_KEY,

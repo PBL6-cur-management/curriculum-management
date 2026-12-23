@@ -60,11 +60,11 @@ const course: CourseDetail = {
   ],
 };
 
-function renderLecturers() {
+function renderLecturers(detail = course) {
   render(
     <ConfigProvider theme={{ token: { motion: false } }}>
       <App>
-        <CourseLecturersSection course={course} />
+        <CourseLecturersSection course={detail} />
       </App>
     </ConfigProvider>,
   );
@@ -85,6 +85,66 @@ it('names the lecturer on the remove button', () => {
   expect(
     screen.getByRole('button', { name: 'Gỡ giảng viên Nguyễn Văn An' }),
   ).toBeInTheDocument();
+});
+
+it('hides assignment actions from a read-only lecturer', () => {
+  renderLecturers({ ...course, canManageLecturers: false });
+  expect(
+    screen.queryByRole('button', { name: /Thêm giảng viên|Gỡ giảng viên/ }),
+  ).toBeNull();
+  expect(screen.getByText('Giảng viên chính')).toBeVisible();
+  expect(hooks.candidates).toHaveBeenLastCalledWith('c1', '', false);
+});
+
+it('distinguishes failed candidate searches from empty results and retries', async () => {
+  const refetch = vi.fn();
+  hooks.candidates.mockReturnValue({
+    isError: true,
+    isFetching: false,
+    refetch,
+  });
+  renderLecturers();
+  fireEvent.click(screen.getByRole('button', { name: /Thêm giảng viên/ }));
+  const dialog = within(await screen.findByRole('dialog'));
+  expect(dialog.getByRole('alert')).toHaveTextContent(
+    'Không tải được danh sách giảng viên.',
+  );
+  expect(dialog.getByRole('button', { name: 'Lưu' })).toBeDisabled();
+  fireEvent.click(dialog.getByRole('button', { name: 'Thử lại' }));
+  expect(refetch).toHaveBeenCalledOnce();
+});
+
+it.each([false, true])(
+  'submits a new lecturer with isPrimary=%s',
+  async (isPrimary) => {
+    renderLecturers();
+    fireEvent.click(screen.getByRole('button', { name: /Thêm giảng viên/ }));
+    const dialog = within(await screen.findByRole('dialog'));
+    fireEvent.mouseDown(dialog.getByRole('combobox'));
+    fireEvent.click(
+      await screen.findByText('Trần Bình (GV02)', {
+        selector: '.ant-select-item-option-content',
+      }),
+    );
+    if (isPrimary) fireEvent.click(dialog.getByRole('checkbox'));
+    fireEvent.click(dialog.getByRole('button', { name: 'Lưu' }));
+    await waitFor(() =>
+      expect(hooks.add).toHaveBeenCalledWith({ lecturerId: 'u2', isPrimary }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  },
+);
+
+it('promotes by lecturer ID rather than the assignment row ID', () => {
+  renderLecturers({
+    ...course,
+    lecturers: [{ ...course.lecturers[0], isPrimary: false }],
+  });
+  fireEvent.click(screen.getByRole('button', { name: /Đặt chính/ }));
+  expect(hooks.update).toHaveBeenCalledWith(
+    { lecturerId: 'u1', isPrimary: true },
+    expect.any(Object),
+  );
 });
 
 it('clears the selection, search and primary flag when cancelling an assignment', async () => {

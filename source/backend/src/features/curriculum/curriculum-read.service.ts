@@ -60,6 +60,30 @@ export interface WritableItem {
   course: { courseCode: string; ownerGroupId: string | null };
 }
 
+// Match EC-10 in curriculumWarnings: earliest source in the common frame or the row's track.
+function semesterLookup(
+  rows: readonly {
+    trackId: string | null;
+    courseId: string;
+    plannedSemester: number;
+  }[],
+) {
+  const cache = new Map<string | null, Map<string, number>>();
+  return (trackId: string | null) => {
+    const cached = cache.get(trackId);
+    if (cached) return cached;
+    const semesters = new Map<string, number>();
+    for (const row of rows) {
+      if (row.trackId != null && row.trackId !== trackId) continue;
+      const previous = semesters.get(row.courseId);
+      if (previous === undefined || row.plannedSemester < previous)
+        semesters.set(row.courseId, row.plannedSemester);
+    }
+    cache.set(trackId, semesters);
+    return semesters;
+  };
+}
+
 // The read side of the curriculum screen, and the lookups every write in this feature starts with.
 @Injectable()
 export class CurriculumReadService {
@@ -92,9 +116,7 @@ export class CurriculumReadService {
     const blockNames = new Map(
       blocks.map((block) => [block.blockCode, block.blockName]),
     );
-    const semesterOfCourse = new Map(
-      rows.map((row) => [row.courseId, row.plannedSemester]),
-    );
+    const semestersFor = semesterLookup(rows);
     const editable = version.status === ProgramVersionStatus.DRAFT;
     const copy = version.sourceRequest;
     const correction = isCorrectionDraft(version);
@@ -122,7 +144,7 @@ export class CurriculumReadService {
     const items = rows.map((row, index) =>
       toCurriculumItemDto(row, {
         displayOrder: index + 1,
-        semesterOfCourse,
+        semesterOfCourse: semestersFor(row.trackId),
         blockNames,
         canEdit: canEditRow(itemTarget(version, row.course)),
       }),
@@ -140,30 +162,30 @@ export class CurriculumReadService {
       minCredits: group.minCredits,
       minCourses: group.minCourses,
     }));
-    const creditRows =
-      tracks.length > 0
-        ? rows.filter(
-            (row) =>
-              (row.trackId ?? null) === null || row.trackId === tracks[0]!.id,
-          )
-        : rows;
-    const creditGroups =
-      tracks.length > 0
-        ? groups.filter(
-            (group) =>
-              (group.trackId ?? null) === null ||
-              group.trackId === tracks[0]!.id,
-          )
-        : groups;
-    const computed = programCredits(
-      creditRows.map(toWarningItem),
-      creditGroups.map((group) => ({
-        id: group.id,
-        groupCode: group.groupCode,
-        minCredits: group.minCredits,
-        minCourses: group.minCourses,
-      })),
-    );
+    const declared = toCreditBreakdownDto({
+      compulsory: version.compulsoryCredits,
+      elective: version.electiveCredits,
+      total: version.totalCredits,
+    });
+    // Compare each complete path independently, including common elective groups.
+    const creditsFor = (trackId?: string) => {
+      const belongs = (entry: { trackId: string | null }) =>
+        trackId === undefined ||
+        entry.trackId == null ||
+        entry.trackId === trackId;
+      const computed = programCredits(
+        rows.filter(belongs).map(toWarningItem),
+        groups.filter(belongs),
+      );
+      return {
+        computed: toCreditBreakdownDto(computed),
+        declared,
+        mismatch:
+          !computed.compulsory.equals(version.compulsoryCredits) ||
+          !computed.elective.equals(version.electiveCredits),
+      };
+    };
+    const firstCredits = creditsFor(tracks[0]?.id);
     return {
       version: toCurriculumVersionDto(version),
       editPath,
@@ -184,17 +206,11 @@ export class CurriculumReadService {
       knowledgeBlocks: blocks.map(toKnowledgeBlockDto),
       electiveGroups: groups.map(toElectiveGroupDto),
       tracks: tracks.map(toProgramTrackDto),
-      programCredits: {
-        computed: toCreditBreakdownDto(computed),
-        declared: toCreditBreakdownDto({
-          compulsory: version.compulsoryCredits,
-          elective: version.electiveCredits,
-          total: version.totalCredits,
-        }),
-        mismatch:
-          !computed.compulsory.equals(version.compulsoryCredits) ||
-          !computed.elective.equals(version.electiveCredits),
-      },
+      programCredits: firstCredits,
+      trackCredits: tracks.map(({ id }, index) => ({
+        trackId: id,
+        ...(index === 0 ? firstCredits : creditsFor(id)),
+      })),
       warnings: curriculumWarnings({
         semesterCount: version.semesterCount,
         items: warningItems,
@@ -215,7 +231,7 @@ export class CurriculumReadService {
     const [siblings, block, state] = await Promise.all([
       this.prisma.curriculumItem.findMany({
         where: { versionId: row.versionId },
-        select: { id: true, courseId: true, plannedSemester: true },
+        select: { id: true, courseId: true, plannedSemester: true, trackId: true },
         orderBy: ITEM_ORDER,
       }),
       row.blockSymbol
@@ -227,9 +243,7 @@ export class CurriculumReadService {
     ]);
     return toCurriculumItemDto(row, {
       displayOrder: siblings.findIndex((sibling) => sibling.id === row.id) + 1,
-      semesterOfCourse: new Map(
-        siblings.map((sibling) => [sibling.courseId, sibling.plannedSemester]),
-      ),
+      semesterOfCourse: semesterLookup(siblings)(row.trackId),
       blockNames: new Map(block ? [[block.blockCode, block.blockName]] : []),
       canEdit:
         row.version.status === ProgramVersionStatus.DRAFT &&

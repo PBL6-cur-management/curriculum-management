@@ -14,6 +14,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { todayDate } from '../time/today.js';
 import { ALLOW_DELEGATE_KEY } from './allow-delegate.decorator.js';
 import { ANY_AUTHENTICATED_KEY } from './any-authenticated.decorator.js';
+import { EXCLUDE_PUBLIC_DEMO_KEY } from './exclude-public-demo.decorator.js';
 import type { PermissionCode } from './permission-codes.js';
 import { REQUIRED_PERMISSIONS_KEY } from './require-permission.decorator.js';
 import { ScopeService } from './scope.service.js';
@@ -37,6 +38,15 @@ export class PermissionGuard implements CanActivate {
       request.session?.activeRoleCode ?? null,
     );
     request.access = access;
+    if (
+      access.isPublicDemo &&
+      this.reflector.getAllAndOverride<boolean>(
+        EXCLUDE_PUBLIC_DEMO_KEY,
+        targets,
+      )
+    ) {
+      throw new AppException(COMMON_ERRORS.PERMISSION_DENIED);
+    }
     const required = this.reflector.getAllAndOverride<PermissionCode[]>(
       REQUIRED_PERMISSIONS_KEY,
       targets,

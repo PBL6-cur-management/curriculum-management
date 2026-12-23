@@ -121,6 +121,9 @@ describe('CohortVersionAssignmentForm', () => {
     const dialog = await createConfirmation();
     expect(within(dialog).getByText(/Khóa: K2026/)).toBeInTheDocument();
     expect(
+      within(dialog).getByText(/Văn bản phê duyệt QĐ-100\/2026/),
+    ).toBeInTheDocument();
+    expect(
       within(dialog).getByText(/kết quả tra cứu.*có thể thay đổi/),
     ).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Hủy' }));

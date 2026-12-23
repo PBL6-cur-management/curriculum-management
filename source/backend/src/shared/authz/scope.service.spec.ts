@@ -24,6 +24,7 @@ describe('ScopeService', () => {
   let roleAssignmentFindMany: ReturnType<typeof vi.fn>;
   let roleFindMany: ReturnType<typeof vi.fn>;
   let orgUnitFindMany: ReturnType<typeof vi.fn>;
+  let userFindUnique: ReturnType<typeof vi.fn>;
   let service: ScopeService;
   let sourceReader: ScopeSourceReader;
 
@@ -31,7 +32,9 @@ describe('ScopeService', () => {
     roleAssignmentFindMany = vi.fn().mockResolvedValue([]);
     roleFindMany = vi.fn().mockResolvedValue([]);
     orgUnitFindMany = vi.fn().mockResolvedValue([]);
+    userFindUnique = vi.fn().mockResolvedValue({ canSelfApprove: false });
     const prisma = {
+      user: { findUnique: userFindUnique },
       roleAssignment: { findMany: roleAssignmentFindMany },
       role: { findMany: roleFindMany },
       orgUnit: { findMany: orgUnitFindMany },
@@ -55,6 +58,78 @@ describe('ScopeService', () => {
       }),
     );
   });
+
+  it.each([null, 'R1', 'R4'])(
+    'restricts public demo grants across direct and derived assignments (%s)',
+    async (role) => {
+      const demoGrants = Object.values(PERMISSIONS).map((permissionCode) => ({
+        ...permissionRows[0],
+        permission: { permissionCode },
+      }));
+      const manual = {
+        id: 'office',
+        roleCode: 'R1',
+        roleName: 'R1',
+        scopeSource: ScopeSource.NONE,
+        rolePermissions: demoGrants,
+      };
+      userFindUnique.mockResolvedValue({ canSelfApprove: true });
+      roleAssignmentFindMany.mockResolvedValue([
+        {
+          id: 'r1',
+          scopeType: ScopeType.SYSTEM,
+          scopeUnit: null,
+          role: manual,
+        },
+      ]);
+      roleFindMany.mockResolvedValue([
+        {
+          ...manual,
+          id: 'r4',
+          roleCode: 'R4',
+          scopeSource: ScopeSource.SUBJECT_GROUP_COORDINATOR,
+        },
+      ]);
+      vi.spyOn(sourceReader, 'activeTargets').mockResolvedValue({
+        subjectGroupIds: ['g'],
+      });
+      const access = await service.loadAccess('demo-user', role);
+      expect(access.isPublicDemo).toBe(true);
+      expect(access.allRoles.map((item) => item.roleCode)).toEqual([
+        'R1',
+        'R4',
+      ]);
+      for (const permission of [
+        PERMISSIONS.STUDENT_VIEW_PROGRESS,
+        PERMISSIONS.STUDENT_VIEW_REGISTRATION_ELIGIBILITY,
+        PERMISSIONS.GRADUATION_VIEW,
+        PERMISSIONS.GRADUATION_AUDIT,
+        PERMISSIONS.USER_MANAGE,
+        PERMISSIONS.PERMISSION_MANAGE,
+        PERMISSIONS.DELEGATION_MANAGE,
+        PERMISSIONS.DIRECTOR_ASSIGN,
+        PERMISSIONS.DATA_IMPORT_EXCEL,
+        PERMISSIONS.SYNC_CONFIGURE,
+        PERMISSIONS.INTEGRATION_CLIENT_MANAGE,
+        PERMISSIONS.BACKUP_VIEW,
+        PERMISSIONS.AUDIT_LOG_VIEW,
+      ]) {
+        expect(access.has(permission)).toBe(false);
+        expect(
+          access.modeFor(permission, { subjectGroupIds: ['g'] }),
+        ).toBeNull();
+      }
+      expect(access.heldPermissions()).toEqual(
+        expect.arrayContaining([
+          PERMISSIONS.PERMISSION_VIEW,
+          PERMISSIONS.VERSION_ASSIGN_COHORT,
+          PERMISSIONS.COURSE_VIEW,
+          PERMISSIONS.ORG_UNIT_MANAGE,
+          PERMISSIONS.CURRICULUM_IMPORT_EXPORT_EXCEL,
+        ]),
+      );
+    },
+  );
 
   it('uses only the first remaining role when the active role was revoked', async () => {
     roleAssignmentFindMany.mockResolvedValue(

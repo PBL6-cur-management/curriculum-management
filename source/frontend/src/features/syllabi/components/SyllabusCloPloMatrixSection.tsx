@@ -1,8 +1,19 @@
-import { Flex, Select, Spin, Table, Tag, Tooltip, Typography } from 'antd';
+import {
+  Alert,
+  Button,
+  Flex,
+  Select,
+  Spin,
+  Table,
+  Tag,
+  Tooltip,
+  Typography,
+} from 'antd';
 import type { TableColumnsType } from 'antd';
 import { useState } from 'react';
 import { generatePath, Link } from 'react-router';
 import { ROUTES } from '../../../routes';
+import { ApiError } from '../../../shared/api/client';
 import type { CourseUsage, Syllabus } from '../api/syllabi';
 import { useSyllabusCloPloMatrix } from '../hooks/useSyllabusCloPloMatrix';
 import { SectionEmptyState } from './SectionEmptyState';
@@ -21,6 +32,36 @@ interface MatrixRow {
 
 function programKey(program: CourseUsage) {
   return program.curriculumItemId ?? program.versionId ?? program.programId;
+}
+
+function programLabel(program: CourseUsage) {
+  return `${program.programCode} — ${program.programName}${program.versionLabel ? ` (${program.versionLabel})` : ''}`;
+}
+
+function programOptions(programs: CourseUsage[]) {
+  const counts = new Map<string, number>();
+  const options = programs.map((program) => {
+    const label = programLabel(program);
+    const position = (counts.get(label) ?? 0) + 1;
+    counts.set(label, position);
+    return { program, label, position };
+  });
+  return options.map(({ program, label, position }) => {
+    const value = programKey(program);
+    if (counts.get(label) === 1) return { value, label, title: label };
+
+    const detail = `Học kỳ ${program.plannedSemester} · Dòng ${position}`;
+    return {
+      value,
+      title: `${detail} · ${label}`,
+      label: (
+        <>
+          <span>{detail} · </span>
+          {label}
+        </>
+      ),
+    };
+  });
 }
 
 export function SyllabusCloPloMatrixSection({
@@ -47,6 +88,9 @@ export function SyllabusCloPloMatrixSection({
     );
   }
 
+  const unavailable = [item.error, course.error].some(
+    (error) => error instanceof ApiError && [403, 404].includes(error.status),
+  );
   const plos = course.data?.plos ?? [];
   const cells =
     course.data?.rows.find((row) => row.itemId === selected.curriculumItemId)
@@ -114,14 +158,11 @@ export function SyllabusCloPloMatrixSection({
           <Select
             aria-label="Chương trình đào tạo cho ma trận CLO–PLO"
             showSearch
-            optionFilterProp="label"
+            optionFilterProp="title"
             style={{ width: '100%', maxWidth: 540 }}
             value={programKey(selected)}
             onChange={setSelectedKey}
-            options={programs.map((program) => ({
-              value: programKey(program),
-              label: `${program.programCode} — ${program.programName}${program.versionLabel ? ` (${program.versionLabel})` : ''}`,
-            }))}
+            options={programOptions(programs)}
           />
         </Flex>
         <Link
@@ -139,8 +180,25 @@ export function SyllabusCloPloMatrixSection({
           Mở ma trận CLO–PLO
         </Link>
       </Flex>
-      {!enabled || item.isError || course.isError ? (
+      {!enabled || unavailable ? (
         <SectionEmptyState description="Không có quyền xem chi tiết ma trận của CTĐT này hoặc chưa cấu hình PLO." />
+      ) : item.isError || course.isError ? (
+        <Alert
+          type="error"
+          showIcon
+          title="Không tải được ma trận CLO–PLO của CTĐT này."
+          action={
+            <Button
+              size="small"
+              onClick={() => {
+                if (item.isError) void item.refetch();
+                if (course.isError) void course.refetch();
+              }}
+            >
+              Thử lại
+            </Button>
+          }
+        />
       ) : item.isPending || course.isPending ? (
         <Spin />
       ) : plos.length === 0 ? (

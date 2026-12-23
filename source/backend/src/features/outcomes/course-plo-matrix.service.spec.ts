@@ -189,6 +189,30 @@ describe('CoursePloMatrixService', () => {
       expect(result).toMatchObject({ editPath: null, canEdit: false });
     });
 
+    it('keeps track identity and snapshot credits on parallel rows of a course', async () => {
+      const course = { ...ITEM.course, credits: new Prisma.Decimal('3') };
+      prisma.curriculumItem.findMany.mockResolvedValue([
+        {
+          ...ITEM,
+          course,
+          track: { trackCode: 'CNPM' },
+          creditsSnapshot: new Prisma.Decimal('2.5'),
+        },
+        {
+          ...ITEM,
+          id: 'i2',
+          course,
+          track: { trackCode: 'HTTT' },
+          creditsSnapshot: null,
+        },
+      ]);
+      const result = await service.read('v1', R3);
+      expect(result.rows).toMatchObject([
+        { itemId: 'i1', trackCode: 'CNPM', course: { credits: '2.5' } },
+        { itemId: 'i2', trackCode: 'HTTT', course: { credits: '3' } },
+      ]);
+    });
+
     it('returns cells with their CLO link counts', async () => {
       prisma.curriculumItem.findMany.mockResolvedValue([
         {

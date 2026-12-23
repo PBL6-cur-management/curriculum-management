@@ -21,6 +21,7 @@ import type { AuthenticatedUser } from '../../shared/auth/authenticated-user.js'
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
 import { RequirePermission } from '../../shared/authz/require-permission.decorator.js';
 import { AnyAuthenticated } from '../../shared/authz/any-authenticated.decorator.js';
+import { ExcludePublicDemo } from '../../shared/authz/exclude-public-demo.decorator.js';
 import { CreateOrgUnitDto } from './create-org-unit.dto.js';
 import {
   AddedOrgUnitMemberDto,
@@ -41,6 +42,7 @@ import { OrgUnitsService } from './org-units.service.js';
 @ApiTags('org-units')
 @ApiCookieAuth()
 @Controller('org-units')
+@ExcludePublicDemo()
 export class OrgUnitsController {
   constructor(
     private readonly orgUnits: OrgUnitsService,
@@ -48,6 +50,7 @@ export class OrgUnitsController {
   ) {}
 
   @Get()
+  @ExcludePublicDemo(false)
   @AnyAuthenticated()
   @ApiOkResponse({ type: [OrgUnitDto] })
   list(@Query() query: OrgUnitQueryDto): Promise<OrgUnitDto[]> {

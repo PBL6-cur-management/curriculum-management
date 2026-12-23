@@ -211,6 +211,7 @@ export function SyllabusEditorPage() {
         }
       />
       <Tabs
+        destroyOnHidden
         activeKey={activeTab}
         onChange={goTo}
         items={shownTabs.map((tab: EditorTab) => {

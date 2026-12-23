@@ -19,6 +19,7 @@ import {
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { AllowPendingPasswordChange } from '../../shared/auth/allow-pending-password-change.decorator.js';
+import { ExcludePublicDemo } from '../../shared/authz/exclude-public-demo.decorator.js';
 import { AnyAuthenticated } from '../../shared/authz/any-authenticated.decorator.js';
 import { CurrentAccess } from '../../shared/authz/current-access.decorator.js';
 import type { AccessContext } from '../../shared/authz/access-context.js';
@@ -155,6 +156,7 @@ export class AuthController {
 
   @AllowPendingPasswordChange()
   @AnyAuthenticated()
+  @ExcludePublicDemo()
   @Post('change-password')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiCookieAuth()

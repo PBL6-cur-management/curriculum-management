@@ -8,6 +8,8 @@ import { AppException } from '../exception/app.exception.js';
 import { lockPrograms } from '../releases/release-locks.js';
 import { todayDate } from '../time/today.js';
 import {
+  admitNewStudents,
+  type AdmissionEnrollmentInput,
   createAdmissionEnrollment,
   endStudentEnrollments,
 } from './enrollment.writer.js';
@@ -68,15 +70,17 @@ export async function writeStudentSource(
         })
       : null;
 
+  const admissions: AdmissionEnrollmentInput[] = [];
   for (const row of rows) {
     if (row.action === 'PRESERVE_SOURCE') continue;
-    const studentId = await writeRow(tx, row, context, {
+    const studentId = await writeRow(tx, row, context, admissions, {
       account: accountByCode.get(row.profile.studentCode),
       roleId: studentRole?.id,
       onAccountCreated: (code) => createdAccountCodes.push(code),
     });
     if (studentId) studentIds.push(studentId);
   }
+  if (admissions.length) await admitNewStudents(tx, admissions);
   return { studentIds, createdAccountCodes };
 }
 
@@ -90,6 +94,7 @@ async function writeRow(
   tx: Prisma.TransactionClient,
   row: StudentImportPlanRow,
   context: SourceWriteContext,
+  admissions: AdmissionEnrollmentInput[],
   accountInput: RowAccountInput,
 ): Promise<string | null> {
   const { profile } = row;
@@ -148,7 +153,7 @@ async function writeRow(
     ? await tx.programEnrollment.count({ where: { studentId } })
     : 0;
   if (row.admissionAssignment && anyEnrollment === 0) {
-    await createAdmissionEnrollment(tx, {
+    const admission = {
       studentId,
       programId: row.programId,
       cohortId: profile.cohortId,
@@ -156,7 +161,17 @@ async function writeRow(
       assignment: row.admissionAssignment,
       actorId: context.actorId,
       source: context.source,
-    });
+    };
+    // Terminal rows need the primary enrollment in place before it is closed below.
+    if (
+      !current &&
+      context.source === 'EXCEL' &&
+      !TERMINAL_STATUSES.includes(profile.status)
+    ) {
+      admissions.push(admission);
+    } else {
+      await createAdmissionEnrollment(tx, admission);
+    }
   }
   if (TERMINAL_STATUSES.includes(profile.status)) {
     await endStudentEnrollments(tx, studentId, profile.statusSemesterId);
@@ -187,7 +202,7 @@ async function createAccount(
       username: account.username,
       fullName: row.profile.fullName,
       passwordHash: account.passwordHash,
-      mustChangePassword: false,
+      mustChangePassword: true,
       status: UserStatus.ACTIVE,
       roleAssignments: {
         create: {

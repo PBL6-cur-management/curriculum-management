@@ -1,7 +1,7 @@
 import { DownloadOutlined } from '@ant-design/icons';
 import { useCallback, useState } from 'react';
 import { useUrlQuery } from '../../../shared/hooks/useUrlQuery';
-import { App, Button, Flex, Grid, Result, Table, Tag, Tooltip } from 'antd';
+import { App, Button, Flex, Grid, Result, Table, Tag } from 'antd';
 import type { TableColumnsType, TableProps } from 'antd';
 import { Link, generatePath } from 'react-router';
 import { ROUTES } from '../../../routes';
@@ -36,6 +36,8 @@ const QUERY_KINDS = {
   page: 'number',
   pageSize: 'number',
   status: 'list',
+  foreign: 'boolean',
+  isCore: 'boolean',
 } as const;
 const SORT_KEYS = ['courseCode', 'courseName', 'credits', 'updatedAt'] as const;
 
@@ -69,11 +71,13 @@ function sortOrderOf(query: CourseQuery, key: (typeof SORT_KEYS)[number]) {
 
 export function CourseListPage() {
   const { lg } = Grid.useBreakpoint();
-  const [query, setQuery] = useUrlQuery<CourseQuery>(
+  const [urlQuery, setQuery] = useUrlQuery<CourseQuery>(
     INITIAL_QUERY,
     QUERY_KINDS,
   );
-  const { data, isFetching, isError } = useCourseList(query);
+  // allCatalog belongs to the curriculum and relation pickers, never the list.
+  const { allCatalog: _pickerOnly, ...query } = urlQuery;
+  const { data, isFetching, isError, refetch } = useCourseList(query);
   const { data: me } = useMe();
   const canEdit = useCan(PERMISSIONS.courseEdit);
   const hasRoles = Array.isArray(me?.roles) && me.roles.length > 0;
@@ -181,22 +185,38 @@ export function CourseListPage() {
     },
   ];
   if (isError)
-    return <Result status="error" title="Không thể tải danh mục học phần" />;
+    return (
+      <Result
+        status="error"
+        title="Không thể tải danh mục học phần"
+        extra={[
+          <Button
+            key="retry"
+            loading={isFetching}
+            onClick={() => void refetch()}
+          >
+            Thử lại
+          </Button>,
+          <Button key="reset" onClick={() => setQuery(INITIAL_QUERY)}>
+            Xóa bộ lọc
+          </Button>,
+        ]}
+      />
+    );
   return (
     <Flex vertical gap="middle">
       <PageHeader
         title="Danh mục học phần"
+        subtitle="Excel gồm các học phần chưa hủy trong phạm vi của bạn. Chỉ bộ lọc khoa áp dụng cho tệp xuất."
         actions={
-          <Flex gap="small">
-            <Tooltip title="Xuất Excel toàn bộ học phần trong phạm vi quản lý (áp dụng bộ lọc Khoa nếu đang chọn)">
-              <Button
-                icon={<DownloadOutlined />}
-                loading={exporting}
-                onClick={() => void handleExport()}
-              >
-                Xuất Excel thống kê
-              </Button>
-            </Tooltip>
+          <Flex gap="small" wrap>
+            <Button
+              icon={<DownloadOutlined />}
+              loading={exporting}
+              onClick={() => void handleExport()}
+            >
+              Xuất Excel thống kê
+            </Button>
             {canCreateCourse && (
               <Button type="primary" onClick={() => setCreateOpen(true)}>
                 Thêm học phần

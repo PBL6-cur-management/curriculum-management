@@ -1,4 +1,8 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from '@tanstack/react-query';
 import {
   fireEvent,
   render,
@@ -11,10 +15,32 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ROUTES } from '../../routes';
 import { AppLayout } from './AppLayout';
+import { rememberLocation, resolveBackTarget } from './navigationMemory';
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe('AppLayout', () => {
+  it('avoids notification requests and role changes while a password change is required', () => {
+    const client = new QueryClient();
+    const roles = [
+      { roleCode: 'R1', roleName: 'Phòng Đào tạo' },
+      { roleCode: 'R5', roleName: 'Giảng viên' },
+    ];
+    client.setQueryData(['auth', 'me'], {
+      mustChangePassword: true,
+      fullName: 'Cán bộ đào tạo',
+      availableRoles: roles,
+      roles,
+      permissions: [],
+    });
+    renderStaffLayout(ROUTES.home, client);
+    expect(screen.getByText('Cán bộ đào tạo')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Chuyển đổi vai trò')).toBeNull();
+    expect(screen.queryByLabelText('Thông báo')).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Đăng xuất' })).toBeVisible();
+  });
+
   it('keeps navigation and account controls accessible with the sidebar collapsed', async () => {
     const accountName = 'Nguyễn Thị Thuý An';
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
@@ -126,6 +152,34 @@ describe('AppLayout', () => {
     expect(expanded(admin)).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('drops the previous role’s data and filters without refetching the old screen', async () => {
+    const client = new QueryClient();
+    const loadStaff = vi.fn(async () => ['staff']);
+    function StaffList() {
+      const { data } = useQuery({ queryKey: ['users'], queryFn: loadStaff });
+      return <h1>{data?.[0]}</h1>;
+    }
+    client.setQueryData(['courses'], ['R1 only']);
+    rememberLocation(ROUTES.courses, '?page=50');
+    renderStaffLayout(ROUTES.users, client, <StaffList />);
+    await screen.findByRole('heading', { name: 'staff' });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Chuyển đổi vai trò' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: /R5.*Giảng viên/ }),
+    );
+    await screen.findByRole('heading', { name: 'Trang làm việc' });
+    expect(loadStaff).toHaveBeenCalledTimes(1);
+    expect(client.getQueryData(['users'])).toBeUndefined();
+    expect(client.getQueryData(['courses'])).toBeUndefined();
+    expect(resolveBackTarget(ROUTES.courses)).toBe(ROUTES.courses);
+    expect(
+      screen.getByRole('button', { name: 'Chuyển đổi vai trò' }),
+    ).toHaveTextContent('R5');
+    expect(screen.queryByText('Quản trị')).not.toBeInTheDocument();
+  });
+
   it('uses a concise role label and hides the tooltip while the role menu is open', async () => {
     renderStaffLayout();
     const trigger = await screen.findByRole('button', {
@@ -157,11 +211,26 @@ describe('AppLayout', () => {
   });
 });
 
-function renderStaffLayout(initialPath: string = ROUTES.home) {
+function renderStaffLayout(
+  initialPath: string = ROUTES.home,
+  client = new QueryClient(),
+  staffList = <h1>Danh sách tài khoản</h1>,
+) {
   const roleName = 'Phòng Đào tạo và Bảo đảm chất lượng';
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === '/api/auth/active-role')
+        return Response.json({
+          fullName: 'Cán bộ đào tạo',
+          activeRoleCode: 'R5',
+          availableRoles: [
+            { roleCode: 'R1', roleName },
+            { roleCode: 'R5', roleName: 'Giảng viên' },
+          ],
+          roles: [{ roleCode: 'R5', roleName: 'Giảng viên' }],
+          permissions: ['course.view'],
+        });
       if (String(input) === '/api/auth/me')
         return Response.json({
           fullName: 'Cán bộ đào tạo',
@@ -179,17 +248,14 @@ function renderStaffLayout(initialPath: string = ROUTES.home) {
     }),
   );
   return render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <ConfigProvider theme={{ token: { motion: false } }}>
         <App>
           <MemoryRouter initialEntries={[initialPath]}>
             <Routes>
               <Route element={<AppLayout />}>
                 <Route path={ROUTES.home} element={<h1>Trang làm việc</h1>} />
-                <Route
-                  path={ROUTES.users}
-                  element={<h1>Danh sách tài khoản</h1>}
-                />
+                <Route path={ROUTES.users} element={staffList} />
                 <Route
                   path={ROUTES.knowledgeBlocks}
                   element={<h1>Khối kiến thức</h1>}

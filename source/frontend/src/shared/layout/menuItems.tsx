@@ -172,6 +172,23 @@ export const APP_MENU: readonly AppMenuItem[] = [
   },
 ];
 
+// Knowledge blocks and organization personnel share orgUnit.manage. The public
+// account may still configure knowledge blocks during the walkthrough.
+const PUBLIC_DEMO_MENU = APP_MENU.map((item) =>
+  item.children
+    ? {
+        ...item,
+        children: item.children.filter(
+          (child) => child.path !== ROUTES.orgUnits,
+        ),
+      }
+    : item,
+);
+
+export function accountMenu(isPublicDemo = false): readonly AppMenuItem[] {
+  return isPublicDemo ? PUBLIC_DEMO_MENU : APP_MENU;
+}
+
 type MenuEntry =
   | { key: string; label: React.ReactNode; icon?: ReactNode }
   | { key: string; label: string; icon?: ReactNode; children: MenuEntry[] };

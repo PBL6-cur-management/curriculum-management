@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ROUTES } from '../../routes';
 import {
   APP_MENU,
+  accountMenu,
   openMenuGroups,
   selectedMenuPath,
   toMenuItems,
@@ -28,6 +29,22 @@ const leafKeys = (menu: Entry[]): unknown[] =>
   );
 
 describe('app menu', () => {
+  it('leaves knowledge blocks and permission review in the demo without personnel management', () => {
+    const menu = (demo: boolean) =>
+      childKeys(
+        toMenuItems(
+          accountMenu(demo),
+          ['orgUnit.manage', 'permission.view'],
+          ['R1'],
+        ),
+        ADMIN,
+      );
+    expect(menu(false)).toContain(ROUTES.orgUnits);
+    expect(menu(true)).not.toContain(ROUTES.orgUnits);
+    expect(menu(true)).toEqual(
+      expect.arrayContaining([ROUTES.knowledgeBlocks, ROUTES.permissionMatrix]),
+    );
+  });
   it('puts the two core jobs first, then the secondary groups', () => {
     const everything = toMenuItems(
       APP_MENU,

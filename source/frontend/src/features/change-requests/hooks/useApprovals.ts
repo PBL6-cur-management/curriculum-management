@@ -20,6 +20,7 @@ import {
   overrideChangeRequest,
   rejectChangeRequest,
   returnChangeRequest,
+  uploadDocument,
   type ApprovalQueueQuery,
   type OverrideDecisionBody,
 } from '../api/changeRequests';
@@ -48,6 +49,19 @@ export function useFinalApprovalPreview(id: string) {
     enabled: Boolean(id),
     staleTime: 0,
   });
+}
+
+// The signed file is saved before the decision, even when approval subsequently
+// fails. Refresh the detail without reloading the preview mid-confirmation.
+export function useAttachApprovalDecision(id: string) {
+  const queryClient = useQueryClient();
+  return async (file: File) => {
+    const document = await uploadDocument(id, 'APPROVAL_DECISION', file);
+    void queryClient.invalidateQueries({
+      queryKey: CHANGE_REQUEST_QUERY_KEYS.detail(id),
+    });
+    return document;
+  };
 }
 
 // Approving releases versions and may publish a revision: everything that shows them is read again.

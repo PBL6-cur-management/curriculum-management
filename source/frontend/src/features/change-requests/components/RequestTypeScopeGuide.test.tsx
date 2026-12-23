@@ -3,6 +3,20 @@ import { describe, expect, it } from 'vitest';
 import { RequestTypeScopeGuide } from './RequestTypeScopeGuide';
 
 describe('RequestTypeScopeGuide', () => {
+  it.each([
+    'SYLLABUS_CONTENT',
+    'GRADING_FORMULA',
+    'COURSE_RELATION',
+    'OUTCOME',
+  ] as const)('explains conditional director routing for %s', (requestType) => {
+    render(
+      <RequestTypeScopeGuide requestType={requestType} targetType="COURSE" />,
+    );
+    expect(screen.getByText(/bỏ qua Cấp 2/)).toHaveTextContent(
+      'Cấu hình riêng của học phần được ưu tiên',
+    );
+  });
+
   it('describes course fields without bilingual names', () => {
     render(
       <RequestTypeScopeGuide

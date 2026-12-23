@@ -1,10 +1,17 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { Prisma } from '../../generated/prisma/client.js';
 import {
+  ProgramStatus,
   SubjectGroupMemberRole,
+  SubjectGroupStatus,
   UserStatus,
 } from '../../generated/prisma/client.js';
 import { OrgUnitRefDto } from '../../shared/dtos/ref.dto.js';
+
+// ScopeSourceReader also derives R5 from teaching a course owned by a group.
+export const GROUP_TEACHING = {
+  course: { ownerGroupId: { not: null } },
+} as const satisfies Prisma.CourseLecturerWhereInput;
 
 export const USER_DETAIL_SELECT = {
   id: true,
@@ -26,7 +33,10 @@ export const USER_DETAIL_SELECT = {
     },
   },
   subjectGroupMemberships: {
-    where: { revokedAt: null },
+    where: {
+      revokedAt: null,
+      subjectGroup: { status: SubjectGroupStatus.ACTIVE },
+    },
     select: {
       memberRole: true,
       validFrom: true,
@@ -34,11 +44,16 @@ export const USER_DETAIL_SELECT = {
     },
   },
   programDirectorships: {
-    where: { revokedAt: null },
+    where: { revokedAt: null, program: { status: ProgramStatus.ACTIVE } },
     select: {
       validFrom: true,
       validTo: true,
     },
+  },
+  courseTeachingAssignments: {
+    where: GROUP_TEACHING,
+    select: { id: true },
+    take: 1,
   },
   student: { select: { id: true } },
 } as const satisfies Prisma.UserSelect;
@@ -110,6 +125,7 @@ function collectActiveRoleCodes(row: UserRow, today: Date): string[] {
       codes.add('R4');
     }
   }
+  if (row.courseTeachingAssignments?.length) codes.add('R5');
   if (row.student) {
     codes.add('R6');
   }

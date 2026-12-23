@@ -3,7 +3,7 @@ import { LEGACY_FLAG_ON, parseElectiveNote } from '../legacy-mapping.js';
 
 // SRS FR-84 / BR-04 / EC-04: every elective row belongs to a group with a minimum (courses or credits); there is no
 // specialization entity. The school writes groups as free text in tmKhungCT.Note, so they are rebuilt here:
-//  1. "Chọn k trong n" / "Chọn k TC" notes anchor a group (one per distinct note per semester).
+//  1. "Chọn k trong n" / "Chọn k TC" anchor a group. A repeated full list starts another group.
 //  2. Rows with an empty or filler note ("x", "ko", "mở") join the first anchor of the semester that still has room.
 //  3. Everything else (direction labels such as "ATTT", "Mạng", unanchored rows) joins the semester's
 //     "Tự chọn HKx" group. Its minimum is tmKhungTC.SoTC for the semester when the school set one.
@@ -82,13 +82,14 @@ export function buildElectiveLayout(input: {
     const semesterRows = input.rows.filter((row) => row.semester === semester);
     const electives = semesterRows.filter((row) => row.isElective);
     let ordinal = 0;
-    const anchors = new Map<string, WorkingGroup>();
+    const anchors: WorkingGroup[] = [];
+    const latest = new Map<string, WorkingGroup>();
     for (const row of electives) {
       const parsed = parseElectiveNote(row.note);
       if (!parsed) continue;
       const key = row.note.toLowerCase();
-      let anchor = anchors.get(key);
-      if (!anchor) {
+      let anchor = latest.get(key);
+      if (!anchor || (anchor.listSize !== null && anchor.rows.length >= anchor.listSize)) {
         anchor = {
           group: {
             groupCode: `HK${semester}-${++ordinal}`,
@@ -101,7 +102,8 @@ export function buildElectiveLayout(input: {
           residual: false,
           budgeted: true,
         };
-        anchors.set(key, anchor);
+        latest.set(key, anchor);
+        anchors.push(anchor);
         groups.push(anchor);
       }
       anchor.rows.push(row);
@@ -127,7 +129,7 @@ export function buildElectiveLayout(input: {
     for (const row of electives) {
       if (membership.has(row.key)) continue;
       if (FILLER_NOTE.test(row.note)) {
-        const open = [...anchors.values()].find(
+        const open = anchors.find(
           (anchor) =>
             anchor.listSize === null || anchor.rows.length < anchor.listSize,
         );
@@ -184,7 +186,9 @@ export function buildElectiveLayout(input: {
     (sum, entry) => sum.plus(required(entry)),
     compulsory,
   );
-  const reclassified = reclassifiedRows > 0;
+  // The source can still exceed the entire degree after removing directions.
+  // In that case retain the declaration and report the gap, never negative credits.
+  const reclassified = reclassifiedRows > 0 && compulsory.lte(input.totalCredits);
   return {
     groups: groups.map((entry) => entry.group),
     groupOf: new Map(

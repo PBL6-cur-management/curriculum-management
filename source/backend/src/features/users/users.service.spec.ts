@@ -209,4 +209,47 @@ describe('UsersService', () => {
     );
     expect(prisma.user.findMany.mock.calls[1][0].where.OR).toHaveLength(3);
   });
+
+  it('includes course-only lecturers in both R5 filtering and account badges', async () => {
+    prisma.user.findMany.mockResolvedValue([
+      userRow({ courseTeachingAssignments: [{ id: 'teaching' }] }),
+    ]);
+    const result = await service.list(
+      Object.assign(new ListUsersQueryDto(), {
+        page: 1,
+        pageSize: 20,
+        roleCode: 'R5',
+      }),
+    );
+    expect(result.items[0].activeRoleCodes).toEqual(['R5']);
+    const { where, select } = prisma.user.findMany.mock.calls[0][0];
+    const teaching = { course: { ownerGroupId: { not: null } } };
+    expect(select.courseTeachingAssignments.where).toEqual(teaching);
+    expect(where.AND[0].OR).toContainEqual({
+      courseTeachingAssignments: { some: teaching },
+    });
+  });
+
+  it.each([
+    ['R3', 'programDirectorships', 'program'],
+    ['R4', 'subjectGroupMemberships', 'subjectGroup'],
+    ['R5', 'subjectGroupMemberships', 'subjectGroup'],
+  ])(
+    'uses only active assignments for the %s badge and filter',
+    async (roleCode, relation, parent) => {
+      await service.list(
+        Object.assign(new ListUsersQueryDto(), {
+          page: 1,
+          pageSize: 20,
+          roleCode,
+        }),
+      );
+      const { where, select } = prisma.user.findMany.mock.calls[0][0];
+      const active = { revokedAt: null, [parent]: { status: 'ACTIVE' } };
+      expect(select[relation].where).toMatchObject(active);
+      expect(where.AND[0].OR).toContainEqual({
+        [relation]: { some: expect.objectContaining(active) },
+      });
+    },
+  );
 });

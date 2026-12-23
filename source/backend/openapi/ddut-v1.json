@@ -1,6 +1,119 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/api/v1/hoc-phan": {
+      "get": {
+        "operationId": "ddutV1ListCourses",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Từ khóa tìm theo mã hoặc tên học phần.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/CourseStatus"
+            }
+          },
+          {
+            "name": "facultyCode",
+            "required": false,
+            "in": "query",
+            "description": "Mã đơn vị/khoa quản lý học phần (unitCode).",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DdutCourseCatalogPageDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "api-key": []
+          }
+        ],
+        "summary": "Danh mục học phần phân trang và lọc theo mã tự nhiên",
+        "tags": [
+          "dDUT v1"
+        ]
+      }
+    },
+    "/api/v1/hoc-phan/{maHP}": {
+      "get": {
+        "operationId": "ddutV1GetCourseDetail",
+        "parameters": [
+          {
+            "name": "maHP",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DdutCourseDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "api-key": []
+          }
+        ],
+        "summary": "Chi tiết học phần, đề cương đã công bố mới nhất, công thức điểm và quan hệ học phần theo mã học phần",
+        "tags": [
+          "dDUT v1"
+        ]
+      }
+    },
     "/api/v1/sinh-vien/{mssv}/chuong-trinh": {
       "get": {
         "operationId": "ddutV1GetApplicableProgram",
@@ -320,12 +433,67 @@
       }
     },
     "schemas": {
-      "GraduationCourseRefDto": {
+      "DdutLowGpaShortfallDto": {
         "type": "object",
         "properties": {
-          "id": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "LOW_GPA"
+            ]
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "GPA"
+            ]
+          },
+          "requiredGpa": {
             "type": "string"
           },
+          "actualGpa": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "category",
+          "requiredGpa",
+          "actualGpa",
+          "message"
+        ]
+      },
+      "DdutTrackNotSelectedShortfallDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "TRACK_NOT_SELECTED"
+            ]
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "TRACK"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "category",
+          "message"
+        ]
+      },
+      "DdutCourseRefDto": {
+        "type": "object",
+        "properties": {
           "courseCode": {
             "type": "string"
           },
@@ -334,19 +502,15 @@
           }
         },
         "required": [
-          "id",
           "courseCode",
           "courseName"
         ]
       },
-      "GraduationMandatoryCourseShortfallDto": {
+      "DdutMandatoryCourseShortfallDto": {
         "type": "object",
         "properties": {
-          "curriculumItemId": {
-            "type": "string"
-          },
           "course": {
-            "$ref": "#/components/schemas/GraduationCourseRefDto"
+            "$ref": "#/components/schemas/DdutCourseRefDto"
           },
           "blockSymbol": {
             "type": "string",
@@ -377,7 +541,6 @@
           }
         },
         "required": [
-          "curriculumItemId",
           "course",
           "blockSymbol",
           "reason",
@@ -386,14 +549,11 @@
           "category"
         ]
       },
-      "GraduationConditionalCourseShortfallDto": {
+      "DdutConditionalCourseShortfallDto": {
         "type": "object",
         "properties": {
-          "curriculumItemId": {
-            "type": "string"
-          },
           "course": {
-            "$ref": "#/components/schemas/GraduationCourseRefDto"
+            "$ref": "#/components/schemas/DdutCourseRefDto"
           },
           "blockSymbol": {
             "type": "string",
@@ -424,7 +584,6 @@
           }
         },
         "required": [
-          "curriculumItemId",
           "course",
           "blockSymbol",
           "reason",
@@ -433,7 +592,7 @@
           "category"
         ]
       },
-      "GraduationElectiveCreditShortfallDto": {
+      "DdutElectiveCreditShortfallDto": {
         "type": "object",
         "properties": {
           "category": {
@@ -441,9 +600,6 @@
             "enum": [
               "ELECTIVE_GROUP"
             ]
-          },
-          "groupId": {
-            "type": "string"
           },
           "groupCode": {
             "type": "string"
@@ -472,7 +628,6 @@
         },
         "required": [
           "category",
-          "groupId",
           "groupCode",
           "groupName",
           "message",
@@ -482,7 +637,7 @@
           "missingCredits"
         ]
       },
-      "GraduationElectiveCourseShortfallDto": {
+      "DdutElectiveCourseShortfallDto": {
         "type": "object",
         "properties": {
           "category": {
@@ -490,9 +645,6 @@
             "enum": [
               "ELECTIVE_GROUP"
             ]
-          },
-          "groupId": {
-            "type": "string"
           },
           "groupCode": {
             "type": "string"
@@ -521,7 +673,6 @@
         },
         "required": [
           "category",
-          "groupId",
           "groupCode",
           "groupName",
           "message",
@@ -531,7 +682,7 @@
           "missingCourses"
         ]
       },
-      "GraduationTotalCreditShortfallDto": {
+      "DdutTotalCreditShortfallDto": {
         "type": "object",
         "properties": {
           "code": {
@@ -568,21 +719,9 @@
           "message"
         ]
       },
-      "GraduationContextDto": {
+      "DdutGraduationContextDto": {
         "type": "object",
         "properties": {
-          "studentId": {
-            "type": "string"
-          },
-          "programId": {
-            "type": "string"
-          },
-          "semesterId": {
-            "type": "string"
-          },
-          "enrollmentId": {
-            "type": "string"
-          },
           "studentCode": {
             "type": "string"
           },
@@ -595,13 +734,7 @@
           "programName": {
             "type": "string"
           },
-          "cohortId": {
-            "type": "string"
-          },
           "cohortCode": {
-            "type": "string"
-          },
-          "programVersionId": {
             "type": "string"
           },
           "versionNumber": {
@@ -620,32 +753,21 @@
               "COHORT",
               "EXCEPTION"
             ]
-          },
-          "cohortAssignmentId": {
-            "type": "string",
-            "nullable": true
           }
         },
         "required": [
-          "studentId",
-          "programId",
-          "semesterId",
-          "enrollmentId",
           "studentCode",
           "fullName",
           "programCode",
           "programName",
-          "cohortId",
           "cohortCode",
-          "programVersionId",
           "versionNumber",
           "semesterCode",
           "semesterStartDate",
-          "versionSource",
-          "cohortAssignmentId"
+          "versionSource"
         ]
       },
-      "GraduationWarningDto": {
+      "DdutGraduationWarningDto": {
         "type": "object",
         "properties": {
           "code": {
@@ -656,11 +778,7 @@
               "UNKNOWN_KNOWLEDGE_BLOCK"
             ]
           },
-          "curriculumItemId": {
-            "type": "string",
-            "nullable": true
-          },
-          "courseId": {
+          "courseCode": {
             "type": "string",
             "nullable": true
           },
@@ -674,13 +792,12 @@
         },
         "required": [
           "code",
-          "curriculumItemId",
-          "courseId",
+          "courseCode",
           "creditGap",
           "message"
         ]
       },
-      "GraduationCreditsDto": {
+      "DdutCreditsDto": {
         "type": "object",
         "properties": {
           "requiredTotal": {
@@ -711,12 +828,9 @@
           "free"
         ]
       },
-      "GraduationGroupProgressDto": {
+      "DdutGraduationGroupProgressDto": {
         "type": "object",
         "properties": {
-          "groupId": {
-            "type": "string"
-          },
           "groupCode": {
             "type": "string"
           },
@@ -747,7 +861,6 @@
           }
         },
         "required": [
-          "groupId",
           "groupCode",
           "groupName",
           "requiredCredits",
@@ -758,7 +871,7 @@
           "missingCourses"
         ]
       },
-      "GraduationBlockProgressDto": {
+      "DdutGraduationBlockProgressDto": {
         "type": "object",
         "properties": {
           "blockSymbol": {
@@ -797,20 +910,14 @@
           "advisoryGap"
         ]
       },
-      "GraduationRecognitionDto": {
+      "DdutGraduationRecognitionDto": {
         "type": "object",
         "properties": {
-          "curriculumItemId": {
-            "type": "string"
-          },
           "requiredCourse": {
-            "$ref": "#/components/schemas/GraduationCourseRefDto"
+            "$ref": "#/components/schemas/DdutCourseRefDto"
           },
           "studiedCourse": {
-            "$ref": "#/components/schemas/GraduationCourseRefDto"
-          },
-          "attemptId": {
-            "type": "string"
+            "$ref": "#/components/schemas/DdutCourseRefDto"
           },
           "attemptRevision": {
             "type": "number"
@@ -825,7 +932,7 @@
           "viaEquivalence": {
             "type": "boolean"
           },
-          "equivalenceGroupId": {
+          "equivalenceGroupCode": {
             "type": "string",
             "nullable": true
           },
@@ -850,7 +957,7 @@
               "CONDITIONAL_COURSE"
             ]
           },
-          "electiveGroupId": {
+          "electiveGroupCode": {
             "type": "string",
             "nullable": true
           },
@@ -860,30 +967,25 @@
           }
         },
         "required": [
-          "curriculumItemId",
           "requiredCourse",
           "studiedCourse",
-          "attemptId",
           "attemptRevision",
           "completionStatus",
           "viaEquivalence",
-          "equivalenceGroupId",
+          "equivalenceGroupCode",
           "requiredCredits",
           "recognizedCredits",
           "creditBasis",
           "category",
-          "electiveGroupId",
+          "electiveGroupCode",
           "blockSymbol"
         ]
       },
-      "GraduationFreeCreditDto": {
+      "DdutGraduationFreeCreditDto": {
         "type": "object",
         "properties": {
           "course": {
-            "$ref": "#/components/schemas/GraduationCourseRefDto"
-          },
-          "attemptId": {
-            "type": "string"
+            "$ref": "#/components/schemas/DdutCourseRefDto"
           },
           "credits": {
             "type": "string"
@@ -905,13 +1007,12 @@
         },
         "required": [
           "course",
-          "attemptId",
           "credits",
           "creditBasis",
           "reason"
         ]
       },
-      "GraduationResultDto": {
+      "DdutGraduationResultDto": {
         "type": "object",
         "properties": {
           "schemaVersion": {
@@ -931,7 +1032,7 @@
             "format": "date-time"
           },
           "context": {
-            "$ref": "#/components/schemas/GraduationContextDto"
+            "$ref": "#/components/schemas/DdutGraduationContextDto"
           },
           "conclusion": {
             "type": "string",
@@ -940,34 +1041,49 @@
               "NOT_ELIGIBLE"
             ]
           },
+          "cumulativeGpa": {
+            "type": "string",
+            "nullable": true
+          },
+          "minGraduationGpa": {
+            "type": "string"
+          },
           "shortfalls": {
             "type": "array",
             "items": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/GraduationMandatoryCourseShortfallDto"
+                  "$ref": "#/components/schemas/DdutLowGpaShortfallDto"
                 },
                 {
-                  "$ref": "#/components/schemas/GraduationConditionalCourseShortfallDto"
+                  "$ref": "#/components/schemas/DdutTrackNotSelectedShortfallDto"
                 },
                 {
-                  "$ref": "#/components/schemas/GraduationElectiveCreditShortfallDto"
+                  "$ref": "#/components/schemas/DdutMandatoryCourseShortfallDto"
                 },
                 {
-                  "$ref": "#/components/schemas/GraduationElectiveCourseShortfallDto"
+                  "$ref": "#/components/schemas/DdutConditionalCourseShortfallDto"
                 },
                 {
-                  "$ref": "#/components/schemas/GraduationTotalCreditShortfallDto"
+                  "$ref": "#/components/schemas/DdutElectiveCreditShortfallDto"
+                },
+                {
+                  "$ref": "#/components/schemas/DdutElectiveCourseShortfallDto"
+                },
+                {
+                  "$ref": "#/components/schemas/DdutTotalCreditShortfallDto"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "MANDATORY_COURSE_MISSING": "#/components/schemas/GraduationMandatoryCourseShortfallDto",
-                  "CONDITIONAL_COURSE_MISSING": "#/components/schemas/GraduationConditionalCourseShortfallDto",
-                  "ELECTIVE_CREDITS_MISSING": "#/components/schemas/GraduationElectiveCreditShortfallDto",
-                  "ELECTIVE_COURSES_MISSING": "#/components/schemas/GraduationElectiveCourseShortfallDto",
-                  "TOTAL_CREDITS_MISSING": "#/components/schemas/GraduationTotalCreditShortfallDto"
+                  "LOW_GPA": "#/components/schemas/DdutLowGpaShortfallDto",
+                  "TRACK_NOT_SELECTED": "#/components/schemas/DdutTrackNotSelectedShortfallDto",
+                  "MANDATORY_COURSE_MISSING": "#/components/schemas/DdutMandatoryCourseShortfallDto",
+                  "CONDITIONAL_COURSE_MISSING": "#/components/schemas/DdutConditionalCourseShortfallDto",
+                  "ELECTIVE_CREDITS_MISSING": "#/components/schemas/DdutElectiveCreditShortfallDto",
+                  "ELECTIVE_COURSES_MISSING": "#/components/schemas/DdutElectiveCourseShortfallDto",
+                  "TOTAL_CREDITS_MISSING": "#/components/schemas/DdutTotalCreditShortfallDto"
                 }
               }
             }
@@ -975,34 +1091,34 @@
           "warnings": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/GraduationWarningDto"
+              "$ref": "#/components/schemas/DdutGraduationWarningDto"
             }
           },
           "credits": {
-            "$ref": "#/components/schemas/GraduationCreditsDto"
+            "$ref": "#/components/schemas/DdutCreditsDto"
           },
           "electiveGroups": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/GraduationGroupProgressDto"
+              "$ref": "#/components/schemas/DdutGraduationGroupProgressDto"
             }
           },
           "knowledgeBlocks": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/GraduationBlockProgressDto"
+              "$ref": "#/components/schemas/DdutGraduationBlockProgressDto"
             }
           },
           "recognitions": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/GraduationRecognitionDto"
+              "$ref": "#/components/schemas/DdutGraduationRecognitionDto"
             }
           },
           "freeCredits": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/GraduationFreeCreditDto"
+              "$ref": "#/components/schemas/DdutGraduationFreeCreditDto"
             }
           }
         },
@@ -1021,7 +1137,7 @@
           "freeCredits"
         ]
       },
-      "GraduationReviewedOutcomeDto": {
+      "DdutGraduationReviewedOutcomeDto": {
         "type": "object",
         "properties": {
           "status": {
@@ -1031,7 +1147,7 @@
             ]
           },
           "result": {
-            "$ref": "#/components/schemas/GraduationResultDto"
+            "$ref": "#/components/schemas/DdutGraduationResultDto"
           },
           "error": {
             "type": "string",
@@ -1047,7 +1163,7 @@
           "error"
         ]
       },
-      "GraduationDiagnosticDto": {
+      "DdutDiagnosticDto": {
         "type": "object",
         "properties": {
           "code": {
@@ -1055,19 +1171,14 @@
           },
           "message": {
             "type": "string"
-          },
-          "enrollmentId": {
-            "type": "string",
-            "nullable": true
           }
         },
         "required": [
           "code",
-          "message",
-          "enrollmentId"
+          "message"
         ]
       },
-      "GraduationCannotAuditOutcomeDto": {
+      "DdutGraduationCannotAuditOutcomeDto": {
         "type": "object",
         "properties": {
           "status": {
@@ -1084,7 +1195,7 @@
             ]
           },
           "error": {
-            "$ref": "#/components/schemas/GraduationDiagnosticDto"
+            "$ref": "#/components/schemas/DdutDiagnosticDto"
           }
         },
         "required": [
@@ -1093,7 +1204,7 @@
           "error"
         ]
       },
-      "GraduationOutcomeDto": {
+      "DdutGraduationOutcomeDto": {
         "type": "object",
         "properties": {
           "status": {
@@ -1108,7 +1219,7 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/GraduationResultDto"
+                "$ref": "#/components/schemas/DdutGraduationResultDto"
               }
             ]
           },
@@ -1117,7 +1228,7 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/GraduationDiagnosticDto"
+                "$ref": "#/components/schemas/DdutDiagnosticDto"
               }
             ]
           }
@@ -1126,6 +1237,14 @@
           "status",
           "result",
           "error"
+        ]
+      },
+      "CourseStatus": {
+        "type": "string",
+        "enum": [
+          "ACTIVE",
+          "DISCONTINUED",
+          "CANCELLED"
         ]
       },
       "DdutMetaDto": {
@@ -1147,22 +1266,411 @@
           "evaluatedAt"
         ]
       },
+      "CourseType": {
+        "type": "string",
+        "enum": [
+          "THEORY",
+          "PRACTICE",
+          "LAB",
+          "PROJECT",
+          "CAPSTONE",
+          "INTERNSHIP",
+          "CONDITIONAL"
+        ]
+      },
+      "DdutCourseCatalogItemDto": {
+        "type": "object",
+        "properties": {
+          "courseCode": {
+            "type": "string"
+          },
+          "courseName": {
+            "type": "string"
+          },
+          "englishName": {
+            "type": "string",
+            "nullable": true
+          },
+          "credits": {
+            "type": "string"
+          },
+          "courseType": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CourseType"
+              }
+            ]
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CourseStatus"
+              }
+            ]
+          },
+          "ownerFacultyCode": {
+            "type": "string"
+          },
+          "ownerFacultyName": {
+            "type": "string"
+          },
+          "ownerGroupCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "ownerGroupName": {
+            "type": "string",
+            "nullable": true
+          },
+          "latestSyllabusRevision": {
+            "type": "number",
+            "nullable": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "courseCode",
+          "courseName",
+          "englishName",
+          "credits",
+          "courseType",
+          "status",
+          "ownerFacultyCode",
+          "ownerFacultyName",
+          "ownerGroupCode",
+          "ownerGroupName",
+          "latestSyllabusRevision",
+          "updatedAt"
+        ]
+      },
+      "DdutCourseCatalogPageDto": {
+        "type": "object",
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/DdutMetaDto"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DdutCourseCatalogItemDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "meta",
+          "items",
+          "total",
+          "page",
+          "pageSize"
+        ]
+      },
+      "DdutCourseCloDto": {
+        "type": "object",
+        "properties": {
+          "cloCode": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "englishDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "cognitiveLevel": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "cloCode",
+          "description",
+          "englishDescription",
+          "cognitiveLevel"
+        ]
+      },
+      "DdutPublishedSyllabusSummaryDto": {
+        "type": "object",
+        "properties": {
+          "revisionNumber": {
+            "type": "number"
+          },
+          "publishedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "effectiveSemesterCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "documentNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "signedDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "courseDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "englishDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "objectives": {
+            "type": "string",
+            "nullable": true
+          },
+          "teachingMethods": {
+            "type": "string",
+            "nullable": true
+          },
+          "assessmentMethods": {
+            "type": "string",
+            "nullable": true
+          },
+          "references": {
+            "type": "string",
+            "nullable": true
+          },
+          "failingScore": {
+            "type": "string",
+            "nullable": true
+          },
+          "clos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DdutCourseCloDto"
+            }
+          }
+        },
+        "required": [
+          "revisionNumber",
+          "publishedAt",
+          "effectiveSemesterCode",
+          "documentNumber",
+          "signedDate",
+          "courseDescription",
+          "englishDescription",
+          "objectives",
+          "teachingMethods",
+          "assessmentMethods",
+          "references",
+          "failingScore",
+          "clos"
+        ]
+      },
+      "DdutGradingComponentDto": {
+        "type": "object",
+        "properties": {
+          "componentCode": {
+            "type": "string"
+          },
+          "componentName": {
+            "type": "string"
+          },
+          "weight": {
+            "type": "string"
+          },
+          "assessmentForm": {
+            "type": "string",
+            "nullable": true
+          },
+          "isConditional": {
+            "type": "boolean"
+          },
+          "conditionThreshold": {
+            "type": "string",
+            "nullable": true
+          },
+          "failingScore": {
+            "type": "string",
+            "nullable": true
+          },
+          "cloCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "componentCode",
+          "componentName",
+          "weight",
+          "assessmentForm",
+          "isConditional",
+          "conditionThreshold",
+          "failingScore",
+          "cloCodes"
+        ]
+      },
+      "CourseRelationType": {
+        "type": "string",
+        "enum": [
+          "PRIOR",
+          "PREREQUISITE",
+          "COREQUISITE",
+          "REPLACEMENT"
+        ]
+      },
+      "DdutCourseRelationDto": {
+        "type": "object",
+        "properties": {
+          "relationType": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CourseRelationType"
+              }
+            ]
+          },
+          "sourceCourseCode": {
+            "type": "string"
+          },
+          "sourceCourseName": {
+            "type": "string"
+          },
+          "targetCourseCode": {
+            "type": "string"
+          },
+          "targetCourseName": {
+            "type": "string"
+          },
+          "minScore": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "relationType",
+          "sourceCourseCode",
+          "sourceCourseName",
+          "targetCourseCode",
+          "targetCourseName",
+          "minScore"
+        ]
+      },
+      "DdutCourseDetailDto": {
+        "type": "object",
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/DdutMetaDto"
+          },
+          "courseCode": {
+            "type": "string"
+          },
+          "courseName": {
+            "type": "string"
+          },
+          "englishName": {
+            "type": "string",
+            "nullable": true
+          },
+          "credits": {
+            "type": "string"
+          },
+          "courseType": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CourseType"
+              }
+            ]
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CourseStatus"
+              }
+            ]
+          },
+          "ownerFacultyCode": {
+            "type": "string"
+          },
+          "ownerFacultyName": {
+            "type": "string"
+          },
+          "ownerGroupCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "ownerGroupName": {
+            "type": "string",
+            "nullable": true
+          },
+          "equivalenceGroupCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "latestPublishedSyllabus": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DdutPublishedSyllabusSummaryDto"
+              }
+            ]
+          },
+          "gradingFormula": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DdutGradingComponentDto"
+            }
+          },
+          "relations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DdutCourseRelationDto"
+            }
+          }
+        },
+        "required": [
+          "meta",
+          "courseCode",
+          "courseName",
+          "englishName",
+          "credits",
+          "courseType",
+          "status",
+          "ownerFacultyCode",
+          "ownerFacultyName",
+          "ownerGroupCode",
+          "ownerGroupName",
+          "equivalenceGroupCode",
+          "updatedAt",
+          "latestPublishedSyllabus",
+          "gradingFormula",
+          "relations"
+        ]
+      },
       "DdutStudentContextDto": {
         "type": "object",
         "properties": {
           "studentCode": {
             "type": "string"
           },
-          "enrollmentId": {
-            "type": "string"
-          },
           "programCode": {
             "type": "string"
           },
           "programName": {
-            "type": "string"
-          },
-          "programVersionId": {
             "type": "string"
           },
           "versionNumber": {
@@ -1190,10 +1698,8 @@
         },
         "required": [
           "studentCode",
-          "enrollmentId",
           "programCode",
           "programName",
-          "programVersionId",
           "versionNumber",
           "decisionNumber",
           "semesterCode",
@@ -1214,21 +1720,6 @@
         "required": [
           "meta",
           "context"
-        ]
-      },
-      "DdutCourseRefDto": {
-        "type": "object",
-        "properties": {
-          "courseCode": {
-            "type": "string"
-          },
-          "courseName": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "courseCode",
-          "courseName"
         ]
       },
       "DdutRequisiteDto": {
@@ -1566,12 +2057,9 @@
           "OTHER"
         ]
       },
-      "PortalAttachmentDto": {
+      "DdutSyllabusAttachmentDto": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          },
           "fileName": {
             "type": "string"
           },
@@ -1587,13 +2075,12 @@
           }
         },
         "required": [
-          "id",
           "fileName",
           "materialKind",
           "sizeBytes"
         ]
       },
-      "PortalSyllabusDto": {
+      "DdutSyllabusContentDto": {
         "type": "object",
         "properties": {
           "courseCode": {
@@ -1653,7 +2140,7 @@
           "attachments": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/PortalAttachmentDto"
+              "$ref": "#/components/schemas/DdutSyllabusAttachmentDto"
             }
           }
         },
@@ -1684,59 +2171,13 @@
             "$ref": "#/components/schemas/DdutSyllabusContextDto"
           },
           "syllabus": {
-            "$ref": "#/components/schemas/PortalSyllabusDto"
+            "$ref": "#/components/schemas/DdutSyllabusContentDto"
           }
         },
         "required": [
           "meta",
           "context",
           "syllabus"
-        ]
-      },
-      "DdutCreditsDto": {
-        "type": "object",
-        "properties": {
-          "requiredTotal": {
-            "type": "string"
-          },
-          "recognizedTotal": {
-            "type": "string"
-          },
-          "missingTotal": {
-            "type": "string"
-          },
-          "compulsory": {
-            "type": "string"
-          },
-          "elective": {
-            "type": "string"
-          },
-          "free": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "requiredTotal",
-          "recognizedTotal",
-          "missingTotal",
-          "compulsory",
-          "elective",
-          "free"
-        ]
-      },
-      "DdutDiagnosticDto": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "message": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "message"
         ]
       },
       "PortalCourseState": {
@@ -1749,15 +2190,9 @@
           "NOT_TAKEN"
         ]
       },
-      "PortalCourseDto": {
+      "DdutProgressCourseDto": {
         "type": "object",
         "properties": {
-          "itemId": {
-            "type": "string"
-          },
-          "courseId": {
-            "type": "string"
-          },
           "courseCode": {
             "type": "string"
           },
@@ -1805,8 +2240,6 @@
           }
         },
         "required": [
-          "itemId",
-          "courseId",
           "courseCode",
           "courseName",
           "credits",
@@ -1821,7 +2254,7 @@
           "hasSyllabus"
         ]
       },
-      "PortalTermDto": {
+      "DdutProgressTermDto": {
         "type": "object",
         "properties": {
           "plannedSemester": {
@@ -1833,7 +2266,7 @@
           "courses": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/PortalCourseDto"
+              "$ref": "#/components/schemas/DdutProgressCourseDto"
             }
           }
         },
@@ -1881,7 +2314,7 @@
           "terms": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/PortalTermDto"
+              "$ref": "#/components/schemas/DdutProgressTermDto"
             }
           }
         },
@@ -1901,22 +2334,20 @@
           "EXCEPTION"
         ]
       },
-      "EligibilityContextDto": {
+      "DdutEligibilityContextDto": {
         "type": "object",
         "properties": {
-          "studentId": {
+          "studentCode": {
             "type": "string"
           },
-          "enrollmentId": {
+          "programCode": {
             "type": "string"
           },
-          "programId": {
-            "type": "string"
+          "versionNumber": {
+            "type": "string",
+            "nullable": true
           },
-          "semesterId": {
-            "type": "string"
-          },
-          "programVersionId": {
+          "semesterCode": {
             "type": "string"
           },
           "source": {
@@ -1925,20 +2356,14 @@
                 "$ref": "#/components/schemas/EligibilityVersionSource"
               }
             ]
-          },
-          "cohortAssignmentId": {
-            "type": "string",
-            "nullable": true
           }
         },
         "required": [
-          "studentId",
-          "enrollmentId",
-          "programId",
-          "semesterId",
-          "programVersionId",
-          "source",
-          "cohortAssignmentId"
+          "studentCode",
+          "programCode",
+          "versionNumber",
+          "semesterCode",
+          "source"
         ]
       },
       "EligibilityNameSource": {
@@ -1948,12 +2373,9 @@
           "CATALOG"
         ]
       },
-      "EligibilityCourseRefDto": {
+      "DdutEligibilityCourseRefDto": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          },
           "courseCode": {
             "type": "string"
           },
@@ -1969,18 +2391,9 @@
           }
         },
         "required": [
-          "id",
           "courseCode",
           "courseName",
           "nameSource"
-        ]
-      },
-      "CourseStatus": {
-        "type": "string",
-        "enum": [
-          "ACTIVE",
-          "DISCONTINUED",
-          "CANCELLED"
         ]
       },
       "EligibilityReasonCode": {
@@ -2007,7 +2420,7 @@
           "EXEMPT"
         ]
       },
-      "EligibilityReasonDto": {
+      "DdutEligibilityReasonDto": {
         "type": "object",
         "properties": {
           "code": {
@@ -2050,7 +2463,7 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/EligibilityCourseRefDto"
+                "$ref": "#/components/schemas/DdutEligibilityCourseRefDto"
               }
             ]
           },
@@ -2059,7 +2472,7 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/EligibilityCourseRefDto"
+                "$ref": "#/components/schemas/DdutEligibilityCourseRefDto"
               }
             ]
           },
@@ -2068,13 +2481,9 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/EligibilityCourseRefDto"
+                "$ref": "#/components/schemas/DdutEligibilityCourseRefDto"
               }
             ]
-          },
-          "evidenceResultId": {
-            "type": "string",
-            "nullable": true
           },
           "requiredScore4": {
             "type": "string",
@@ -2095,7 +2504,7 @@
           "path": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/EligibilityCourseRefDto"
+              "$ref": "#/components/schemas/DdutEligibilityCourseRefDto"
             }
           }
         },
@@ -2107,21 +2516,17 @@
           "requiredCourse",
           "viaCourse",
           "evidenceCourse",
-          "evidenceResultId",
           "requiredScore4",
           "actualScore4",
           "actualStatus",
           "path"
         ]
       },
-      "EligibilityItemDto": {
+      "DdutEligibilityItemDto": {
         "type": "object",
         "properties": {
-          "itemId": {
-            "type": "string"
-          },
           "course": {
-            "$ref": "#/components/schemas/EligibilityCourseRefDto"
+            "$ref": "#/components/schemas/DdutEligibilityCourseRefDto"
           },
           "credits": {
             "type": "string"
@@ -2154,18 +2559,17 @@
           "reasons": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/EligibilityReasonDto"
+              "$ref": "#/components/schemas/DdutEligibilityReasonDto"
             }
           },
           "requiredConcurrentCourses": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/EligibilityCourseRefDto"
+              "$ref": "#/components/schemas/DdutEligibilityCourseRefDto"
             }
           }
         },
         "required": [
-          "itemId",
           "course",
           "credits",
           "catalogStatus",
@@ -2186,7 +2590,7 @@
           "COURSE_NOT_ACTIVE"
         ]
       },
-      "EligibilityWarningDto": {
+      "DdutEligibilityWarningDto": {
         "type": "object",
         "properties": {
           "code": {
@@ -2200,7 +2604,7 @@
             "type": "string"
           },
           "course": {
-            "$ref": "#/components/schemas/EligibilityCourseRefDto"
+            "$ref": "#/components/schemas/DdutEligibilityCourseRefDto"
           }
         },
         "required": [
@@ -2209,7 +2613,7 @@
           "course"
         ]
       },
-      "RegistrationEligibilityDto": {
+      "DdutRegistrationEligibilityDto": {
         "type": "object",
         "properties": {
           "contractVersion": {
@@ -2219,7 +2623,7 @@
             ]
           },
           "context": {
-            "$ref": "#/components/schemas/EligibilityContextDto"
+            "$ref": "#/components/schemas/DdutEligibilityContextDto"
           },
           "evaluatedAt": {
             "type": "string",
@@ -2228,13 +2632,13 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/EligibilityItemDto"
+              "$ref": "#/components/schemas/DdutEligibilityItemDto"
             }
           },
           "warnings": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/EligibilityWarningDto"
+              "$ref": "#/components/schemas/DdutEligibilityWarningDto"
             }
           }
         },
@@ -2256,7 +2660,7 @@
             "$ref": "#/components/schemas/DdutStudentContextDto"
           },
           "eligibility": {
-            "$ref": "#/components/schemas/RegistrationEligibilityDto"
+            "$ref": "#/components/schemas/DdutRegistrationEligibilityDto"
           }
         },
         "required": [
@@ -2277,17 +2681,17 @@
           "graduation": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/GraduationReviewedOutcomeDto"
+                "$ref": "#/components/schemas/DdutGraduationReviewedOutcomeDto"
               },
               {
-                "$ref": "#/components/schemas/GraduationCannotAuditOutcomeDto"
+                "$ref": "#/components/schemas/DdutGraduationCannotAuditOutcomeDto"
               }
             ],
             "discriminator": {
               "propertyName": "status",
               "mapping": {
-                "REVIEWED": "#/components/schemas/GraduationReviewedOutcomeDto",
-                "CANNOT_AUDIT": "#/components/schemas/GraduationCannotAuditOutcomeDto"
+                "REVIEWED": "#/components/schemas/DdutGraduationReviewedOutcomeDto",
+                "CANNOT_AUDIT": "#/components/schemas/DdutGraduationCannotAuditOutcomeDto"
               }
             }
           }

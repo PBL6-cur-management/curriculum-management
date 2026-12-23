@@ -526,7 +526,7 @@ export const router = createBrowserRouter([
           {
             path: ROUTES.orgUnits,
             element: (
-              <RequirePermission code={PERMISSIONS.orgUnitManage}>
+              <RequirePermission code={PERMISSIONS.orgUnitManage} excludePublicDemo>
                 <OrgUnitTreePage />
               </RequirePermission>
             ),

@@ -50,6 +50,9 @@ export function PermissionMatrixPage() {
   }>({ open: false, role: null });
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const roles = useMemo(() => data?.roles ?? [], [data]);
+  const editorRole = editable
+    ? roles.find((role) => role.roleCode === editingRole)
+    : undefined;
 
   const visible = useMemo(() => {
     const term = search.trim().toLocaleLowerCase('vi');
@@ -292,7 +295,8 @@ export function PermissionMatrixPage() {
         />
       )}
       <RoleEditorDrawer
-        role={roles.find((role) => role.roleCode === editingRole)}
+        key={editorRole?.id}
+        role={editorRole}
         roles={roles}
         permissions={data?.permissions ?? []}
         index={index}

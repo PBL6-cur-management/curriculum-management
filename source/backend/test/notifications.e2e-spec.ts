@@ -10,6 +10,7 @@ import {
   unreadCount,
 } from './fixtures/approvals.js';
 import { publishedCourse } from './fixtures/change-requests.js';
+import { assignCourseLecturer } from './fixtures/courses.js';
 import {
   addMembership,
   createSubjectGroup,
@@ -52,6 +53,7 @@ describe('in-app notifications and the idle limit', () => {
     const gb = (await createSubjectGroup(app, 'NT_GB')).id;
     admin = await loginAgent(app, await createAccount(app, 'ntadmin', 'R1'));
     await createAccount(app, 'ntadmin2', 'R1');
+    await createAccount(app, 'ntfaculty', 'R2', { unitCode: 'KHOA_CNTT' });
     const memberBAccount = await createAccount(app, 'ntmemberb');
     memberBId = memberBAccount.id;
     await addMembership(app, { groupId: gb, userId: memberBId });
@@ -92,6 +94,7 @@ describe('in-app notifications and the idle limit', () => {
       `NTC${(counter += 1)}`,
       groupB,
     );
+    await assignCourseLecturer(coordB1, course.id, memberBId);
     return submitSyllabusRequest(memberB, course.id);
   }
 
@@ -117,6 +120,7 @@ describe('in-app notifications and the idle limit', () => {
     });
 
     it("counts unread, drops the count on read, hides other users' rows and reads them all (US-068 AC4)", async () => {
+      await submitOne();
       const before = await unreadCount(coordB1);
       expect(before).toBeGreaterThanOrEqual(1);
       const [first] = await notificationsOf(coordB1);

@@ -74,7 +74,7 @@ describe('CourseLecturersService', () => {
     ).rejects.toMatchObject({ code: 'COURSE_NOT_FOUND' });
     expect(prisma.course.findUnique).toHaveBeenCalledWith({
       where: { id: 'c1', AND: [{ lecturers: { some: { lecturerId: 'u5' } } }] },
-      select: { id: true },
+      select: { id: true, status: true },
     });
     expect(prisma.courseLecturer.findMany).not.toHaveBeenCalled();
   });
@@ -115,7 +115,7 @@ describe('CourseLecturersService', () => {
           },
         ],
       },
-      select: { id: true },
+      select: { id: true, status: true },
     });
   });
 
@@ -130,11 +130,74 @@ describe('CourseLecturersService', () => {
       ).resolves.toEqual([]);
       expect(prisma.course.findUnique).toHaveBeenCalledWith({
         where: { id: 'c1' },
-        select: { id: true },
+        select: { id: true, status: true },
       });
     },
   );
+  it('hides cancelled course assignments from viewers without course.edit', async () => {
+    const prisma = createPrismaMock();
+    prisma.course.findUnique.mockResolvedValue({
+      id: 'c1',
+      status: CourseStatus.CANCELLED,
+    });
+    const service = new CourseLecturersService(prisma as never);
+    await expect(
+      service.list('c1', makeAccess('reader', ['R6'])),
+    ).rejects.toMatchObject({ code: 'COURSE_NOT_FOUND' });
+    expect(prisma.courseLecturer.findMany).not.toHaveBeenCalled();
+  });
+
   describe('searchCandidates', () => {
+    it('keeps teaching names and staff codes without disclosing or matching demo contacts', async () => {
+      const prisma = createPrismaMock();
+      const lecturer = {
+        id: 't1',
+        userCode: 'GV1',
+        fullName: 'Giảng viên',
+        email: 'private@example.test',
+        username: 'private',
+        orgUnit: null,
+      };
+      prisma.course.findUnique.mockResolvedValue({
+        id: 'c1',
+        status: CourseStatus.ACTIVE,
+      });
+      prisma.user.findMany.mockResolvedValue([lecturer]);
+      prisma.courseLecturer.findMany.mockResolvedValue([
+        {
+          id: 'a1',
+          lecturerId: 't1',
+          courseId: 'c1',
+          isPrimary: true,
+          lecturer,
+        },
+      ]);
+      const service = new CourseLecturersService(prisma as never);
+      const access = Object.assign(makeAccess('demo', ['R1']), {
+        isPublicDemo: true,
+      });
+      const masked = {
+        userCode: 'GV1',
+        fullName: lecturer.fullName,
+        email: null,
+        username: 'GV1',
+      };
+      await expect(
+        service.searchCandidates('c1', 'GV', access),
+      ).resolves.toMatchObject([masked]);
+      expect(prisma.user.findMany.mock.calls[0][0].where.OR).toEqual([
+        { fullName: { contains: 'GV', mode: 'insensitive' } },
+        { userCode: { contains: 'GV', mode: 'insensitive' } },
+      ]);
+      await expect(service.list('c1', access)).resolves.toMatchObject([
+        { ...masked, isPrimary: true },
+      ]);
+      await expect(
+        service.list('c1', makeAccess('staff', ['R1'])),
+      ).resolves.toMatchObject([
+        { email: lecturer.email, username: lecturer.username },
+      ]);
+    });
     it.each(['R1', 'R4'])(
       'allows %s to search active non-students using only public fields',
       async (role) => {
@@ -308,6 +371,91 @@ describe('CourseLecturersService', () => {
     });
     expect(result).toHaveLength(1);
     expect(result[0]?.isPrimary).toBe(true);
+  });
+
+  it('rejects an active student account before replacing the current primary', async () => {
+    const prisma = createPrismaMock();
+    prisma.course.findUnique.mockResolvedValue({ id: 'c1' });
+    prisma.user.findUnique.mockResolvedValue({
+      id: 'u2',
+      status: UserStatus.ACTIVE,
+      student: { id: 's1' },
+    });
+    const service = new CourseLecturersService(prisma as never);
+    await expect(
+      service.add(
+        'c1',
+        { lecturerId: 'u2', isPrimary: true },
+        makeAccess('office', ['R1']),
+      ),
+    ).rejects.toMatchObject({ code: 'LECTURER_NOT_FOUND' });
+    expect(prisma.user.findUnique).toHaveBeenCalledWith({
+      where: { id: 'u2' },
+      select: { id: true, status: true, student: { select: { id: true } } },
+    });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])(
+    'sets an existing assignment primary=%s for the coordinator',
+    async (isPrimary) => {
+      const prisma = createPrismaMock();
+      prisma.course.findUnique.mockResolvedValue({
+        id: 'c1',
+        ownerGroupId: 'g1',
+      });
+      prisma.subjectGroupMember.findFirst.mockResolvedValue({ id: 'm1' });
+      prisma.courseLecturer.findUnique.mockResolvedValue({ id: 'cl2' });
+      prisma.courseLecturer.findMany.mockResolvedValue([]);
+      const service = new CourseLecturersService(prisma as never);
+      await service.update(
+        'c1',
+        'u2',
+        { isPrimary },
+        makeAccess('coord', ['R4']),
+      );
+      expect(prisma.courseLecturer.findUnique).toHaveBeenCalledWith({
+        where: { courseId_lecturerId: { courseId: 'c1', lecturerId: 'u2' } },
+        select: { id: true },
+      });
+      if (isPrimary) {
+        expect(prisma.courseLecturer.updateMany).toHaveBeenCalledWith({
+          where: { courseId: 'c1', isPrimary: true },
+          data: { isPrimary: false },
+        });
+        expect(prisma.courseLecturer.updateMany).toHaveBeenCalledBefore(
+          prisma.courseLecturer.update,
+        );
+      } else {
+        expect(prisma.courseLecturer.updateMany).not.toHaveBeenCalled();
+      }
+      expect(prisma.courseLecturer.update).toHaveBeenCalledWith({
+        where: { id: 'cl2' },
+        data: { isPrimary },
+      });
+    },
+  );
+
+  it('removes only the specified assignment and reports a missing one', async () => {
+    const prisma = createPrismaMock();
+    prisma.course.findUnique.mockResolvedValue({
+      id: 'c1',
+      ownerGroupId: 'g1',
+    });
+    prisma.courseLecturer.deleteMany
+      .mockResolvedValueOnce({ count: 1 })
+      .mockResolvedValueOnce({ count: 0 });
+    prisma.courseLecturer.findMany.mockResolvedValue([]);
+    const service = new CourseLecturersService(prisma as never);
+    const office = makeAccess('office', ['R1']);
+    await expect(service.remove('c1', 'u2', office)).resolves.toEqual([]);
+    expect(prisma.courseLecturer.deleteMany).toHaveBeenCalledWith({
+      where: { courseId: 'c1', lecturerId: 'u2' },
+    });
+    await expect(service.remove('c1', 'u2', office)).rejects.toMatchObject({
+      code: 'COURSE_LECTURER_NOT_FOUND',
+    });
+    expect(prisma.courseLecturer.findMany).toHaveBeenCalledOnce();
   });
 
   it('rejects R5 lecturer from assigning course lecturers', async () => {

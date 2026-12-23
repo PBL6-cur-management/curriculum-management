@@ -23,7 +23,6 @@ import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import { CohortSelect } from '../../../shared/releases/CohortSelect';
 import { SemesterSelect } from '../../../shared/releases/SemesterSelect';
 import { useSemesters } from '../../../shared/releases/useReleaseOptions';
-import { uploadDocument } from '../api/changeRequests';
 import { FinalApprovalPreview } from '../components/FinalApprovalPreview';
 import {
   COURSE_CHANGE_NOTICE,
@@ -36,6 +35,7 @@ import {
   FINAL_APPROVE_CONFIRM_TITLE,
 } from '../constants/approvalLabels';
 import {
+  useAttachApprovalDecision,
   useFinalApprovalPreview,
   useFinalApprove,
 } from '../hooks/useApprovals';
@@ -65,6 +65,16 @@ const REMARK_MAX = 2000;
 // base moved, a check failed) refreshes it and nothing is shown as approved until the server says so.
 export function FinalApprovalPage() {
   const { requestId = '' } = useParams();
+  // React Router reuses this page across IDs. Keep the form, signed file and
+  // confirmation bound to a single request.
+  return <FinalApprovalForm key={requestId} requestId={requestId} />;
+}
+
+interface FinalApprovalFormProps {
+  requestId: string;
+}
+
+function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
   const navigate = useNavigate();
   const { message } = App.useApp();
   const [form] = Form.useForm<Values>();
@@ -78,6 +88,7 @@ export function FinalApprovalPage() {
   const submitting = useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const preview = useFinalApprovalPreview(requestId);
+  const attachDecision = useAttachApprovalDecision(requestId);
   const { data: semesters = [] } = useSemesters();
   const approve = useFinalApprove(requestId);
   const back = generatePath(ROUTES.changeRequestDetail, { requestId });
@@ -110,6 +121,7 @@ export function FinalApprovalPage() {
       : null);
   const semesterStarted =
     !!selectedSemester?.startDate && selectedSemester.startDate <= todayVN;
+  const missingStartDate = selectedSemester?.startDate === null;
   const hasProgramWarnings = data.affectedPrograms.some(
     (program) =>
       program.consistencyIssues.some((issue) => issue.severity === 'ERROR') ||
@@ -117,6 +129,7 @@ export function FinalApprovalPage() {
   );
   const approvalBlocked =
     data.stale ||
+    missingStartDate ||
     (semesterStarted && (!data.canAllowPastSemester || !allowPastSemester));
 
   async function submit(values: Values) {
@@ -125,11 +138,7 @@ export function FinalApprovalPage() {
     setIsSubmitting(true);
     try {
       if (approvalFile?.originFileObj && approvalFile.status !== 'done') {
-        const uploaded = await uploadDocument(
-          requestId,
-          'APPROVAL_DECISION',
-          approvalFile.originFileObj,
-        );
+        const uploaded = await attachDecision(approvalFile.originFileObj);
         setApprovalFile({ ...approvalFile, uid: uploaded.id, status: 'done' });
       }
       await approve.mutateAsync({
@@ -210,23 +219,34 @@ export function FinalApprovalPage() {
           label="Tệp văn bản đã được phê duyệt (PDF, DOCX, ảnh scan)"
           extra="Tải lên bản scan văn bản đã được Hiệu trưởng ký duyệt để Khoa và các bên tra cứu."
         >
-          <Upload
-            disabled={isSubmitting}
-            maxCount={1}
-            accept=".pdf,.docx,.png,.jpg,.jpeg"
-            fileList={approvalFile ? [approvalFile] : []}
-            beforeUpload={(file) => {
-              setApprovalFile({
-                uid: file.uid,
-                name: file.name,
-                originFileObj: file,
-              });
-              return false;
-            }}
-            onRemove={() => setApprovalFile(null)}
-          >
-            <Button icon={<UploadOutlined />}>Chọn tệp văn bản ký duyệt</Button>
-          </Upload>
+          {approvalFile?.status === 'done' ? (
+            <Alert
+              type="info"
+              showIcon
+              title={`Đã đính kèm ${approvalFile.name}`}
+              description="Tệp đã lưu trong hồ sơ đề xuất. Khi phê duyệt lại, hệ thống sẽ dùng tệp này."
+            />
+          ) : (
+            <Upload
+              disabled={isSubmitting}
+              maxCount={1}
+              accept=".pdf,.docx,.png,.jpg,.jpeg"
+              fileList={approvalFile ? [approvalFile] : []}
+              beforeUpload={(file) => {
+                setApprovalFile({
+                  uid: file.uid,
+                  name: file.name,
+                  originFileObj: file,
+                });
+                return false;
+              }}
+              onRemove={() => setApprovalFile(null)}
+            >
+              <Button icon={<UploadOutlined />}>
+                Chọn tệp văn bản ký duyệt
+              </Button>
+            </Upload>
+          )}
           {approvalFile && !approvalFile.status && !isSubmitting && (
             <Typography.Text type="secondary">
               Chờ tải lên khi xác nhận phê duyệt
@@ -236,6 +256,12 @@ export function FinalApprovalPage() {
         <Form.Item
           name="effectiveSemesterId"
           label="Học kỳ hiệu lực"
+          validateStatus={missingStartDate ? 'error' : undefined}
+          help={
+            missingStartDate
+              ? 'Học kỳ đề xuất chưa có ngày bắt đầu. Chọn học kỳ khác hoặc cập nhật ngày bắt đầu trước khi phê duyệt.'
+              : undefined
+          }
           rules={[{ required: true, message: 'Chọn học kỳ hiệu lực.' }]}
         >
           <SemesterSelect
@@ -305,6 +331,13 @@ export function FinalApprovalPage() {
         <Typography.Paragraph>
           {FINAL_APPROVE_CONFIRM_BODY}
         </Typography.Paragraph>
+        {approvalFile && (
+          <Typography.Paragraph>
+            {approvalFile.status === 'done'
+              ? `Dùng tệp đã đính kèm ${approvalFile.name}.`
+              : `Tệp ${approvalFile.name} sẽ được lưu vào hồ sơ trước khi phê duyệt và không thể gỡ sau khi tải lên.`}
+          </Typography.Paragraph>
+        )}
       </Modal>
     </Flex>
   );

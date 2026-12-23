@@ -79,6 +79,92 @@ it('excludes manually selected versions that become ineligible in an earlier sem
   );
 });
 
+it('copies all eligible programs from the reference year when the semester changes', async () => {
+  const { writes } = renderReleasePage({
+    path: '/',
+    entry: '/',
+    element: <BulkAssignCohortProgramsModal open onClose={vi.fn()} />,
+    reads: {
+      '/api/cohorts': [COHORT],
+      '/api/semesters': [
+        {
+          ...SEMESTER,
+          id: 's0',
+          semesterCode: '2610',
+          termInYear: 1,
+          startDate: '2026-08-01',
+        },
+        SEMESTER,
+      ],
+      '/api/cohorts/k1/active-programs': ['P1', 'P2', 'P3', 'P4'].map(
+        (code, index) => ({
+          programCode: code,
+          programName: `CTĐT ${code}`,
+          facultyName: 'CNTT',
+          activeVersionId: `latest-${code}`,
+          alreadyAssigned: index === 3,
+          appliedIntakeYears: [index === 2 ? 2024 : 2025],
+          effectiveSemesterStartDate: index === 1 ? '2027-01-01' : '2026-01-01',
+        }),
+      ),
+    },
+    writeResponse: () => json({ assigned: 2, skipped: 0 }),
+  });
+  await screen.findByText('P1');
+  fireEvent.mouseDown(screen.getAllByRole('combobox')[2]);
+  fireEvent.click(
+    await screen.findByText('Áp dụng năm 2025 (K2025)', {
+      selector: '.ant-select-item-option-content',
+    }),
+  );
+  expect(
+    screen.getByRole('button', { name: 'Áp dụng (1 CTĐT)' }),
+  ).toBeEnabled();
+  fireEvent.mouseDown(screen.getAllByRole('combobox')[1]);
+  fireEvent.click(
+    await screen.findByText('2026-2027-2 · 2026-2027 (bắt đầu 2027-01-18)', {
+      selector: '.ant-select-item-option-content',
+    }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Áp dụng (2 CTĐT)' }));
+  await waitFor(() =>
+    expect(writes).toEqual([
+      {
+        method: 'POST',
+        url: '/api/cohorts/k1/bulk-assign',
+        body: { fromSemesterId: 's1', versionIds: ['latest-P1', 'latest-P2'] },
+      },
+    ]),
+  );
+});
+
+it('distinguishes a failed program preview from an empty year and allows retry', async () => {
+  const { reads, writes } = renderReleasePage({
+    path: '/',
+    entry: '/',
+    element: <BulkAssignCohortProgramsModal open onClose={vi.fn()} />,
+    reads: {
+      '/api/cohorts': [COHORT],
+      '/api/semesters': [SEMESTER],
+      '/api/cohorts/k1/active-programs': json({ message: 'Tạm gián đoạn' }, 503),
+    },
+  });
+  const retry = await screen.findByRole('button', {
+    name: 'Tải lại danh sách CTĐT',
+  });
+  expect(screen.queryByText('Không có CTĐT hiện hành nào phù hợp.')).toBeNull();
+  expect(
+    screen.getByRole('button', { name: 'Áp dụng (0 CTĐT)' }),
+  ).toBeDisabled();
+  fireEvent.click(retry);
+  await waitFor(() =>
+    expect(
+      reads.filter((url) => url.endsWith('/active-programs')),
+    ).toHaveLength(2),
+  );
+  expect(writes).toEqual([]);
+});
+
 it('shows hidden selections and preserves them when toggling a visible row', async () => {
   renderReleasePage({
     path: '/',

@@ -117,6 +117,10 @@ export class ProgramCreditsDto {
   @ApiProperty() mismatch!: boolean;
 }
 
+export class TrackCreditsDto extends ProgramCreditsDto {
+  @ApiProperty() trackId!: string;
+}
+
 export class CurriculumDto {
   @ApiProperty({ type: CurriculumVersionDto }) version!: CurriculumVersionDto;
   @ApiProperty({ enum: EDIT_PATHS, enumName: 'EditPath', nullable: true })
@@ -133,6 +137,7 @@ export class CurriculumDto {
   @ApiProperty({ type: [ProgramTrackDto] })
   tracks!: ProgramTrackDto[];
   @ApiProperty({ type: ProgramCreditsDto }) programCredits!: ProgramCreditsDto;
+  @ApiProperty({ type: [TrackCreditsDto] }) trackCredits!: TrackCreditsDto[];
   @ApiProperty({ type: [CurriculumWarningDto] })
   warnings!: CurriculumWarningDto[];
 }

@@ -64,6 +64,7 @@ export class CoursePloMatrixService {
         select: {
           id: true,
           plannedSemester: true,
+          track: { select: { trackCode: true } },
           courseNameSnapshot: true,
           creditsSnapshot: true,
           course: {
@@ -102,6 +103,7 @@ export class CoursePloMatrixService {
       plos,
       rows: items.map((item) => ({
         itemId: item.id,
+        trackCode: item.track?.trackCode ?? null,
         plannedSemester: item.plannedSemester,
         course: {
           ...rowCourse(item),

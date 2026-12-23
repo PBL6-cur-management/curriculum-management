@@ -27,6 +27,7 @@ function renderMatrix(
   programsUsing: CourseUsage[],
   options: {
     error?: boolean;
+    failItemOnce?: boolean;
     empty?: boolean;
     fallback?: boolean;
     pinnedCloId?: string;
@@ -34,8 +35,13 @@ function renderMatrix(
     contributionLevel?: string | null;
   } = {},
 ) {
-  const fetchMock = vi.fn((input: RequestInfo | URL) =>
-    Promise.resolve(
+  let failItem = options.failItemOnce;
+  const fetchMock = vi.fn((input: RequestInfo | URL) => {
+    if (failItem && String(input).includes('/curriculum-items/')) {
+      failItem = false;
+      return Promise.resolve(new Response('{}', { status: 503 }));
+    }
+    return Promise.resolve(
       new Response(
         JSON.stringify(
           options.error
@@ -76,8 +82,8 @@ function renderMatrix(
         ),
         { status: options.error ? 403 : 200 },
       ),
-    ),
-  );
+    );
+  });
   vi.stubGlobal('fetch', fetchMock);
   render(
     <QueryClientProvider
@@ -181,7 +187,7 @@ it('keeps alternative curriculum items in the same version selectable', async ()
   const fetchMock = renderMatrix([
     program,
     program,
-    { ...program, curriculumItemId: 'i2' },
+    { ...program, curriculumItemId: 'i2', plannedSemester: 4 },
   ]);
   await screen.findByText('Đóng góp của Học phần');
   expect(screen.getByText('Chương trình đào tạo (2):')).toBeInTheDocument();
@@ -190,6 +196,8 @@ it('keeps alternative curriculum items in the same version selectable', async ()
     selector: '.ant-select-item-option-content',
   });
   expect(options).toHaveLength(2);
+  expect(options[0]).toHaveTextContent('Học kỳ 1 · Dòng 1');
+  expect(options[1]).toHaveTextContent('Học kỳ 4 · Dòng 2');
   fireEvent.click(options[1]);
   await waitFor(() =>
     expect(fetchMock).toHaveBeenCalledWith(
@@ -215,6 +223,17 @@ it('keeps the displayed revision CLOs and does not reuse links by CLO code', asy
 it('falls back to the syllabus CLOs when the matrix omits them', async () => {
   renderMatrix([program], { fallback: true });
   expect(await screen.findByText('CLO1')).toBeInTheDocument();
+});
+
+it('retries only the failed matrix request after a temporary server error', async () => {
+  const fetchMock = renderMatrix([program], { failItemOnce: true });
+  fireEvent.click(await screen.findByRole('button', { name: 'Thử lại' }));
+  expect(await screen.findByText('Đóng góp của Học phần')).toBeInTheDocument();
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+  expect(fetchMock).toHaveBeenLastCalledWith(
+    '/api/curriculum-items/i1/clo-plo-matrix',
+    expect.objectContaining({ method: 'GET' }),
+  );
 });
 
 it('shows an info note for a forbidden matrix without retrying', async () => {

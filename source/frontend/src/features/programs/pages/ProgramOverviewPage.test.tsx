@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -89,7 +90,15 @@ const WORKSPACE_VIEWS = [
 ];
 
 function Here() {
-  return <output aria-label="Đang ở">{useLocation().pathname}</output>;
+  const { pathname } = useLocation();
+  return (
+    <>
+      <output aria-label="Đang ở">{pathname}</output>
+      {pathname.endsWith('/course-graph') && (
+        <input aria-label="Học phần đang chọn" />
+      )}
+    </>
+  );
 }
 
 const openTab = async (name: string) =>
@@ -154,7 +163,7 @@ function renderPage(
       </App>
     </QueryClientProvider>,
   );
-  return { writes };
+  return { writes, router };
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -248,6 +257,36 @@ describe('ProgramOverviewPage', () => {
     expect(await here()).toBe('/programs/p1/versions/v1/course-graph');
     await openTab('Rà soát chất lượng CTĐT');
     expect(await here()).toBe('/programs/p1/versions/v1/health');
+  });
+
+  it('clears version-specific selection on returning to a cached graph', async () => {
+    const graph = (id: string) => `/programs/p1/versions/${id}/course-graph`;
+    const { router } = renderPage(
+      {
+        ...PROGRAM,
+        versions: [
+          ...PROGRAM.versions,
+          { id: 'v2', versionNumber: '1.0', status: 'ACTIVE' },
+        ],
+      },
+      [],
+      ME,
+      graph('v1'),
+      INFO,
+    );
+    expect(await here()).toBe(graph('v1'));
+    await act(async () => {
+      await router.navigate(graph('v2'));
+    });
+    expect(await here()).toBe(graph('v2'));
+    const selected = () => screen.getByLabelText('Học phần đang chọn');
+    fireEvent.change(selected(), { target: { value: 'v2-only' } });
+    expect(selected()).toHaveValue('v2-only');
+    await act(async () => {
+      await router.navigate(graph('v1'));
+    });
+    expect(await here()).toBe(graph('v1'));
+    expect(selected()).toHaveValue('');
   });
 
   it('shows a student the PLO list only', async () => {

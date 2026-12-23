@@ -145,8 +145,8 @@ ${row('Ngành', `${snapshot.majorCode} — ${snapshot.majorName}`)}
 ${row('Trình độ', snapshot.degreeLevel)}
 ${row('Phiên bản', snapshot.versionNumber ?? DRAFT_MARK)}
 ${row('Trạng thái', snapshot.statusLabel)}
-${row('Số quyết định', snapshot.decisionNumber)}
-${row('Ngày ký', snapshot.signedDate)}
+${row('Văn bản phê duyệt', snapshot.decisionNumber)}
+${row('Ngày phê duyệt', snapshot.signedDate)}
 ${row('Học kỳ hiệu lực', snapshot.effectiveSemester)}
 ${row('Số học kỳ', snapshot.semesterCount)}
 ${row('Tổng tín chỉ', `${snapshot.totalCredits} (bắt buộc ${snapshot.compulsoryCredits}, tự chọn ${snapshot.electiveCredits})`)}

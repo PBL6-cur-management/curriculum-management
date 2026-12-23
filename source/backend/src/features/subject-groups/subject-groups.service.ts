@@ -23,6 +23,7 @@ import {
   uniqueCode,
 } from '../../shared/codes/auto-code.js';
 import { AppException } from '../../shared/exception/app.exception.js';
+import { COMMON_ERRORS } from '../../shared/exception/error-codes.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
 import { mapUniqueViolation } from '../../shared/prisma/unique-violation.js';
 import { todayDate } from '../../shared/time/today.js';
@@ -88,7 +89,10 @@ export class SubjectGroupsService {
     access: AccessContext,
   ): Promise<SubjectGroupDetailDto> {
     const today = todayDate();
-    const row = await this.findOrThrow(groupId, today);
+    const roleFilter = subjectGroupScopeWhere(
+      await resolveRoleResourceScope(this.prisma, access),
+    );
+    const row = await this.findOrThrow(groupId, today, roleFilter);
     access.assertCan(PERMISSIONS.SUBJECT_GROUP_VIEW, groupTarget(row));
     const members = await this.prisma.subjectGroupMember.findMany({
       where: { subjectGroupId: row.id },
@@ -125,7 +129,11 @@ export class SubjectGroupsService {
         this.logger.log(`Subject group ${row.groupCode} created by ${actorId}`);
         return toSubjectGroupSummaryDto(row);
       } catch (error) {
-        if (!manualCode && isPrismaUniqueViolation(error) && attempt < maxAttempts) {
+        if (
+          !manualCode &&
+          isPrismaUniqueViolation(error) &&
+          attempt < maxAttempts
+        ) {
           continue;
         }
         throw mapUniqueViolation(
@@ -229,14 +237,27 @@ export class SubjectGroupsService {
     return { id: unit.id, unitCode: unit.unitCode };
   }
 
-  private async findOrThrow(groupId: string, today: Date = todayDate()) {
+  private async findOrThrow(
+    groupId: string,
+    today: Date = todayDate(),
+    roleFilter: Prisma.SubjectGroupWhereInput = {},
+  ) {
+    const scoped = Object.keys(roleFilter).length > 0;
     const row = await this.prisma.subjectGroup.findUnique({
-      where: { id: groupId },
+      where: { id: groupId, ...(scoped && { AND: [roleFilter] }) },
       include: summaryInclude(today),
     });
-    if (!row)
-      throw new AppException(SUBJECT_GROUP_ERRORS.SUBJECT_GROUP_NOT_FOUND);
-    return row;
+    if (row) return row;
+    if (
+      scoped &&
+      (await this.prisma.subjectGroup.findUnique({
+        where: { id: groupId },
+        select: { id: true },
+      }))
+    ) {
+      throw new AppException(COMMON_ERRORS.OUT_OF_SCOPE);
+    }
+    throw new AppException(SUBJECT_GROUP_ERRORS.SUBJECT_GROUP_NOT_FOUND);
   }
 
   private async setStatus(

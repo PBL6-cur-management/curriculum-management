@@ -56,6 +56,11 @@ describe('ApprovalWorkflowPage', () => {
 
     expect(directorNode).toHaveAttribute('aria-pressed', 'true');
     expect(
+      screen.getByText(/Ngoại lệ của từng học phần được ưu tiên/),
+    ).toHaveTextContent(
+      'Nếu chưa có cấu hình, học phần vẫn cần Giám đốc CTĐT duyệt',
+    );
+    expect(
       screen.getByText(/Giám đốc Chương trình đào tạo \(R3\)/),
     ).toBeInTheDocument();
     expect(

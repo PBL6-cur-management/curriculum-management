@@ -28,7 +28,7 @@ export class StudentContextQueryDto extends StudentSemesterQueryDto {
   programId!: string;
 }
 
-// A program director must name the program; the service enforces it because the rule depends on the caller's role.
+// When omitted, the service infers a program from the director's scoped enrollments for this semester.
 export class StudentDetailQueryDto extends StudentSemesterQueryDto {
   @ApiPropertyOptional()
   @IsOptional()

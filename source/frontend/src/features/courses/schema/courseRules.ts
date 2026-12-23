@@ -39,5 +39,7 @@ export const COURSE_RULES = {
     { pattern: CREDITS_PATTERN, message: CREDITS_MESSAGE },
   ],
   courseType: [{ required: true, message: 'Chọn loại học phần.' }],
+  knowledgeBlockId: [{ required: true, message: 'Chọn khối kiến thức.' }],
+  courseSymbol: [{ max: 50, message: 'Ký hiệu học phần tối đa 50 ký tự.' }],
   ownerFacultyId: [{ required: true, message: 'Chọn khoa phụ trách.' }],
 } satisfies Record<string, Rule[]>;

@@ -19,6 +19,7 @@ import type { AuthenticatedUser } from '../../shared/auth/authenticated-user.js'
 import { CurrentUser } from '../../shared/auth/current-user.decorator.js';
 import type { AccessContext } from '../../shared/authz/access-context.js';
 import { CurrentAccess } from '../../shared/authz/current-access.decorator.js';
+import { ExcludePublicDemo } from '../../shared/authz/exclude-public-demo.decorator.js';
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
 import { RequirePermission } from '../../shared/authz/require-permission.decorator.js';
 import { CreateSubjectGroupDto } from './create-subject-group.dto.js';
@@ -42,6 +43,7 @@ import { SubjectGroupMembersService } from './subject-group-members.service.js';
 @ApiTags('subject-groups')
 @ApiCookieAuth()
 @Controller('subject-groups')
+@ExcludePublicDemo()
 export class SubjectGroupsController {
   constructor(
     private readonly groups: SubjectGroupsService,
@@ -49,6 +51,7 @@ export class SubjectGroupsController {
   ) {}
 
   @Get()
+  @ExcludePublicDemo(false)
   @RequirePermission(PERMISSIONS.SUBJECT_GROUP_VIEW)
   @ApiOkResponse({ type: [SubjectGroupSummaryDto] })
   list(
@@ -69,6 +72,7 @@ export class SubjectGroupsController {
   }
 
   @Get(':groupId')
+  @ExcludePublicDemo(false)
   @RequirePermission(PERMISSIONS.SUBJECT_GROUP_VIEW)
   @ApiOkResponse({ type: SubjectGroupDetailDto })
   detail(
@@ -164,12 +168,7 @@ export class SubjectGroupsController {
     @Body() dto: PromoteCoordinatorDto,
     @CurrentUser() actor: AuthenticatedUser,
   ) {
-    return this.members.promoteCoordinator(
-      groupId,
-      lecturerId,
-      dto,
-      actor.id,
-    );
+    return this.members.promoteCoordinator(groupId, lecturerId, dto, actor.id);
   }
 
   @Post(':groupId/coordinators/:lecturerId/demote')
@@ -182,11 +181,6 @@ export class SubjectGroupsController {
     @Body() dto: DemoteCoordinatorDto,
     @CurrentUser() actor: AuthenticatedUser,
   ) {
-    return this.members.demoteCoordinator(
-      groupId,
-      lecturerId,
-      dto,
-      actor.id,
-    );
+    return this.members.demoteCoordinator(groupId, lecturerId, dto, actor.id);
   }
 }

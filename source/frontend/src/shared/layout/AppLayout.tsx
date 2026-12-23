@@ -29,6 +29,7 @@ import { NotificationBell } from '../notifications/NotificationBell';
 import styles from './AppLayout.module.css';
 import {
   APP_MENU,
+  accountMenu,
   openMenuGroups,
   selectedMenuPath,
   toMenuItems,
@@ -187,7 +188,7 @@ export function AppLayout() {
               inlineIndent={16}
               style={{ borderInlineEnd: 'none' }}
               items={toMenuItems(
-                APP_MENU,
+                accountMenu(me?.isPublicDemo),
                 me?.permissions ?? [],
                 me?.roles.map((role) => role.roleCode) ?? [],
                 me?.canApprove ?? false,
@@ -217,9 +218,11 @@ export function AppLayout() {
                   )}
                 </Link>
               </Tooltip>
-              <NotificationBell />
+              {me && !me.mustChangePassword && (
+                <NotificationBell key={activeRoleCode} />
+              )}
             </div>
-            {hasMultipleRoles && activeRoleCode && (
+            {!me?.mustChangePassword && hasMultipleRoles && activeRoleCode && (
               <Dropdown
                 menu={{
                   items: roleMenuItems,

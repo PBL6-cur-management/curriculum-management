@@ -1,4 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { COURSE_QUERY_ROOT } from '../../../shared/courses/courseQueryKeys';
+import { SYLLABUS_QUERY_KEYS } from '../../syllabi/hooks/useSyllabus';
 import {
   createKnowledgeBlock,
   deleteKnowledgeBlock,
@@ -28,6 +35,7 @@ export function useDirectorRoutingCourses(
   return useQuery({
     queryKey: [...KNOWLEDGE_BLOCKS_QUERY_KEY, 'director-routing', params],
     queryFn: () => listDirectorRoutingCourses(params),
+    placeholderData: keepPreviousData,
     enabled,
   });
 }
@@ -41,8 +49,18 @@ export function useCreateKnowledgeBlock() {
   });
 }
 
-export function useUpdateKnowledgeBlock() {
+function useRefreshBlockData() {
   const qc = useQueryClient();
+  return () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: KNOWLEDGE_BLOCKS_QUERY_KEY }),
+      qc.invalidateQueries({ queryKey: COURSE_QUERY_ROOT }),
+      qc.invalidateQueries({ queryKey: SYLLABUS_QUERY_KEYS.all }),
+    ]);
+}
+
+export function useUpdateKnowledgeBlock() {
+  const refresh = useRefreshBlockData();
   return useMutation({
     mutationFn: ({
       id,
@@ -51,22 +69,20 @@ export function useUpdateKnowledgeBlock() {
       id: string;
       body: UpdateKnowledgeBlockInput;
     }) => updateKnowledgeBlock(id, body),
-    onSuccess: () =>
-      void qc.invalidateQueries({ queryKey: KNOWLEDGE_BLOCKS_QUERY_KEY }),
+    onSuccess: refresh,
   });
 }
 
 export function useDeleteKnowledgeBlock() {
-  const qc = useQueryClient();
+  const refresh = useRefreshBlockData();
   return useMutation({
     mutationFn: (id: string) => deleteKnowledgeBlock(id),
-    onSuccess: () =>
-      void qc.invalidateQueries({ queryKey: KNOWLEDGE_BLOCKS_QUERY_KEY }),
+    onSuccess: refresh,
   });
 }
 
 export function useSetBlockDirectorApproval() {
-  const qc = useQueryClient();
+  const refresh = useRefreshBlockData();
   return useMutation({
     mutationFn: ({
       id,
@@ -82,13 +98,12 @@ export function useSetBlockDirectorApproval() {
         requiresDirectorApproval,
         resetCourseOverrides,
       ),
-    onSuccess: () =>
-      void qc.invalidateQueries({ queryKey: KNOWLEDGE_BLOCKS_QUERY_KEY }),
+    onSuccess: refresh,
   });
 }
 
 export function useSetCourseDirectorOverride() {
-  const qc = useQueryClient();
+  const refresh = useRefreshBlockData();
   return useMutation({
     mutationFn: ({
       courseId,
@@ -97,7 +112,6 @@ export function useSetCourseDirectorOverride() {
       courseId: string;
       override: boolean | null;
     }) => setCourseDirectorOverride(courseId, override),
-    onSuccess: () =>
-      void qc.invalidateQueries({ queryKey: KNOWLEDGE_BLOCKS_QUERY_KEY }),
+    onSuccess: refresh,
   });
 }

@@ -23,7 +23,10 @@ import {
   type RequestStep,
   submitRequest,
 } from './fixtures/change-requests.js';
-import { createForeignFaculty } from './fixtures/courses.js';
+import {
+  assignCourseLecturer,
+  createForeignFaculty,
+} from './fixtures/courses.js';
 import { readCurriculum } from './fixtures/curriculum.js';
 import { assignDirector, createProgram } from './fixtures/programs.js';
 import {
@@ -50,11 +53,11 @@ describe('change requests: authoring, routing and withdrawal', () => {
   let viewer: Agent;
   let outsider: Agent;
   let memberA: Agent;
+  let memberAId: string;
   let memberA2: Agent;
+  let memberA2Id: string;
   let coordA: Agent;
   let coordAId: string;
-  let coordB1Id: string;
-  let coordB2Id: string;
   let directorA: Agent;
   let directorAId: string;
   let ga: string;
@@ -82,19 +85,20 @@ describe('change requests: authoring, routing and withdrawal', () => {
     );
     outsider = await loginAgent(app, await createAccount(app, 'croutsider'));
     const memberAAccount = await createAccount(app, 'crmembera');
-    await addMembership(app, { groupId: ga, userId: memberAAccount.id });
+    memberAId = memberAAccount.id;
+    await addMembership(app, { groupId: ga, userId: memberAId });
     memberA = await loginAgent(app, memberAAccount);
     const memberA2Account = await createAccount(app, 'crmembera2');
-    await addMembership(app, { groupId: ga, userId: memberA2Account.id });
+    memberA2Id = memberA2Account.id;
+    await addMembership(app, { groupId: ga, userId: memberA2Id });
     memberA2 = await loginAgent(app, memberA2Account);
     const coordAAccount = await createAccount(app, 'crcoorda');
     await coordinate(ga, coordAAccount.id);
     coordAId = coordAAccount.id;
     coordA = await loginAgent(app, coordAAccount);
-    coordB1Id = (await createAccount(app, 'crcoordb1')).id;
-    coordB2Id = (await createAccount(app, 'crcoordb2')).id;
-    await coordinate(gb, coordB1Id);
-    await coordinate(gb, coordB2Id);
+    for (const username of ['crcoordb1', 'crcoordb2']) {
+      await coordinate(gb, (await createAccount(app, username)).id);
+    }
     const directorAAccount = await createAccount(app, 'crdira');
     directorAId = directorAAccount.id;
     directorA = await loginAgent(app, directorAAccount);
@@ -116,6 +120,14 @@ describe('change requests: authoring, routing and withdrawal', () => {
   }
 
   const code = (prefix: string) => `${prefix}${(counter += 1)}`;
+
+  async function taughtCourse(...lecturerIds: string[]) {
+    const course = await publishedCourse(app, admin, code('CRS'), ga);
+    for (const lecturerId of lecturerIds) {
+      await assignCourseLecturer(coordA, course.id, lecturerId);
+    }
+    return course;
+  }
 
   const syllabusBody = (courseId: string) => ({
     requestType: 'SYLLABUS_CONTENT',
@@ -140,7 +152,7 @@ describe('change requests: authoring, routing and withdrawal', () => {
 
   describe('syllabus request on a working copy', () => {
     it('edits a copy, leaves the published revision alone and refuses everyone else (US-053, US-054)', async () => {
-      const course = await publishedCourse(app, admin, code('CRS'), ga);
+      const course = await taughtCourse(memberAId, memberA2Id);
       const created = await openRequest(memberA, syllabusBody(course.id));
       expect(created.requestCode).toMatch(/^DX-\d{4}-\d{4}$/);
       expect(created.status).toBe('DRAFT');
@@ -198,10 +210,21 @@ describe('change requests: authoring, routing and withdrawal', () => {
       });
     });
 
-    it('refuses a copy for a course of another group and one that was never released (US-054 AC5, US-053 AC3)', async () => {
+    it('refuses unassigned courses even in the same group and a program that was never released (US-054 AC5, US-053 AC3)', async () => {
+      const unassigned = await taughtCourse(memberA2Id);
       const foreign = await publishedCourse(app, admin, code('CRS'), gb);
+      for (const course of [unassigned, foreign]) {
+        const denied = await postRequest(
+          memberA,
+          syllabusBody(course.id),
+        ).expect(403);
+        expect(denied.body.code).toBe('PERMISSION_DENIED');
+        expect(
+          await prisma.changeRequest.count({ where: { courseId: course.id } }),
+        ).toBe(0);
+      }
       const refused = await postRequest(
-        memberA,
+        coordA,
         syllabusBody(foreign.id),
       ).expect(403);
       expect(refused.body.code).toBe('OUT_OF_SCOPE');
@@ -226,7 +249,7 @@ describe('change requests: authoring, routing and withdrawal', () => {
     });
 
     it('opens a grading-formula request on a syllabus copy, refuses a data type to R2 and the list to a user without a role (US-054 AC1, US-060 AC3)', async () => {
-      const course = await publishedCourse(app, admin, code('CRS'), ga);
+      const course = await taughtCourse(memberAId);
       const formula = await postRequest(memberA, {
         requestType: 'GRADING_FORMULA',
         targetType: 'COURSE',
@@ -241,7 +264,7 @@ describe('change requests: authoring, routing and withdrawal', () => {
   });
 
   describe('curriculum request routing', () => {
-    it('routes a program copy to every coordinator, the creator row skipped, then the office (KB-041)', async () => {
+    it('routes a program copy directly to its faculty pool, then the office (DEC-04)', async () => {
       const courseA = await publishedCourse(app, admin, code('CRA'), ga);
       const courseB = await publishedCourse(app, admin, code('CRB'), gb);
       const program = await releasedProgram(app, admin, code('CRP'), [
@@ -292,23 +315,23 @@ describe('change requests: authoring, routing and withdrawal', () => {
 
       const submitted = (await submitRequest(directorA, created.id).expect(200))
         .body;
-      expect(submitted.status).toBe('PENDING_COORDINATOR');
+      expect(submitted.status).toBe('PENDING_FACULTY_LEADERSHIP');
       expect(submitted.submissionRound).toBe(1);
-      const level1 = rows(submitted.steps, 1);
-      expect(level1.map((step) => step.approver!.id).sort()).toEqual(
-        [coordAId, coordB1Id, coordB2Id].sort(),
-      );
-      expect(level1.every((step) => !step.isSkipped)).toBe(true);
-      const level2 = rows(submitted.steps, 2);
-      expect(level2).toHaveLength(1);
-      expect(level2[0]).toMatchObject({ isSkipped: true, action: 'APPROVE' });
-      expect(level2[0].skipReason).toBe('Người duyệt là người tạo đề xuất');
-      expect(rows(submitted.steps, 3)).toEqual([
-        expect.objectContaining({
+      expect(submitted.steps).toMatchObject([
+        {
+          approvalLevel: 3,
+          forFaculty: { unitCode: 'KHOA_CNTT' },
           approver: null,
           action: 'PENDING',
           isSkipped: false,
-        }),
+        },
+        {
+          approvalLevel: 4,
+          forFaculty: null,
+          approver: null,
+          action: 'PENDING',
+          isSkipped: false,
+        },
       ]);
       expect(
         await prisma.changeItem.count({
@@ -323,6 +346,9 @@ describe('change requests: authoring, routing and withdrawal', () => {
         .send({ plannedSemester: 3 })
         .expect(409);
       expect(frozen.body.code).toBe('REQUEST_NOT_DRAFT');
+      expect((await approveAs(viewer, created.id)).status).toBe(
+        'PENDING_ACADEMIC_OFFICE',
+      );
     });
   });
 
@@ -466,7 +492,15 @@ describe('change requests: authoring, routing and withdrawal', () => {
         skipReason: 'Không áp dụng — học phần của khoa khác',
       });
       expect(rows(submitted.steps, 2)[0].isSkipped).toBe(true);
-      expect(rows(submitted.steps, 3)).toHaveLength(1);
+      expect(rows(submitted.steps, 3)).toMatchObject([
+        {
+          isSkipped: true,
+          skipReason: 'Không áp dụng — học phần của khoa khác',
+        },
+      ]);
+      expect(rows(submitted.steps, 4)).toMatchObject([
+        { isSkipped: false, action: 'PENDING', approver: null },
+      ]);
       const diff = await directorA
         .get(`/api/change-requests/${created.id}/diff`)
         .expect(200);
@@ -478,7 +512,7 @@ describe('change requests: authoring, routing and withdrawal', () => {
     });
 
     it('refuses typed items on a workspace request and items of another type', async () => {
-      const course = await publishedCourse(app, admin, code('CRS'), ga);
+      const course = await taughtCourse(memberAId);
       const created = await openRequest(memberA, syllabusBody(course.id));
       const refused = await memberA
         .put(`/api/change-requests/${created.id}/items`)
@@ -512,7 +546,7 @@ describe('change requests: authoring, routing and withdrawal', () => {
 
   describe('a course used by three programs', () => {
     it('needs the director of every program and lists them before submit (KB-042, US-057 AC3, AC7, US-055 AC3)', async () => {
-      const course = await publishedCourse(app, admin, code('CRX'), ga);
+      const course = await taughtCourse(memberAId, memberA2Id);
       const directors: string[] = [];
       for (let index = 0; index < 3; index += 1) {
         const account = await createAccount(app, `crdir3${index}`);
@@ -546,7 +580,7 @@ describe('change requests: authoring, routing and withdrawal', () => {
         preview.levels.map(
           (level: { approvalLevel: number }) => level.approvalLevel,
         ),
-      ).toEqual([1, 2, 3]);
+      ).toEqual([1, 2, 3, 4]);
       expect(preview.levels[1].approvers).toHaveLength(3);
 
       const submitted = (await submitRequest(memberA, created.id).expect(200))
@@ -566,7 +600,7 @@ describe('change requests: authoring, routing and withdrawal', () => {
       ]);
 
       // US-058: the second request on the same course is allowed and names the first; another course shows none.
-      const other = await publishedCourse(app, admin, code('CRS'), ga);
+      const other = await taughtCourse(memberA2Id);
       const second = await openRequest(memberA2, syllabusBody(course.id));
       expect(second.conflicts).toEqual([
         expect.objectContaining({
@@ -587,7 +621,7 @@ describe('change requests: authoring, routing and withdrawal', () => {
 
   describe('withdrawing, deleting and resubmitting', () => {
     it('withdraws a pending request, drops its copy and leaves it view-only (US-059 AC1, AC4)', async () => {
-      const course = await publishedCourse(app, admin, code('CRS'), ga);
+      const course = await taughtCourse(memberAId);
       const created = await openRequest(memberA, syllabusBody(course.id));
       await editCopy(memberA, created.workspace!.copyId);
       await submitRequest(memberA, created.id).expect(200);
@@ -616,7 +650,7 @@ describe('change requests: authoring, routing and withdrawal', () => {
     });
 
     it('refuses withdrawal once a non-skipped row approved, allows it when only a skipped row did (US-059 AC2, AC3)', async () => {
-      const course = await publishedCourse(app, admin, code('CRS'), ga);
+      const course = await taughtCourse(memberAId);
       const created = await openRequest(memberA, syllabusBody(course.id));
       await editCopy(memberA, created.workspace!.copyId);
       await submitRequest(memberA, created.id).expect(200);
@@ -633,7 +667,7 @@ describe('change requests: authoring, routing and withdrawal', () => {
       await editCopy(coordA, request.workspace!.copyId);
       const submitted = (await submitRequest(coordA, request.id).expect(200))
         .body;
-      expect(submitted.status).toBe('PENDING_ACADEMIC_OFFICE');
+      expect(submitted.status).toBe('PENDING_FACULTY_LEADERSHIP');
       expect(rows(submitted.steps, 1)[0]).toMatchObject({
         isSkipped: true,
         skipReason: 'Người duyệt là người tạo đề xuất',
@@ -645,7 +679,7 @@ describe('change requests: authoring, routing and withdrawal', () => {
     });
 
     it('deletes a never-submitted draft with its copy and files, not a returned one (US-054 AC3, AC4, US-057 AC6)', async () => {
-      const course = await publishedCourse(app, admin, code('CRS'), ga);
+      const course = await taughtCourse(memberAId);
       const created = await openRequest(memberA, syllabusBody(course.id));
       const uploaded = await memberA
         .post(`/api/change-requests/${created.id}/documents`)
@@ -709,7 +743,7 @@ describe('change requests: authoring, routing and withdrawal', () => {
     });
 
     it('keeps a document removable until an approver could have seen it (US-056 AC3)', async () => {
-      const course = await publishedCourse(app, admin, code('CRS'), ga);
+      const course = await taughtCourse(memberAId);
       const created = await openRequest(memberA, syllabusBody(course.id));
       await editCopy(memberA, created.workspace!.copyId);
       const first = await memberA
@@ -781,7 +815,7 @@ describe('change requests: authoring, routing and withdrawal', () => {
         .body;
       expect(submitted.status).toBe('PENDING_ACADEMIC_OFFICE');
       expect(submitted.steps).toHaveLength(1);
-      expect(submitted.steps[0].approvalLevel).toBe(3);
+      expect(submitted.steps[0].approvalLevel).toBe(4);
 
       const elsewhere = await postRequest(coordA, {
         requestType: 'ORGANIZATION',
@@ -800,7 +834,7 @@ describe('change requests: authoring, routing and withdrawal', () => {
 
   describe('visibility and the academic-office credential', () => {
     it('shows a group member their own drafts and their group submitted requests only (D9)', async () => {
-      const mine = await publishedCourse(app, admin, code('CRS'), ga);
+      const mine = await taughtCourse(memberAId, memberA2Id);
       const theirs = await publishedCourse(app, admin, code('CRS'), gb);
       const privateDraft = await openRequest(memberA, syllabusBody(mine.id));
       const submittedElsewhere = await openRequest(
@@ -837,7 +871,7 @@ describe('change requests: authoring, routing and withdrawal', () => {
     });
 
     it('stores whether the creator held the academic-office role when the request was made (F-15 hook)', async () => {
-      const course = await publishedCourse(app, admin, code('CRS'), ga);
+      const course = await taughtCourse(memberAId);
       const byOffice = await openRequest(admin, syllabusBody(course.id));
       const byMember = await openRequest(memberA, syllabusBody(course.id));
       const flags = await prisma.changeRequest.findMany({
@@ -970,7 +1004,7 @@ describe('change requests: authoring, routing and withdrawal', () => {
       const levels = await prisma.approvalLevelConfig.count();
       await seedApprovalLevels(prisma);
       expect(await prisma.approvalLevelConfig.count()).toBe(levels);
-      expect(levels).toBe(3);
+      expect(levels).toBe(4);
     });
   });
 });

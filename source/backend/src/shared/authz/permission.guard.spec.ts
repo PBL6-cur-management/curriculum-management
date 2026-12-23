@@ -2,6 +2,7 @@ import { Reflector } from '@nestjs/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccessContext } from './access-context.js';
 import { ANY_AUTHENTICATED_KEY } from './any-authenticated.decorator.js';
+import { EXCLUDE_PUBLIC_DEMO_KEY } from './exclude-public-demo.decorator.js';
 import { IS_PUBLIC_KEY } from '../auth/public.decorator.js';
 import { PERMISSIONS } from './permission-codes.js';
 import { PermissionGuard } from './permission.guard.js';
@@ -119,5 +120,18 @@ describe('PermissionGuard', () => {
     await expect(guard.canActivate(context as never)).rejects.toMatchObject({
       code: 'PERMISSION_DENIED',
     });
+  });
+
+  it('refuses private operations even on otherwise authenticated demo routes', async () => {
+    metadata[ANY_AUTHENTICATED_KEY] = true;
+    metadata[EXCLUDE_PUBLIC_DEMO_KEY] = true;
+    const { context } = executionContext({ user: { id: 'demo-user' } });
+    loadAccess.mockResolvedValueOnce(
+      new AccessContext('demo-user', [], 'R1', [], true),
+    );
+    await expect(guard.canActivate(context as never)).rejects.toMatchObject({
+      code: 'PERMISSION_DENIED',
+    });
+    await expect(guard.canActivate(context as never)).resolves.toBe(true);
   });
 });

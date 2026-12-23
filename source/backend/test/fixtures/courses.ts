@@ -1,4 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import type request from 'supertest';
 import {
   CourseStatus,
   CourseType,
@@ -13,6 +14,7 @@ export interface CourseFixture {
   courseCode: string;
   credits?: string;
   courseType?: CourseType;
+  knowledgeBlockId?: string;
   facultyCode?: string;
   groupId?: string | null;
   status?: CourseStatus;
@@ -33,11 +35,25 @@ export async function createCourse(
       courseName: `Học phần ${fixture.courseCode}`,
       credits: new Prisma.Decimal(fixture.credits ?? '3'),
       courseType: fixture.courseType ?? CourseType.THEORY,
+      knowledgeBlockId: fixture.knowledgeBlockId,
       status: fixture.status ?? CourseStatus.ACTIVE,
       ownerFacultyId: faculty.id,
       ownerGroupId: fixture.groupId ?? null,
     },
   });
+}
+
+// Teaching assignments are course-specific, even for members of the owning group.
+export function assignCourseLecturer(
+  agent: ReturnType<typeof request.agent>,
+  courseId: string,
+  lecturerId: string,
+) {
+  return agent
+    .post(`/api/courses/${courseId}/lecturers`)
+    .set('X-Requested-With', 'XMLHttpRequest')
+    .send({ lecturerId })
+    .expect(201);
 }
 
 // A FACULTY under the university root, created through Prisma to keep course tests independent of MH-07.

@@ -4,7 +4,11 @@ import type { components } from '../../../shared/api/schema';
 type Schemas = components['schemas'];
 
 export type KnowledgeBlockItem = Schemas['KnowledgeBlockItemDto'];
-export type CreateKnowledgeBlockInput = Schemas['CreateKnowledgeBlockDto'];
+// The server appends new blocks after the highest existing sort order.
+export type CreateKnowledgeBlockInput = Omit<
+  Schemas['CreateKnowledgeBlockDto'],
+  'sortOrder'
+>;
 export type UpdateKnowledgeBlockInput = Schemas['UpdateKnowledgeBlockDto'];
 export type DirectorRoutingCourse = Schemas['DirectorRoutingCourseDto'];
 

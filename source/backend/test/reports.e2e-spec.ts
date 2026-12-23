@@ -212,7 +212,13 @@ describe('Accreditation reports (F-23)', () => {
       .query({ from: '2000-01-01', to: '2100-12-31' })
       .expect(200);
     expect(res.body).toMatchObject({ scoped: false });
-    expect(res.body.levels).toHaveLength(3);
+    expect(res.body.levels).toEqual(
+      [1, 2, 3, 4].map((approvalLevel) => ({
+        approvalLevel,
+        visitCount: 0,
+        averageHours: null,
+      })),
+    );
     await harness.office
       .get('/api/reports/change-request-statistics')
       .query({ from: '2026-02-01', to: '2026-01-01' })

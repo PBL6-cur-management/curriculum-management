@@ -49,6 +49,8 @@ describe('graduation HTTP academic and immutable audit acceptance', () => {
           cohortAssignmentId: expect.any(String),
         },
         conclusion: 'ELIGIBLE',
+        cumulativeGpa: '3',
+        minGraduationGpa: '2',
         shortfalls: [],
         warnings: expect.any(Array),
         credits: {
@@ -542,7 +544,7 @@ describe('graduation HTTP academic and immutable audit acceptance', () => {
     );
   });
 
-  it('fences unconfirmed exemptions and competing equivalence buckets as operational diagnostics', async () => {
+  it('recognizes exemptions without GPA and rejects competing equivalence buckets', async () => {
     const fixture = await seedGraduationFixture(harness.app, harness.office);
     await setGraduationResult(
       harness,
@@ -551,13 +553,20 @@ describe('graduation HTTP academic and immutable audit acceptance', () => {
       'EXEMPT',
     );
     const exempt = await liveGraduation(harness.office, fixture);
-    expect(exempt.body).toEqual({
-      status: 'CANNOT_AUDIT',
-      result: null,
-      error: {
-        code: 'EXEMPTION_POLICY_UNCONFIRMED',
-        message: expect.any(String),
-        enrollmentId: null,
+    expect(exempt.body).toMatchObject({
+      status: 'REVIEWED',
+      error: null,
+      result: {
+        conclusion: 'NOT_ELIGIBLE',
+        cumulativeGpa: null,
+        credits: { recognizedTotal: '3', compulsory: '3', missingTotal: '6' },
+        recognitions: [
+          {
+            curriculumItemId: fixture.itemIds.mandatory,
+            completionStatus: 'EXEMPT',
+            recognizedCredits: '3',
+          },
+        ],
       },
     });
     await completeGraduation(harness, fixture);
@@ -612,7 +621,8 @@ describe('graduation HTTP academic and immutable audit acceptance', () => {
     });
     const { body } = await liveGraduation(harness.office, fixture);
     expect(body.result.credits).toMatchObject({
-      recognizedTotal: '11',
+      recognizedTotal: '9',
+      missingTotal: '0',
       compulsory: '3',
       elective: '6',
       free: '2',

@@ -60,27 +60,30 @@ export const COURSE_LECTURER_SELECT = {
   },
 } as const;
 
-export function toCourseLecturerDto(row: {
-  id: string;
-  courseId: string;
-  lecturerId: string;
-  isPrimary: boolean;
-  lecturer: {
-    userCode: string;
-    fullName: string;
-    username: string;
-    email: string | null;
-    orgUnit: OrgUnitRefDto | null;
-  };
-}): CourseLecturerDto {
+export function toCourseLecturerDto(
+  row: {
+    id: string;
+    courseId: string;
+    lecturerId: string;
+    isPrimary: boolean;
+    lecturer: {
+      userCode: string;
+      fullName: string;
+      username: string;
+      email: string | null;
+      orgUnit: OrgUnitRefDto | null;
+    };
+  },
+  publicDemo = false,
+): CourseLecturerDto {
   return {
     id: row.id,
     courseId: row.courseId,
     lecturerId: row.lecturerId,
     userCode: row.lecturer.userCode,
     fullName: row.lecturer.fullName,
-    username: row.lecturer.username,
-    email: row.lecturer.email,
+    username: publicDemo ? row.lecturer.userCode : row.lecturer.username,
+    email: publicDemo ? null : row.lecturer.email,
     orgUnit: row.lecturer.orgUnit,
     isPrimary: row.isPrimary,
   };

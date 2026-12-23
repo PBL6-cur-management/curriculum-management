@@ -5,6 +5,7 @@ import {
   ProgramVersionStatus,
   SubjectGroupMemberRole,
 } from '../src/generated/prisma/client.js';
+import { HOME_FACULTY_CODE } from '../src/shared/org-units/home-faculty.js';
 import { PrismaService } from '../src/shared/prisma/prisma.service.js';
 import { createAccount, loginAgent } from './fixtures/accounts.js';
 import { createCourse } from './fixtures/courses.js';
@@ -58,8 +59,13 @@ describe('outcomes: PLO, course-PLO and CLO-PLO matrices', () => {
     g1Id = (await createSubjectGroup(app, 'OUT_G1')).id;
     g2Id = (await createSubjectGroup(app, 'OUT_G2')).id;
     admin = await loginAgent(app, await createAccount(app, 'outadmin', 'R1'));
-    viewer = await loginAgent(app, await createAccount(app, 'outviewer', 'R2'));
-    const directorAccount = await createAccount(app, 'outdirector', 'R3');
+    viewer = await loginAgent(
+      app,
+      await createAccount(app, 'outviewer', 'R2', {
+        unitCode: HOME_FACULTY_CODE,
+      }),
+    );
+    const directorAccount = await createAccount(app, 'outdirector');
     director = await loginAgent(app, directorAccount);
     // R6 is derived from enrolment (F-17), so the test gives it by hand: a unit scope other than the faculty is refused,
     // the faculty itself reads the PLO list but never a matrix.
@@ -213,7 +219,12 @@ describe('outcomes: PLO, course-PLO and CLO-PLO matrices', () => {
       .get(`/api/program-versions/${versionId}/course-plo-matrix`)
       .expect(200);
     expect(matrix.body.rows[0].cells).toEqual([
-      { ploId: plo.id, weight: '0.5', cloLinkCount: 1 },
+      {
+        ploId: plo.id,
+        weight: '0.5',
+        contributionLevel: null,
+        cloLinkCount: 1,
+      },
     ]);
     expect(matrix.body).toMatchObject({ editPath: 'DIRECT', canEdit: true });
 

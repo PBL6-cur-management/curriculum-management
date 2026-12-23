@@ -9,6 +9,9 @@ import {
 import { buildLecturerUsernameBase } from '../../shared/auth/username.js';
 import { AppException } from '../../shared/exception/app.exception.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
+import { activeDirectorWhere } from '../../shared/programs/active-director.js';
+import { activeMembershipWhere } from '../../shared/subject-groups/active-membership.js';
+import { coversDay } from '../../shared/time/validity.js';
 import { PasswordService } from '../../shared/password/password.service.js';
 import { generateTemporaryPassword } from '../../shared/password/temporary-password.js';
 import { toPage, toSkipTake } from '../../shared/pagination/page.js';
@@ -17,6 +20,7 @@ import { todayDate } from '../../shared/time/today.js';
 import { CreateUserDto } from './create-user.dto.js';
 import {
   CreatedUserDto,
+  GROUP_TEACHING,
   TemporaryPasswordDto,
   toUserDetailDto,
   toUserSummaryDto,
@@ -323,34 +327,35 @@ function buildRoleCodeFilter(
   roleCode: string,
   today: Date,
 ): Prisma.UserWhereInput {
-  const activePeriod = {
-    revokedAt: null,
-    validFrom: { lte: today },
-    OR: [{ validTo: null }, { validTo: { gte: today } }],
-  };
   const branches: Prisma.UserWhereInput[] = [
     {
       roleAssignments: {
         some: {
-          ...activePeriod,
+          revokedAt: null,
+          ...coversDay(today),
           role: { roleCode },
         },
       },
     },
   ];
   if (roleCode === 'R3') {
-    branches.push({ programDirectorships: { some: activePeriod } });
+    branches.push({
+      programDirectorships: { some: activeDirectorWhere(today) },
+    });
   } else if (roleCode === 'R4') {
     branches.push({
       subjectGroupMemberships: {
         some: {
-          ...activePeriod,
+          ...activeMembershipWhere(today),
           memberRole: SubjectGroupMemberRole.COORDINATOR,
         },
       },
     });
   } else if (roleCode === 'R5') {
-    branches.push({ subjectGroupMemberships: { some: activePeriod } });
+    branches.push(
+      { subjectGroupMemberships: { some: activeMembershipWhere(today) } },
+      { courseTeachingAssignments: { some: GROUP_TEACHING } },
+    );
   } else if (roleCode === 'R6') {
     branches.push({ student: { isNot: null } });
   }

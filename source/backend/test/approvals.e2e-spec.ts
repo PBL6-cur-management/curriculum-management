@@ -22,6 +22,10 @@ import {
   VALID_REMARK,
   type RequestStep,
 } from './fixtures/change-requests.js';
+import {
+  assignCourseLecturer,
+  createForeignFaculty,
+} from './fixtures/courses.js';
 import { assignDirector } from './fixtures/programs.js';
 import {
   addMembership,
@@ -35,7 +39,7 @@ import { setAppEnv } from './test-env.js';
 const CSRF = { 'X-Requested-With': 'XMLHttpRequest' };
 type Agent = ReturnType<typeof request.agent>;
 
-describe('three-level approval', () => {
+describe('four-level approval', () => {
   let postgres: TestPostgres;
   let redis: TestRedis;
   let app: NestExpressApplication;
@@ -43,9 +47,11 @@ describe('three-level approval', () => {
   let admin: Agent;
   let admin2: Agent;
   let viewer: Agent;
+  let otherLead: Agent;
   let memberA: Agent;
   let memberAId: string;
   let memberB: Agent;
+  let memberBId: string;
   let coordA: Agent;
   let coordAId: string;
   let coordB1: Agent;
@@ -71,17 +77,22 @@ describe('three-level approval', () => {
     gb = (await createSubjectGroup(app, 'AP_GB')).id;
     admin = await loginAgent(app, await createAccount(app, 'apadmin', 'R1'));
     admin2 = await loginAgent(app, await createAccount(app, 'apadmin2', 'R1'));
-    // An unscoped R2 would see every unit; a scoped one still sees requests of its faculty.
+    // Both R2 accounts can act on the same faculty step.
     viewer = await loginAgent(
       app,
       await createAccount(app, 'apviewer', 'R2', { unitCode: 'KHOA_CNTT' }),
+    );
+    otherLead = await loginAgent(
+      app,
+      await createAccount(app, 'aplead', 'R2', { unitCode: 'KHOA_CNTT' }),
     );
     const memberAAccount = await createAccount(app, 'apmembera');
     memberAId = memberAAccount.id;
     await addMembership(app, { groupId: ga, userId: memberAId });
     memberA = await loginAgent(app, memberAAccount);
     const memberBAccount = await createAccount(app, 'apmemberb');
-    await addMembership(app, { groupId: gb, userId: memberBAccount.id });
+    memberBId = memberBAccount.id;
+    await addMembership(app, { groupId: gb, userId: memberBId });
     memberB = await loginAgent(app, memberBAccount);
     const coordAAccount = await createAccount(app, 'apcoorda');
     coordAId = coordAAccount.id;
@@ -127,8 +138,18 @@ describe('three-level approval', () => {
   const statusOf = async (agent: Agent, id: string) =>
     (await readRequest(agent, id)).status;
 
+  async function submitAsMemberA(courseId: string) {
+    await assignCourseLecturer(coordA, courseId, memberAId);
+    return submitSyllabusRequest(memberA, courseId);
+  }
+
+  async function submitAsMemberB(courseId: string) {
+    await assignCourseLecturer(coordB1, courseId, memberBId);
+    return submitSyllabusRequest(memberB, courseId);
+  }
+
   describe('the path from creator to academic office', () => {
-    it('walks coordinator, director, office; the office returns; the creator resubmits (KB-049, NT-B4-04, US-061, US-063, US-064, US-065, US-069)', async () => {
+    it('walks coordinator, director, faculty and office through return and resubmission (KB-049, NT-B4-04, US-061, US-063, US-064, US-065, US-069)', async () => {
       const { course } = await courseInProgram(
         app,
         admin,
@@ -136,7 +157,7 @@ describe('three-level approval', () => {
         ga,
         directorAId,
       );
-      const submitted = await submitSyllabusRequest(memberA, course.id);
+      const submitted = await submitAsMemberA(course.id);
       expect(submitted.status).toBe('PENDING_COORDINATOR');
 
       // US-061 AC1, AC3: the coordinator sees it with days waiting; the director does not yet.
@@ -175,13 +196,44 @@ describe('three-level approval', () => {
       ).toContain('REQUEST_AWAITING_YOU');
 
       // US-064 AC1: one program, one director.
+      expect(await queued(viewer, submitted.id)).toBe(false);
       expect((await approveAs(directorA, submitted.id)).status).toBe(
+        'PENDING_FACULTY_LEADERSHIP',
+      );
+      expect(await queued(admin, submitted.id)).toBe(false);
+      const outside = await createForeignFaculty(app, 'KHOA_AP');
+      const outsideLead = await loginAgent(
+        app,
+        await createAccount(app, 'apoutside', 'R2', {
+          unitCode: outside.unitCode,
+        }),
+      );
+      expect(await queued(outsideLead, submitted.id)).toBe(false);
+      await decide(outsideLead, submitted.id, 'approve').expect(404);
+      for (const lead of [viewer, otherLead]) {
+        expect(await queueOf(lead)).toContainEqual(
+          expect.objectContaining({
+            requestId: submitted.id,
+            approvalLevel: 3,
+            standsFor: 'KHOA_CNTT',
+          }),
+        );
+        expect(
+          (await notificationsOf(lead)).filter(
+            (row) =>
+              row.changeRequestId === submitted.id &&
+              row.notificationType === 'REQUEST_AWAITING_YOU',
+          ),
+        ).toHaveLength(1);
+      }
+      expect((await approveAs(viewer, submitted.id)).status).toBe(
         'PENDING_ACADEMIC_OFFICE',
       );
+      expect(await queued(otherLead, submitted.id)).toBe(false);
       expect(await queued(admin, submitted.id)).toBe(true);
       expect(await queued(admin2, submitted.id)).toBe(true);
 
-      // D5: a data request cannot be approved here at level 3.
+      // D5: the level-4 office must use final approval for a data request.
       const final = await decide(admin, submitted.id, 'approve').expect(409);
       expect(final.body.code).toBe('FINAL_APPROVAL_REQUIRED');
       expect(
@@ -226,15 +278,25 @@ describe('three-level approval', () => {
         performedBy: { id: coordAId },
       });
       expect(rows(roundOne, 3)[0]).toMatchObject({
+        action: 'APPROVE',
+        approver: null,
+        forFaculty: { unitCode: 'KHOA_CNTT' },
+        performedBy: { fullName: 'apviewer' },
+      });
+      expect(rows(roundOne, 4)[0]).toMatchObject({
         action: 'RETURN',
         remark: VALID_REMARK,
+        performedBy: { fullName: 'apadmin' },
       });
     });
 
     it('ends the request when the office rejects it, and refuses a resubmit (US-065 AC2, US-063 AC5)', async () => {
       const course = await publishedCourse(app, admin, code('AR'), ga);
-      const submitted = await submitSyllabusRequest(memberA, course.id);
-      await approveAs(coordA, submitted.id);
+      const submitted = await submitAsMemberA(course.id);
+      expect((await approveAs(coordA, submitted.id)).status).toBe(
+        'PENDING_FACULTY_LEADERSHIP',
+      );
+      await approveAs(viewer, submitted.id);
       expect(await statusOf(admin, submitted.id)).toBe(
         'PENDING_ACADEMIC_OFFICE',
       );
@@ -264,7 +326,7 @@ describe('three-level approval', () => {
   describe('a level with several approvers', () => {
     it('waits for both coordinators; a Return by one ends the round at once (US-063 AC2, AC4)', async () => {
       const course = await publishedCourse(app, admin, code('AB'), gb);
-      const submitted = await submitSyllabusRequest(memberB, course.id);
+      const submitted = await submitAsMemberB(course.id);
       expect(rows(submitted.steps, 1)).toHaveLength(2);
 
       const first = await approveAs(coordB1, submitted.id);
@@ -303,7 +365,7 @@ describe('three-level approval', () => {
 
     it('never leaves the level stuck when both coordinators approve at once', async () => {
       const course = await publishedCourse(app, admin, code('AC'), gb);
-      const submitted = await submitSyllabusRequest(memberB, course.id);
+      const submitted = await submitAsMemberB(course.id);
       const results = await Promise.all([
         decide(coordB1, submitted.id, 'approve'),
         decide(coordB2, submitted.id, 'approve'),
@@ -317,7 +379,8 @@ describe('three-level approval', () => {
       }
       // A 409 means the other call moved the request first; if so a retry is refused as not yours or already done.
       const status = await statusOf(admin, submitted.id);
-      expect(status).toBe('PENDING_ACADEMIC_OFFICE');
+      expect(status).toBe('PENDING_FACULTY_LEADERSHIP');
+      expect(await queued(viewer, submitted.id)).toBe(true);
     });
 
     it('needs the director of every program; one Return among three ends the round (US-064 AC2, AC3, KB-042)', async () => {
@@ -334,7 +397,7 @@ describe('three-level approval', () => {
           userId: account.id,
         });
       }
-      const submitted = await submitSyllabusRequest(memberA, course.id);
+      const submitted = await submitAsMemberA(course.id);
       await approveAs(coordA, submitted.id);
       expect(await statusOf(admin, submitted.id)).toBe('PENDING_DIRECTOR');
       await approveAs(directors[0], submitted.id);
@@ -348,9 +411,9 @@ describe('three-level approval', () => {
   });
 
   describe('who may decide', () => {
-    it('refuses the creator, a viewer who is not an approver and anyone outside the request (US-066 AC5, US-062 AC4, US-063 AC6, KB-052)', async () => {
+    it('refuses the creator, a faculty leader before their turn and anyone outside the request (US-066 AC5, US-062 AC4, US-063 AC6, KB-052)', async () => {
       const course = await publishedCourse(app, admin, code('AS'), gb);
-      const submitted = await submitSyllabusRequest(memberB, course.id);
+      const submitted = await submitAsMemberB(course.id);
       const own = await decide(memberB, submitted.id, 'approve').expect(403);
       expect(own.body.code).toBe('SELF_APPROVAL');
       const viewed = await decide(viewer, submitted.id, 'approve').expect(403);
@@ -381,10 +444,43 @@ describe('three-level approval', () => {
       expect(byCoordinator.status).toBe('PENDING_DIRECTOR');
       expect(rows(byCoordinator.steps, 1)[0]).toMatchObject({
         isSkipped: true,
+        action: 'APPROVE',
         kind: 'SKIPPED',
         skipReason: 'Người duyệt là người tạo đề xuất',
       });
       expect(await queued(coordA, byCoordinator.id)).toBe(false);
+
+      // A director has a level-2 row only on the course branch.
+      const relation = await openRequest(directorA, {
+        requestType: 'COURSE_RELATION',
+        targetType: 'COURSE',
+        targetId: course.id,
+      });
+      await directorA
+        .put(`/api/change-requests/${relation.id}/items`)
+        .set(CSRF)
+        .send({
+          items: [
+            { operation: 'SET_COURSE_FIELD', field: 'credits', value: '4' },
+          ],
+        })
+        .expect(200);
+      const byDirector = (
+        await submitRequest(directorA, relation.id).expect(200)
+      ).body;
+      expect(rows(byDirector.steps, 2)).toMatchObject([
+        {
+          approver: { id: directorAId },
+          isSkipped: true,
+          action: 'APPROVE',
+          kind: 'SKIPPED',
+          skipReason: 'Người duyệt là người tạo đề xuất',
+        },
+      ]);
+      expect((await approveAs(coordA, relation.id)).status).toBe(
+        'PENDING_FACULTY_LEADERSHIP',
+      );
+      expect(await queued(directorA, relation.id)).toBe(false);
 
       const info = await openRequest(directorA, {
         requestType: 'PROGRAM_INFO',
@@ -399,10 +495,11 @@ describe('three-level approval', () => {
       const submittedInfo = (
         await submitRequest(directorA, info.id).expect(200)
       ).body;
-      expect(rows(submittedInfo.steps, 2)[0]).toMatchObject({
-        isSkipped: true,
-      });
-      expect(submittedInfo.status).not.toBe('PENDING_DIRECTOR');
+      expect(submittedInfo.steps).toMatchObject([
+        { approvalLevel: 3, isSkipped: false },
+        { approvalLevel: 4, isSkipped: false },
+      ]);
+      expect(submittedInfo.status).toBe('PENDING_FACULTY_LEADERSHIP');
     });
   });
 
@@ -415,7 +512,7 @@ describe('three-level approval', () => {
         ga,
         directorAId,
       );
-      const submitted = await submitSyllabusRequest(memberA, course.id);
+      const submitted = await submitAsMemberA(course.id);
       expect(
         (await readRequest(admin, submitted.id)).permissions.canOverride,
       ).toBe(true);
@@ -466,18 +563,42 @@ describe('three-level approval', () => {
         ),
       ).toBe(false);
 
-      // Level 2 is overridden too, then level 3 is the office's own and refuses an override.
+      // The office can also override the director and faculty, but never its own level.
       await post(admin2, { action: 'APPROVE', reason: VALID_REMARK }).expect(
         200,
       );
       expect(await statusOf(admin, submitted.id)).toBe(
+        'PENDING_FACULTY_LEADERSHIP',
+      );
+      const faculty = await post(admin2, {
+        action: 'APPROVE',
+        reason: VALID_REMARK,
+      }).expect(200);
+      expect(rows(faculty.body.steps, 3)).toMatchObject([
+        {
+          isOverride: true,
+          action: 'APPROVE',
+          forFaculty: { unitCode: 'KHOA_CNTT' },
+          performedBy: { fullName: 'apadmin2' },
+        },
+      ]);
+      for (const lead of [viewer, otherLead]) {
+        expect(
+          (await notificationsOf(lead)).filter(
+            (row) =>
+              row.changeRequestId === submitted.id &&
+              row.notificationType === 'REQUEST_OVERRIDDEN',
+          ),
+        ).toHaveLength(1);
+      }
+      expect(await statusOf(admin, submitted.id)).toBe(
         'PENDING_ACADEMIC_OFFICE',
       );
-      const level3 = await post(admin, {
+      const level4 = await post(admin, {
         action: 'APPROVE',
         reason: VALID_REMARK,
       }).expect(409);
-      expect(level3.body.code).toBe('OVERRIDE_LEVEL');
+      expect(level4.body.code).toBe('OVERRIDE_LEVEL');
     });
 
     it("refuses an override of the office's own request and can return a stuck one (US-070 AC3)", async () => {
@@ -501,7 +622,7 @@ describe('three-level approval', () => {
 
     it('lists the backlog by days waiting (US-070 AC4)', async () => {
       const course = await publishedCourse(app, admin, code('AQ'), gb);
-      const submitted = await submitSyllabusRequest(memberB, course.id);
+      const submitted = await submitAsMemberB(course.id);
       await prisma.changeRequest.update({
         where: { id: submitted.id },
         data: { levelEnteredAt: new Date(Date.now() - 4 * 86_400_000) },
@@ -590,7 +711,7 @@ describe('three-level approval', () => {
   describe('comments', () => {
     it('lets a viewer comment on a pending and on a rejected request without moving it (US-067, NT-B4-07)', async () => {
       const course = await publishedCourse(app, admin, code('AM'), gb);
-      const submitted = await submitSyllabusRequest(memberB, course.id);
+      const submitted = await submitAsMemberB(course.id);
       const posted = await viewer
         .post(`/api/change-requests/${submitted.id}/comments`)
         .set(CSRF)
@@ -619,6 +740,7 @@ describe('three-level approval', () => {
       await decide(admin, submitted.id, 'reject').expect(403);
       await decide(coordB1, submitted.id, 'approve').expect(200);
       await decide(coordB2, submitted.id, 'approve').expect(200);
+      await approveAs(otherLead, submitted.id);
       await decide(admin, submitted.id, 'reject').expect(200);
       await viewer
         .post(`/api/change-requests/${submitted.id}/comments`)
@@ -650,7 +772,7 @@ describe('three-level approval', () => {
 
   it('keeps a returned request out of every queue and lets its other rows die (S-4)', async () => {
     const course = await publishedCourse(app, admin, code('AZ'), gb);
-    const submitted = await submitSyllabusRequest(memberB, course.id);
+    const submitted = await submitAsMemberB(course.id);
     await returnAs(coordB1, submitted.id);
     expect(await queued(coordB2, submitted.id)).toBe(false);
     const dead = await decide(coordB2, submitted.id, 'approve').expect(403);

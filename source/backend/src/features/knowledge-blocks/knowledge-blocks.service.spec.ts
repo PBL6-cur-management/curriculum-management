@@ -29,6 +29,47 @@ function createPrismaMock() {
 }
 
 describe('KnowledgeBlocksService', () => {
+  it.each([
+    [false, null, false],
+    [false, true, true],
+    [true, false, false],
+    [null, null, true],
+    [null, false, false],
+  ] as const)(
+    'resolves block=%s, override=%s to effective=%s',
+    async (block, override, effective) => {
+      const prisma = createPrismaMock();
+      prisma.course.findMany.mockResolvedValue([
+        {
+          id: 'c1',
+          credits: new Prisma.Decimal('2.5'),
+          ownerFaculty: { unitName: 'CNTT' },
+          knowledgeBlock:
+            block === null ? null : { requiresDirectorApproval: block },
+          requiresDirectorApprovalOverride: override,
+        },
+      ]);
+      const service = new KnowledgeBlocksService(prisma as never);
+      const result = await service.listDirectorRoutingCourses(
+        block === null ? '__UNASSIGNED__' : 'kb1',
+        ' IT ',
+      );
+      expect(prisma.course.findMany.mock.calls[0][0].where).toEqual({
+        status: { not: 'CANCELLED' },
+        knowledgeBlockId: block === null ? null : 'kb1',
+        OR: [
+          { courseCode: { contains: 'IT', mode: 'insensitive' } },
+          { courseName: { contains: 'IT', mode: 'insensitive' } },
+        ],
+      });
+      expect(result[0]).toMatchObject({
+        blockDefaultRequiresDirector: block ?? true,
+        courseOverride: override,
+        effectiveRequiresDirector: effective,
+      });
+    },
+  );
+
   it.each(['blockName', 'requiresDirectorApproval', 'sortOrder'])(
     'rejects explicit null for %s on PATCH',
     async (field) => {

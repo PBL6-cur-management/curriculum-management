@@ -17,6 +17,9 @@ import {
 } from '../constants/changeRequestLabels';
 import { palette, radius } from '../../../shared/design-system/tokens';
 
+const COURSE_APPROVAL_FLOW =
+  'Điều phối nhóm → Giám đốc CTĐT → Ban lãnh đạo khoa → Phòng Đào tạo và Bảo đảm chất lượng. Hệ thống bỏ qua Cấp 2 nếu khối kiến thức hoặc ngoại lệ của học phần cho phép. Cấu hình riêng của học phần được ưu tiên.';
+
 interface RequestTypeScopeGuideProps {
   requestType?: ChangeRequestType;
   targetType?: ChangeTargetType;
@@ -107,8 +110,7 @@ function resolveGuide(
             'Trọng số điểm và công thức đánh giá → chọn loại “Công thức tính điểm”',
             'Chuẩn đầu ra chương trình (PLO) → chuyển đối tượng sang “Chương trình đào tạo”',
           ],
-          approvalFlow:
-            '4 cấp: Điều phối nhóm → Giám đốc CTĐT → BLD Khoa → Phòng Đào tạo và Bảo đảm chất lượng',
+          approvalFlow: COURSE_APPROVAL_FLOW,
           versionImpact:
             'Ban hành bản đề cương mới & tăng phiên bản phụ của các CTĐT có học phần',
         };
@@ -124,7 +126,8 @@ function resolveGuide(
         excludedItems: [
           'Nội dung bài giảng hoặc công thức tính điểm → chọn đúng loại đề xuất tương ứng',
         ],
-        approvalFlow: '4 cấp (Học phần) hoặc 2 cấp (Chương trình đào tạo)',
+        approvalFlow:
+          'Tối đa 4 cấp với học phần hoặc 2 cấp với chương trình đào tạo',
         versionImpact: 'Phiên bản chính (PLO) hoặc phiên bản phụ (CLO)',
       };
     case 'SYLLABUS_CONTENT':
@@ -142,8 +145,7 @@ function resolveGuide(
           'Công thức đánh giá, trọng số điểm và điểm điều kiện → chọn loại “Công thức tính điểm”',
           'Chuẩn đầu ra học phần (CLO) → chọn loại “Chuẩn đầu ra (PLO/CLO)”',
         ],
-        approvalFlow:
-          '4 cấp: Điều phối nhóm → Giám đốc CTĐT → BLD Khoa → Phòng Đào tạo và Bảo đảm chất lượng',
+        approvalFlow: COURSE_APPROVAL_FLOW,
         versionImpact:
           'Ban hành bản đề cương mới & cập nhật phiên bản phụ của các CTĐT liên quan',
       };
@@ -162,8 +164,7 @@ function resolveGuide(
           'Nội dung giảng dạy, tài liệu tham khảo → chọn loại “Nội dung đề cương”',
           'Danh sách CLO của học phần → chọn loại “Chuẩn đầu ra (PLO/CLO)”',
         ],
-        approvalFlow:
-          '4 cấp: Điều phối nhóm → Giám đốc CTĐT → BLD Khoa → Phòng Đào tạo và Bảo đảm chất lượng',
+        approvalFlow: COURSE_APPROVAL_FLOW,
         versionImpact:
           'Ban hành bản đề cương mới & cập nhật phiên bản phụ của các CTĐT liên quan',
       };
@@ -181,8 +182,7 @@ function resolveGuide(
         excludedItems: [
           'Nội dung đề cương chi tiết, CLO, công thức điểm → chọn loại đề xuất đề cương tương ứng',
         ],
-        approvalFlow:
-          '4 cấp: Điều phối nhóm → Giám đốc CTĐT → BLD Khoa → Phòng Đào tạo và Bảo đảm chất lượng',
+        approvalFlow: COURSE_APPROVAL_FLOW,
         versionImpact: 'Áp dụng trực tiếp lên danh mục học phần khi phê duyệt',
       };
     case 'ORGANIZATION':
@@ -407,9 +407,7 @@ export function RequestTypeScopeGuide({
                 flexShrink: 0,
               }}
             />
-            <Typography.Text
-              style={{ fontSize: 12.5, color: palette.slate700 }}
-            >
+            <Typography.Text style={{ color: palette.slate700 }}>
               <strong>Luồng duyệt:</strong> {guide.approvalFlow}
             </Typography.Text>
           </Flex>

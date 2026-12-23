@@ -409,6 +409,16 @@ describe('CourseDetailPage', () => {
     );
   });
 
+  it('distinguishes server failures from missing courses', async () => {
+    renderPage(() => json({}, 500));
+    expect(
+      await screen.findByText('Không tải được thông tin học phần'),
+    ).toBeVisible();
+    expect(
+      screen.queryByText('Không tìm thấy học phần'),
+    ).not.toBeInTheDocument();
+  });
+
   it('renders not found when the course does not exist', async () => {
     renderPage(() =>
       json(

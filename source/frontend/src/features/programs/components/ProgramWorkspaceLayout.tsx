@@ -418,7 +418,8 @@ export function ProgramWorkspaceLayout() {
           )}
         </nav>
       )}
-      <Outlet />
+      {/* Cached versions can switch without a loading screen. Keep selections local to one version. */}
+      <Outlet key={versionId ?? programId} />
     </Flex>
   );
 }

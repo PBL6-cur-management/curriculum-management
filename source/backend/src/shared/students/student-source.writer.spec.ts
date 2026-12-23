@@ -1,5 +1,6 @@
 import type { Prisma } from '../../generated/prisma/client.js';
 import {
+  admitNewStudents,
   createAdmissionEnrollment,
   endStudentEnrollments,
 } from './enrollment.writer.js';
@@ -10,6 +11,7 @@ import type {
 import { writeStudentSource } from './student-source.writer.js';
 
 vi.mock('./enrollment.writer.js', () => ({
+  admitNewStudents: vi.fn().mockResolvedValue(undefined),
   createAdmissionEnrollment: vi.fn().mockResolvedValue('enr'),
   endStudentEnrollments: vi.fn().mockResolvedValue(undefined),
 }));
@@ -102,7 +104,7 @@ describe('writeStudentSource', () => {
       expect.objectContaining({
         data: expect.objectContaining({
           userCode: 'SV001',
-          mustChangePassword: false,
+          mustChangePassword: true,
           roleAssignments: {
             create: expect.objectContaining({
               roleId: 'role-r6',
@@ -116,14 +118,14 @@ describe('writeStudentSource', () => {
       data: expect.objectContaining({ dataSource: 'EXCEL', userId: 'user-1' }),
       select: { id: true },
     });
-    expect(createAdmissionEnrollment).toHaveBeenCalledWith(
-      expect.anything(),
+    expect(admitNewStudents).toHaveBeenCalledWith(expect.anything(), [
       expect.objectContaining({
         studentId: 'new-student',
         source: 'EXCEL',
         actorId: 'u1',
+        assignment: ASSIGNMENT,
       }),
-    );
+    ]);
   });
 
   it('creates no account and no credentials for a synchronized profile', async () => {
@@ -135,6 +137,8 @@ describe('writeStudentSource', () => {
       [],
     );
     expect(result.createdAccountCodes).toEqual([]);
+    expect(admitNewStudents).not.toHaveBeenCalled();
+    expect(createAdmissionEnrollment).toHaveBeenCalledTimes(1);
     expect(db.user.create).not.toHaveBeenCalled();
     expect(db.student.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ dataSource: 'SCHOOL_DB', userId: null }),
@@ -185,6 +189,28 @@ describe('writeStudentSource', () => {
     ]);
     expect(db.student.update).not.toHaveBeenCalled();
     expect(createAdmissionEnrollment).toHaveBeenCalledTimes(1);
+  });
+
+  it('creates a new terminal admission before closing it in the same transaction', async () => {
+    const db = client();
+    await run(db, [
+      row({
+        profile: {
+          ...row().profile,
+          status: 'GRADUATED',
+          statusSemesterId: 'sem2',
+        },
+      }),
+    ]);
+    expect(admitNewStudents).not.toHaveBeenCalled();
+    expect(createAdmissionEnrollment).toHaveBeenCalledBefore(
+      vi.mocked(endStudentEnrollments),
+    );
+    expect(endStudentEnrollments).toHaveBeenCalledWith(
+      db,
+      'new-student',
+      'sem2',
+    );
   });
 
   it('closes open enrollments at the status semester for a terminal status', async () => {

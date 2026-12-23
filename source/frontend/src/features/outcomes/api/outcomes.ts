@@ -7,8 +7,15 @@ export type OutcomeVersion = components['schemas']['OutcomeVersionDto'];
 export type PloHeader = components['schemas']['PloHeaderDto'];
 export type CreatePloRequest = components['schemas']['CreatePloDto'];
 export type UpdatePloRequest = components['schemas']['UpdatePloDto'];
-export type CoursePloMatrix = components['schemas']['CoursePloMatrixDto'];
-export type CoursePloRow = components['schemas']['CoursePloRowDto'];
+export type CoursePloRow = components['schemas']['CoursePloRowDto'] & {
+  trackCode?: string | null;
+};
+export type CoursePloMatrix = Omit<
+  components['schemas']['CoursePloMatrixDto'],
+  'rows'
+> & {
+  rows: CoursePloRow[];
+};
 export type CoursePloCell = components['schemas']['CoursePloCellDto'];
 export type ItemCloPloMatrix = components['schemas']['ItemCloPloMatrixDto'];
 export type ProgramCloPloMatrix =

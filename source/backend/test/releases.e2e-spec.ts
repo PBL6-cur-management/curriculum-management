@@ -75,12 +75,12 @@ describe('semesters, cohorts and the first release (F-15)', () => {
       const course = await createCourse(app, {
         courseCode: `REL${counter}_C${index}`,
       });
-      await addCurriculumItem(admin, versionId, {
+      const item = await addCurriculumItem(admin, versionId, {
         courseId: course.id,
         plannedSemester: 1,
       });
       if (options.ready !== false) await makeSyllabusReady(admin, course.id);
-      courses.push(course);
+      courses.push({ ...course, itemId: item.id });
     }
     return { programId: program.id, versionId, courses };
   }
@@ -259,6 +259,99 @@ describe('semesters, cohorts and the first release (F-15)', () => {
   });
 
   describe('the initial release (MH-45, KB-037..039)', () => {
+    // These fixtures put all courses in semester 1 of an eight-semester, 120-credit program.
+    const creditAndSemesterWarnings = [
+      { code: 'CREDIT_MISMATCH', severity: 'HIGH' },
+      ...[2, 3, 4, 5, 6, 7, 8].map((semester) => ({
+        code: 'EMPTY_SEMESTER',
+        severity: 'INFO',
+        semester,
+      })),
+    ];
+
+    async function draftWithFirstSyllabus(count: number) {
+      const frame = await draft(count, { ready: false });
+      const readyId = await makeSyllabusReady(admin, frame.courses[0].id);
+      expect(readyId).not.toBeNull();
+      return { frame, readyId, semester: await createSemester(app, -5) };
+    }
+
+    async function expectAdvisoryRelease(
+      { programId, versionId, courses }: Awaited<ReturnType<typeof draft>>,
+      semesterId: string,
+      pins: (string | null)[],
+    ) {
+      // The normal release fixture fills gaps. Preserve the exact drafts checked by R1 here.
+      const revisions = () =>
+        prisma.syllabus.findMany({
+          where: { courseId: { in: courses.map((course) => course.id) } },
+          orderBy: { course: { courseCode: 'asc' } },
+          select: {
+            id: true,
+            courseId: true,
+            revisionNumber: true,
+            status: true,
+            publishedAt: true,
+            courseDescription: true,
+            objectives: true,
+            assessmentComponents: { select: { id: true, weight: true } },
+          },
+        });
+      const before = await revisions();
+      expect(before).toMatchObject(
+        courses
+          .map((course, index) => ({
+            id: pins[index],
+            courseId: course.id,
+            status: 'DRAFT',
+            revisionNumber: 1,
+            publishedAt: null,
+          }))
+          .filter((row) => row.id !== null),
+      );
+      const released = await releaseViaApi(app, admin, {
+        programId,
+        versionId,
+        semesterId,
+        prepareSyllabi: false,
+      });
+      const stored = await prisma.programVersion.findUniqueOrThrow({
+        where: { id: versionId },
+        include: { curriculumItems: { orderBy: { sortOrder: 'asc' } } },
+      });
+      expect(stored).toMatchObject({
+        status: 'ACTIVE',
+        publishedAt: expect.any(Date),
+        curriculumItems: courses.map((course, index) => ({
+          id: course.itemId,
+          courseId: course.id,
+          courseNameSnapshot: course.courseName,
+          creditsSnapshot: course.credits,
+          syllabusId: pins[index],
+        })),
+      });
+      expect(await revisions()).toEqual(
+        before.map((row) => ({
+          ...row,
+          status: 'PUBLISHED',
+          publishedAt: stored.publishedAt,
+        })),
+      );
+      expect(released).toMatchObject({
+        id: versionId,
+        status: 'ACTIVE',
+        versionNumber: '1.0',
+        effectiveSemester: { id: semesterId },
+        rows: stored.curriculumItems.map((item) => ({
+          itemId: item.id,
+          courseId: item.courseId,
+          syllabus: item.syllabusId
+            ? { id: item.syllabusId, revisionNumber: 1, status: 'PUBLISHED' }
+            : null,
+        })),
+      });
+    }
+
     it('freezes the first version: number, decision, semester, cohorts, names, credits and published syllabi (NT-B4-01)', async () => {
       const semester = await createSemester(app, 90);
       const cohort = await createCohort(app, 'K-REL-1');
@@ -390,71 +483,62 @@ describe('semesters, cohorts and the first release (F-15)', () => {
       expect(released.versionNumber).toBe('3.2');
     });
 
-    it('refuses without changing anything when a course has no syllabus (MISSING_SYLLABUS, KB-039)', async () => {
-      const { programId, versionId, courses } = await draft(2, {
-        ready: false,
-      });
-      await makeSyllabusReady(admin, courses[0].id);
-      const semester = await createSemester(app, -5);
+    it('reports a missing syllabus in both checks and publishes only the available revision (KB-039)', async () => {
+      const { frame, readyId, semester } = await draftWithFirstSyllabus(2);
+      const { programId, versionId, courses } = frame;
 
       const check = await admin
         .get(`/api/programs/${programId}/versions/${versionId}/release-check`)
         .expect(200);
-      expect(check.body.canRelease).toBe(false);
-      expect(check.body.syllabusIssues).toEqual([
-        expect.objectContaining({
-          courseCode: courses[1].courseCode,
-          code: 'MISSING_SYLLABUS',
-        }),
-      ]);
-      expect(
-        check.body.consistencyIssues.map(
-          (issue: { code: string }) => issue.code,
-        ),
-      ).toContain('MISSING_SYLLABUS');
-
-      const refused = await postRelease(app, admin, {
-        programId,
+      expect(check.body).toMatchObject({
         versionId,
-        semesterId: semester.id,
-      }).expect(409);
-      expect(refused.body.code).toBe('CONSISTENCY_FAILED');
-      expect(
-        (
-          await prisma.programVersion.findUniqueOrThrow({
-            where: { id: versionId },
-          })
-        ).status,
-      ).toBe('DRAFT');
-      expect(
-        await prisma.syllabus.count({
-          where: { courseId: courses[0].id, status: 'PUBLISHED' },
-        }),
-      ).toBe(0);
+        canRelease: true,
+        consistencyIssues: [
+          {
+            code: 'MISSING_SYLLABUS',
+            severity: 'ERROR',
+            itemId: courses[1].itemId,
+            semester: 1,
+            message: expect.stringContaining(courses[1].courseCode),
+          },
+          ...creditAndSemesterWarnings,
+        ],
+        syllabusIssues: [
+          {
+            courseId: courses[1].id,
+            courseCode: courses[1].courseCode,
+            code: 'MISSING_SYLLABUS',
+            details: [],
+          },
+        ],
+      });
+
+      await expectAdvisoryRelease(frame, semester.id, [readyId, null]);
     });
 
-    it('names every incomplete syllabus (DC-03) and publishes none of them', async () => {
-      const { programId, versionId, courses } = await draft(3, {
-        ready: false,
-      });
-      await makeSyllabusReady(admin, courses[0].id);
-      await createSyllabusDraft(admin, courses[1].id);
+    it('names every incomplete syllabus and publishes all three drafts unchanged (DC-03)', async () => {
+      const { frame, readyId, semester } = await draftWithFirstSyllabus(3);
+      const { programId, versionId, courses } = frame;
+      const empty = await createSyllabusDraft(admin, courses[1].id);
       const half = await createSyllabusDraft(admin, courses[2].id);
       await admin
         .patch(`/api/syllabi/${half.id}`)
         .set(CSRF)
         .send({ objectives: '<p>Có mục tiêu</p>' })
         .expect(200);
-      const semester = await createSemester(app, -5);
-
       const check = (
         await admin
           .get(`/api/programs/${programId}/versions/${versionId}/release-check`)
           .expect(200)
       ).body;
-      expect(check.canRelease).toBe(false);
+      expect(check).toMatchObject({
+        versionId,
+        canRelease: true,
+        consistencyIssues: creditAndSemesterWarnings,
+      });
       expect(check.syllabusIssues).toEqual([
-        expect.objectContaining({
+        {
+          courseId: courses[1].id,
           courseCode: courses[1].courseCode,
           code: 'SYLLABUS_INCOMPLETE',
           details: [
@@ -462,47 +546,62 @@ describe('semesters, cohorts and the first release (F-15)', () => {
             'OBJECTIVES_EMPTY',
             'ASSESSMENT_FORMULA_EMPTY',
           ],
-        }),
-        expect.objectContaining({
+        },
+        {
+          courseId: courses[2].id,
           courseCode: courses[2].courseCode,
+          code: 'SYLLABUS_INCOMPLETE',
           details: ['COURSE_DESCRIPTION_EMPTY', 'ASSESSMENT_FORMULA_EMPTY'],
-        }),
+        },
       ]);
 
-      const refused = await postRelease(app, admin, {
-        programId,
-        versionId,
-        semesterId: semester.id,
-      }).expect(409);
-      expect(refused.body.code).toBe('SYLLABUS_INCOMPLETE');
-      expect(refused.body.details).toHaveLength(2);
-      expect(
-        await prisma.syllabus.count({
-          where: { status: 'PUBLISHED', courseId: courses[0].id },
-        }),
-      ).toBe(0);
+      await expectAdvisoryRelease(frame, semester.id, [
+        readyId,
+        empty.id,
+        half.id,
+      ]);
     });
 
-    it('refuses a consistency Error, a missing start date, unknown semester or cohort, R3, and a second release', async () => {
-      const { programId, versionId, courses } = await draft(1);
-      const semester = await createSemester(app, -5);
+    it('reports an unreachable elective minimum as an Error and freezes the group on release', async () => {
+      const { frame, readyId, semester } = await draftWithFirstSyllabus(1);
+      const { programId, versionId } = frame;
       const group = await admin
         .post(`/api/program-versions/${versionId}/elective-groups`)
         .set(CSRF)
         .send({ groupCode: 'TC9', groupName: 'Không đạt nổi', minCourses: 4 })
         .expect(201);
-      expect(group.status).toBe(201);
-      const inconsistent = await postRelease(app, admin, {
-        programId,
+      const check = await admin
+        .get(`/api/programs/${programId}/versions/${versionId}/release-check`)
+        .expect(200);
+      expect(check.body).toMatchObject({
         versionId,
-        semesterId: semester.id,
-      }).expect(409);
-      expect(inconsistent.body.code).toBe('CONSISTENCY_FAILED');
-      await admin
+        canRelease: true,
+        consistencyIssues: [
+          {
+            code: 'GROUP_MINIMUM_UNREACHABLE',
+            severity: 'ERROR',
+            groupId: group.body.id,
+            message: expect.stringContaining('TC9'),
+          },
+          ...creditAndSemesterWarnings,
+        ],
+        syllabusIssues: [],
+      });
+
+      await expectAdvisoryRelease(frame, semester.id, [readyId]);
+      expect((await readCurriculum(admin, versionId)).electiveGroups).toEqual([
+        group.body,
+      ]);
+      const frozen = await admin
         .delete(`/api/elective-groups/${group.body.id}`)
         .set(CSRF)
-        .expect(204);
+        .expect(409);
+      expect(frozen.body.code).toBe('VERSION_NOT_EDITABLE');
+    });
 
+    it('refuses a missing start date, unknown semester or cohort, R3, and a second release', async () => {
+      const { programId, versionId, courses } = await draft(1);
+      const semester = await createSemester(app, -5);
       const undated = await createSemester(app, null);
       const noStart = await postRelease(app, admin, {
         programId,

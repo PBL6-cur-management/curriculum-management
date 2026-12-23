@@ -15,6 +15,7 @@ import {
   submitSyllabusRequest,
 } from './fixtures/approvals.js';
 import { approveAs, decide, readRequest } from './fixtures/change-requests.js';
+import { assignCourseLecturer } from './fixtures/courses.js';
 import {
   addMembership,
   createSubjectGroup,
@@ -77,11 +78,12 @@ describe('Delegation, email and reminders (F-25)', () => {
     const adminAccount = await createAccount(app, 'dladmin', 'R1');
     adminId = adminAccount.id;
     admin = await loginAgent(app, adminAccount);
+    await createAccount(app, 'dlfaculty', 'R2', { unitCode: 'KHOA_CNTT' });
     const memberAccount = await createAccount(app, 'dlmember');
     memberId = memberAccount.id;
     await addMembership(app, { groupId: group, userId: memberId });
     member = await loginAgent(app, memberAccount);
-    const coordAccount = await createAccount(app, 'dlcoord', 'R4');
+    const coordAccount = await createAccount(app, 'dlcoord');
     coordId = coordAccount.id;
     for (const memberRole of [
       SubjectGroupMemberRole.MEMBER,
@@ -131,6 +133,7 @@ describe('Delegation, email and reminders (F-25)', () => {
       group,
       directorId,
     );
+    await assignCourseLecturer(coord, course.id, memberId);
     return submitSyllabusRequest(member, course.id);
   };
 

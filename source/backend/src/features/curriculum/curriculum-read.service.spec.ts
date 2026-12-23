@@ -259,6 +259,25 @@ describe('CurriculumReadService.read', () => {
     ]);
   });
 
+  it('resolves a prerequisite within the same track or common frame (EC-10)', async () => {
+    const requisites = [{
+      id: 'r1',
+      sourceCourseId: 'course-A',
+      sourceCourse: course('A', '3', null),
+      relationType: CourseRelationType.PREREQUISITE,
+      minScore: null,
+    }];
+    curriculumItem.findMany.mockResolvedValue([
+      row('A', 1, 1, { trackId: 't1' }),
+      row('B', 2, 1, { trackId: 't1', requisites }),
+      row('C', 2, 2, { trackId: 't2', requisites }),
+      row('A', 3, 1, { id: 'item-A2', trackId: 't2' }),
+    ]);
+    const result = await service.read('v1', R1);
+    expect(result.items[1].requisites[0].sourceSemester).toBe(1);
+    expect(result.items[2].requisites[0].sourceSemester).toBe(3);
+  });
+
   it('shows the semester of a requisite source and warns when it is later (KB-019)', async () => {
     curriculumItem.findMany.mockResolvedValue([
       row('B', 2, 1, {
@@ -402,6 +421,7 @@ describe('CurriculumReadService.read', () => {
         electiveGroupId: 'g-t1',
       }),
       row('T2C', 5, 2, { trackId: 't2' }),
+      row('T2EXTRA', 6, 1, { trackId: 't2' }),
       row('T2E1', 7, 3, {
         trackId: 't2',
         isElective: true,
@@ -449,6 +469,15 @@ describe('CurriculumReadService.read', () => {
       declared: { compulsory: '6', elective: '9', total: '15' },
       mismatch: false,
     });
+    expect(result.trackCredits).toEqual([
+      { trackId: 't1', ...result.programCredits },
+      {
+        trackId: 't2',
+        computed: { compulsory: '9', elective: '9', total: '18' },
+        declared: result.programCredits.declared,
+        mismatch: true,
+      },
+    ]);
   });
 
   it('shows VIA_REQUEST and no editing for an Active version', async () => {

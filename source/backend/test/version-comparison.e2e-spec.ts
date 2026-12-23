@@ -108,6 +108,13 @@ describe('issued version comparison', () => {
     expect(result.sections.every((section) => section.rows.length > 0)).toBe(
       true,
     );
+    expect(result.sections[0].rows).toMatchObject([
+      {
+        itemKey: 'semesterCount',
+        change: 'CHANGED',
+        fields: [{ name: 'value', before: '8', after: '9' }],
+      },
+    ]);
     const moved = result.sections[1].rows.find((row) =>
       row.fields.some((field) => field.name === 'plannedSemester'),
     )!;

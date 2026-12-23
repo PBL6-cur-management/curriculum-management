@@ -1,6 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { App } from 'antd';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { App, ConfigProvider } from 'antd';
 import { describe, expect, it, vi } from 'vitest';
 import { PermissionMatrixPage } from './PermissionMatrixPage';
 
@@ -75,6 +81,89 @@ function renderPage(canEdit: boolean) {
 }
 
 describe('PermissionMatrixPage', () => {
+  it('reports partial saves and retries only unsaved permissions', async () => {
+    const writes: string[] = [];
+    const cells: typeof matrix.cells = [];
+    let matrixReads = 0;
+    const fetchMock = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith('/auth/me'))
+          return Response.json({
+            permissions: ['permission.view', 'permission.manage'],
+          });
+        if (init?.method === 'PUT') {
+          const permissionCode = url.split('/').at(-1)!;
+          writes.push(permissionCode);
+          if (writes.length === 2)
+            return Response.json(
+              { message: 'Không thể lưu quyền.' },
+              { status: 409 },
+            );
+          const cell = { ...matrix.cells[0], permissionCode };
+          cells.push(cell);
+          return Response.json(cell);
+        }
+        matrixReads++;
+        return Response.json({
+          ...matrix,
+          roles: [roleRows[1]],
+          permissions: permissionRows.slice(0, 2),
+          cells,
+        });
+      },
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ConfigProvider theme={{ token: { motion: false } }}>
+          <App>
+            <PermissionMatrixPage />
+          </App>
+        </ConfigProvider>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Sửa quyền' }));
+    for (const number of [1, 2]) {
+      const group = await screen.findByRole('radiogroup', {
+        name: `Quyền Quyền ${number}`,
+      });
+      fireEvent.click(within(group).getByText('Toàn bộ'));
+    }
+    async function confirm() {
+      const apply = await screen.findByRole('button', {
+        name: 'Áp dụng thay đổi',
+      });
+      await waitFor(() => {
+        expect(apply).toBeEnabled();
+        expect(apply).not.toHaveClass('ant-btn-loading');
+      });
+      fireEvent.click(apply);
+      fireEvent.click(await screen.findByRole('button', { name: 'Áp dụng' }));
+    }
+    await confirm();
+    expect(
+      await screen.findByText(/Đã lưu 1\/2 thay đổi.*Quyền 2/),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText('1 thay đổi chưa áp dụng'),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(matrixReads).toBe(2));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Áp dụng' })).toBeNull(),
+    );
+    await confirm();
+    expect(
+      await screen.findByText('Đã áp dụng 1 thay đổi cho R2'),
+    ).toBeInTheDocument();
+    expect(writes).toEqual([
+      'user.manage',
+      'test.permission.2',
+      'test.permission.2',
+    ]);
+    expect(matrixReads).toBe(3);
+  }, 20_000);
+
   it('renders the 41 permission rows across six role columns', async () => {
     renderPage(false);
     expect(await screen.findByText('Quyền 41')).toBeInTheDocument();

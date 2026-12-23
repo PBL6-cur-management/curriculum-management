@@ -155,7 +155,8 @@ export function CohortVersionAssignmentForm({
       content: (
         <>
           <Typography.Paragraph>
-            Phiên bản {version.versionNumber} · Quyết định{' '}
+            Phiên bản {version.versionNumber} ·{' '}
+            {version.decisionNumber?.trim() && 'Văn bản phê duyệt '}
             {formatDecisionNumber(version.decisionNumber)}
           </Typography.Paragraph>
           <Typography.Paragraph>
