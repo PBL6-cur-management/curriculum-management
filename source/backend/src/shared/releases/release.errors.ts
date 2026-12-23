@@ -54,19 +54,19 @@ export const RELEASE_ERRORS = {
     status: HttpStatus.CONFLICT,
     code: 'APPROVAL_SCOPE_CHANGED',
     message:
-      'Có CTĐT chưa đủ bước duyệt. Trả lại đề xuất để trình lại đúng phạm vi.',
+      'Có CTĐT chưa qua đủ bước duyệt của Giám đốc CTĐT/Khoa. Hãy trả lại đề xuất để trình duyệt bổ sung.',
   },
   APPROVAL_PREVIEW_CHANGED: {
     status: HttpStatus.CONFLICT,
     code: 'APPROVAL_PREVIEW_CHANGED',
     message:
-      'Phạm vi hoặc phiên bản nền đã thay đổi. Kiểm tra lại danh sách trước khi xác nhận.',
+      'Danh sách CTĐT bị ảnh hưởng vừa thay đổi. Hãy tải lại trang và kiểm tra trước khi xác nhận.',
   },
   INCOMPLETE_RELEASE_BASE: {
     status: HttpStatus.CONFLICT,
     code: 'INCOMPLETE_RELEASE_BASE',
     message:
-      'Phiên bản nền thiếu tên hoặc tín chỉ đã chốt. Cần đối soát trước khi ban hành.',
+      'Phiên bản hiện tại của CTĐT bị thiếu thông tin học phần đã chốt. Cần kiểm tra dữ liệu trước khi ban hành.',
   },
   ITEM_APPLY_FAILED: {
     status: HttpStatus.CONFLICT,
@@ -88,13 +88,13 @@ export const RELEASE_ERRORS = {
     status: HttpStatus.CONFLICT,
     code: 'SEMESTER_ALREADY_STARTED',
     message:
-      'Học kỳ đã bắt đầu; chỉ đề xuất do Phòng Đào tạo tạo mới được ban hành vào học kỳ đã qua.',
+      'Học kỳ đã bắt đầu. Thay đổi công thức tính điểm bắt buộc chọn học kỳ chưa bắt đầu; các đề xuất khác cần tích xác nhận áp dụng vào học kỳ đã bắt đầu.',
   },
   EFFECTIVE_BEFORE_BASE: {
     status: HttpStatus.CONFLICT,
     code: 'EFFECTIVE_BEFORE_BASE',
     message:
-      'Học kỳ hiệu lực sớm hơn học kỳ của phiên bản đang chờ hiệu lực; chọn học kỳ muộn hơn.',
+      'Học kỳ hiệu lực không được sớm hơn học kỳ của phiên bản đang chờ áp dụng. Hãy chọn học kỳ muộn hơn.',
   },
   COHORT_NOT_FOUND: {
     status: HttpStatus.NOT_FOUND,
@@ -105,6 +105,6 @@ export const RELEASE_ERRORS = {
     status: HttpStatus.CONFLICT,
     code: 'COHORTS_NOT_ALLOWED',
     message:
-      'Chỉ gán khóa tuyển sinh khi đề xuất tạo đúng một phiên bản; gán sau ở màn hình phân bổ khóa.',
+      'Đề xuất này không tạo phiên bản CTĐT mới nên không thể gắn khóa tuyển sinh.',
   },
 } as const satisfies Record<string, ErrorDefinition>;

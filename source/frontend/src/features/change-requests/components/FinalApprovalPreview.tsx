@@ -64,8 +64,8 @@ export function FinalApprovalPreview({ preview }: FinalApprovalPreviewProps) {
       {totalPrograms > 0 && (
         <Flex vertical gap="small">
           <Typography.Text strong>
-            {totalPrograms} CTĐT bị ảnh hưởng · {passedPrograms}/{totalPrograms}{' '}
-            đạt kiểm tra nhất quán
+            {totalPrograms} CTĐT bị ảnh hưởng ({passedPrograms}/{totalPrograms}{' '}
+            đạt đủ kiểm tra)
           </Typography.Text>
           <Table<FinalApprovalProgram>
             rowKey="programId"
@@ -80,13 +80,13 @@ export function FinalApprovalPreview({ preview }: FinalApprovalPreviewProps) {
             columns={[
               { title: 'Chương trình', dataIndex: 'programCode' },
               {
-                title: 'Phiên bản nền',
+                title: 'Phiên bản hiện tại',
                 dataIndex: 'baseVersionNumber',
                 render: (value: string | null) => value ?? '—',
               },
-              { title: 'Số phiên bản mới', dataIndex: 'nextVersionNumber' },
+              { title: 'Phiên bản mới', dataIndex: 'nextVersionNumber' },
               {
-                title: 'Liên kết CLO–PLO sẽ mất',
+                title: 'Liên kết CLO–PLO bị ảnh hưởng',
                 dataIndex: 'droppedCloLinks',
               },
               {

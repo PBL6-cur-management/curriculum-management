@@ -39,8 +39,15 @@ describe('VersionPublisher.promote', () => {
     update: ReturnType<typeof vi.fn>;
   };
   let cohortVersion: {
-    findFirst: ReturnType<typeof vi.fn>;
+    findMany: ReturnType<typeof vi.fn>;
+    update: ReturnType<typeof vi.fn>;
     createMany: ReturnType<typeof vi.fn>;
+  };
+  let cohortVersionEvent: {
+    create: ReturnType<typeof vi.fn>;
+  };
+  let cohort: {
+    findMany: ReturnType<typeof vi.fn>;
   };
   let syllabi: { publishDraftForFirstPin: ReturnType<typeof vi.fn> };
   let tx: Prisma.TransactionClient;
@@ -83,8 +90,15 @@ describe('VersionPublisher.promote', () => {
       update: vi.fn().mockResolvedValue({}),
     };
     cohortVersion = {
-      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
+      update: vi.fn().mockResolvedValue({ statusRevision: 1 }),
       createMany: vi.fn().mockResolvedValue({ count: 0 }),
+    };
+    cohortVersionEvent = {
+      create: vi.fn().mockResolvedValue({}),
+    };
+    cohort = {
+      findMany: vi.fn().mockResolvedValue([]),
     };
     syllabi = {
       publishDraftForFirstPin: vi.fn().mockResolvedValue('pinned-now'),
@@ -92,7 +106,9 @@ describe('VersionPublisher.promote', () => {
     tx = {
       programVersion,
       curriculumItem,
+      cohort,
       cohortVersion,
+      cohortVersionEvent,
       $queryRaw: vi.fn().mockResolvedValue([]),
     } as unknown as Prisma.TransactionClient;
     publisher = new VersionPublisher(syllabi as unknown as SyllabusPublisher);
@@ -155,21 +171,69 @@ describe('VersionPublisher.promote', () => {
   });
 
   it('refuses to hide an enabled assignment at the same cohort / program / start', async () => {
-    cohortVersion.findFirst.mockResolvedValue({ id: 'old' });
+    cohortVersion.findMany.mockResolvedValue([
+      { id: 'old', programVersionId: 'v0', fromSemesterId: 'sem' },
+    ]);
     await expect(
       publisher.promote(tx, { ...input, cohortIds: ['k'] }),
     ).rejects.toMatchObject({ code: 'ASSIGNMENT_START_CONFLICT' });
-    expect(cohortVersion.findFirst).toHaveBeenCalledWith({
+    expect(cohortVersion.findMany).toHaveBeenCalledWith({
       where: {
         disabledAt: null,
         cohortId: { in: ['k'] },
         programVersion: { programId: 'p1' },
         fromSemester: { startDate: input.effectiveStart },
       },
-      select: { id: true },
+      select: {
+        id: true,
+        programVersionId: true,
+        fromSemesterId: true,
+      },
     });
     expect(programVersion.update).not.toHaveBeenCalled();
     expect(syllabi.publishDraftForFirstPin).not.toHaveBeenCalled();
+  });
+
+  it('soft-disables conflicting same-semester assignments with audit events when explicitly confirmed', async () => {
+    cohortVersion.findMany.mockResolvedValue([
+      { id: 'old', programVersionId: 'v0', fromSemesterId: 'sem' },
+    ]);
+    await publisher.promote(tx, {
+      ...input,
+      cohortIds: ['k'],
+      replaceSameSemesterAssignments: true,
+    });
+    expect(cohortVersion.update).toHaveBeenCalledWith({
+      where: { id: 'old' },
+      data: { disabledAt: NOW, statusRevision: { increment: 1 } },
+      select: { statusRevision: true },
+    });
+    expect(cohortVersionEvent.create).toHaveBeenCalledWith({
+      data: {
+        assignmentId: 'old',
+        revision: 1,
+        actorId: 'u1',
+        action: 'DISABLE',
+        recordedAt: NOW,
+        programVersionId: 'v0',
+        fromSemesterId: 'sem',
+      },
+    });
+    expect(cohortVersion.createMany).toHaveBeenCalledWith({
+      data: [{ cohortId: 'k', programVersionId: 'v1', fromSemesterId: 'sem' }],
+    });
+  });
+
+  it('refuses assigning a cohort to a semester before its intake year', async () => {
+    cohort.findMany.mockResolvedValue([{ id: 'k27', intakeYear: 2027 }]);
+    await expect(
+      publisher.promote(tx, {
+        ...input,
+        effectiveAcademicYear: '2026-2027',
+        cohortIds: ['k27'],
+      }),
+    ).rejects.toMatchObject({ code: 'BEFORE_COHORT_INTAKE' });
+    expect(programVersion.update).not.toHaveBeenCalled();
   });
 
   it('pins the same revision for the same course on two rows of one run', async () => {
@@ -285,9 +349,11 @@ describe('VersionPublisher.promote', () => {
       update: vi.fn().mockResolvedValue({}),
     };
     const cLO = {
-      findMany: vi.fn().mockResolvedValue([
-        { id: 'new-clo-1', cloCode: 'CLO1', syllabusId: 'pinned-now' },
-      ]),
+      findMany: vi
+        .fn()
+        .mockResolvedValue([
+          { id: 'new-clo-1', cloCode: 'CLO1', syllabusId: 'pinned-now' },
+        ]),
     };
     const txWithClos = {
       ...tx,
@@ -316,9 +382,11 @@ describe('VersionPublisher.promote', () => {
       update: vi.fn().mockResolvedValue({}),
     };
     const cLO = {
-      findMany: vi.fn().mockResolvedValue([
-        { id: 'new-clo-1', cloCode: 'CLO1', syllabusId: 'pinned-now' },
-      ]),
+      findMany: vi
+        .fn()
+        .mockResolvedValue([
+          { id: 'new-clo-1', cloCode: 'CLO1', syllabusId: 'pinned-now' },
+        ]),
     };
     const txWithClos = {
       ...tx,

@@ -394,7 +394,7 @@ describe('FinalApprovalPage', () => {
         }),
       );
       expect(
-        await screen.findByText(/chỉ mang tính cảnh báo/),
+        await screen.findByText(/chỉ nhắc nhở, không chặn phê duyệt/),
       ).toBeInTheDocument();
       expect(screen.getByText('CT01').closest('tr')).toHaveTextContent('Đạt');
       expect(screen.getByText('CT02').closest('tr')).toHaveTextContent(
@@ -450,7 +450,7 @@ describe('FinalApprovalPage', () => {
     ).toBeDisabled();
   });
 
-  it('identifies a conflicting program and permits release without the proposed cohort', async () => {
+  it('identifies a conflicting program, allows opt-in replacement or release without the proposed cohort', async () => {
     const { writes } = renderPage(
       preview({
         canAssignCohorts: true,
@@ -459,6 +459,7 @@ describe('FinalApprovalPage', () => {
         effectiveSemester: SEMESTER,
         assignmentStarts: [
           {
+            programId: PROGRAM.programId,
             cohortId: COHORT.id,
             programCode: 'CT01',
             startDate: SEMESTER.startDate,
@@ -469,12 +470,63 @@ describe('FinalApprovalPage', () => {
     expect(await screen.findByText(/CT01 \(K25\)/)).toBeVisible();
     const button = screen.getByRole('button', { name: 'Phê duyệt cuối' });
     expect(button).toBeDisabled();
+
+    // Ticking the explicit replacement checkbox unlocks approval for urgent same-semester update.
+    const replaceCheckbox = screen.getByRole('checkbox', {
+      name: /Thay thế phiên bản cũ/,
+    });
+    fireEvent.click(replaceCheckbox);
+    await waitFor(() => expect(button).toBeEnabled());
+
+    // Removing the conflicting cohort clears the conflict and reverts to release-only.
     fireEvent.click(
       document.querySelector('.ant-select-selection-item-remove')!,
     );
     await waitFor(() => expect(button).toBeEnabled());
-    expect(screen.getByText(/Chỉ ban hành, không gán khóa/)).toBeVisible();
+    expect(screen.getByText(/Chỉ ban hành phiên bản mới/)).toBeVisible();
     expect(writes).toEqual([]);
+  });
+
+  it('blocks approval when a selected cohort intake year is later than the chosen semester', async () => {
+    renderPage(
+      preview({
+        canAssignCohorts: true,
+        affectedPrograms: [PROGRAM],
+        targetCohorts: [{ id: 'k27', cohortCode: 'K2027', intakeYear: 2027 }],
+        effectiveSemester: STARTED_SEMESTER,
+        canAllowPastSemester: true,
+      }),
+    );
+    expect(
+      await screen.findByText(
+        'Học kỳ hiệu lực sớm hơn năm tuyển sinh của khóa',
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Phê duyệt cuối' }),
+    ).toBeDisabled();
+  });
+
+  it('filters multi-program syllabus assignments to only programs the cohort actively follows', async () => {
+    renderPage(
+      preview({
+        canAssignCohorts: true,
+        kind: 'SYLLABUS',
+        affectedPrograms: [
+          PROGRAM,
+          { ...PROGRAM, programId: 'p2', programCode: 'CT02' },
+        ],
+        targetCohorts: [COHORT],
+        effectiveSemester: SEMESTER,
+        assignedCohortIds: [COHORT.id],
+        enrolledProgramCohorts: [{ programId: 'p1', cohortId: COHORT.id }],
+      }),
+    );
+    expect(
+      await screen.findByText(
+        /Áp dụng cho 1\/2 CTĐT mà các khóa đã chọn đang theo học/,
+      ),
+    ).toBeVisible();
   });
 
   it('prefills effectiveSemesterId and cohortIds from the request proposal', async () => {
@@ -502,7 +554,7 @@ describe('FinalApprovalPage', () => {
     const dialog = await screen.findByRole('dialog');
     await waitFor(() =>
       expect(
-        within(dialog).getByText('2 CTĐT × 1 khóa = 2 lượt gán'),
+        within(dialog).getByText('Áp dụng cho 2 CTĐT × 1 khóa (2 mục).'),
       ).toBeVisible(),
     );
     fireEvent.click(

@@ -56,6 +56,7 @@ interface Values {
   cohortIds?: string[];
   remark?: string;
   allowPastSemester?: boolean;
+  replaceSameSemesterAssignments?: boolean;
 }
 
 const API_DATE_FORMAT = 'YYYY-MM-DD';
@@ -86,6 +87,10 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
   const cohortIds = Form.useWatch('cohortIds', form);
   const { data: cohorts = [] } = useCohorts();
   const allowPastSemester = Form.useWatch('allowPastSemester', form);
+  const replaceSameSemester = Form.useWatch(
+    'replaceSameSemesterAssignments',
+    form,
+  );
   const [todayVN, setTodayVN] = useState(() =>
     VIETNAM_DATE_FORMATTER.format(new Date()),
   );
@@ -147,30 +152,85 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
   const selectedIds = data.canAssignCohorts
     ? (cohortIds ?? data.targetCohorts.map((row) => row.id))
     : [];
-  const cohortNames = new Map(
-    [...data.targetCohorts, ...cohorts].map((row) => [row.id, row.cohortCode]),
+  const cohortById = new Map(
+    [...data.targetCohorts, ...cohorts].map((row) => [row.id, row]),
   );
+  const cohortNames = new Map(
+    [...cohortById.entries()].map(([id, row]) => [id, row.cohortCode]),
+  );
+  const programIdByCode = new Map(
+    data.affectedPrograms.map((row) => [row.programCode, row.programId]),
+  );
+  const assignedCohortSet = new Set(data.assignedCohortIds ?? []);
+  const enrolledKeys = new Set(
+    (data.enrolledProgramCohorts ?? []).map(
+      (row) => `${row.programId}:${row.cohortId}`,
+    ),
+  );
+  const willAssignPair = (programId: string, cohortId: string) => {
+    if (data.kind !== 'SYLLABUS') return true;
+    if (!assignedCohortSet.has(cohortId)) return true;
+    return enrolledKeys.has(`${programId}:${cohortId}`);
+  };
+  const plannedPairs = data.affectedPrograms.flatMap((program) =>
+    selectedIds
+      .filter((cohortId) => willAssignPair(program.programId, cohortId))
+      .map((cohortId) => ({
+        programId: program.programId,
+        programCode: program.programCode,
+        cohortId,
+      })),
+  );
+  const matchedProgramCount = new Set(
+    plannedPairs.map((pair) => pair.programId),
+  ).size;
+  const programCount = data.affectedPrograms.length;
+  const skippedProgramCount = programCount - matchedProgramCount;
   const startsBeforeBase = !!(
     data.earliestStartDate &&
     selectedSemester?.startDate &&
     selectedSemester.startDate < data.earliestStartDate
   );
+  const academicStartYear = selectedSemester
+    ? Number(selectedSemester.academicYear.slice(0, 4))
+    : Number.NaN;
+  const beforeIntakeCohorts =
+    selectedSemester?.startDate && plannedPairs.length > 0
+      ? [
+          ...new Set(
+            plannedPairs
+              .map((pair) => cohortById.get(pair.cohortId))
+              .filter(
+                (cohort): cohort is NonNullable<typeof cohort> =>
+                  cohort !== undefined &&
+                  ((Number.isFinite(academicStartYear) &&
+                    academicStartYear < cohort.intakeYear) ||
+                    selectedSemester.startDate! < `${cohort.intakeYear}-01-01`),
+              )
+              .map((cohort) => cohort.cohortCode),
+          ),
+        ]
+      : [];
   const conflicts = new Set(
     (data.assignmentStarts ?? [])
-      .filter(
-        (row) =>
-          row.startDate === selectedSemester?.startDate &&
-          selectedIds.includes(row.cohortId),
-      )
+      .filter((row) => {
+        if (row.startDate !== selectedSemester?.startDate) return false;
+        if (!selectedIds.includes(row.cohortId)) return false;
+        const pid = row.programId || programIdByCode.get(row.programCode) || '';
+        return pid ? willAssignPair(pid, row.cohortId) : true;
+      })
       .map(
         (row) =>
           `${row.programCode} (${cohortNames.get(row.cohortId) ?? row.cohortId})`,
       ),
   );
-  const programCount = data.affectedPrograms.length;
-  const assignmentSummary = selectedIds.length
-    ? `${programCount} CTĐT × ${selectedIds.length} khóa = ${programCount * selectedIds.length} lượt gán`
-    : 'Chỉ ban hành, không gán khóa.';
+  const assignmentSummary = !selectedIds.length
+    ? 'Chỉ ban hành phiên bản mới, chưa gán khóa tuyển sinh (có thể gán sau ở trang Khóa tuyển sinh).'
+    : plannedPairs.length === 0
+      ? 'Các khóa đã chọn hiện không theo học CTĐT nào trong danh sách trên — chỉ ban hành phiên bản mới, không gán khóa.'
+      : data.kind === 'SYLLABUS' && skippedProgramCount > 0
+        ? `Áp dụng cho ${matchedProgramCount}/${programCount} CTĐT mà các khóa đã chọn đang theo học (${plannedPairs.length} mục; bỏ qua ${skippedProgramCount} CTĐT không thuộc khóa này).`
+        : `Áp dụng cho ${matchedProgramCount} CTĐT × ${selectedIds.length} khóa (${plannedPairs.length} mục).`;
   const previewChanged =
     confirming !== null &&
     confirming.expectedImpactRevision !== data.impactRevision;
@@ -178,7 +238,8 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
     previewChanged ||
     unreviewed.length > 0 ||
     startsBeforeBase ||
-    conflicts.size > 0 ||
+    beforeIntakeCohorts.length > 0 ||
+    (conflicts.size > 0 && !replaceSameSemester) ||
     data.stale ||
     missingStartDate ||
     (semesterStarted && (!data.canAllowPastSemester || !allowPastSemester));
@@ -203,8 +264,12 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
         expectedImpactRevision: values.expectedImpactRevision,
         // Omitting the field would reuse proposed cohorts even if there is no target left.
         cohortIds: data.canAssignCohorts ? (values.cohortIds ?? []) : [],
+        replaceSameSemesterAssignments:
+          conflicts.size > 0
+            ? Boolean(values.replaceSameSemesterAssignments)
+            : undefined,
       });
-      void message.success('Đã phê duyệt cuối.');
+      void message.success('Đã phê duyệt cuối và ban hành.');
       void navigate(back);
     } catch (error) {
       void preview.refetch();
@@ -233,15 +298,15 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
           type="error"
           showIcon
           title={`Chưa thể ban hành · ${unreviewed.length} CTĐT thiếu bước duyệt`}
-          description={`Cần trình lại để duyệt đủ phạm vi trước khi ký. Các CTĐT cần kiểm tra gồm ${unreviewed.join(', ')}.`}
+          description={`Có CTĐT chưa qua đủ bước duyệt của Giám đốc CTĐT/Khoa: ${unreviewed.join(', ')}. Hãy trả lại đề xuất để trình duyệt bổ sung.`}
         />
       )}
       {hasProgramWarnings && (
         <Alert
           type="warning"
           showIcon
-          title="Cảnh báo về khung và đề cương"
-          description="Một số chương trình còn mục chưa hoàn chỉnh về khung hoặc đề cương. Các mục này chỉ mang tính cảnh báo. Phạm vi phê duyệt và lịch áp dụng được kiểm tra riêng."
+          title="Lưu ý về khung và đề cương"
+          description="Một số CTĐT còn thiếu mục trong khung hoặc đề cương (chỉ nhắc nhở, không chặn phê duyệt)."
         />
       )}
       <FinalApprovalPreview preview={data} />
@@ -256,6 +321,7 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
           effectiveSemesterId: data.effectiveSemester?.id ?? undefined,
           cohortIds: data.targetCohorts.map((cohort) => cohort.id),
           allowPastSemester: false,
+          replaceSameSemesterAssignments: false,
         }}
         onFinish={(values) => {
           if (!approvalBlocked && !submitting.current)
@@ -268,7 +334,7 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
         <Form.Item
           name="decisionNumber"
           label="Văn bản phê duyệt"
-          extra="Không bắt buộc (có thể để trống đối với điều chỉnh ĐCCT hoặc khung không ban hành quyết định riêng)."
+          extra="Không bắt buộc (có thể để trống đối với điều chỉnh đề cương hoặc khung không ban hành quyết định riêng)."
           rules={[{ max: DECISION_NUMBER_MAX }]}
         >
           <Input placeholder="Ví dụ: 123/QĐ-ĐHBK hoặc để trống" />
@@ -282,7 +348,7 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
         </Form.Item>
         <Form.Item
           label="Tệp văn bản đã được phê duyệt (PDF, DOCX, ảnh scan)"
-          extra="Tải lên bản scan văn bản đã được Hiệu trưởng ký duyệt để Khoa và các bên tra cứu."
+          extra="Tải lên bản scan văn bản đã được ký duyệt để Khoa và các đơn vị tra cứu."
         >
           {approvalFile?.status === 'done' ? (
             <Alert
@@ -333,6 +399,7 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
             onChange={() => {
               setTodayVN(VIETNAM_DATE_FORMATTER.format(new Date()));
               form.setFieldValue('allowPastSemester', false);
+              form.setFieldValue('replaceSameSemesterAssignments', false);
             }}
           />
         </Form.Item>
@@ -340,8 +407,9 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
           <Alert
             type="error"
             showIcon
-            title="Học kỳ bắt đầu trước phiên bản nền"
-            description={`Chọn kỳ có ngày bắt đầu từ ${data.earliestStartDate?.split('-').reverse().join('/')} trở đi.`}
+            title="Học kỳ hiệu lực sớm hơn phiên bản đang chờ áp dụng"
+            description={`Một số CTĐT đã có phiên bản hẹn áp dụng muộn hơn. Hãy chọn học kỳ bắt đầu từ ${data.earliestStartDate?.split('-').reverse().join('/')} trở đi.`}
+            style={{ marginBottom: 16 }}
           />
         )}
         {data.canAssignCohorts && (
@@ -350,23 +418,48 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
               name="cohortIds"
               label="Khóa áp dụng"
               extra={
-                selectedIds.length
-                  ? 'Mỗi khóa được gán cho tất cả CTĐT ở trên. Bỏ chọn các khóa nếu chỉ muốn ban hành.'
-                  : undefined
+                data.kind === 'SYLLABUS'
+                  ? 'Hệ thống tự áp dụng cho các CTĐT mà khóa đã chọn đang theo học. Có thể bỏ trống nếu chỉ muốn ban hành phiên bản mới rồi gán khóa sau.'
+                  : 'Có thể bỏ trống nếu chỉ muốn ban hành phiên bản mới rồi gán khóa sau.'
               }
             >
-              <CohortSelect />
+              <CohortSelect
+                onChange={() => {
+                  form.setFieldValue('replaceSameSemesterAssignments', false);
+                }}
+              />
             </Form.Item>
             <Typography.Paragraph strong aria-live="polite">
               {assignmentSummary}
             </Typography.Paragraph>
-            {conflicts.size > 0 && (
+            {beforeIntakeCohorts.length > 0 && (
               <Alert
                 type="error"
                 showIcon
-                title={`Trùng ngày bắt đầu của ${conflicts.size} lịch gán`}
-                description={`Chọn kỳ khác hoặc bỏ khóa trùng để tiếp tục. Lịch đã có gồm ${[...conflicts].sort().join(', ')}.`}
+                title="Học kỳ hiệu lực sớm hơn năm tuyển sinh của khóa"
+                description={`Khóa ${beforeIntakeCohorts.join(', ')} chưa nhập học ở học kỳ ${selectedSemester?.semesterCode ?? ''}. Hãy chọn học kỳ từ năm tuyển sinh của khóa trở đi hoặc bỏ chọn khóa này.`}
+                style={{ marginBottom: 16 }}
               />
+            )}
+            {conflicts.size > 0 && (
+              <>
+                <Alert
+                  type="warning"
+                  showIcon
+                  title={`Có ${conflicts.size} lịch áp dụng bị trùng trong cùng học kỳ ${selectedSemester?.semesterCode ?? ''}`}
+                  description={`Các CTĐT và khóa sau đã có phiên bản bắt đầu ngay từ học kỳ này: ${[...conflicts].sort().join(', ')}. Bạn nên chọn học kỳ sau, bỏ bớt khóa trùng, hoặc tích xác nhận thay thế bên dưới nếu cần áp dụng ngay trong kỳ này.`}
+                  style={{ marginBottom: 12 }}
+                />
+                <Form.Item
+                  name="replaceSameSemesterAssignments"
+                  valuePropName="checked"
+                >
+                  <Checkbox>
+                    Thay thế phiên bản cũ của các khóa bị trùng trong học kỳ này
+                    (bản cũ sẽ tạm ẩn, vẫn khôi phục được)
+                  </Checkbox>
+                </Form.Item>
+              </>
             )}
           </>
         )}
@@ -376,7 +469,8 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
             <Alert
               type="info"
               showIcon
-              title="Không còn CTĐT dùng học phần này trong phiên bản nền. Chỉ ban hành đề cương, không gán khóa."
+              title="Hiện không có CTĐT nào đang dùng học phần này. Hệ thống sẽ chỉ ban hành đề cương mới, không gán khóa."
+              style={{ marginBottom: 16 }}
             />
           )}
         <Form.Item name="remark" label="Ghi chú" rules={[{ max: REMARK_MAX }]}>
@@ -389,8 +483,8 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
             title="Học kỳ đã chọn đã bắt đầu"
             description={
               data.canAllowPastSemester
-                ? 'Nếu vẫn muốn ban hành vào học kỳ này, hãy đánh dấu ô xác nhận bên dưới.'
-                : 'Chọn một học kỳ chưa bắt đầu để tiếp tục.'
+                ? 'Nếu cần áp dụng khẩn cấp ngay trong học kỳ đang diễn ra, hãy tích ô xác nhận bên dưới.'
+                : 'Thay đổi công thức tính điểm không được áp dụng cho học kỳ đã bắt đầu. Hãy chọn một học kỳ sắp tới.'
             }
             style={{ marginBottom: 16 }}
           />
@@ -404,8 +498,8 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
           <Alert
             type="warning"
             showIcon
-            title="Cảnh báo ban hành lùi học kỳ"
-            description="Phiên bản mới sẽ có hiệu lực ngược về học kỳ đã bắt đầu, có thể ảnh hưởng đến dữ liệu ghi danh, kế hoạch học tập và kết quả xét tốt nghiệp của sinh viên trong học kỳ này."
+            title="Xác nhận ban hành vào học kỳ đang diễn ra"
+            description="Phiên bản mới sẽ có hiệu lực ngay trong học kỳ đã bắt đầu. Hãy đảm bảo việc cập nhật khẩn cấp này đã được đơn vị thống nhất."
             style={{ marginBottom: 16 }}
           />
         )}
@@ -438,19 +532,20 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
           <Alert
             type="error"
             showIcon
-            title="Phạm vi hoặc phiên bản nền đã đổi. Hủy xác nhận và xem lại danh sách CTĐT."
+            title="Danh sách CTĐT bị ảnh hưởng vừa thay đổi. Hãy đóng hộp thoại và kiểm tra lại trước khi duyệt."
           />
         )}
         {data.canAssignCohorts && (
           <Typography.Paragraph>
             <strong>{assignmentSummary}</strong>
-            {selectedIds.length > 0 && (
+            {plannedPairs.length > 0 && (
               <>
                 {' '}
-                · Kỳ {selectedSemester?.semesterCode} ·{' '}
+                · Học kỳ {selectedSemester?.semesterCode} ·{' '}
                 {selectedIds.map((id) => cohortNames.get(id) ?? id).join(', ')}.
-                Lịch gán có thể thay đổi phiên bản học của sinh viên khi đến kỳ
-                hiệu lực.
+                {conflicts.size > 0 && replaceSameSemester
+                  ? ' Các mốc gán cũ bị trùng trong cùng học kỳ sẽ được tạm ẩn (có thể khôi phục tại trang Khóa tuyển sinh).'
+                  : ' Các khóa đã chọn sẽ chuyển sang phiên bản mới kể từ học kỳ hiệu lực này.'}
               </>
             )}
           </Typography.Paragraph>

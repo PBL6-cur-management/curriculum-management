@@ -132,24 +132,22 @@ describe('FinalApprovalApplier', () => {
         }),
       },
       approvalStep: {
-        findMany: vi
-          .fn()
-          .mockResolvedValue([
-            ...['pa', 'pb', 'pc', 'p-cntt', 'p-dtvt', 'p1', 'p2'].map(
-              (forProgramId) => ({
-                approvalLevel: 2,
-                forProgramId,
-                action: 'APPROVE',
-                isSkipped: false,
-              }),
-            ),
-            {
-              approvalLevel: 3,
-              forFacultyId: 'f',
+        findMany: vi.fn().mockResolvedValue([
+          ...['pa', 'pb', 'pc', 'p-cntt', 'p-dtvt', 'p1', 'p2'].map(
+            (forProgramId) => ({
+              approvalLevel: 2,
+              forProgramId,
               action: 'APPROVE',
               isSkipped: false,
-            },
-          ]),
+            }),
+          ),
+          {
+            approvalLevel: 3,
+            forFacultyId: 'f',
+            action: 'APPROVE',
+            isSkipped: false,
+          },
+        ]),
       },
       program: {
         findMany: vi.fn(({ where }: { where: { id: { in: string[] } } }) =>
@@ -371,6 +369,43 @@ describe('FinalApprovalApplier', () => {
       expect(publisher.promote).toHaveBeenCalledTimes(2);
       expect(publisher.promote.mock.calls[0][1].cohortIds).toEqual(['k1']);
       expect(publisher.promote.mock.calls[1][1].cohortIds).toEqual(['k1']);
+    });
+
+    it('only assigns an already-enrolled cohort to affected programs it actively follows', async () => {
+      const withCohort = {
+        dto: {
+          ...context.dto,
+          cohortIds: ['k26'],
+          replaceSameSemesterAssignments: true,
+        },
+      };
+      db.cohort.count.mockResolvedValue(1);
+      tx.cohortVersion = {
+        findMany: vi.fn().mockResolvedValue([
+          { cohortId: 'k26', programVersion: { programId: 'pa' } },
+          { cohortId: 'k26', programVersion: { programId: 'other-program' } },
+        ]),
+      };
+      db.programVersion.findMany.mockImplementation(
+        (args: { where: { sourceRequestId?: null } }) =>
+          Promise.resolve(
+            args.where.sourceRequestId === null
+              ? [target('pa'), target('pb')]
+              : [{ versionNumber: '1.0' }],
+          ),
+      );
+      const released = await run(syllabusRequest, withCohort);
+      expect(released).toHaveLength(2);
+      expect(publisher.promote.mock.calls[0][1]).toMatchObject({
+        programId: 'pa',
+        cohortIds: ['k26'],
+        replaceSameSemesterAssignments: true,
+      });
+      expect(publisher.promote.mock.calls[1][1]).toMatchObject({
+        programId: 'pb',
+        cohortIds: [],
+        replaceSameSemesterAssignments: true,
+      });
     });
 
     it('rolls everything back when the third program fails its consistency check', async () => {

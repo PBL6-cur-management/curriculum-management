@@ -40,13 +40,13 @@ export const FINAL_APPROVAL_BUTTON = 'Phê duyệt cuối';
 export const FINAL_APPROVAL_TITLE = 'Phê duyệt cuối và ban hành';
 export const FINAL_APPROVE_CONFIRM_TITLE = 'Chấp thuận và ban hành?';
 export const FINAL_APPROVE_CONFIRM_BODY =
-  'Đề xuất được áp dụng ngay: phiên bản mới (hoặc thay đổi danh mục) được ghi nhận cùng ngày phê duyệt, văn bản phê duyệt (nếu có) và học kỳ hiệu lực. Không hoàn tác được.';
+  'Sau khi duyệt, phiên bản mới (hoặc thay đổi học phần) sẽ được ban hành chính thức theo ngày ký, số quyết định (nếu có) và học kỳ hiệu lực đã chọn. Thao tác không thể hoàn tác.';
 export const STALE_NOTE =
-  'Dữ liệu gốc đã thay đổi sau khi đề xuất được soạn: không phê duyệt được. Trả lại đề xuất để người soạn làm lại trên dữ liệu mới.';
+  'CTĐT hoặc đề cương gốc đã có phiên bản mới hơn sau khi đề xuất được soạn. Hãy trả lại đề xuất để người soạn cập nhật trên dữ liệu mới nhất.';
 export const FINAL_KIND_LABELS = {
-  PROGRAM_VERSION: 'Tạo phiên bản mới của chương trình',
+  PROGRAM_VERSION: 'Ban hành phiên bản mới cho chương trình đào tạo',
   SYLLABUS:
-    'Ban hành bản đề cương mới và phiên bản mới của mọi chương trình đang dùng học phần',
+    'Ban hành đề cương mới và tự động nâng phiên bản cho các CTĐT đang sử dụng học phần này',
   AUTHORED:
-    'Áp dụng các thay đổi học phần / quan hệ học phần (không tạo phiên bản)',
+    'Cập nhật trực tiếp thông tin / quan hệ học phần (không tạo phiên bản CTĐT mới)',
 } as const;
