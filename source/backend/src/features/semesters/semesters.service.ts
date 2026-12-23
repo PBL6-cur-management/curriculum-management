@@ -18,6 +18,7 @@ import { AppException } from '../../shared/exception/app.exception.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
 import { mapUniqueViolation } from '../../shared/prisma/unique-violation.js';
 import { APPLIED_VERSION_ERRORS } from '../../shared/releases/applied-version.errors.js';
+import { assignmentRevision } from '../../shared/releases/cohort-version-schedule.js';
 import {
   lockPrograms,
   lockSemester,
@@ -420,7 +421,7 @@ export class SemestersService {
 
     const [cohortVersions, semesters, changeRequests] = await Promise.all([
       this.prisma.cohortVersion.findMany({
-        where: { cohortId: id, disabledAt: null },
+        where: { cohortId: id },
         orderBy: [
           { programVersion: { program: { programCode: 'asc' } } },
           { fromSemester: { startDate: 'desc' } },
@@ -429,8 +430,14 @@ export class SemestersService {
         ],
         select: {
           id: true,
+          disabledAt: true,
           fromSemester: {
-            select: { id: true, semesterCode: true, academicYear: true },
+            select: {
+              id: true,
+              semesterCode: true,
+              academicYear: true,
+              startDate: true,
+            },
           },
           programVersion: {
             select: {
@@ -438,6 +445,7 @@ export class SemestersService {
               programId: true,
               programName: true,
               versionNumber: true,
+              status: true,
               decisionNumber: true,
               program: { select: { programCode: true } },
             },
@@ -463,24 +471,83 @@ export class SemestersService {
       }),
     ]);
 
-    const latestByProgram = new Map<string, (typeof cohortVersions)[number]>();
-    for (const assignment of cohortVersions) {
-      if (!latestByProgram.has(assignment.programVersion.programId)) {
-        latestByProgram.set(assignment.programVersion.programId, assignment);
+    const programIds = [
+      ...new Set(cohortVersions.map((row) => row.programVersion.programId)),
+    ];
+    const revisionByProgram = new Map<string, string>();
+    if (programIds.length > 0) {
+      const [allProgramLinks, allSemesters] = await Promise.all([
+        this.prisma.cohortVersion.findMany({
+          where: { programVersion: { programId: { in: programIds } } },
+          select: {
+            id: true,
+            cohortId: true,
+            programVersionId: true,
+            fromSemesterId: true,
+            createdAt: true,
+            disabledAt: true,
+            statusRevision: true,
+            programVersion: { select: { programId: true } },
+          },
+        }),
+        this.prisma.semester.findMany({
+          select: { id: true, startDate: true },
+        }),
+      ]);
+      const linksByProgram = new Map<string, typeof allProgramLinks>();
+      for (const link of allProgramLinks) {
+        const pid = link.programVersion.programId;
+        const list = linksByProgram.get(pid) ?? [];
+        list.push(link);
+        linksByProgram.set(pid, list);
+      }
+      const semesterInputs = allSemesters.map((sem) => ({
+        id: sem.id,
+        startDate: sem.startDate?.toISOString() ?? null,
+      }));
+      for (const pid of programIds) {
+        const links = linksByProgram.get(pid) ?? [];
+        revisionByProgram.set(
+          pid,
+          assignmentRevision({
+            programId: pid,
+            links: links.map((link) => ({
+              id: link.id,
+              cohortId: link.cohortId,
+              programVersionId: link.programVersionId,
+              fromSemesterId: link.fromSemesterId,
+              createdAt: link.createdAt.toISOString(),
+              disabledAt: link.disabledAt?.toISOString() ?? null,
+              statusRevision: link.statusRevision,
+            })),
+            semesters: semesterInputs,
+          }),
+        );
       }
     }
 
-    const programVersions = [...latestByProgram.values()].map((assignment) => ({
+    const activeProgramIds = new Set(
+      cohortVersions
+        .filter((assignment) => !assignment.disabledAt)
+        .map((assignment) => assignment.programVersion.programId),
+    );
+
+    const programVersions = cohortVersions.map((assignment) => ({
       id: assignment.id,
       programId: assignment.programVersion.programId,
       programCode: assignment.programVersion.program.programCode,
       programName: assignment.programVersion.programName,
       versionId: assignment.programVersion.id,
       versionNumber: assignment.programVersion.versionNumber,
+      versionStatus: assignment.programVersion.status,
       decisionNumber: assignment.programVersion.decisionNumber,
       fromSemesterId: assignment.fromSemester.id,
       fromSemesterCode: assignment.fromSemester.semesterCode,
       fromAcademicYear: assignment.fromSemester.academicYear,
+      fromSemesterStartDate: dayOrNull(assignment.fromSemester.startDate),
+      disabledAt: assignment.disabledAt?.toISOString() ?? null,
+      scheduleRevision:
+        revisionByProgram.get(assignment.programVersion.programId) ?? '',
       studentCount: 0,
     }));
 
@@ -491,7 +558,7 @@ export class SemestersService {
         intakeYear: row.intakeYear,
       },
       counts: {
-        programs: programVersions.length,
+        programs: activeProgramIds.size,
         students: 0,
         semesters: semesters.length,
         changeRequests: changeRequests.length,

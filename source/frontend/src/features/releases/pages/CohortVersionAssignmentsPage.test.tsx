@@ -125,9 +125,7 @@ describe('CohortVersionAssignmentsPage status changes', () => {
       initial.dialog.getByText(/Từ học kỳ 2026-2027-2/),
     ).toBeInTheDocument();
     expect(
-      initial.dialog.getByText(
-        /lịch sử ghi danh của sinh viên được giữ nguyên/,
-      ),
+      initial.dialog.getByText(/lịch sử thay đổi gán khóa được giữ nguyên/),
     ).toBeInTheDocument();
     expect(initial.dialog.getByText(/bỏ qua dòng này/)).toBeInTheDocument();
     fireEvent.click(initial.dialog.getByRole('button', { name: 'Hủy' }));

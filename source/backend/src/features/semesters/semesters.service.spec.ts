@@ -886,19 +886,100 @@ describe('SemestersService', () => {
     });
   });
 
-  it('excludes disabled assignments when summarizing a cohort', async () => {
+  it('includes disabled assignments in cohort detail for restoration while excluding them from active program count', async () => {
     cohort.findUnique.mockResolvedValue({
       id: 'k27',
       cohortCode: 'K2027',
       intakeYear: 2027,
     });
+    const disabledAt = new Date('2026-12-01T10:00:00.000Z');
+    const createdAt = new Date('2026-11-01T10:00:00.000Z');
+    cohortVersion.findMany
+      .mockResolvedValueOnce([
+        {
+          id: 'cv-active',
+          disabledAt: null,
+          fromSemester: {
+            id: 's1',
+            semesterCode: '2710',
+            academicYear: '2027-2028',
+            startDate: new Date('2027-08-02T00:00:00.000Z'),
+          },
+          programVersion: {
+            id: 'v1',
+            programId: 'p1',
+            programName: 'CNTT',
+            versionNumber: '2.0',
+            status: ProgramVersionStatus.ACTIVE,
+            decisionNumber: 'QD-1',
+            program: { programCode: 'CNTT' },
+          },
+        },
+        {
+          id: 'cv-disabled',
+          disabledAt,
+          fromSemester: {
+            id: 's1',
+            semesterCode: '2710',
+            academicYear: '2027-2028',
+            startDate: new Date('2027-08-02T00:00:00.000Z'),
+          },
+          programVersion: {
+            id: 'v2',
+            programId: 'p2',
+            programName: 'KTPM',
+            versionNumber: '1.0',
+            status: ProgramVersionStatus.ACTIVE,
+            decisionNumber: null,
+            program: { programCode: 'KTPM' },
+          },
+        },
+      ])
+      .mockResolvedValueOnce([
+        {
+          id: 'cv-active',
+          cohortId: 'k27',
+          programVersionId: 'v1',
+          fromSemesterId: 's1',
+          createdAt,
+          disabledAt: null,
+          statusRevision: 0,
+          programVersion: { programId: 'p1' },
+        },
+        {
+          id: 'cv-disabled',
+          cohortId: 'k27',
+          programVersionId: 'v2',
+          fromSemesterId: 's1',
+          createdAt,
+          disabledAt,
+          statusRevision: 1,
+          programVersion: { programId: 'p2' },
+        },
+      ]);
     const detail = await service.getCohortDetail('k27');
     expect(cohortVersion.findMany.mock.calls[0][0].where).toEqual({
       cohortId: 'k27',
-      disabledAt: null,
     });
-    expect(detail.counts.programs).toBe(0);
-    expect(detail.programVersions).toEqual([]);
+    expect(detail.counts.programs).toBe(1);
+    expect(detail.programVersions).toHaveLength(2);
+    expect(detail.programVersions[0]).toMatchObject({
+      id: 'cv-active',
+      programCode: 'CNTT',
+      disabledAt: null,
+      fromSemesterStartDate: '2027-08-02',
+    });
+    expect(detail.programVersions[1]).toMatchObject({
+      id: 'cv-disabled',
+      programCode: 'KTPM',
+      disabledAt: disabledAt.toISOString(),
+    });
+    expect(detail.programVersions[0].scheduleRevision).toMatch(
+      /^[a-f0-9]{64}$/,
+    );
+    expect(detail.programVersions[1].scheduleRevision).toMatch(
+      /^[a-f0-9]{64}$/,
+    );
   });
 
   describe('bulkAssignCohortPrograms safety', () => {

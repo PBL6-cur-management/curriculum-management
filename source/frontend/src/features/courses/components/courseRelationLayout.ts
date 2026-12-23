@@ -132,26 +132,16 @@ const NODE_HEIGHT = 88;
 const ROW_STEP = NODE_HEIGHT + 12;
 const MOBILE_STEP = NODE_HEIGHT + 44;
 
-// Page the branches instead of shrinking text or allocating a canvas as tall as the catalog.
+// Show all branches of a single course together in one view (no pagination split).
 export function layoutCourseRelations(
   course: FocusCourse,
   branches: ReturnType<typeof relationBranches>,
   availableWidth: number,
-  requestedPage: number,
 ) {
   const width = Math.min(availableWidth, 960);
   const vertical = width < 680;
-  const pageSize = vertical ? 1 : 4;
-  const pages = Math.max(
-    1,
-    Math.ceil(
-      Math.max(branches.incoming.length, branches.outgoing.length) / pageSize,
-    ),
-  );
-  const page = Math.min(requestedPage, pages);
-  const from = (page - 1) * pageSize;
-  const left = branches.incoming.slice(from, from + pageSize);
-  const right = branches.outgoing.slice(from, from + pageSize);
+  const left = branches.incoming;
+  const right = branches.outgoing;
   const height = vertical
     ? NODE_HEIGHT + 12 + (left.length + right.length) * MOBILE_STEP
     : Math.max(left.length, right.length, 1) * ROW_STEP;
@@ -206,7 +196,9 @@ export function layoutCourseRelations(
         height: NODE_HEIGHT,
         x: vertical ? x : x + side * (x - nodeWidth / 2 - 6),
         y: vertical
-          ? y + side * MOBILE_STEP
+          ? incoming
+            ? y - (items.length - index) * MOBILE_STEP
+            : y + (index + 1) * MOBILE_STEP
           : y + (index - (items.length - 1) / 2) * ROW_STEP,
       });
       edges.push({
@@ -220,5 +212,5 @@ export function layoutCourseRelations(
   }
   place(left, true);
   place(right, false);
-  return { nodes, edges, width, height, vertical, page, pages };
+  return { nodes, edges, width, height, vertical };
 }

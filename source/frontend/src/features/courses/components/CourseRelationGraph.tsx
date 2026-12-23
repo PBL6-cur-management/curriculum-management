@@ -1,5 +1,4 @@
-import { LeftOutlined, RightOutlined } from '@ant-design/icons';
-import { Button, Flex, Input, Skeleton, Typography } from 'antd';
+import { Flex, Input, Skeleton, Typography } from 'antd';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { generatePath, useNavigate } from 'react-router';
 import { ROUTES } from '../../../routes';
@@ -14,6 +13,8 @@ import {
   type FocusCourse,
   type RelationRow,
 } from './courseRelationLayout';
+
+const MAX_INLINE_GRAPH_HEIGHT = 720;
 
 function UnavailableCanvas({ onUnavailable }: { onUnavailable?: () => void }) {
   useEffect(() => {
@@ -63,7 +64,6 @@ export function CourseRelationGraph({
 }: CourseRelationGraphProps) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
-  const [page, setPage] = useState(1);
   const [localQuery, setLocalQuery] = useState('');
   const query = controlledQuery ?? localQuery;
   const setQuery = onQueryChange ?? setLocalQuery;
@@ -93,8 +93,8 @@ export function CourseRelationGraph({
     4;
   const noHits = branches.counts.size === 0;
   const layout = useMemo(
-    () => (width ? layoutCourseRelations(course, branches, width, page) : null),
-    [course, branches, width, page],
+    () => (width ? layoutCourseRelations(course, branches, width) : null),
+    [course, branches, width],
   );
   return (
     <Flex vertical gap="small" ref={box} style={{ minWidth: 0 }}>
@@ -107,7 +107,6 @@ export function CourseRelationGraph({
           value={query}
           onChange={({ target }) => {
             setQuery(target.value);
-            setPage(1);
           }}
         />
       )}
@@ -116,63 +115,48 @@ export function CourseRelationGraph({
           Không có quan hệ khớp. Thử mã học phần hoặc xóa bộ lọc.
         </Typography.Text>
       )}
-      <Flex wrap gap="middle" align="center" justify="space-between">
-        <Flex wrap gap="small">
-          {Array.from(branches.counts, ([type, count]) => (
-            <Flex align="center" gap={6} key={type}>
-              <LinkSample type={type} />
-              <Typography.Text>
-                {RELATION_GRAPH_LABELS[type]} ({count})
-              </Typography.Text>
-            </Flex>
-          ))}
-        </Flex>
-        {layout && layout.pages > 1 && (
-          <Flex gap="small" align="center">
-            <Button
-              aria-label="Trang trước"
-              icon={<LeftOutlined />}
-              size={layout.vertical ? 'large' : 'middle'}
-              disabled={layout.page === 1}
-              onClick={() => setPage(layout.page - 1)}
-            />
-            <Typography.Text aria-live="polite" className="tabular">
-              Trang {layout.page} / {layout.pages}
+      <Flex wrap gap="small">
+        {Array.from(branches.counts, ([type, count]) => (
+          <Flex align="center" gap={6} key={type}>
+            <LinkSample type={type} />
+            <Typography.Text>
+              {RELATION_GRAPH_LABELS[type]} ({count})
             </Typography.Text>
-            <Button
-              aria-label="Trang sau"
-              icon={<RightOutlined />}
-              size={layout.vertical ? 'large' : 'middle'}
-              disabled={layout.page === layout.pages}
-              onClick={() => setPage(layout.page + 1)}
-            />
           </Flex>
-        )}
+        ))}
       </Flex>
       {layout && !noHits && (
-        <Suspense
-          fallback={<Skeleton active title={false} paragraph={{ rows: 3 }} />}
+        <div
+          style={
+            layout.height > MAX_INLINE_GRAPH_HEIGHT
+              ? { maxHeight: MAX_INLINE_GRAPH_HEIGHT, overflowY: 'auto' }
+              : undefined
+          }
         >
-          <CourseGraphCanvas
-            nodes={layout.nodes}
-            edges={layout.edges}
-            width={layout.width}
-            height={layout.height}
-            vertical={layout.vertical}
-            focus={course.id}
-            ariaLabel={`Sơ đồ quan hệ của ${course.courseCode}. Xem bảng quan hệ và nhóm tương đương để đọc chi tiết.`}
-            onUnavailable={onUnavailable}
-            onSelect={(id) => {
-              const target = layout.nodes.find((node) => node.id === id);
-              if (target && target.courseId !== course.id)
-                void navigate(
-                  generatePath(ROUTES.courseDetail, {
-                    courseId: target.courseId,
-                  }),
-                );
-            }}
-          />
-        </Suspense>
+          <Suspense
+            fallback={<Skeleton active title={false} paragraph={{ rows: 3 }} />}
+          >
+            <CourseGraphCanvas
+              nodes={layout.nodes}
+              edges={layout.edges}
+              width={layout.width}
+              height={layout.height}
+              vertical={layout.vertical}
+              focus={course.id}
+              ariaLabel={`Sơ đồ quan hệ của ${course.courseCode}. Xem bảng quan hệ và nhóm tương đương để đọc chi tiết.`}
+              onUnavailable={onUnavailable}
+              onSelect={(id) => {
+                const target = layout.nodes.find((node) => node.id === id);
+                if (target && target.courseId !== course.id)
+                  void navigate(
+                    generatePath(ROUTES.courseDetail, {
+                      courseId: target.courseId,
+                    }),
+                  );
+              }}
+            />
+          </Suspense>
+        </div>
       )}
       {!noHits && (
         <Typography.Text type="secondary">

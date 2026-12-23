@@ -16,6 +16,7 @@ import {
 import {
   ChangeRequestStatus,
   ChangeRequestType,
+  ProgramVersionStatus,
 } from '../../../generated/prisma/client.js';
 import { emptyToNullUpperCase } from '../../../shared/dtos/transforms.js';
 
@@ -70,10 +71,17 @@ export class CohortProgramVersionDto {
   @ApiProperty() programName!: string;
   @ApiProperty() versionId!: string;
   @ApiProperty({ type: String, nullable: true }) versionNumber!: string | null;
+  @ApiProperty({ enum: ProgramVersionStatus })
+  versionStatus!: ProgramVersionStatus;
   @ApiProperty({ type: String, nullable: true }) decisionNumber!: string | null;
   @ApiProperty() fromSemesterId!: string;
   @ApiProperty() fromSemesterCode!: string;
   @ApiProperty() fromAcademicYear!: string;
+  @ApiProperty({ format: 'date', type: String, nullable: true })
+  fromSemesterStartDate!: string | null;
+  @ApiProperty({ format: 'date-time', type: String, nullable: true })
+  disabledAt!: string | null;
+  @ApiProperty() scheduleRevision!: string;
   @ApiProperty() studentCount!: number;
 }
 

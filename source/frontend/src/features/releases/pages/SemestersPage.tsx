@@ -69,7 +69,12 @@ export function SemestersPage() {
           size="small"
           loading={semesters.isPending}
           dataSource={semesters.data ?? []}
-          pagination={false}
+          pagination={{
+            defaultPageSize: 10,
+            showSizeChanger: true,
+            pageSizeOptions: [10, 20, 50],
+            showTotal: (total) => `${total.toLocaleString('vi-VN')} học kỳ`,
+          }}
           columns={[
             {
               title: 'Mã học kỳ',
@@ -146,7 +151,13 @@ export function SemestersPage() {
           size="small"
           loading={cohorts.isPending}
           dataSource={cohorts.data ?? []}
-          pagination={false}
+          pagination={{
+            defaultPageSize: 10,
+            showSizeChanger: true,
+            pageSizeOptions: [10, 20, 50],
+            showTotal: (total) =>
+              `${total.toLocaleString('vi-VN')} khóa tuyển sinh`,
+          }}
           columns={[
             {
               title: 'Mã khóa',

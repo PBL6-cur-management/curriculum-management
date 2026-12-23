@@ -56,7 +56,7 @@ export const COMPARISON_OPERATIONS = [
 export const ASSIGNMENT_NOTE =
   'Phiên bản mới không tự áp dụng cho mọi khóa. Chỉ các khóa được chọn mới thay đổi từ học kỳ đã chỉ định.';
 export const STUDENT_ASSIGNMENT_NOTE =
-  'Gán theo khóa; ghi danh và ngoại lệ từng sinh viên được xử lý ở tính năng hồ sơ sinh viên.';
+  'Gán theo khóa tuyển sinh; mỗi khóa giữ ổn định phiên bản đã gán cho tới khi có mốc áp dụng mới.';
 export const ASSIGNMENT_REVISION_CHANGED =
   'Lịch gán hoặc lịch học kỳ đã thay đổi. Nạp lại dữ liệu, kiểm tra lựa chọn và xác nhận lại.';
 export const ASSIGNMENT_STATUS_LABELS = {
