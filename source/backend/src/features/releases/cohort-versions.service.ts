@@ -15,6 +15,7 @@ import {
 } from '../../shared/releases/cohort-version-schedule.js';
 import {
   lockPrograms,
+  lockSemester,
   RELEASE_TRANSACTION,
 } from '../../shared/releases/release-locks.js';
 import { RELEASE_ERRORS } from '../../shared/releases/release.errors.js';
@@ -31,6 +32,7 @@ import type {
   AppliedCohortVersionDto,
   AssignCohortVersionsDto,
   CohortVersionListDto,
+  SetCohortVersionStatusDto,
   UpdateCohortVersionDto,
 } from './dto/cohort-version.dto.js';
 
@@ -61,7 +63,7 @@ export class CohortVersionsService {
     access: AccessContext,
   ): Promise<CohortVersionListDto> {
     assertSchoolWideDirect(access, PERMISSIONS.VERSION_ASSIGN_COHORT);
-    return this.write(programId, access, async (tx) => {
+    return this.write(programId, access, dto.fromSemesterId, async (tx) => {
       const schedule = await readProgramCohortSchedule(tx, programId);
       this.assertRevision(schedule.revision, dto.expectedRevision);
       const version = await this.targetVersion(
@@ -72,14 +74,23 @@ export class CohortVersionsService {
       const semester = await requireSemesterStart(tx, dto.fromSemesterId);
       this.assertEligible(semester, version.effectiveSemester);
       await assertCohortsExist(tx, dto.cohortIds);
+      const cohorts = await tx.cohort.findMany({
+        where: { id: { in: dto.cohortIds } },
+        select: { id: true, intakeYear: true },
+      });
+      for (const cohort of cohorts) {
+        this.assertNotBeforeCohortIntake(semester, cohort.intakeYear);
+      }
       for (const cohortId of dto.cohortIds) {
-        if (
-          schedule.assignments.some(
-            (row) =>
-              row.cohort.id === cohortId && row.version.id === version.id,
-          )
-        )
-          throw new AppException(APPLIED_VERSION_ERRORS.COHORT_VERSION_EXISTS);
+        const existing = schedule.assignments.find(
+          (row) => row.cohort.id === cohortId && row.version.id === version.id,
+        );
+        if (existing)
+          throw new AppException(
+            existing.disabledAt
+              ? APPLIED_VERSION_ERRORS.ASSIGNMENT_DISABLED
+              : APPLIED_VERSION_ERRORS.COHORT_VERSION_EXISTS,
+          );
         this.assertStartAvailable(schedule.assignments, cohortId, semester);
       }
       await tx.cohortVersion.createMany({
@@ -100,7 +111,7 @@ export class CohortVersionsService {
     access: AccessContext,
   ): Promise<CohortVersionListDto> {
     assertSchoolWideDirect(access, PERMISSIONS.VERSION_ASSIGN_COHORT);
-    return this.write(programId, access, async (tx) => {
+    return this.write(programId, access, dto.fromSemesterId, async (tx) => {
       const schedule = await readProgramCohortSchedule(tx, programId);
       this.assertRevision(schedule.revision, dto.expectedRevision);
       const assignment = schedule.assignments.find(
@@ -108,6 +119,8 @@ export class CohortVersionsService {
       );
       if (!assignment)
         throw new AppException(APPLIED_VERSION_ERRORS.ASSIGNMENT_NOT_FOUND);
+      if (assignment.disabledAt)
+        throw new AppException(APPLIED_VERSION_ERRORS.ASSIGNMENT_DISABLED);
       const version = await this.targetVersion(
         tx,
         programId,
@@ -115,6 +128,7 @@ export class CohortVersionsService {
       );
       const semester = await requireSemesterStart(tx, dto.fromSemesterId);
       this.assertEligible(semester, version.effectiveSemester);
+      this.assertNotBeforeCohortIntake(semester, assignment.cohort.intakeYear);
       if (assignment.fromSemester.id === semester.id)
         return this.toList(programId, schedule);
       this.assertStartAvailable(
@@ -125,6 +139,58 @@ export class CohortVersionsService {
       await tx.cohortVersion.update({
         where: { id: assignment.id },
         data: { fromSemesterId: semester.id },
+      });
+      return this.schedule(tx, programId);
+    });
+  }
+
+  setStatus(
+    programId: string,
+    assignmentId: string,
+    dto: SetCohortVersionStatusDto,
+    access: AccessContext,
+  ): Promise<CohortVersionListDto> {
+    assertSchoolWideDirect(access, PERMISSIONS.VERSION_ASSIGN_COHORT);
+    return this.write(programId, access, undefined, async (tx) => {
+      const schedule = await readProgramCohortSchedule(tx, programId);
+      this.assertRevision(schedule.revision, dto.expectedRevision);
+      const row = schedule.assignments.find((item) => item.id === assignmentId);
+      if (!row)
+        throw new AppException(APPLIED_VERSION_ERRORS.ASSIGNMENT_NOT_FOUND);
+      if (Boolean(row.disabledAt) === dto.disabled)
+        return this.toList(programId, schedule);
+      if (!dto.disabled) {
+        this.assertEligible(row.fromSemester, row.version.effectiveSemester);
+        this.assertNotBeforeCohortIntake(
+          row.fromSemester,
+          row.cohort.intakeYear,
+        );
+        this.assertStartAvailable(
+          schedule.assignments,
+          row.cohort.id,
+          row.fromSemester,
+        );
+      }
+      // Preserve the assignment id and every enrollment that already points to it.
+      const now = new Date();
+      const updated = await tx.cohortVersion.update({
+        where: { id: row.id },
+        data: {
+          disabledAt: dto.disabled ? now : null,
+          statusRevision: { increment: 1 },
+        },
+        select: { statusRevision: true },
+      });
+      await tx.cohortVersionEvent.create({
+        data: {
+          assignmentId: row.id,
+          revision: updated.statusRevision,
+          actorId: access.userId,
+          action: dto.disabled ? 'DISABLE' : 'RESTORE',
+          recordedAt: now,
+          programVersionId: row.version.id,
+          fromSemesterId: row.fromSemester.id,
+        },
       });
       return this.schedule(tx, programId);
     });
@@ -168,25 +234,33 @@ export class CohortVersionsService {
   private async write(
     programId: string,
     access: AccessContext,
+    semesterId: string | undefined,
     operation: (tx: Prisma.TransactionClient) => Promise<CohortVersionListDto>,
   ): Promise<CohortVersionListDto> {
     try {
       return await this.prisma.$transaction(
         async (tx) => {
+          // Match bulk assignment and publication. At READ COMMITTED the schedule
+          // read after waiting for the program lock includes the preceding writer.
+          if (semesterId) await lockSemester(tx, semesterId);
           await lockPrograms(tx, [programId]);
           await this.authorize(tx, programId, access);
           return operation(tx);
         },
         {
           ...RELEASE_TRANSACTION,
-          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+          isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
         },
       );
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         if (error.code === 'P2002')
           throw new AppException(APPLIED_VERSION_ERRORS.COHORT_VERSION_EXISTS);
-        if (error.code === 'P2034')
+        if (
+          error.code === 'P2034' ||
+          (error.code === 'P2010' &&
+            (error.meta?.code === '40001' || error.meta?.code === '40P01'))
+        )
           throw new AppException(
             APPLIED_VERSION_ERRORS.ASSIGNMENT_STATE_CHANGED,
           );
@@ -217,6 +291,18 @@ export class CohortVersionsService {
     if (from.startDate.getTime() < effective.startDate.getTime())
       throw new AppException(APPLIED_VERSION_ERRORS.ASSIGNMENT_BEFORE_VERSION);
   }
+  private assertNotBeforeCohortIntake(
+    from: StartedSemester,
+    intakeYear: number,
+  ): void {
+    const academicStartYear = Number(from.academicYear.slice(0, 4));
+    if (
+      (Number.isFinite(academicStartYear) && academicStartYear < intakeYear) ||
+      from.startDate.getUTCFullYear() < intakeYear
+    ) {
+      throw new AppException(APPLIED_VERSION_ERRORS.BEFORE_COHORT_INTAKE);
+    }
+  }
   private assertStartAvailable(
     assignments: readonly CohortAssignmentFact[],
     cohortId: string,
@@ -225,6 +311,7 @@ export class CohortVersionsService {
     if (
       assignments.some(
         (row) =>
+          !row.disabledAt &&
           row.cohort.id === cohortId &&
           row.fromSemester.startDate.getTime() === semester.startDate.getTime(),
       )

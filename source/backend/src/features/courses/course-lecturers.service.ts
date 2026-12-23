@@ -118,7 +118,9 @@ export class CourseLecturersService {
     const candidates = await this.prisma.user.findMany({
       where: {
         status: UserStatus.ACTIVE,
-        student: null,
+        roleAssignments: {
+          none: { revokedAt: null, role: { roleCode: 'R6' } },
+        },
         courseTeachingAssignments: { none: { courseId } },
         ...(search && {
           OR: [
@@ -166,12 +168,20 @@ export class CourseLecturersService {
     const course = await this.requireManageableCourse(courseId, access);
     const lecturer = await this.prisma.user.findUnique({
       where: { id: dto.lecturerId },
-      select: { id: true, status: true, student: { select: { id: true } } },
+      select: {
+        id: true,
+        status: true,
+        roleAssignments: {
+          where: { revokedAt: null, role: { roleCode: 'R6' } },
+          select: { id: true },
+          take: 1,
+        },
+      },
     });
     if (
       !lecturer ||
       lecturer.status !== UserStatus.ACTIVE ||
-      lecturer.student
+      lecturer.roleAssignments.length > 0
     ) {
       throw new AppException(COURSE_LECTURER_ERRORS.LECTURER_NOT_FOUND);
     }

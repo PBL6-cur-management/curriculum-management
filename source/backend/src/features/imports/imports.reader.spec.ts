@@ -16,14 +16,7 @@ describe('ImportsReader', () => {
     expect(findFirst.mock.calls[0][0].where.AND).toEqual([
       { id: 'hidden' },
       {
-        OR: [
-          {
-            performedById: 'user',
-            importType: {
-              notIn: ['STUDENT_LIST', 'ACADEMIC_RESULT', 'PROGRAM_TRANSFER'],
-            },
-          },
-        ],
+        OR: [{ performedById: 'user' }],
       },
     ]);
   });

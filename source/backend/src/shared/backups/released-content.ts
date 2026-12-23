@@ -149,7 +149,18 @@ export const PROJECTION_COLUMNS = {
     'cohortId',
     'programVersionId',
     'fromSemesterId',
+    'disabledAt',
+    'statusRevision',
     'createdAt',
+  ],
+  CohortVersionEvent: [
+    'assignmentId',
+    'revision',
+    'action',
+    'recordedAt',
+    'actorId',
+    'programVersionId',
+    'fromSemesterId',
   ],
 } as const;
 
@@ -164,6 +175,11 @@ export interface ReleasedContentProjection {
   versions: ReleaseEvidence[];
 }
 
+const rowSortKey = (node: ProjectionNode, row: Row): string =>
+  node === 'CohortVersionEvent'
+    ? `${row.assignmentId ?? ''}:${(row.revision ?? '').padStart(12, '0')}`
+    : (row.id ?? '');
+
 // Every value as PostgreSQL's own text form: Decimal keeps its digits, timestamps keep their exact value.
 async function select(
   client: pg.Client,
@@ -175,8 +191,12 @@ async function select(
   const columns = PROJECTION_COLUMNS[node]
     .map((c) => `t."${c}"::text AS "${c}"`)
     .join(', ');
+  const orderBy =
+    node === 'CohortVersionEvent'
+      ? 'ORDER BY t."assignmentId", t."revision"'
+      : 'ORDER BY t."id"';
   const { rows } = await client.query<Row>(
-    `SELECT ${columns} FROM "${node}" t WHERE t."${column}"::text = ANY($1::text[]) ORDER BY t."id"`,
+    `SELECT ${columns} FROM "${node}" t WHERE t."${column}"::text = ANY($1::text[]) ${orderBy}`,
     [ids],
   );
   return rows;
@@ -263,9 +283,16 @@ export async function readReleasedRows(
     'programVersionId',
     allVersions,
   );
+  const cohortEvents = await select(
+    client,
+    'CohortVersionEvent',
+    'programVersionId',
+    allVersions,
+  );
   const semesters = await select(client, 'Semester', 'id', [
     ...ids(versions, 'effectiveSemesterId'),
     ...ids(cohorts, 'fromSemesterId'),
+    ...ids(cohortEvents, 'fromSemesterId'),
   ]);
 
   return {
@@ -277,6 +304,9 @@ export async function readReleasedRows(
       const ownSyllabusIds = ids(ownSyllabi);
       const ownWeekly = where(weekly, 'syllabusId', ownSyllabusIds);
       const ownCohorts = where(cohorts, 'programVersionId', [versionId]);
+      const ownCohortEvents = where(cohortEvents, 'programVersionId', [
+        versionId,
+      ]);
       return {
         versionId,
         nodes: {
@@ -284,6 +314,7 @@ export async function readReleasedRows(
           Semester: where(semesters, 'id', [
             ...ids([version], 'effectiveSemesterId'),
             ...ids(ownCohorts, 'fromSemesterId'),
+            ...ids(ownCohortEvents, 'fromSemesterId'),
           ]),
           CurriculumItem: ownItems,
           CurriculumRequisite: where(requisites, 'itemId', ownItemIds),
@@ -297,6 +328,7 @@ export async function readReleasedRows(
           WeeklyContentCLO: where(weeklyClo, 'weeklyContentId', ids(ownWeekly)),
           SyllabusAttachment: where(attachments, 'syllabusId', ownSyllabusIds),
           CohortVersion: ownCohorts,
+          CohortVersionEvent: ownCohortEvents,
         },
       };
     }),
@@ -335,7 +367,9 @@ export function fingerprintReleasedContent(
               ? { ...row, sha256: hashByPath.get(row.filePath ?? '') ?? null }
               : row,
           )
-          .sort((a, b) => ((a.id ?? '') < (b.id ?? '') ? -1 : 1));
+          .sort((a, b) =>
+            rowSortKey(node, a) < rowSortKey(node, b) ? -1 : 1,
+          );
         nodeDigests[node] = sha256(canonicalJson(nodeRows));
         rowCounts[node] = nodeRows.length;
       }

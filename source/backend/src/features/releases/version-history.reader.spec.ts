@@ -120,12 +120,21 @@ describe('VersionHistoryReader', () => {
     findFirst: ReturnType<typeof vi.fn>;
   };
   let reader: VersionHistoryReader;
+  let findRevisions: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     programVersion = {
       findMany: vi.fn().mockResolvedValue([row()]),
       findFirst: vi.fn().mockResolvedValue(row()),
     };
+    findRevisions = vi.fn().mockResolvedValue([
+      {
+        id: 'old-rev',
+        courseId: 'c1',
+        revisionNumber: 1,
+        status: 'HISTORICAL',
+      },
+    ]);
     const prisma = {
       program: {
         findUnique: vi.fn().mockResolvedValue({
@@ -135,21 +144,25 @@ describe('VersionHistoryReader', () => {
         }),
       },
       programVersion,
-      syllabus: {
-        findMany: vi.fn().mockResolvedValue([
-          {
-            id: 'old-rev',
-            courseId: 'c1',
-            revisionNumber: 1,
-            status: 'HISTORICAL',
-          },
-        ]),
-      },
+      syllabus: { findMany: findRevisions },
     };
     reader = new VersionHistoryReader(prisma as unknown as PrismaService);
   });
 
   describe('list', () => {
+    it('omits disabled assignments in list and detail, including the correction check', async () => {
+      await reader.list('p1', R1);
+      await reader.detail('p1', 'v1', R1);
+      for (const lookup of [
+        programVersion.findMany,
+        programVersion.findFirst,
+      ]) {
+        expect(lookup.mock.calls[0][0].include.cohortVersions.where).toEqual({
+          disabledAt: null,
+        });
+      }
+    });
+
     it('lists issued versions and plain Drafts, never a working copy or an unissued correction', async () => {
       await reader.list('p1', R1);
 
@@ -243,6 +256,50 @@ describe('VersionHistoryReader', () => {
   });
 
   describe('detail', () => {
+    it.each(['ACTIVE', 'PENDING', 'HISTORICAL'])(
+      'leaves a missing pin empty on %s without querying the current syllabus',
+      async (status) => {
+        const version = row({ status });
+        programVersion.findFirst.mockResolvedValue({
+          ...version,
+          curriculumItems: [
+            { ...version.curriculumItems[0], syllabusId: null },
+          ],
+        });
+        findRevisions.mockResolvedValue([
+          {
+            id: 'today',
+            courseId: 'c1',
+            revisionNumber: 2,
+            status: 'PUBLISHED',
+          },
+          { id: 'draft', courseId: 'c1', revisionNumber: 3, status: 'DRAFT' },
+        ]);
+
+        const detail = await reader.detail('p1', 'v1', R2);
+        expect(detail.rows).toMatchObject([{ itemId: 'i1', syllabus: null }]);
+        expect(findRevisions).not.toHaveBeenCalled();
+      },
+    );
+
+    it('previews an unpinned course in an authorized correction Draft', async () => {
+      const version = row({ status: 'DRAFT', correctionOfId: 'v0' });
+      programVersion.findFirst.mockResolvedValue({
+        ...version,
+        curriculumItems: [{ ...version.curriculumItems[0], syllabusId: null }],
+      });
+      findRevisions.mockResolvedValue([
+        { id: 'draft', courseId: 'c1', revisionNumber: 2, status: 'DRAFT' },
+      ]);
+
+      const detail = await reader.detail('p1', 'v1', R1);
+      expect(detail.rows[0]?.syllabus).toEqual({
+        id: 'draft',
+        revisionNumber: 2,
+        status: 'DRAFT',
+      });
+    });
+
     it("shows the name and credits the version was released with and the revision it pins, not today's", async () => {
       const detail = await reader.detail('p1', 'v1', R2);
 

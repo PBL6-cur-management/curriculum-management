@@ -155,6 +155,8 @@ describe('SyllabiService', () => {
       create: ReturnType<typeof vi.fn>;
       update: ReturnType<typeof vi.fn>;
     };
+    $queryRaw: ReturnType<typeof vi.fn>;
+    $transaction: ReturnType<typeof vi.fn>;
   };
   let service: SyllabiService;
 
@@ -171,6 +173,10 @@ describe('SyllabiService', () => {
         create: vi.fn().mockResolvedValue({}),
         update: vi.fn(),
       },
+      $queryRaw: vi.fn().mockResolvedValue([]),
+      $transaction: vi.fn((work: (tx: unknown) => Promise<unknown>) =>
+        work(prisma),
+      ),
     };
     const usage = { programsUsing: vi.fn().mockResolvedValue([]) };
     const config = { get: vi.fn().mockReturnValue(20) };
@@ -182,29 +188,79 @@ describe('SyllabiService', () => {
   });
 
   describe('forCourse', () => {
+    const versionItem = {
+      id: 'old-item',
+      courseId: 'c1',
+      courseNameSnapshot: 'Tên đã ban hành',
+      creditsSnapshot: new Prisma.Decimal('2.5'),
+      course: { courseCode: 'IT001', courseName: 'Nhập môn' },
+      syllabusId: 's-HISTORICAL',
+      plannedSemester: 3,
+      isElective: true,
+      requisites: [],
+    };
+    const versionRow = {
+      id: 'old',
+      status: 'HISTORICAL',
+      programName: 'Công nghệ thông tin',
+      versionNumber: '1.0',
+      program: { id: 'p1', facultyId: 'home', programCode: 'CNTT' },
+    };
+
     it('uses the historical curriculum rows for sections 7 and 12 of a pinned syllabus', async () => {
       const pinned = revisionRow(SyllabusStatus.HISTORICAL);
       prisma.syllabus.findMany.mockResolvedValue([pinned]);
       prisma.syllabus.findUniqueOrThrow.mockResolvedValue(pinned);
+      const neighbour = { courseCode: 'IT002', courseName: 'Tên mới' };
+      const edge = {
+        relationType: CourseRelationType.PREREQUISITE,
+        sourceCourseId: 'c2',
+        sourceCourse: neighbour,
+      };
+      prisma.course.findUnique.mockResolvedValue(
+        courseRow({
+          relationsAsTarget: [
+            {
+              relationType: CourseRelationType.PRIOR,
+              sourceCourse: {
+                courseCode: 'IT999',
+                courseName: 'Thêm sau khi ban hành',
+              },
+            },
+          ],
+        }),
+      );
       prisma.programVersion.findFirst.mockResolvedValue({
-        id: 'old',
-        status: 'HISTORICAL',
-        programName: 'Công nghệ thông tin',
-        versionNumber: '1.0',
-        program: { id: 'p1', facultyId: 'home', programCode: 'CNTT' },
+        ...versionRow,
         curriculumItems: [
+          { ...versionItem, requisites: [edge] },
           {
-            id: 'old-item',
-            courseId: 'c1',
-            syllabusId: pinned.id,
-            plannedSemester: 3,
-            isElective: true,
+            ...versionItem,
+            id: 'other-item',
+            courseId: 'c2',
+            course: neighbour,
+            courseNameSnapshot: 'Tên cũ',
+            syllabusId: null,
+            requisites: [
+              {
+                sourceCourseId: 'c1',
+                sourceCourse: versionItem.course,
+                relationType: CourseRelationType.COREQUISITE,
+              },
+            ],
           },
         ],
       });
 
       const result = await service.forCourse('c1', R1, undefined, 'old');
       expect(result.published?.id).toBe(pinned.id);
+      expect(result.course).toMatchObject({
+        courseName: 'Tên đã ban hành',
+        credits: '2.5',
+        prerequisites: ['IT002 — Tên cũ'],
+        corequisites: ['IT002 — Tên cũ'],
+        priorCourses: [],
+      });
       expect(result.programsUsing).toEqual([
         {
           curriculumItemId: 'old-item',
@@ -217,6 +273,96 @@ describe('SyllabiService', () => {
           isElective: true,
         },
       ]);
+    });
+
+    it.each(['HISTORICAL', 'ACTIVE', 'PENDING'])(
+      'never substitutes a live revision when a %s program has no pin',
+      async (status) => {
+        prisma.programVersion.findFirst.mockResolvedValue({
+          ...versionRow,
+          status,
+          curriculumItems: [{ ...versionItem, syllabusId: null }],
+        });
+        const result = await service.forCourse('c1', R1, undefined, 'old');
+        expect(result).toMatchObject({
+          published: null,
+          draft: null,
+          canAttachToPublished: false,
+        });
+        expect(prisma.syllabus.findMany).not.toHaveBeenCalled();
+        expect(prisma.syllabus.findUniqueOrThrow).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([null, 's-PUBLISHED'])(
+      'does not choose a track by database order when the other pin is %s',
+      async (syllabusId) => {
+        prisma.syllabus.findMany.mockResolvedValue([
+          revisionRow(SyllabusStatus.HISTORICAL),
+          revisionRow(SyllabusStatus.PUBLISHED),
+        ]);
+        const other = { ...versionItem, id: 'item-track-2', syllabusId };
+        for (const curriculumItems of [
+          [versionItem, other],
+          [other, versionItem],
+        ]) {
+          prisma.programVersion.findFirst.mockResolvedValue({
+            ...versionRow,
+            curriculumItems,
+          });
+          const result = await service.forCourse('c1', R1, undefined, 'old');
+          expect(result).toMatchObject({
+            published: null,
+            draft: null,
+            canAttachToPublished: false,
+          });
+          expect(result.programsUsing).toHaveLength(2);
+        }
+        expect(prisma.syllabus.findUniqueOrThrow).not.toHaveBeenCalled();
+      },
+    );
+
+    it('shows the same pinned syllabus across tracks only once', async () => {
+      const pinned = revisionRow(SyllabusStatus.HISTORICAL);
+      prisma.syllabus.findMany.mockResolvedValue([pinned]);
+      prisma.syllabus.findUniqueOrThrow.mockResolvedValue(pinned);
+      prisma.programVersion.findFirst.mockResolvedValue({
+        ...versionRow,
+        curriculumItems: [versionItem, { ...versionItem, id: 'item-track-2' }],
+      });
+      const result = await service.forCourse('c1', R1, undefined, 'old');
+      expect(result.published?.id).toBe(pinned.id);
+      expect(result.programsUsing).toHaveLength(2);
+      expect(prisma.syllabus.findUniqueOrThrow).toHaveBeenCalledOnce();
+    });
+
+    it('keeps unpinned program draft previews read-only and hidden from students', async () => {
+      const draft = revisionRow(SyllabusStatus.DRAFT);
+      prisma.syllabus.findMany.mockResolvedValue([draft]);
+      prisma.syllabus.findUniqueOrThrow.mockResolvedValue(draft);
+      prisma.programVersion.findFirst.mockResolvedValue({
+        ...versionRow,
+        status: 'DRAFT',
+        curriculumItems: [
+          {
+            ...versionItem,
+            syllabusId: null,
+            courseNameSnapshot: null,
+            creditsSnapshot: null,
+          },
+        ],
+      });
+      await expect(
+        service.forCourse('c1', R6, undefined, 'old'),
+      ).rejects.toMatchObject({ code: 'SYLLABUS_NOT_FOUND' });
+      expect(prisma.syllabus.findMany).not.toHaveBeenCalled();
+      const result = await service.forCourse('c1', R1, undefined, 'old');
+      expect(result).toMatchObject({
+        published: { id: draft.id, status: 'DRAFT' },
+        course: { courseName: 'Nhập môn', credits: '3' },
+        canAttachToPublished: false,
+        editPath: null,
+      });
     });
 
     it('offers creation to a request holder in scope when there is no revision (KB-036)', async () => {
@@ -416,6 +562,22 @@ describe('SyllabiService', () => {
         editPath: 'VIA_REQUEST',
       });
       expect(result.published?.status).toBe(SyllabusStatus.PUBLISHED);
+    });
+  });
+
+  describe('revision', () => {
+    it('keeps working copies out of the history route while allowing staff to read ordinary drafts', async () => {
+      const draft = revisionRow(SyllabusStatus.DRAFT);
+      prisma.syllabus.findFirst.mockResolvedValue(draft);
+      expect((await service.revision('c1', draft.id, R1)).id).toBe(draft.id);
+      expect(prisma.syllabus.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: draft.id, courseId: 'c1', sourceRequestId: null },
+        }),
+      );
+      await expect(service.revision('c1', draft.id, R6)).rejects.toMatchObject({
+        code: 'SYLLABUS_NOT_FOUND',
+      });
     });
   });
 
@@ -620,6 +782,25 @@ describe('SyllabiService', () => {
       await expect(
         service.update('s1', { objectives: 'x' }, R1),
       ).rejects.toMatchObject({ code: 'SYLLABUS_NOT_DRAFT' });
+    });
+
+    it('locks the Syllabus row FOR UPDATE inside a transaction before checking DRAFT and writing (P0-12)', async () => {
+      const order: string[] = [];
+      prisma.$queryRaw.mockImplementation(() => {
+        order.push('lock');
+        return Promise.resolve([{ id: 's1' }]);
+      });
+      prisma.syllabus.findUnique.mockImplementation(() => {
+        order.push('read');
+        return Promise.resolve(accessRow(SyllabusStatus.DRAFT));
+      });
+      prisma.syllabus.update.mockImplementation(() => {
+        order.push('write');
+        return Promise.resolve(revisionRow(SyllabusStatus.DRAFT));
+      });
+
+      await service.update('s1', { objectives: '<p>OK</p>' }, R3);
+      expect(order).toEqual(['lock', 'read', 'write']);
     });
   });
 });

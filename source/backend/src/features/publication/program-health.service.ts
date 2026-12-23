@@ -186,11 +186,8 @@ export class ProgramHealthService {
   ): Promise<FoundIssue[]> {
     const revisions = await revisionForItems(
       this.prisma,
-      version.curriculumItems.map((item) => ({
-        id: item.id,
-        courseId: item.courseId,
-        syllabusId: item.syllabusId,
-      })),
+      version.curriculumItems,
+      version.status,
     );
     const rules = new Map<
       string,

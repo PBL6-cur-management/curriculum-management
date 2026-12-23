@@ -78,6 +78,7 @@ export class VersionTimelineReader {
             previousVersion: { select: REF_SELECT },
             correctionOf: { select: REF_SELECT },
             cohortVersions: {
+              where: { disabledAt: null },
               select: {
                 id: true,
                 createdAt: true,

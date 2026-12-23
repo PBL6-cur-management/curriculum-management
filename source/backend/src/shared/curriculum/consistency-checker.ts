@@ -258,7 +258,12 @@ export class ConsistencyChecker {
       }
     }
     const cycles = await this.cycleIssues(db, catalogRelations, items);
-    const missing = await missingSyllabusIssues(db, rows, items);
+    const missing = await missingSyllabusIssues(
+      db,
+      rows,
+      items,
+      version.status,
+    );
     return {
       version,
       credits,
@@ -390,19 +395,23 @@ export class ConsistencyChecker {
   }
 }
 
-// A row is pinned (released) or reads the course's Published-else-Draft revision; none of either is an Error.
+// Released frames require evidence from that edition. A draft can still preview a course revision.
 async function missingSyllabusIssues(
   db: Db,
   rows: readonly { id: string; courseId: string; syllabusId: string | null }[],
   items: readonly WarningItem[],
+  status: CheckedVersion['status'],
 ): Promise<CurriculumWarning[]> {
-  const revisions = await revisionForItems(db, rows);
+  const revisions = await revisionForItems(db, rows, status);
   return items
     .filter((item) => !revisions.get(item.id))
     .map((item) => ({
       code: CURRICULUM_WARNING.MISSING_SYLLABUS,
       severity: WARNING_SEVERITY.ERROR,
-      message: `Học phần ${item.courseCode} chưa có đề cương.`,
+      message:
+        status === 'DRAFT'
+          ? `Học phần ${item.courseCode} chưa có đề cương.`
+          : `Học phần ${item.courseCode} chưa có liên kết đề cương hợp lệ trong phiên bản này.`,
       semester: item.plannedSemester,
       itemId: item.id,
       groupId: null,

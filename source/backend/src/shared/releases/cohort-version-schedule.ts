@@ -82,6 +82,7 @@ function normalizeAssignment(row: LinkRow): CohortAssignmentFact {
     version,
     fromSemester,
     createdAt: row.createdAt,
+    disabledAt: row.disabledAt,
   };
 }
 
@@ -104,6 +105,7 @@ export function pickAppliedAssignment(
     rows
       .filter(
         (row) =>
+          !row.disabledAt &&
           row.fromSemester.startDate.getTime() <= semester.startDate.getTime(),
       )
       .sort(compareAssignmentsNewestFirst)[0] ?? null
@@ -131,6 +133,7 @@ export async function readCohortResolutions(
   const links = await tx.cohortVersion.findMany({
     where: {
       cohortId: { in: cohortIds },
+      disabledAt: null,
       programVersion: { programId: input.programId },
     },
     include: LINK_INCLUDE,
@@ -150,7 +153,7 @@ export async function readCohortResolutions(
   }));
 }
 
-export const ASSIGNMENT_REVISION_VERSION = 1;
+export const ASSIGNMENT_REVISION_VERSION = 2;
 export const ASSIGNMENT_REVISION_ALGORITHM = 'sha256';
 export interface ScheduleRevisionInput {
   programId: string;
@@ -160,6 +163,8 @@ export interface ScheduleRevisionInput {
     programVersionId: string;
     fromSemesterId: string;
     createdAt: string;
+    disabledAt: string | null;
+    statusRevision: number;
   }[];
   semesters: readonly { id: string; startDate: string | null }[];
 }
@@ -172,6 +177,8 @@ export function assignmentRevision(input: ScheduleRevisionInput): string {
     programVersionId: row.programVersionId,
     fromSemesterId: row.fromSemesterId,
     createdAt: row.createdAt,
+    disabledAt: row.disabledAt,
+    statusRevision: row.statusRevision,
   }));
   const semesters = [...input.semesters]
     .sort(compareIds)
@@ -210,6 +217,8 @@ export async function readProgramCohortSchedule(
         programVersionId: row.programVersionId,
         fromSemesterId: row.fromSemesterId,
         createdAt: row.createdAt.toISOString(),
+        disabledAt: row.disabledAt?.toISOString() ?? null,
+        statusRevision: row.statusRevision,
       })),
       semesters: semesters.map((row) => ({
         id: row.id,

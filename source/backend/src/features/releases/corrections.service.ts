@@ -15,11 +15,15 @@ import { VersionContentCopier } from '../../shared/programs/version-content.copi
 import { versionCopyFields } from '../../shared/programs/version-fields.js';
 import {
   lockPrograms,
+  lockSemester,
   RELEASE_TRANSACTION,
 } from '../../shared/releases/release-locks.js';
 import { RELEASE_ERRORS } from '../../shared/releases/release.errors.js';
 import { requireSemesterStart } from '../../shared/releases/semester-start.js';
-import { VersionActivator } from '../../shared/releases/version.activator.js';
+import {
+  syncActiveProgramMajor,
+  VersionActivator,
+} from '../../shared/releases/version.activator.js';
 import {
   nextReleaseNumber,
   VERSION_BUMP,
@@ -93,6 +97,17 @@ export class CorrectionsService {
   ): Promise<VersionDetailDto> {
     assertSchoolWideDirect(access, PERMISSIONS.VERSION_CORRECT);
     const releasedId = await this.prisma.$transaction(async (tx) => {
+      // Activation and semester edits take these locks before the program.
+      // Read only immutable references here and check the status under lock.
+      const references = await tx.programVersion.findUnique({
+        where: { id: versionId, programId },
+        select: { effectiveSemesterId: true, originRequestId: true },
+      });
+      if (references?.effectiveSemesterId)
+        await lockSemester(tx, references.effectiveSemesterId);
+      if (references?.originRequestId)
+        await tx.$queryRaw`SELECT "id" FROM "ChangeRequest" WHERE "id" = ${references.originRequestId} FOR UPDATE`;
+      await lockRequisiteGraph(tx);
       await lockPrograms(tx, [programId]);
       const original = await correctableVersion(tx, programId, versionId);
       const draft = await correctionDraft(
@@ -101,7 +116,6 @@ export class CorrectionsService {
         original.id,
         correctionId,
       );
-      await lockRequisiteGraph(tx);
       const numbers = await tx.programVersion.findMany({
         where: { programId, versionNumber: { not: null } },
         select: { versionNumber: true },
@@ -153,14 +167,14 @@ export class CorrectionsService {
         correctionReason: dto.reason,
         cohortIds: [],
       });
+      if (released.majorCode !== original.majorCode) {
+        await syncActiveProgramMajor(tx, released, undefined);
+      }
       if (dto.moveCohorts ?? true) {
         await tx.cohortVersion.updateMany({
-          where: { programVersionId: original.id },
+          where: { programVersionId: original.id, disabledAt: null },
           data: { programVersionId: released.id },
         });
-        if (isHistorical) {
-          await moveOpenEnrollments(tx, original.id, released.id);
-        }
       }
       // A correction of a Pending version whose semester has begun since is activated now, not tomorrow.
       if (released.status === ProgramVersionStatus.PENDING) {
@@ -193,41 +207,7 @@ export class CorrectionsService {
   }
 }
 
-async function moveOpenEnrollments(
-  tx: Prisma.TransactionClient,
-  originalId: string,
-  releasedId: string,
-): Promise<void> {
-  const open = { appliedVersionId: originalId, untilSemesterId: null };
-  const [oldTracks, newTracks] = await Promise.all([
-    tx.programTrack.findMany({
-      where: { enrollments: { some: open } },
-      select: { id: true, trackCode: true },
-    }),
-    tx.programTrack.findMany({
-      where: { versionId: releasedId },
-      select: { id: true, trackCode: true },
-    }),
-  ]);
-  const newIdByCode = new Map(
-    newTracks.map((track) => [track.trackCode, track.id]),
-  );
-  for (const track of oldTracks) {
-    await tx.programEnrollment.updateMany({
-      where: { ...open, trackId: track.id },
-      data: {
-        appliedVersionId: releasedId,
-        trackId: newIdByCode.get(track.trackCode) ?? null,
-      },
-    });
-  }
-  await tx.programEnrollment.updateMany({
-    where: { ...open, trackId: null },
-    data: { appliedVersionId: releasedId },
-  });
-}
-
-// Active, Pending, or Historical versions that are still in use (have assigned CohortVersion or active ProgramEnrollment rows).
+// Active, Pending, or Historical versions that are still in use (have assigned CohortVersion rows).
 async function correctableVersion(
   tx: Prisma.TransactionClient,
   programId: string,
@@ -244,19 +224,10 @@ async function correctableVersion(
     return version;
   }
   if (version.status === ProgramVersionStatus.HISTORICAL) {
-    const cohortCount =
-      typeof tx.cohortVersion?.count === 'function'
-        ? await tx.cohortVersion.count({
-            where: { programVersionId: version.id },
-          })
-        : 0;
-    const enrollmentCount =
-      typeof tx.programEnrollment?.count === 'function'
-        ? await tx.programEnrollment.count({
-            where: { appliedVersionId: version.id, untilSemesterId: null },
-          })
-        : 0;
-    if (cohortCount > 0 || enrollmentCount > 0) {
+    const cohortCount = await tx.cohortVersion.count({
+      where: { programVersionId: version.id, disabledAt: null },
+    });
+    if (cohortCount > 0) {
       return version;
     }
   }

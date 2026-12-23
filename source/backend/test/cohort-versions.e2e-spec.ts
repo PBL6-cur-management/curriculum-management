@@ -657,4 +657,196 @@ describe('explicit semester-effective cohort versions with PostgreSQL transactio
       ),
     ).toHaveLength(assignment.status === 201 ? 2 : 0);
   });
+
+  it('disables a boundary, falls back to the previous one, and restores the same row and original semester', async () => {
+    const target = await cohort();
+    await assign([target.id]);
+    const first = await assign(
+      [target.id],
+      fixture.afterVersionId,
+      fixture.lastSemesterId,
+    );
+    const row = first.assignments.find(
+      (a) =>
+        a.cohort.id === target.id && a.version.id === fixture.afterVersionId,
+    )!;
+    const endpoint = `${path()}/${row.id}/status`;
+    expect(row.disabledAt).toBeNull();
+    const status = (disabled: boolean, expectedRevision: string) =>
+      admin.patch(endpoint).set(CSRF).send({ disabled, expectedRevision });
+    const removed = (await status(true, first.revision).expect(200)).body;
+    expect(removed.revision).not.toBe(first.revision);
+    expect(removed.assignments).toContainEqual({
+      ...row,
+      disabledAt: expect.any(String),
+    });
+    expect(
+      (await appliedVersion(admin, lookup(target.id))).assignment?.version.id,
+    ).toBe(fixture.beforeVersionId);
+    await status(false, first.revision).expect(409);
+    const repeated = (await status(true, removed.revision).expect(200)).body;
+    expect(repeated.revision).toBe(removed.revision);
+    expect(
+      (
+        await admin
+          .patch(`${path()}/${row.id}`)
+          .set(CSRF)
+          .send({
+            fromSemesterId: fixture.lastSemesterId,
+            expectedRevision: removed.revision,
+          })
+          .expect(409)
+      ).body.code,
+    ).toBe('COHORT_ASSIGNMENT_DISABLED');
+    expect(
+      (
+        await admin
+          .post(path())
+          .set(CSRF)
+          .send({
+            cohortIds: [target.id],
+            programVersionId: row.version.id,
+            fromSemesterId: fixture.lastSemesterId,
+            expectedRevision: removed.revision,
+          })
+          .expect(409)
+      ).body.code,
+    ).toBe('COHORT_ASSIGNMENT_DISABLED');
+    const restored = (await status(false, removed.revision).expect(200)).body;
+    expect(restored.assignments).toContainEqual(row);
+    expect(restored.revision).not.toBe(first.revision);
+    await status(true, first.revision).expect(409);
+    expect(
+      (await appliedVersion(admin, lookup(target.id))).assignment?.id,
+    ).toBe(row.id);
+    const log = await prisma.cohortVersionEvent.findMany({
+      where: { assignmentId: row.id },
+      orderBy: { revision: 'asc' },
+    });
+    expect(log).toMatchObject([
+      {
+        action: 'DISABLE',
+        revision: 1,
+        actorId: expect.any(String),
+        programVersionId: row.version.id,
+        fromSemesterId: row.fromSemester.id,
+      },
+      {
+        action: 'RESTORE',
+        revision: 2,
+        actorId: log[0].actorId,
+        programVersionId: row.version.id,
+        fromSemesterId: row.fromSemester.id,
+      },
+    ]);
+    expect(log[0].recordedAt.toISOString()).toBe(
+      removed.assignments.find((a: { id: string }) => a.id === row.id)
+        .disabledAt,
+    );
+  });
+
+  it('keeps a disabled row recoverable without overshadowing a replacement on the same date', async () => {
+    const target = await cohort();
+    const start = await assign(
+      [target.id],
+      fixture.beforeVersionId,
+      fixture.lastSemesterId,
+    );
+    const row = start.assignments.find((a) => a.cohort.id === target.id)!;
+    const endpoint = `${path()}/${row.id}/status`;
+    const disabled = await admin
+      .patch(endpoint)
+      .set(CSRF)
+      .send({ disabled: true, expectedRevision: start.revision })
+      .expect(200);
+    expect((await appliedVersion(admin, lookup(target.id))).state).toBe(
+      'UNASSIGNED',
+    );
+    const replacement = await assign(
+      [target.id],
+      fixture.afterVersionId,
+      fixture.lastSemesterId,
+    );
+    expect(
+      (
+        await admin
+          .patch(endpoint)
+          .set(CSRF)
+          .send({ disabled: false, expectedRevision: replacement.revision })
+          .expect(409)
+      ).body.code,
+    ).toBe('ASSIGNMENT_START_CONFLICT');
+    expect(
+      (await appliedVersion(admin, lookup(target.id))).assignment?.version.id,
+    ).toBe(fixture.afterVersionId);
+    const live = replacement.assignments.find(
+      (a) => a.cohort.id === target.id && !a.disabledAt,
+    )!;
+    const freed = await admin
+      .patch(`${path()}/${live.id}/status`)
+      .set(CSRF)
+      .send({ disabled: true, expectedRevision: replacement.revision })
+      .expect(200);
+    expect(freed.body.revision).not.toBe(disabled.body.revision);
+    await admin
+      .patch(endpoint)
+      .set(CSRF)
+      .send({ disabled: false, expectedRevision: freed.body.revision })
+      .expect(200);
+    expect(
+      (await appliedVersion(admin, lookup(target.id))).assignment?.id,
+    ).toBe(row.id);
+  });
+
+  it('requires direct access and an explicit valid state, and rejects changes on another program', async () => {
+    const target = await cohort();
+    const start = await assign([target.id]);
+    const row = start.assignments.find((a) => a.cohort.id === target.id)!;
+    const endpoint = `${path()}/${row.id}/status`;
+    const input = { disabled: true, expectedRevision: start.revision };
+    for (const agent of denied)
+      await agent.patch(endpoint).set(CSRF).send(input).expect(403);
+    await admin
+      .patch(endpoint)
+      .set(CSRF)
+      .send({ ...input, actorId: 'other' })
+      .expect(400);
+    await admin
+      .patch(endpoint)
+      .set(CSRF)
+      .send({ ...input, disabled: 'false' })
+      .expect(400);
+    await admin
+      .patch(endpoint)
+      .set(CSRF)
+      .send({ expectedRevision: start.revision })
+      .expect(400);
+    await admin.patch(endpoint).set(CSRF).send({ disabled: true }).expect(400);
+    const foreign = await createProgram(app, {
+      programCode: 'COHORTTOGGLEOTHER',
+    });
+    const other = await readCohortVersions(admin, foreign.id);
+    await admin
+      .patch(`/api/programs/${foreign.id}/cohort-versions/${row.id}/status`)
+      .set(CSRF)
+      .send({ disabled: true, expectedRevision: other.revision })
+      .expect(404);
+    expect((await schedule()).revision).toBe(start.revision);
+    expect(
+      await prisma.cohortVersionEvent.count({
+        where: { assignmentId: row.id },
+      }),
+    ).toBe(0);
+    const attempted = await Promise.all(
+      [admin, otherAdmin].map((agent) =>
+        agent.patch(endpoint).set(CSRF).send(input),
+      ),
+    );
+    expect(attempted.map((x) => x.status).sort()).toEqual([200, 409]);
+    expect(
+      await prisma.cohortVersionEvent.count({
+        where: { assignmentId: row.id },
+      }),
+    ).toBe(1);
+  });
 });

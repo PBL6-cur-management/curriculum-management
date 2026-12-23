@@ -71,12 +71,12 @@ export function isDdutPath(path: string): boolean {
   return path === DDUT_PREFIX || path.startsWith(`${DDUT_PREFIX}/`);
 }
 
-// The published contract dDUT builds against: only the six v1 resources, key-authenticated.
+// The published contract dDUT builds against: only the four v1 resources, key-authenticated.
 export function createDdutDocument(app: INestApplication) {
   const config = new DocumentBuilder()
     .setTitle('API dDUT — Chương trình đào tạo (chỉ đọc)')
     .setDescription(
-      'Sáu tài nguyên chỉ đọc cho máy chủ tin cậy của dDUT. Gửi khóa trong header X-Api-Key; không dùng cookie. Giới hạn số lần gọi mỗi phút theo từng khóa (429 kèm Retry-After). Mọi lời gọi được ghi nhận.',
+      'Bốn tài nguyên chỉ đọc cho máy chủ tin cậy của dDUT. Gửi khóa trong header X-Api-Key; không dùng cookie. Giới hạn số lần gọi mỗi phút theo từng khóa (429 kèm Retry-After). Mọi lời gọi được ghi nhận.',
     )
     .setVersion(INTEGRATION.OPENAPI_VERSION)
     .addApiKey(

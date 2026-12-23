@@ -105,6 +105,7 @@ describe('VersionComparisonService', () => {
           },
         },
         entries: [],
+        unpinned: [],
         pinsByCourseCode: new Map([
           [
             'C1',
@@ -187,7 +188,7 @@ describe('VersionComparisonService', () => {
       code: 'PROGRAM_VERSION_NOT_FOUND',
     });
   });
-  it('derives pins from both version contexts and keeps three unchanged syllabus sections', async () => {
+  it('derives pins from both version contexts and includes syllabus, weekly, CLO, formula, component, and CLO mapping sections', async () => {
     const { service, tx } = setup();
     const result = await service.syllabi('p', 'course', query, access());
     expect(result.before).toEqual({
@@ -200,12 +201,72 @@ describe('VersionComparisonService', () => {
       'SYLLABUS_FIELD',
       'WEEKLY_CONTENTS',
       'CLO',
+      'FORMULA',
+      'COMPONENT',
+      'CLO_MAPPING',
     ]);
     expect(result.sections.every((section) => section.rows.length === 0)).toBe(
       true,
     );
     expect(readSyllabusSnapshot).toHaveBeenNthCalledWith(1, tx, 'pin1');
     expect(readSyllabusSnapshot).toHaveBeenNthCalledWith(2, tx, 'pin3');
+  });
+
+  it('surfaces grading formula (failingScore), assessment component, and component-CLO diffs (P1-05)', async () => {
+    const { service } = setup();
+    vi.mocked(readSyllabusSnapshot)
+      .mockResolvedValueOnce([
+        {
+          entityType: 'FORMULA',
+          itemKey: 'failingScore',
+          label: 'Điểm liệt của học phần',
+          recordId: 'pin1',
+          value: { failingScore: '3' },
+        },
+        {
+          entityType: 'COMPONENT',
+          itemKey: 'CK',
+          label: 'CK',
+          recordId: 'comp1',
+          value: { componentName: 'Cuối kỳ', weight: '50' },
+        },
+        {
+          entityType: 'CLO_MAPPING',
+          itemKey: 'CK/CLO1',
+          label: 'CK – CLO1',
+          recordId: 'm1',
+          value: { cloWeight: '50' },
+        },
+      ])
+      .mockResolvedValueOnce([
+        {
+          entityType: 'FORMULA',
+          itemKey: 'failingScore',
+          label: 'Điểm liệt của học phần',
+          recordId: 'pin3',
+          value: { failingScore: '4' },
+        },
+        {
+          entityType: 'COMPONENT',
+          itemKey: 'CK',
+          label: 'CK',
+          recordId: 'comp2',
+          value: { componentName: 'Cuối kỳ', weight: '60' },
+        },
+        {
+          entityType: 'CLO_MAPPING',
+          itemKey: 'CK/CLO1',
+          label: 'CK – CLO1',
+          recordId: 'm2',
+          value: { cloWeight: '60' },
+        },
+      ]);
+
+    const result = await service.syllabi('p', 'course', query, access());
+    const byType = new Map(result.sections.map((s) => [s.entityType, s]));
+    expect(byType.get('FORMULA')?.rows).toHaveLength(1);
+    expect(byType.get('COMPONENT')?.rows).toHaveLength(1);
+    expect(byType.get('CLO_MAPPING')?.rows).toHaveLength(1);
   });
   it('refuses a substituted course and does not read arbitrary syllabus text', async () => {
     const { service } = setup();

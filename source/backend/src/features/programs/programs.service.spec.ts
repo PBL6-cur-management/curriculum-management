@@ -292,6 +292,10 @@ describe('ProgramsService', () => {
 
     it('filters release and intake year on the same released version', async () => {
       await service.list(query({ releaseYear: 2026, intakeYear: 2021 }), R1);
+      expect(
+        program.findMany.mock.calls[0][0].include.versions.select.cohortVersions
+          .where,
+      ).toEqual({ disabledAt: null });
       expect(program.findMany.mock.calls[0][0].where).toEqual({
         versions: {
           some: {
@@ -299,7 +303,11 @@ describe('ProgramsService', () => {
             status: { in: ['PENDING', 'ACTIVE', 'HISTORICAL'] },
             AND: [
               releaseYearWhere(2026),
-              { cohortVersions: { some: { cohort: { intakeYear: 2021 } } } },
+              {
+                cohortVersions: {
+                  some: { disabledAt: null, cohort: { intakeYear: 2021 } },
+                },
+              },
             ],
           },
         },

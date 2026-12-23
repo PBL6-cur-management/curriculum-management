@@ -1,5 +1,10 @@
+import { approvalScope } from './final-approval-scope.js';
+import { toIsoDay } from '../../shared/time/today.js';
 import { Injectable } from '@nestjs/common';
-import type { ChangeRequest } from '../../generated/prisma/client.js';
+import {
+  ChangeRequestType,
+  type ChangeRequest,
+} from '../../generated/prisma/client.js';
 import { newestReleasedVersion } from '../../shared/change-requests/released-base.js';
 import {
   WORKSPACE_KIND,
@@ -60,7 +65,8 @@ export class FinalApprovalPreviewReader {
       requestCode: request.requestCode,
       requestType: request.requestType,
       stale: await this.stale.isStale(this.prisma, request),
-      canAllowPastSemester: true,
+      canAllowPastSemester:
+        request.requestType !== ChangeRequestType.GRADING_FORMULA,
       effectiveSemester: proposedSemester
         ? toSemesterDto(proposedSemester)
         : null,
@@ -71,6 +77,7 @@ export class FinalApprovalPreviewReader {
       return {
         ...base,
         kind: 'PROGRAM_VERSION',
+        ...(await this.calendar(affected)),
         affectedPrograms: affected,
         copyIssues: [],
         authoredLabels: [],
@@ -78,10 +85,12 @@ export class FinalApprovalPreviewReader {
       };
     }
     if (workspace === WORKSPACE_KIND.SYLLABUS) {
-      const { affected, copyIssues } = await this.syllabusCopy(request);
+      const { affected, copyIssues, scope } = await this.syllabusCopy(request);
       return {
         ...base,
         kind: 'SYLLABUS',
+        ...(await this.calendar(affected)),
+        ...scope,
         affectedPrograms: affected,
         copyIssues,
         authoredLabels: [],
@@ -101,6 +110,44 @@ export class FinalApprovalPreviewReader {
       authoredLabels: items.map((item) => item.label),
       canAssignCohorts: false,
     };
+  }
+
+  private async calendar(affected: FinalApprovalProgramDto[]) {
+    if (!affected.length) return {};
+    const codes = new Map(
+      affected.map((row) => [row.programId, row.programCode]),
+    );
+    const bases = await this.prisma.programVersion.findMany({
+      where: { id: { in: affected.map((p) => p.baseVersionId) } },
+      select: { effectiveSemester: { select: { startDate: true } } },
+    });
+    const earliestStartDate = bases
+      .flatMap((b) =>
+        b.effectiveSemester?.startDate
+          ? [toIsoDay(b.effectiveSemester.startDate)]
+          : [],
+      )
+      .sort()
+      .at(-1);
+    const assignments = await this.prisma.cohortVersion.findMany({
+      where: {
+        disabledAt: null,
+        programVersion: { programId: { in: [...codes.keys()] } },
+        fromSemester: { startDate: { not: null } },
+      },
+      select: {
+        cohortId: true,
+        programVersion: { select: { programId: true } },
+        fromSemester: { select: { startDate: true } },
+      },
+      orderBy: { id: 'asc' },
+    });
+    const assignmentStarts = assignments.map((row) => ({
+      cohortId: row.cohortId,
+      programCode: codes.get(row.programVersion.programId)!,
+      startDate: toIsoDay(row.fromSemester.startDate!),
+    }));
+    return { assignmentStarts, earliestStartDate };
   }
 
   private async programCopy(
@@ -160,7 +207,11 @@ export class FinalApprovalPreviewReader {
         ),
       });
     }
-    return { affected, copyIssues: syllabusPublishIssues(copy) };
+    return {
+      affected,
+      copyIssues: syllabusPublishIssues(copy),
+      scope: await approvalScope(this.prisma, request, targets),
+    };
   }
 
   private async nextNumber(

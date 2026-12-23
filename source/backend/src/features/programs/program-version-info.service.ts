@@ -102,12 +102,8 @@ export class ProgramVersionInfoService {
     ) {
       permission = PERMISSIONS.CURRICULUM_EDIT;
     }
-    await assertVersionWritePath(
-      access,
-      permission,
-      target,
-      row,
-      () => programEditState(this.prisma, row.programId),
+    await assertVersionWritePath(access, permission, target, row, () =>
+      programEditState(this.prisma, row.programId),
     );
     await assertSemestersCoverCurriculum(
       this.curriculumFacts,
@@ -120,13 +116,37 @@ export class ProgramVersionInfoService {
         dto.compulsoryCredits ?? row.compulsoryCredits.toString(),
       electiveCredits: dto.electiveCredits ?? row.electiveCredits.toString(),
     });
-    // Conditional on Draft: a submit racing this edit wins, and the next read shows the frozen state.
-    await this.prisma.programVersion.updateMany({
-      where: { id: row.id, status: ProgramVersionStatus.DRAFT },
-      data: versionData(dto),
+    // A submitted request keeps its working copy in DRAFT until publication.
+    // Serialize against submission as well as guarding the version itself.
+    await this.prisma.$transaction(async (tx) => {
+      if (row.sourceRequest) {
+        const owned = await tx.$queryRaw<{ id: string }[]>`
+          SELECT "id" FROM "ChangeRequest"
+          WHERE "id" = ${row.sourceRequest.id}
+            AND "createdById" = ${access.userId} AND "status" = 'DRAFT'
+          FOR UPDATE`;
+        if (!owned.length)
+          throw new AppException(REQUEST_DRAFT_ERRORS.NOT_DRAFT);
+      }
+      const { count } = await tx.programVersion.updateMany({
+        where: {
+          id: row.id,
+          status: ProgramVersionStatus.DRAFT,
+          sourceRequestId: row.sourceRequest?.id ?? null,
+          updatedAt: row.updatedAt,
+        },
+        data: versionData(dto),
+      });
+      if (!count)
+        throw new AppException({
+          ...PROGRAM_ERRORS.VERSION_NOT_EDITABLE,
+          message:
+            'Bản nháp đã thay đổi hoặc đã đóng. Vui lòng tải lại trước khi sửa.',
+        });
     });
     this.logger.log(`Version ${row.id} info updated by ${access.userId}`);
-    return toVersionInfoEditDto(await this.findOrThrow(versionId), true);
+    const updated = await this.findOrThrow(versionId);
+    return toVersionInfoEditDto(updated, await this.canEdit(updated, access));
   }
 
   private async canEdit(
@@ -141,7 +161,9 @@ export class ProgramVersionInfoService {
     if (row.sourceRequest) {
       return canEditCopy(
         access,
-        PERMISSIONS.PROGRAM_EDIT_INFO,
+        row.sourceRequest.requestType === ChangeRequestType.CURRICULUM
+          ? PERMISSIONS.CURRICULUM_EDIT
+          : PERMISSIONS.PROGRAM_EDIT_INFO,
         target,
         row.sourceRequest,
       );

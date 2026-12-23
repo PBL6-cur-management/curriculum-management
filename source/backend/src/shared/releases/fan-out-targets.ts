@@ -1,9 +1,12 @@
 import {
   ProgramStatus,
-  ProgramVersionStatus,
   type Prisma,
   type ProgramVersion,
 } from '../../generated/prisma/client.js';
+import {
+  newestReleasePerProgram,
+  RELEASE_BASE,
+} from '../change-requests/released-base.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 
 type Db = PrismaService | Prisma.TransactionClient;
@@ -11,35 +14,33 @@ type Db = PrismaService | Prisma.TransactionClient;
 export type TargetVersion = ProgramVersion & {
   program: { programCode: string };
   effectiveSemester: { startDate: Date | null } | null;
+  _count: { curriculumItems: number };
 };
 
-// US-075: a published syllabus change reaches every program in use whose in-force or upcoming version holds the course.
-// Per program the newest such version is the base of the new one. Sorted by program id: the order locks are taken in.
+// F-15 BE-06: choose the newest edition before checking its curriculum. Falling back to an older
+// matching edition would restore a course already removed by a pending curriculum change.
 export async function newestVersionsContainingCourse(
   db: Db,
   courseId: string,
 ): Promise<TargetVersion[]> {
   const rows = await db.programVersion.findMany({
     where: {
-      sourceRequestId: null,
-      // A program switched off is not in use: it gets no new version (same rule as the routing of the request).
-      program: { status: ProgramStatus.ACTIVE },
-      status: {
-        in: [ProgramVersionStatus.ACTIVE, ProgramVersionStatus.PENDING],
+      ...RELEASE_BASE,
+      program: {
+        status: ProgramStatus.ACTIVE,
+        versions: {
+          some: { ...RELEASE_BASE, curriculumItems: { some: { courseId } } },
+        },
       },
-      curriculumItems: { some: { courseId } },
     },
     include: {
+      _count: { select: { curriculumItems: { where: { courseId } } } },
       program: { select: { programCode: true } },
       effectiveSemester: { select: { startDate: true } },
     },
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
   });
-  const newest = new Map<string, TargetVersion>();
-  for (const row of rows) {
-    if (!newest.has(row.programId)) newest.set(row.programId, row);
-  }
-  return [...newest.values()].sort((a, b) =>
-    a.programId < b.programId ? -1 : 1,
-  );
+  const newest = await newestReleasePerProgram(db, rows);
+  return newest
+    .filter((row) => row._count.curriculumItems > 0)
+    .sort((a, b) => (a.programId < b.programId ? -1 : 1));
 }

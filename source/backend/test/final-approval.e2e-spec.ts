@@ -5,6 +5,7 @@ import { seedAccessControl } from '../prisma/seed-data/seed-access-control.js';
 import { SubjectGroupMemberRole } from '../src/generated/prisma/client.js';
 import { ReleaseActivationProcessor } from '../src/features/releases/release-activation.processor.js';
 import { PrismaService } from '../src/shared/prisma/prisma.service.js';
+import { versionCopyFields } from '../src/shared/programs/version-fields.js';
 import { createAccount, loginAgent } from './fixtures/accounts.js';
 import { notificationsOf } from './fixtures/approvals.js';
 import {
@@ -151,25 +152,24 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
       programId: program.programId,
       userId: directorAId,
     });
+    return { course, program, ...(await moveCourse(program.programId, 2)) };
+  }
+
+  async function moveCourse(programId: string, plannedSemester: number) {
     const created = await openRequest(directorA, {
       requestType: 'CURRICULUM',
       targetType: 'PROGRAM',
-      targetId: program.programId,
+      targetId: programId,
     });
     const copy = await readCurriculum(directorA, created.workspace!.copyId);
     await directorA
       .patch(`/api/curriculum-items/${copy.items[0].id}`)
       .set(CSRF)
-      .send({ plannedSemester: 2 })
+      .send({ plannedSemester })
       .expect(200);
     await submitRequest(directorA, created.id).expect(200);
     await toAcademicOffice(created.id);
-    return {
-      course,
-      program,
-      requestId: created.id,
-      copyId: created.workspace!.copyId,
-    };
+    return { requestId: created.id, copyId: created.workspace!.copyId };
   }
 
   describe('a program request', () => {
@@ -417,6 +417,32 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
       ).toEqual(['1.0', '1.1']);
     });
 
+    it('never promotes two competing curriculum copies from the same base (EC-27)', async () => {
+      const { program, requestId } = await programRequest(code('FACC'));
+      const second = await moveCourse(program.programId, 3);
+      const semester = await createSemester(app, 60);
+      const results = await Promise.all([
+        finalApprove(admin, requestId, semester.id),
+        finalApprove(admin2, second.requestId, semester.id),
+      ]);
+      expect(results.map((r) => r.status).sort((a, b) => a - b)).toEqual([
+        200, 409,
+      ]);
+      expect(results.find((r) => r.status === 409)?.body.code).toBe(
+        'STALE_BASE',
+      );
+      const versions = await versionsOf(program.programId);
+      expect(versions.map((v) => v.versionNumber)).toEqual(['1.0', '2.0']);
+      expect(versions[1].previousVersionId).toBe(program.versionId);
+      const loser =
+        versions[1].originRequestId === requestId
+          ? second.requestId
+          : requestId;
+      expect((await readRequest(admin, loser)).status).toBe(
+        'PENDING_ACADEMIC_OFFICE',
+      );
+    });
+
     it('lets exactly one of two simultaneous approvers win', async () => {
       const { program, requestId } = await programRequest(code('FAR'));
       const semester = await createSemester(app, 60);
@@ -453,7 +479,7 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
 
   describe('a syllabus request reaches every program that holds the course (US-075, KB-055)', () => {
     // Course X with CLO1 and CLO2, released in three programs; P1 maps both CLOs to a PLO. A fourth program is switched off.
-    async function sharedCourse() {
+    async function sharedCourse(cohortId?: string) {
       const course = await createCourse(app, {
         courseCode: code('FAX'),
         groupId: ga,
@@ -498,6 +524,7 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
         await releaseViaApi(app, admin, {
           programId: program.id,
           versionId,
+          cohortIds: cohortId && index < 3 ? [cohortId] : [],
           prepareSyllabi: false,
         });
         await assignDirector(app, {
@@ -543,7 +570,10 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
     }
 
     it('publishes the revision once and a minor version per program in use, re-pointing CLO links by code (NT-B4-05, D9)', async () => {
-      const { course, programs, firstRevision, clos } = await sharedCourse();
+      const cohort = await createCohort(app, code('K-FAX-'));
+      const { course, programs, firstRevision, clos } = await sharedCourse(
+        cohort.id,
+      );
       const requestId = await revisionRequest(course.id);
 
       const shown = (await preview(admin, requestId).expect(200)).body;
@@ -566,7 +596,6 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
       }).expect(404);
       expect(refusedCohort.body.code).toBe('COHORT_NOT_FOUND');
 
-      const cohort = await createCohort(app, code('K-FAX-'));
       const approved = (
         await finalApprove(admin, requestId, semester.id, {
           cohortIds: [cohort.id],
@@ -602,6 +631,8 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
         expect(newVersion).toMatchObject({
           versionNumber: '1.1',
           status: 'PENDING',
+          previousVersionId: oldVersion.id,
+          effectiveSemesterId: semester.id,
           originRequestId: requestId,
         });
         const oldRow = await prisma.curriculumItem.findFirstOrThrow({
@@ -680,6 +711,312 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
       }
     });
 
+    it('refuses an unreviewed program added after submission, even without a preview token', async () => {
+      const { course, programs } = await sharedCourse();
+      const id = await revisionRequest(course.id);
+      const term = await createSemester(app, 70);
+      const before = (await preview(admin, id).expect(200)).body;
+      expect(before.unreviewedProgramCodes).toEqual([]);
+      expect(before.impactRevision).toMatch(/^[a-f0-9]{64}$/);
+      const changed = await prisma.program.update({
+        where: { id: programs[3].programId },
+        data: { status: 'ACTIVE' },
+      });
+      const after = (await preview(admin, id).expect(200)).body;
+      expect(after.impactRevision).not.toBe(before.impactRevision);
+      expect(after.affectedPrograms).toHaveLength(4);
+      expect(after.unreviewedProgramCodes).toEqual([changed.programCode]);
+      const failed = await finalApprove(admin, id, term.id).expect(409);
+      expect(failed.body.code).toBe('APPROVAL_SCOPE_CHANGED');
+      expect((await readRequest(admin, id)).status).toBe(
+        'PENDING_ACADEMIC_OFFICE',
+      );
+      expect(
+        await prisma.programVersion.count({ where: { originRequestId: id } }),
+      ).toBe(0);
+      expect(
+        await prisma.syllabus.count({ where: { originRequestId: id } }),
+      ).toBe(0);
+    });
+
+    it('keeps the program draft and other course drafts private and requires a fresh preview after the base changes', async () => {
+      const { course, programs } = await sharedCourse();
+      const { programId, versionId } = programs[1];
+      const base = await prisma.programVersion.findUniqueOrThrow({
+        where: { id: versionId },
+      });
+      const held = await prisma.programVersion.create({
+        data: {
+          ...versionCopyFields(base),
+          programId,
+          status: 'DRAFT',
+          programName: 'Bản nháp riêng của giám đốc',
+        },
+      });
+      const other = await createCourse(app, {
+        courseCode: code('FAQY'),
+        groupId: ga,
+      });
+      const otherCopy = await prisma.syllabus.create({
+        data: { courseId: other.id, status: 'DRAFT', revisionNumber: 1 },
+      });
+      const unrelated = await prisma.curriculumItem.create({
+        data: {
+          versionId,
+          courseId: other.id,
+          courseNameSnapshot: other.courseName,
+          creditsSnapshot: other.credits,
+          plannedSemester: 3,
+          sortOrder: 4,
+          isElective: false,
+        },
+      });
+      const id = await revisionRequest(course.id);
+      const term = await createSemester(app, 80);
+      const shown = (await preview(admin, id).expect(200)).body;
+      const stale = await finalApprove(admin, id, term.id, {
+        expectedImpactRevision: '0'.repeat(64),
+      }).expect(409);
+      expect(stale.body.code).toBe('APPROVAL_PREVIEW_CHANGED');
+      expect(
+        await prisma.syllabus.count({ where: { originRequestId: id } }),
+      ).toBe(0);
+      const body = {
+        expectedImpactRevision: shown.impactRevision,
+        cohortIds: [],
+      };
+      await prisma.curriculumItem.update({
+        where: { id: unrelated.id },
+        data: { creditsSnapshot: null },
+      });
+      const partial = await finalApprove(admin, id, term.id, body).expect(409);
+      expect(partial.body.code).toBe('INCOMPLETE_RELEASE_BASE');
+      expect(
+        await prisma.programVersion.count({ where: { originRequestId: id } }),
+      ).toBe(0);
+      expect(
+        await prisma.syllabus.count({ where: { originRequestId: id } }),
+      ).toBe(0);
+      await prisma.curriculumItem.update({
+        where: { id: unrelated.id },
+        data: { creditsSnapshot: other.credits },
+      });
+      await finalApprove(admin, id, term.id, body).expect(200);
+      expect(
+        await prisma.programVersion.findUniqueOrThrow({
+          where: { id: held.id },
+        }),
+      ).toEqual(held);
+      expect(
+        await prisma.syllabus.findUniqueOrThrow({
+          where: { id: otherCopy.id },
+        }),
+      ).toEqual(otherCopy);
+      expect(
+        await prisma.curriculumItem.findFirstOrThrow({
+          where: { courseId: other.id, version: { originRequestId: id } },
+        }),
+      ).toMatchObject({
+        syllabusId: null,
+        courseNameSnapshot: other.courseName,
+      });
+    });
+
+    it('builds on the newest numbered edition and never restores a course removed from an upcoming curriculum', async () => {
+      const { course, programs, firstRevision } = await sharedCourse();
+      const upcoming = await createSemester(app, 30);
+      const semester = await createSemester(app, 60);
+      const [removed, retained] = programs.slice(1, 3);
+      const issuePending = async (versionId: string, keepCourse: boolean) => {
+        const base = await prisma.programVersion.findUniqueOrThrow({
+          where: { id: versionId },
+        });
+        return prisma.programVersion.create({
+          data: {
+            ...versionCopyFields(base),
+            programId: base.programId,
+            previousVersionId: base.id,
+            status: 'PENDING',
+            versionNumber: keepCourse ? '1.10' : '2.0',
+            // The working copy may have been created before the current version was issued.
+            createdAt: new Date(base.createdAt.getTime() - 1000),
+            publishedAt: new Date(),
+            effectiveSemesterId: upcoming.id,
+            curriculumItems: keepCourse
+              ? {
+                  create: {
+                    courseId: course.id,
+                    syllabusId: firstRevision,
+                    courseNameSnapshot: course.courseName,
+                    creditsSnapshot: course.credits,
+                    plannedSemester: 3,
+                    sortOrder: 1,
+                    isElective: false,
+                  },
+                }
+              : undefined,
+          },
+        });
+      };
+      const removedBase = await issuePending(removed.versionId, false);
+      await prisma.programVersion.update({
+        where: { id: retained.versionId },
+        data: { versionNumber: '1.9' },
+      });
+      const requestId = await revisionRequest(course.id);
+      const oldPreview = (await preview(admin, requestId).expect(200)).body;
+      // A second officer releases a new edition between preview and confirmation.
+      // The program list is unchanged but one of its base editions is different.
+      const retainedBase = await issuePending(retained.versionId, true);
+      const conflict = await finalApprove(admin, requestId, semester.id, {
+        expectedImpactRevision: oldPreview.impactRevision,
+      }).expect(409);
+      expect(conflict.body.code).toBe('APPROVAL_PREVIEW_CHANGED');
+      expect(
+        await prisma.programVersion.count({
+          where: { originRequestId: requestId },
+        }),
+      ).toBe(0);
+      expect(
+        await prisma.syllabus.count({ where: { originRequestId: requestId } }),
+      ).toBe(0);
+      const shown = (await preview(admin, requestId).expect(200)).body;
+      expect(shown.impactRevision).not.toBe(oldPreview.impactRevision);
+      expect(shown.earliestStartDate).toBe(
+        upcoming.startDate!.toISOString().slice(0, 10),
+      );
+      expect(shown.unreviewedProgramCodes).toEqual([]);
+      const tooEarly = await createSemester(app, 10);
+      const refused = await finalApprove(admin, requestId, tooEarly.id).expect(
+        409,
+      );
+      expect(refused.body.code).toBe('EFFECTIVE_BEFORE_BASE');
+      const approved = await finalApprove(admin, requestId, semester.id).expect(
+        200,
+      );
+      expect(
+        (await versionsOf(removed.programId)).map((row) => row.id).sort(),
+      ).toEqual([removed.versionId, removedBase.id].sort());
+      expect(shown.affectedPrograms).toHaveLength(2);
+      expect(shown.affectedPrograms).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            programId: programs[0].programId,
+            nextVersionNumber: '1.1',
+          }),
+          expect.objectContaining({
+            programId: retained.programId,
+            baseVersionId: retainedBase.id,
+            nextVersionNumber: '1.11',
+          }),
+        ]),
+      );
+
+      expect(approved.body.release.versions).toHaveLength(2);
+      const revision = await prisma.syllabus.findFirstOrThrow({
+        where: { originRequestId: requestId },
+      });
+      const released = await prisma.programVersion.findFirstOrThrow({
+        where: { programId: retained.programId, originRequestId: requestId },
+        include: { curriculumItems: true },
+      });
+      expect(released).toMatchObject({
+        previousVersionId: retainedBase.id,
+        versionNumber: '1.11',
+        curriculumItems: [{ plannedSemester: 3, syllabusId: revision.id }],
+      });
+    });
+
+    it('releases 40 programs in one transaction, retaining the other 51 pins per curriculum', async () => {
+      const { course, programs, firstRevision } = await sharedCourse();
+      const targets = programs.slice(0, 3);
+      while (targets.length < 40) {
+        const program = await createProgram(app, {
+          programCode: code('FAL'),
+          versionStatus: 'ACTIVE',
+          versionNumber: '1.0',
+        });
+        await assignDirector(app, {
+          programId: program.id,
+          userId: directorAId,
+        });
+        targets.push({
+          programId: program.id,
+          versionId: program.versions[0].id,
+        });
+      }
+      const others = await prisma.course.createManyAndReturn({
+        data: Array.from({ length: 51 }, () => ({
+          courseCode: code('FAE'),
+          courseName: 'Học phần giữ nguyên',
+          credits: '3',
+          courseType: 'THEORY' as const,
+          ownerFacultyId: course.ownerFacultyId,
+        })),
+      });
+      const pins = await prisma.syllabus.createManyAndReturn({
+        data: others.map(({ id }) => ({
+          courseId: id,
+          revisionNumber: 1,
+          status: 'PUBLISHED' as const,
+          publishedAt: new Date(),
+        })),
+      });
+      await prisma.curriculumItem.createMany({
+        data: targets.flatMap(({ versionId }, index) => {
+          const rows =
+            index < 3
+              ? pins
+              : [...pins, { id: firstRevision, courseId: course.id }];
+          return rows.map(({ courseId, id }, position) => ({
+            versionId,
+            courseId,
+            syllabusId: id,
+            courseNameSnapshot: 'Tên đã chụp',
+            creditsSnapshot: '3',
+            plannedSemester: 2,
+            sortOrder: position + 1,
+            isElective: false,
+          }));
+        }),
+      });
+      const requestId = await revisionRequest(course.id);
+      const semester = await createSemester(app, 60);
+      const approved = await finalApprove(admin, requestId, semester.id).expect(
+        200,
+      );
+      expect(approved.body.release.versions).toHaveLength(targets.length);
+      const revision = await prisma.syllabus.findFirstOrThrow({
+        where: { originRequestId: requestId },
+      });
+      const releases = await prisma.programVersion.findMany({
+        where: { originRequestId: requestId },
+        include: {
+          curriculumItems: { select: { courseId: true, syllabusId: true } },
+        },
+      });
+      expect(releases).toHaveLength(targets.length);
+      expect(
+        new Map(releases.map((v) => [v.programId, v.previousVersionId])),
+      ).toEqual(new Map(targets.map((v) => [v.programId, v.versionId])));
+      const expected = new Map(pins.map((pin) => [pin.courseId, pin.id]));
+      expected.set(course.id, revision.id);
+      for (const release of releases) {
+        expect(release).toMatchObject({
+          versionNumber: '1.1',
+          status: 'PENDING',
+        });
+        expect(
+          new Map(
+            release.curriculumItems.map((item) => [
+              item.courseId,
+              item.syllabusId,
+            ]),
+          ),
+        ).toEqual(expected);
+      }
+    });
+
     it('releases all programs or none: a failing third program rolls the revision back too', async () => {
       const { course, programs } = await sharedCourse();
       const requestId = await revisionRequest(course.id);
@@ -694,10 +1031,10 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
         include: { program: true },
       });
       const semester = await createSemester(app, 60);
-
-      const refused = await finalApprove(admin, requestId, semester.id).expect(
-        409,
-      );
+      const cohort = await createCohort(app, code('K-ROLLBACK-'));
+      const refused = await finalApprove(admin, requestId, semester.id, {
+        cohortIds: [cohort.id],
+      }).expect(409);
 
       expect(refused.body.code).toBe('EFFECTIVE_BEFORE_BASE');
       expect(refused.body.message).toContain(base.program.programCode);
@@ -707,6 +1044,23 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
       for (const { programId } of programs) {
         expect(await versionsOf(programId)).toHaveLength(1);
       }
+      expect(
+        await prisma.cohortVersion.count({ where: { cohortId: cohort.id } }),
+      ).toBe(0);
+      expect(
+        await prisma.programVersion.count({
+          where: { originRequestId: requestId },
+        }),
+      ).toBe(0);
+      expect(
+        (await notificationsOf(memberA)).filter(
+          (row) =>
+            row.changeRequestId === requestId &&
+            ['REQUEST_APPROVED', 'REQUEST_EFFECTIVE'].includes(
+              row.notificationType,
+            ),
+        ),
+      ).toEqual([]);
       expect(
         (
           await prisma.syllabus.findMany({ where: { courseId: course.id } })
@@ -727,7 +1081,12 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
           minCourses: 5,
         },
       });
-      await finalApprove(admin, requestId, later.id).expect(200);
+      await finalApprove(admin, requestId, later.id, {
+        cohortIds: [cohort.id],
+      }).expect(200);
+      expect(
+        await prisma.cohortVersion.count({ where: { cohortId: cohort.id } }),
+      ).toBe(3);
       for (const { programId } of programs.slice(0, 3)) {
         expect(await versionsOf(programId)).toHaveLength(2);
       }

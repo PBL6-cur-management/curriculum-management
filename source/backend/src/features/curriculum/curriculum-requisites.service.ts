@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import {
   CourseRelationType,
   CourseStatus,
+  ProgramVersionStatus,
   type Prisma,
 } from '../../generated/prisma/client.js';
 import type { AccessContext } from '../../shared/authz/access-context.js';
@@ -73,6 +74,17 @@ export class CurriculumRequisitesService {
     await this.assertSourcesUsable(dto.requisites);
     await this.prisma.$transaction(async (tx) => {
       await lockRequisiteGraph(tx);
+      await tx.$queryRaw`SELECT "id" FROM "ProgramVersion" WHERE "id" = ${item.versionId} FOR UPDATE`;
+      const version = await tx.programVersion.findUnique({
+        where: { id: item.versionId },
+        select: { status: true },
+      });
+      if (!version) {
+        throw new AppException(CURRICULUM_ERRORS.VERSION_NOT_FOUND);
+      }
+      if (version.status !== ProgramVersionStatus.DRAFT) {
+        throw new AppException(CURRICULUM_ERRORS.VERSION_NOT_EDITABLE);
+      }
       await tx.curriculumRequisite.deleteMany({ where: { itemId } });
       await this.assertNoCycle(
         tx,

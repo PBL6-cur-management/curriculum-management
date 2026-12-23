@@ -34,6 +34,18 @@ export interface NewRelation {
 // request's own three levels behind it). The data rules below are the same for both, and run in the caller's transaction.
 export type BeforeRelationWrite<T> = (subject: T) => Promise<void> | void;
 
+export function assertMinScoreAllowed(
+  relationType: CourseRelationType,
+  minScore: string | null | undefined,
+): void {
+  if (
+    minScore != null &&
+    relationType !== CourseRelationType.PREREQUISITE
+  ) {
+    throw minScoreNotAllowed();
+  }
+}
+
 export async function createRelation(
   tx: Prisma.TransactionClient,
   dto: NewRelation,
@@ -42,12 +54,7 @@ export async function createRelation(
   if (dto.sourceCourseId === dto.targetCourseId) {
     throw new AppException(COURSE_RELATION_ERRORS.RELATION_SELF);
   }
-  if (
-    dto.minScore != null &&
-    dto.relationType !== CourseRelationType.PREREQUISITE
-  ) {
-    throw minScoreNotAllowed();
-  }
+  assertMinScoreAllowed(dto.relationType, dto.minScore);
   const [source, target] = await Promise.all([
     findCourse(tx, dto.sourceCourseId),
     findCourse(tx, dto.targetCourseId),
@@ -97,12 +104,7 @@ export async function updateRelationMinScore(
 ): Promise<RelationRow> {
   const row = await findRelation(db, relationId);
   await beforeWrite?.(row);
-  if (
-    minScore !== null &&
-    row.relationType !== CourseRelationType.PREREQUISITE
-  ) {
-    throw minScoreNotAllowed();
-  }
+  assertMinScoreAllowed(row.relationType, minScore);
   return db.courseRelation.update({
     where: { id: relationId },
     data: { minScore: minScore === null ? null : new Prisma.Decimal(minScore) },

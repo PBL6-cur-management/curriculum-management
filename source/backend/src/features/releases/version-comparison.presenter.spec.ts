@@ -24,10 +24,42 @@ function snapshot(
       },
     },
     entries,
+    unpinned: [],
     pinsByCourseCode: new Map(),
   };
 }
 describe('version comparison presentation', () => {
+  it('reports core status and contribution changes independently of pin availability', () => {
+    const make = (core: string, level: string | null) =>
+      snapshot([
+        entry('CURRICULUM_ITEM', 'C1', 'C1', 'item', { isCore: core }),
+        entry('COURSE_PLO', '[C1,P1]', 'C1 — P1', 'map', {
+          contributionLevel: level,
+        }),
+      ]);
+    const before = make('false', null);
+    const after = make('true', 'M');
+    after.unpinned = [{ courseId: 'c1', label: 'C1' }];
+    const result = presentVersionComparison('p', before, after);
+    expect(result.unpinnedBefore).toBeUndefined();
+    expect(result.unpinnedAfter).toEqual(['C1']);
+    expect(result.sections[1].rows[0].fields).toEqual([
+      {
+        name: 'isCore',
+        label: 'Học phần cốt lõi',
+        before: 'Không',
+        after: 'Có',
+      },
+    ]);
+    expect(result.sections[4].rows[0].fields).toEqual([
+      {
+        name: 'contributionLevel',
+        label: 'Mức độ đóng góp',
+        before: null,
+        after: 'M',
+      },
+    ]);
+  });
   it('retains exactly six empty sections for identical endpoints', () => {
     const before = snapshot([
       entry('VERSION_INFO', 'programName', 'Tên chương trình', 'v1', {

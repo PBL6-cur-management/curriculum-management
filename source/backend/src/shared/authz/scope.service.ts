@@ -30,14 +30,9 @@ const PRIVATE_PERMISSIONS = new Set<PermissionCode>([
   PERMISSIONS.DELEGATION_MANAGE,
   PERMISSIONS.DIRECTOR_ASSIGN,
   PERMISSIONS.INTEGRATION_CLIENT_MANAGE,
-  PERMISSIONS.SYNC_CONFIGURE,
   PERMISSIONS.BACKUP_VIEW,
   PERMISSIONS.AUDIT_LOG_VIEW,
   PERMISSIONS.DATA_IMPORT_EXCEL,
-  PERMISSIONS.STUDENT_VIEW_PROGRESS,
-  PERMISSIONS.STUDENT_VIEW_REGISTRATION_ELIGIBILITY,
-  PERMISSIONS.GRADUATION_VIEW,
-  PERMISSIONS.GRADUATION_AUDIT,
 ]);
 
 function publicDemoAssignment(assignment: ActiveAssignment): ActiveAssignment {
@@ -160,11 +155,9 @@ export class ScopeService {
       scopeSource: row.role.scopeSource,
       scopeType: row.scopeType,
       scopeUnit: row.scopeUnit,
-      // A self-scoped role (R6) reaches its own record only through the derived assignment; an explicit
-      // assignment, whatever its scope type, must not widen SCOPED staff reads to everything (F-20 BE-06).
       scope:
-        row.role.scopeSource === ScopeSource.OWN_ENROLLMENT
-          ? unitScope([])
+        row.role.roleCode === 'R6'
+          ? { ...EMPTY_SCOPE_IDS, all: false }
           : row.scopeType === ScopeType.SYSTEM
             ? { all: true }
             : unitScope(

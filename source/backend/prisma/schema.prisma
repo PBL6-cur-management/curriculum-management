@@ -16,9 +16,6 @@ enum UserStatus {
 enum ImportType {
   COURSE_CATALOG
   CURRICULUM
-  STUDENT_LIST
-  ACADEMIC_RESULT
-  PROGRAM_TRANSFER
 }
 
 enum ImportBatchStatus {
@@ -95,7 +92,6 @@ enum ScopeSource {
   PROGRAM_DIRECTOR
   SUBJECT_GROUP_COORDINATOR
   SUBJECT_GROUP_MEMBER
-  OWN_ENROLLMENT
 }
 
 enum FunctionGroup {
@@ -107,7 +103,6 @@ enum FunctionGroup {
   APPROVAL
   VERSION
   DATA_REPORT
-  STUDENT_LOOKUP
 }
 
 enum PermissionMode {
@@ -174,8 +169,6 @@ enum NotificationType {
   REQUEST_OVERRIDDEN
   REQUEST_COMMENTED
   REQUEST_EFFECTIVE
-  GRADUATION_CONCLUSION_CHANGED
-  SCHOOL_SYNC_FAILED
   DELEGATION_RECEIVED
   REQUEST_DEADLINE_REMINDER
 }
@@ -236,54 +229,50 @@ model Major {
 }
 
 model User {
-  integrationClientsCreated IntegrationClient[]         @relation("IntegrationClientCreator")
-  requestedSchoolSyncRuns   SyncLog[]                   @relation("SchoolSyncRequester")
-  graduationAudits          GraduationAudit[]           @relation("GraduationReviewer")
-  graduationBatches         GraduationBatch[]           @relation("GraduationBatchRequester")
-  student                   Student?                    @relation("StudentAccount")
-  createdEnrollments        ProgramEnrollment[]         @relation("EnrollmentCreator")
-  importBatches             ImportBatch[]               @relation("ImportBatchPerformedBy")
-  id                        String                      @id @default(cuid(2))
-  userCode                  String                      @unique
-  fullName                  String
-  email                     String?
-  status                    UserStatus                  @default(ACTIVE)
-  username                  String                      @unique
-  passwordHash              String
-  mustChangePassword        Boolean                     @default(false)
+  cohortVersionEvents        CohortVersionEvent[]
+  integrationClientsCreated  IntegrationClient[]         @relation("IntegrationClientCreator")
+  importBatches              ImportBatch[]               @relation("ImportBatchPerformedBy")
+  id                         String                      @id @default(cuid(2))
+  userCode                   String                      @unique
+  fullName                   String
+  email                      String?
+  status                     UserStatus                  @default(ACTIVE)
+  username                   String                      @unique
+  passwordHash               String
+  mustChangePassword         Boolean                     @default(false)
   /// Demo accounts only (prisma/demo-account.ts): may approve requests they created.
-  canSelfApprove            Boolean                     @default(false)
-  orgUnitId                 String?
-  orgUnit                   OrgUnit?                    @relation(fields: [orgUnitId], references: [id], onDelete: Restrict)
-  roleAssignments           RoleAssignment[]            @relation("AssignmentHolder")
-  grantedAssignments        RoleAssignment[]            @relation("AssignmentGrantor")
-  revokedAssignments        RoleAssignment[]            @relation("AssignmentRevoker")
-  subjectGroupMemberships   SubjectGroupMember[]        @relation("MembershipHolder")
-  grantedMemberships        SubjectGroupMember[]        @relation("MembershipGrantor")
-  revokedMemberships        SubjectGroupMember[]        @relation("MembershipRevoker")
-  updatedRolePermissions    RolePermission[]
-  programDirectorships      ProgramDirectorAssignment[] @relation("ProgramDirector")
-  grantedDirectorships      ProgramDirectorAssignment[] @relation("ProgramDirectorAssignedBy")
-  revokedDirectorships      ProgramDirectorAssignment[] @relation("ProgramDirectorRevokedBy")
-  creditMismatchAcceptances ProgramVersion[]            @relation("CreditMismatchAcceptedBy")
-  publishedVersions         ProgramVersion[]            @relation("VersionPublisher")
-  syllabusAttachments       SyllabusAttachment[]        @relation("SyllabusAttachmentUploadedBy")
-  changeRequests            ChangeRequest[]             @relation("ChangeRequestCreator")
-  approvalSteps             ApprovalStep[]              @relation("ApprovalStepApprover")
-  performedApprovalSteps    ApprovalStep[]              @relation("ApprovalStepPerformer")
-  changeRequestDocuments    ChangeRequestDocument[]     @relation("ChangeRequestDocumentUploader")
-  comments                  Comment[]                   @relation("CommentAuthor")
-  notifications             Notification[]              @relation("NotificationRecipient")
-  delegationsGranted        ApprovalDelegation[]        @relation("DelegationGrantor")
-  delegationsReceived       ApprovalDelegation[]        @relation("DelegationRecipient")
-  delegationsCreated        ApprovalDelegation[]        @relation("DelegationCreator")
-  delegationsRevoked        ApprovalDelegation[]        @relation("DelegationRevoker")
-  reminderDispatches        ApprovalReminderDispatch[]
-  notificationPreference    NotificationPreference?
-  courseTeachingAssignments CourseLecturer[]            @relation("CourseLecturerUser")
-  grantedTeachingAssignments CourseLecturer[]           @relation("CourseLecturerAssigner")
-  createdAt                 DateTime                    @default(now())
-  updatedAt                 DateTime                    @updatedAt
+  canSelfApprove             Boolean                     @default(false)
+  orgUnitId                  String?
+  orgUnit                    OrgUnit?                    @relation(fields: [orgUnitId], references: [id], onDelete: Restrict)
+  roleAssignments            RoleAssignment[]            @relation("AssignmentHolder")
+  grantedAssignments         RoleAssignment[]            @relation("AssignmentGrantor")
+  revokedAssignments         RoleAssignment[]            @relation("AssignmentRevoker")
+  subjectGroupMemberships    SubjectGroupMember[]        @relation("MembershipHolder")
+  grantedMemberships         SubjectGroupMember[]        @relation("MembershipGrantor")
+  revokedMemberships         SubjectGroupMember[]        @relation("MembershipRevoker")
+  updatedRolePermissions     RolePermission[]
+  programDirectorships       ProgramDirectorAssignment[] @relation("ProgramDirector")
+  grantedDirectorships       ProgramDirectorAssignment[] @relation("ProgramDirectorAssignedBy")
+  revokedDirectorships       ProgramDirectorAssignment[] @relation("ProgramDirectorRevokedBy")
+  creditMismatchAcceptances  ProgramVersion[]            @relation("CreditMismatchAcceptedBy")
+  publishedVersions          ProgramVersion[]            @relation("VersionPublisher")
+  syllabusAttachments        SyllabusAttachment[]        @relation("SyllabusAttachmentUploadedBy")
+  changeRequests             ChangeRequest[]             @relation("ChangeRequestCreator")
+  approvalSteps              ApprovalStep[]              @relation("ApprovalStepApprover")
+  performedApprovalSteps     ApprovalStep[]              @relation("ApprovalStepPerformer")
+  changeRequestDocuments     ChangeRequestDocument[]     @relation("ChangeRequestDocumentUploader")
+  comments                   Comment[]                   @relation("CommentAuthor")
+  notifications              Notification[]              @relation("NotificationRecipient")
+  delegationsGranted         ApprovalDelegation[]        @relation("DelegationGrantor")
+  delegationsReceived        ApprovalDelegation[]        @relation("DelegationRecipient")
+  delegationsCreated         ApprovalDelegation[]        @relation("DelegationCreator")
+  delegationsRevoked         ApprovalDelegation[]        @relation("DelegationRevoker")
+  reminderDispatches         ApprovalReminderDispatch[]
+  notificationPreference     NotificationPreference?
+  courseTeachingAssignments  CourseLecturer[]            @relation("CourseLecturerUser")
+  grantedTeachingAssignments CourseLecturer[]            @relation("CourseLecturerAssigner")
+  createdAt                  DateTime                    @default(now())
+  updatedAt                  DateTime                    @updatedAt
 
   @@index([orgUnitId])
 }
@@ -306,9 +295,7 @@ model SubjectGroup {
 }
 
 model Course {
-  schoolClasses        SchoolClassMirror[]
-  academicResults      AcademicResult[]
-  id                   String                 @id @default(cuid(2))
+  id                               String                 @id @default(cuid(2))
   courseCode                       String                 @unique
   courseSymbol                     String?
   courseName                       String
@@ -415,9 +402,6 @@ model SubjectGroupMember {
 }
 
 model Program {
-  graduationContexts   GraduationAuditContext[]
-  graduationBatchItems GraduationBatchItem[]
-  enrollments          ProgramEnrollment[]
   importBatches        ImportBatch[]               @relation("ImportBatchProgram")
   id                   String                      @id @default(cuid(2))
   programCode          String                      @unique
@@ -444,9 +428,7 @@ model Program {
 // Two partial unique indexes are added by hand in the migration (not modelled by Prisma): see database_and_models.md.
 // A row with sourceRequestId is the working copy of a change request (F-13), not a version of the program.
 model ProgramVersion {
-  graduationAudits            GraduationAudit[]
-  enrollmentsApplied          ProgramEnrollment[]  @relation("EnrollmentAppliedVersion")
-  enrollmentsAdmitted         ProgramEnrollment[]  @relation("EnrollmentAdmissionVersion")
+  cohortVersionEvents         CohortVersionEvent[]
   importBatches               ImportBatch[]        @relation("ImportBatchVersion")
   id                          String               @id @default(cuid(2))
   programId                   String
@@ -507,7 +489,6 @@ model ProgramVersion {
 }
 
 model ImportBatch {
-  studentCredentialDelivery StudentCredentialDelivery?
   id                        String                     @id @default(cuid(2))
   importType                ImportType
   fileName                  String
@@ -542,14 +523,7 @@ model ImportBatchFile {
 }
 
 model Semester {
-  schoolClasses          SchoolClassMirror[]
-  graduationContexts     GraduationAuditContext[]
-  graduationBatchItems   GraduationBatchItem[]
-  admittedStudents       Student[]                @relation("StudentAdmissionSemester")
-  statusStudents         Student[]                @relation("StudentStatusSemester")
-  enrollmentsFrom        ProgramEnrollment[]      @relation("EnrollmentFromSemester")
-  enrollmentsUntil       ProgramEnrollment[]      @relation("EnrollmentUntilSemester")
-  academicResults        AcademicResult[]
+  cohortVersionEvents    CohortVersionEvent[]
   id                     String                   @id @default(cuid(2))
   semesterCode           String                   @unique
   academicYear           String
@@ -569,8 +543,6 @@ model Semester {
 }
 
 model Cohort {
-  students         Student[]
-  enrollments      ProgramEnrollment[]
   id               String                @id @default(cuid(2))
   cohortCode       String                @unique
   intakeYear       Int
@@ -582,18 +554,45 @@ model Cohort {
 
 // Which version a cohort studies under, from which semester (F-16 reassigns; F-15 writes at release and correction).
 model CohortVersion {
-  enrollments      ProgramEnrollment[]
-  id               String              @id @default(cuid(2))
+  disabledAt       DateTime?            @db.Timestamptz(3)
+  statusRevision   Int                  @default(0)
+  events           CohortVersionEvent[]
+  id               String               @id @default(cuid(2))
   cohortId         String
-  cohort           Cohort              @relation(fields: [cohortId], references: [id], onDelete: Restrict)
+  cohort           Cohort               @relation(fields: [cohortId], references: [id], onDelete: Restrict)
   programVersionId String
-  programVersion   ProgramVersion      @relation(fields: [programVersionId], references: [id], onDelete: Restrict)
+  programVersion   ProgramVersion       @relation(fields: [programVersionId], references: [id], onDelete: Restrict)
   fromSemesterId   String
-  fromSemester     Semester            @relation("CohortStartSemester", fields: [fromSemesterId], references: [id], onDelete: Restrict)
-  createdAt        DateTime            @default(now())
+  fromSemester     Semester             @relation("CohortStartSemester", fields: [fromSemesterId], references: [id], onDelete: Restrict)
+  createdAt        DateTime             @default(now())
 
   @@unique([cohortId, programVersionId])
   @@index([programVersionId])
+}
+
+enum CohortVersionAction {
+  DISABLE
+  RESTORE
+}
+
+// Persist each state change with its context even if the assignment is later rescheduled or corrected.
+model CohortVersionEvent {
+  assignmentId     String
+  assignment       CohortVersion       @relation(fields: [assignmentId], references: [id], onDelete: Restrict)
+  revision         Int
+  action           CohortVersionAction
+  recordedAt       DateTime            @default(now()) @db.Timestamptz(3)
+  actorId          String
+  actor            User                @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  programVersionId String
+  programVersion   ProgramVersion      @relation(fields: [programVersionId], references: [id], onDelete: Restrict)
+  fromSemesterId   String
+  fromSemester     Semester            @relation(fields: [fromSemesterId], references: [id], onDelete: Restrict)
+
+  @@id([assignmentId, revision])
+  @@index([actorId, recordedAt])
+  @@index([programVersionId])
+  @@index([fromSemesterId])
 }
 
 model ProgramDirectorAssignment {
@@ -718,7 +717,6 @@ model ProgramTrack {
   electiveCredits   Decimal?            @db.Decimal(5, 2)
   curriculumItems   CurriculumItem[]
   electiveGroups    ElectiveGroup[]
-  enrollments       ProgramEnrollment[]
   createdAt         DateTime            @default(now())
   updatedAt         DateTime            @updatedAt
 
@@ -957,16 +955,16 @@ model WeeklyContentCLO {
 
 // weight in (0, 1], two decimals: CHECK "CoursePLOMapping_weight_range" is appended to the migration by hand.
 model CoursePLOMapping {
-  id               String          @id @default(cuid(2))
-  curriculumItemId String
-  curriculumItem   CurriculumItem  @relation(fields: [curriculumItemId], references: [id], onDelete: Cascade)
+  id                String          @id @default(cuid(2))
+  curriculumItemId  String
+  curriculumItem    CurriculumItem  @relation(fields: [curriculumItemId], references: [id], onDelete: Cascade)
   ploId             String
   plo               PLO             @relation(fields: [ploId], references: [id], onDelete: Cascade)
   weight            Decimal         @db.Decimal(3, 2)
   contributionLevel String?
   cloLinks          CLOPLOMapping[]
-  createdAt        DateTime        @default(now())
-  updatedAt        DateTime        @updatedAt
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
 
   @@unique([curriculumItemId, ploId])
   @@index([ploId])
@@ -1278,470 +1276,6 @@ model AssessmentCLOMapping {
   @@index([cloId])
 }
 
-enum StudentStatus {
-  STUDYING
-  ON_LEAVE
-  WITHDRAWN
-  GRADUATED
-}
-
-enum StudentDataSource {
-  EXCEL
-  SCHOOL_DB
-}
-
-enum EnrollmentType {
-  PRIMARY
-  SECOND_MAJOR
-}
-
-enum EnrollmentStatus {
-  ACTIVE
-  TRANSFERRED
-  ENDED
-}
-
-enum AcademicResultStatus {
-  PASSED
-  FAILED
-  IN_PROGRESS
-  EXEMPT
-}
-
-model Student {
-  graduationContexts   GraduationAuditContext[]
-  graduationBatchItems GraduationBatchItem[]
-  id                   String                   @id @default(cuid(2))
-  studentCode          String                   @unique
-  fullName             String
-  cohortId             String
-  cohort               Cohort                   @relation(fields: [cohortId], references: [id], onDelete: Restrict)
-  admissionSemesterId  String
-  admissionSemester    Semester                 @relation("StudentAdmissionSemester", fields: [admissionSemesterId], references: [id], onDelete: Restrict)
-  statusSemesterId     String
-  statusSemester       Semester                 @relation("StudentStatusSemester", fields: [statusSemesterId], references: [id], onDelete: Restrict)
-  major                String
-  status               StudentStatus            @default(STUDYING)
-  dataSource           StudentDataSource        @default(EXCEL)
-  userId               String?                  @unique
-  user                 User?                    @relation("StudentAccount", fields: [userId], references: [id], onDelete: Restrict)
-  enrollments          ProgramEnrollment[]
-  academicResults      AcademicResult[]
-  createdAt            DateTime                 @default(now())
-  updatedAt            DateTime                 @updatedAt
-
-  @@index([cohortId, status])
-  @@index([fullName, id])
-}
-
-model ProgramEnrollment {
-  graduationAudits     GraduationAudit[]
-  graduationBatchItems GraduationBatchItem[]
-  id                   String                @id @default(cuid(2))
-  studentId            String
-  student              Student               @relation(fields: [studentId], references: [id], onDelete: Restrict)
-  programId            String
-  program              Program               @relation(fields: [programId], references: [id], onDelete: Restrict)
-  cohortId             String
-  cohort               Cohort                @relation(fields: [cohortId], references: [id], onDelete: Restrict)
-  appliedVersionId     String
-  appliedVersion       ProgramVersion        @relation("EnrollmentAppliedVersion", fields: [appliedVersionId], references: [id], onDelete: Restrict)
-  admissionVersionId   String
-  admissionVersion     ProgramVersion        @relation("EnrollmentAdmissionVersion", fields: [admissionVersionId], references: [id], onDelete: Restrict)
-  trackId              String?
-  track                ProgramTrack?         @relation(fields: [trackId], references: [id], onDelete: Restrict)
-  cohortAssignmentId   String?
-  cohortAssignment     CohortVersion?        @relation(fields: [cohortAssignmentId], references: [id], onDelete: Restrict)
-  fromSemesterId       String
-  fromSemester         Semester              @relation("EnrollmentFromSemester", fields: [fromSemesterId], references: [id], onDelete: Restrict)
-  untilSemesterId      String?
-  untilSemester        Semester?             @relation("EnrollmentUntilSemester", fields: [untilSemesterId], references: [id], onDelete: Restrict)
-  previousEnrollmentId String?               @unique
-  previousEnrollment   ProgramEnrollment?    @relation("EnrollmentHistory", fields: [previousEnrollmentId], references: [id], onDelete: Restrict)
-  nextEnrollment       ProgramEnrollment?    @relation("EnrollmentHistory")
-  enrollmentType       EnrollmentType
-  isException          Boolean               @default(false)
-  basisDecision        String?
-  status               EnrollmentStatus      @default(ACTIVE)
-  createdById          String?
-  createdBy            User?                 @relation("EnrollmentCreator", fields: [createdById], references: [id], onDelete: Restrict)
-  createdAt            DateTime              @default(now())
-  updatedAt            DateTime              @updatedAt
-
-  @@index([studentId, programId])
-  @@index([programId, cohortId, status, isException])
-  @@index([trackId])
-}
-
-model AcademicResult {
-  id          String                 @id @default(cuid(2))
-  studentId   String
-  student     Student                @relation(fields: [studentId], references: [id], onDelete: Restrict)
-  courseId    String
-  course      Course                 @relation(fields: [courseId], references: [id], onDelete: Restrict)
-  semesterId  String
-  semester    Semester               @relation(fields: [semesterId], references: [id], onDelete: Restrict)
-  score10     Decimal?               @db.Decimal(4, 2)
-  score4      Decimal?               @db.Decimal(3, 2)
-  letterGrade String?
-  status      AcademicResultStatus
-  dataSource  StudentDataSource      @default(EXCEL)
-  revision    Int                    @default(1)
-  changes     AcademicResultChange[]
-  createdAt   DateTime               @default(now())
-  updatedAt   DateTime               @updatedAt
-
-  @@unique([studentId, courseId, semesterId])
-  @@index([studentId, semesterId])
-}
-
-model AcademicResultChange {
-  graduationReceipt GraduationResultChangeReceipt?
-  id                String                         @id @default(cuid(2))
-  academicResultId  String
-  academicResult    AcademicResult                 @relation(fields: [academicResultId], references: [id], onDelete: Restrict)
-  revision          Int
-  before            Json?
-  after             Json
-  recordedAt        DateTime                       @default(now())
-
-  @@unique([academicResultId, revision])
-  @@index([recordedAt, id])
-}
-
-model StudentCredentialDelivery {
-  batchId      String      @id
-  batch        ImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
-  accountCount Int
-  ciphertext   Bytes?
-  iv           Bytes?
-  authTag      Bytes?
-  keyId        String?
-  expiresAt    DateTime
-  downloadedAt DateTime?
-  createdAt    DateTime    @default(now())
-
-  @@index([expiresAt])
-}
-
-enum GraduationConclusion {
-  ELIGIBLE
-  NOT_ELIGIBLE
-}
-
-enum GraduationAuditTrigger {
-  STAFF
-  BATCH
-  RESULT_CHANGE
-}
-
-enum GraduationBatchStatus {
-  QUEUED
-  RUNNING
-  COMPLETED
-  COMPLETED_WITH_ERRORS
-  FAILED
-}
-
-enum GraduationBatchItemStatus {
-  PENDING
-  REVIEWED
-  ERROR
-}
-
-enum GraduationReauditStatus {
-  PENDING
-  RUNNING
-  COMPLETED
-  COVERED
-  FAILED
-}
-
-model GraduationAuditContext {
-  id           String                  @id @default(cuid(2))
-  studentId    String
-  student      Student                 @relation(fields: [studentId], references: [id], onDelete: Restrict)
-  programId    String
-  program      Program                 @relation(fields: [programId], references: [id], onDelete: Restrict)
-  semesterId   String
-  semester     Semester                @relation(fields: [semesterId], references: [id], onDelete: Restrict)
-  lastAuditId  String?                 @unique
-  lastAudit    GraduationAudit?        @relation("GraduationContextHead", fields: [lastAuditId], references: [id], onDelete: Restrict)
-  audits       GraduationAudit[]       @relation("GraduationContextAudits")
-  reauditTasks GraduationReauditTask[]
-  createdAt    DateTime                @default(now())
-  updatedAt    DateTime                @updatedAt
-
-  @@unique([studentId, programId, semesterId])
-  @@index([studentId])
-}
-
-model GraduationAudit {
-  id               String                  @id @default(cuid(2))
-  contextId        String
-  context          GraduationAuditContext  @relation("GraduationContextAudits", fields: [contextId], references: [id], onDelete: Restrict)
-  currentFor       GraduationAuditContext? @relation("GraduationContextHead")
-  enrollmentId     String
-  enrollment       ProgramEnrollment       @relation(fields: [enrollmentId], references: [id], onDelete: Restrict)
-  programVersionId String
-  programVersion   ProgramVersion          @relation(fields: [programVersionId], references: [id], onDelete: Restrict)
-  auditedAt        DateTime                @default(now())
-  auditedById      String?
-  auditedBy        User?                   @relation("GraduationReviewer", fields: [auditedById], references: [id], onDelete: Restrict)
-  trigger          GraduationAuditTrigger
-  operationKey     String                  @unique
-  conclusion       GraduationConclusion
-  schemaVersion    Int
-  ruleVersion      String
-  shortfalls       Json
-  result           Json
-  inputs           Json
-  inputDigest      String
-  supersedesId     String?                 @unique
-  supersedes       GraduationAudit?        @relation("GraduationAuditChain", fields: [supersedesId], references: [id], onDelete: Restrict)
-  supersededBy     GraduationAudit?        @relation("GraduationAuditChain")
-  batchItem        GraduationBatchItem?
-  baselineTasks    GraduationReauditTask[] @relation("GraduationTaskBaseline")
-  completedTasks   GraduationReauditTask[] @relation("GraduationTaskResult")
-
-  @@index([contextId, auditedAt, id])
-  @@index([enrollmentId, auditedAt])
-}
-
-model GraduationBatch {
-  id              String                @id @default(cuid(2))
-  requestedById   String
-  requestedBy     User                  @relation("GraduationBatchRequester", fields: [requestedById], references: [id], onDelete: Restrict)
-  requestKey      String
-  filters         Json
-  previewRevision String
-  rosterDigest    String
-  studentCount    Int
-  enrollmentCount Int
-  status          GraduationBatchStatus @default(QUEUED)
-  failureCode     String?
-  leaseToken      String?
-  leaseUntil      DateTime?
-  createdAt       DateTime              @default(now())
-  startedAt       DateTime?
-  finishedAt      DateTime?
-  items           GraduationBatchItem[]
-
-  @@unique([requestedById, requestKey])
-  @@index([status, leaseUntil, createdAt])
-}
-
-model GraduationBatchItem {
-  id                 String                    @id @default(cuid(2))
-  batchId            String
-  batch              GraduationBatch           @relation(fields: [batchId], references: [id], onDelete: Restrict)
-  studentId          String
-  student            Student                   @relation(fields: [studentId], references: [id], onDelete: Restrict)
-  programId          String
-  program            Program                   @relation(fields: [programId], references: [id], onDelete: Restrict)
-  semesterId         String
-  semester           Semester                  @relation(fields: [semesterId], references: [id], onDelete: Restrict)
-  rosterEnrollmentId String?
-  rosterEnrollment   ProgramEnrollment?        @relation(fields: [rosterEnrollmentId], references: [id], onDelete: Restrict)
-  rosterIdentity     Json
-  status             GraduationBatchItemStatus @default(PENDING)
-  auditId            String?                   @unique
-  audit              GraduationAudit?          @relation(fields: [auditId], references: [id], onDelete: Restrict)
-  errorCode          String?
-  errorMessage       String?
-  finishedAt         DateTime?
-
-  @@unique([batchId, studentId, programId, semesterId])
-  @@index([batchId, status, id])
-}
-
-model GraduationResultChangeReceipt {
-  changeId    String                  @id
-  change      AcademicResultChange    @relation(fields: [changeId], references: [id], onDelete: Restrict)
-  targetCount Int
-  reason      String?
-  recordedAt  DateTime                @default(now())
-  tasks       GraduationReauditTask[]
-}
-
-model GraduationReauditTask {
-  id               String                        @id @default(cuid(2))
-  changeId         String
-  receipt          GraduationResultChangeReceipt @relation(fields: [changeId], references: [changeId], onDelete: Restrict)
-  contextId        String
-  context          GraduationAuditContext        @relation(fields: [contextId], references: [id], onDelete: Restrict)
-  baselineAuditId  String
-  baselineAudit    GraduationAudit               @relation("GraduationTaskBaseline", fields: [baselineAuditId], references: [id], onDelete: Restrict)
-  completedAuditId String?
-  completedAudit   GraduationAudit?              @relation("GraduationTaskResult", fields: [completedAuditId], references: [id], onDelete: Restrict)
-  status           GraduationReauditStatus       @default(PENDING)
-  attempts         Int                           @default(0)
-  leaseToken       String?
-  leaseUntil       DateTime?
-  errorCode        String?
-  createdAt        DateTime                      @default(now())
-  finishedAt       DateTime?
-
-  @@unique([changeId, contextId])
-  @@index([status, leaseUntil, createdAt])
-}
-
-// F-22: optional read-only connector to the school's SQL Server. Excel stays the default source.
-enum SchoolSyncMode {
-  EXCEL_ONLY
-  SCHOOL_DB
-}
-
-enum SchoolSyncProfile {
-  SIMULATED_SQL_SERVER
-  EXTERNAL_SQL_SERVER
-}
-
-enum SchoolSyncCadence {
-  DAILY
-  WEEKLY
-}
-
-enum SchoolSyncStatus {
-  RUNNING
-  SUCCEEDED
-  FAILED
-}
-
-enum SchoolSyncTrigger {
-  SCHEDULED
-  MANUAL
-  RETRY
-}
-
-enum SchoolMappingKind {
-  COHORT
-  PROGRAM
-  SEMESTER
-  COURSE
-}
-
-enum SchoolConflictEntity {
-  STUDENT
-  ACADEMIC_RESULT
-}
-
-model SchoolSyncConfiguration {
-  id                         String                   @id @default(cuid(2))
-  singletonKey               String                   @unique @default("SCHOOL_DB")
-  revision                   Int                      @default(1)
-  mode                       SchoolSyncMode           @default(EXCEL_ONLY)
-  profile                    SchoolSyncProfile        @default(SIMULATED_SQL_SERVER)
-  enabled                    Boolean                  @default(false)
-  sourceIdentity             String                   @default("SYNTHETIC-SCHOOL-V1")
-  host                       String?
-  port                       Int?
-  database                   String?
-  username                   String?
-  passwordCiphertext         Bytes?
-  passwordIv                 Bytes?
-  passwordTag                Bytes?
-  passwordKeyId              String?
-  connectionRevision         Int                      @default(1)
-  verifiedConnectionRevision Int?
-  cadence                    SchoolSyncCadence        @default(DAILY)
-  localTime                  String                   @default("02:00")
-  weekday                    Int?
-  nextDueAt                  DateTime?
-  lastSuccessfulRunId        String?
-  lastSnapshotVersion        String?
-  mappings                   SchoolReferenceMapping[]
-  classes                    SchoolClassMirror[]
-  runs                       SyncLog[]
-  createdAt                  DateTime                 @default(now())
-  updatedAt                  DateTime                 @updatedAt
-}
-
-// Source code -> local code. The local target is checked on save and again inside every run.
-model SchoolReferenceMapping {
-  id              String                  @id @default(cuid(2))
-  configurationId String
-  configuration   SchoolSyncConfiguration @relation(fields: [configurationId], references: [id], onDelete: Restrict)
-  kind            SchoolMappingKind
-  sourceCode      String
-  targetCode      String
-  createdAt       DateTime                @default(now())
-  updatedAt       DateTime                @updatedAt
-
-  @@unique([configurationId, kind, sourceCode])
-}
-
-// A mirror of the school's classes only; it has no academic meaning in the CMS.
-model SchoolClassMirror {
-  id                  String                  @id @default(cuid(2))
-  configurationId     String
-  configuration       SchoolSyncConfiguration @relation(fields: [configurationId], references: [id], onDelete: Restrict)
-  sourceId            String
-  classCode           String
-  courseId            String
-  course              Course                  @relation(fields: [courseId], references: [id], onDelete: Restrict)
-  semesterId          String
-  semester            Semester                @relation(fields: [semesterId], references: [id], onDelete: Restrict)
-  lastSnapshotVersion String
-  createdAt           DateTime                @default(now())
-  updatedAt           DateTime                @updatedAt
-
-  @@unique([configurationId, sourceId])
-  @@index([courseId, semesterId])
-}
-
-model SyncLog {
-  id                    String                  @id @default(cuid(2))
-  configurationId       String
-  configuration         SchoolSyncConfiguration @relation(fields: [configurationId], references: [id], onDelete: Restrict)
-  requestKey            String                  @unique
-  dataSource            String                  @default("SCHOOL_DB")
-  profile               SchoolSyncProfile
-  trigger               SchoolSyncTrigger
-  requestedById         String?
-  requestedBy           User?                   @relation("SchoolSyncRequester", fields: [requestedById], references: [id], onDelete: Restrict)
-  retryOfId             String?
-  retryOf               SyncLog?                @relation("SchoolSyncRetry", fields: [retryOfId], references: [id], onDelete: Restrict)
-  retries               SyncLog[]               @relation("SchoolSyncRetry")
-  configurationRevision Int
-  status                SchoolSyncStatus        @default(RUNNING)
-  workerToken           String?
-  startedAt             DateTime                @default(now())
-  expiresAt             DateTime
-  finishedAt            DateTime?
-  snapshotVersion       String?
-  recordCount           Int                     @default(0)
-  studentCount          Int                     @default(0)
-  resultCount           Int                     @default(0)
-  classCount            Int                     @default(0)
-  changedCount          Int                     @default(0)
-  conflictCount         Int                     @default(0)
-  errorCode             String?
-  errorMessage          String?
-  conflicts             SyncConflict[]
-  createdAt             DateTime                @default(now())
-  updatedAt             DateTime                @updatedAt
-
-  @@index([startedAt, id])
-  @@index([status, startedAt, id])
-}
-
-model SyncConflict {
-  id             String               @id @default(cuid(2))
-  syncLogId      String
-  syncLog        SyncLog              @relation(fields: [syncLogId], references: [id], onDelete: Restrict)
-  entityType     SchoolConflictEntity
-  recordKey      String
-  previousSource StudentDataSource
-  selectedSource StudentDataSource
-  fields         String[]
-  before         Json
-  after          Json
-  createdAt      DateTime             @default(now())
-
-  @@unique([syncLogId, entityType, recordKey])
-}
-
 enum IntegrationClientStatus {
   ACTIVE
   LOCKED
@@ -1780,12 +1314,10 @@ model IntegrationCallLog {
   clientId    String?
   client      IntegrationClient? @relation(fields: [clientId], references: [id], onDelete: Restrict)
   resource    String
-  studentCode String?
   occurredAt  DateTime           @default(now()) @db.Timestamptz(3)
   httpStatus  Int
   errorCode   String?
   durationMs  Int
 
   @@index([clientId, occurredAt])
-  @@index([studentCode, occurredAt])
 }

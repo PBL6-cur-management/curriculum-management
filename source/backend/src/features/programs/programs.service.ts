@@ -66,7 +66,9 @@ function releasedVersionWhere(
     conditions.push(releaseYearWhere(releaseYear));
   }
   if (intakeYear !== undefined) {
-    conditions.push({ cohortVersions: { some: { cohort: { intakeYear } } } });
+    conditions.push({
+      cohortVersions: { some: { disabledAt: null, cohort: { intakeYear } } },
+    });
   }
   return {
     versions: {

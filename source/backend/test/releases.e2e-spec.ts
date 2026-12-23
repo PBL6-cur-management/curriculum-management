@@ -4,6 +4,7 @@ import { seedAccessControl } from '../prisma/seed-data/seed-access-control.js';
 import { Prisma } from '../src/generated/prisma/client.js';
 import { PrismaService } from '../src/shared/prisma/prisma.service.js';
 import { createAccount, loginAgent } from './fixtures/accounts.js';
+import { releaseAnotherVersion } from './fixtures/change-requests.js';
 import { createCourse } from './fixtures/courses.js';
 import { addCurriculumItem, readCurriculum } from './fixtures/curriculum.js';
 import { createPlo, setPloWeight } from './fixtures/outcomes.js';
@@ -18,7 +19,6 @@ import {
   type ReleasedVersion,
 } from './fixtures/releases.js';
 import { createSyllabusDraft } from './fixtures/syllabi.js';
-import { createSyntheticStudentFixture } from './fixtures/students.js';
 import { startPostgres, startRedis } from './containers.js';
 import type { TestPostgres, TestRedis } from './containers.js';
 import { createTestApp } from './test-app.js';
@@ -215,46 +215,6 @@ describe('semesters, cohorts and the first release (F-15)', () => {
         .set(CSRF)
         .send({ academicYear: '2090-2091' })
         .expect(200);
-    });
-  });
-
-  describe('an enrollment semester boundary', () => {
-    it('refuses clearing an enrollment end date and preserves the stored date', async () => {
-      const fixture = await createSyntheticStudentFixture(
-        app,
-        'endboundary',
-        undefined,
-        admin,
-      );
-      const end = await createSemester(app, -100, 'ENDB');
-      await prisma.programEnrollment.update({
-        where: { id: fixture.primaryEnrollmentId },
-        data: { untilSemesterId: end.id, status: 'ENDED' },
-      });
-      const before = await prisma.semester.findUniqueOrThrow({
-        where: { id: end.id },
-      });
-      expect(before.startDate).not.toBeNull();
-      expect(
-        await prisma.programVersion.count({
-          where: {
-            effectiveSemesterId: end.id,
-            status: { in: ['ACTIVE', 'HISTORICAL'] },
-          },
-        }),
-      ).toBe(0);
-
-      const response = await admin
-        .patch(`/api/semesters/${end.id}`)
-        .set(CSRF)
-        .send({ startDate: null })
-        .expect(409);
-      expect(response.body.code).toBe('SEMESTER_IN_USE');
-      const after = await prisma.semester.findUniqueOrThrow({
-        where: { id: end.id },
-      });
-      expect(after.startDate).toEqual(before.startDate);
-      expect(after.updatedAt).toEqual(before.updatedAt);
     });
   });
 
@@ -951,6 +911,212 @@ describe('semesters, cohorts and the first release (F-15)', () => {
         .get(`/api/programs/${programId}/versions/${versionId}`)
         .expect(403);
     });
+  });
+
+  it('keeps an existing cohort timeline when an earlier bulk preview is submitted, still allowing explicit assignment', async () => {
+    const cohort = await createCohort(app, 'K-REL-STALE');
+    const first = await createSemester(app, -100);
+    const later = await createSemester(app, -20);
+    const { programId, versionId } = await draft(1);
+    await releaseViaApi(app, admin, {
+      programId,
+      versionId,
+      semesterId: first.id,
+    });
+    const base = `/api/cohorts/${cohort.id}`;
+    const preview = () => admin.get(`${base}/active-programs`).expect(200);
+    expect((await preview()).body).toContainEqual(
+      expect.objectContaining({
+        programId,
+        activeVersionId: versionId,
+        alreadyAssigned: false,
+      }),
+    );
+    const old = await prisma.programVersion.create({
+      data: {
+        programId,
+        programName: 'Historical program',
+        majorCode: 'REL',
+        majorName: 'REL',
+        semesterCount: 8,
+        totalCredits: 3,
+        compulsoryCredits: 3,
+        electiveCredits: 0,
+        status: 'HISTORICAL',
+        versionNumber: '0.9',
+        effectiveSemesterId: first.id,
+        publishedAt: new Date(),
+      },
+    });
+    await prisma.cohortVersion.create({
+      data: {
+        cohortId: cohort.id,
+        programVersionId: old.id,
+        fromSemesterId: first.id,
+      },
+    });
+    expect((await preview()).body).toContainEqual(
+      expect.objectContaining({
+        programId,
+        alreadyAssigned: true,
+        assignedVersionNumber: '0.9',
+      }),
+    );
+    const result = await admin
+      .post(`${base}/bulk-assign`)
+      .set(CSRF)
+      .send({ versionIds: [versionId], fromSemesterId: later.id })
+      .expect(201);
+    expect(result.body).toEqual({ assigned: 0, skipped: 1 });
+    const schedule = `/api/programs/${programId}/cohort-versions`;
+    const before = await admin.get(schedule).expect(200);
+    expect(before.body.assignments).toHaveLength(1);
+    const manual = await admin
+      .post(schedule)
+      .set(CSRF)
+      .send({
+        cohortIds: [cohort.id],
+        programVersionId: versionId,
+        fromSemesterId: later.id,
+        expectedRevision: before.body.revision,
+      })
+      .expect(201);
+    expect(manual.body.assignments).toHaveLength(2);
+  });
+
+  it('keeps a disabled pair and its audit trail intact across bulk submissions until explicitly restored', async () => {
+    const cohort = await createCohort(app, 'K-REL-DISABLED');
+    const first = await createSemester(app, -100);
+    const later = await createSemester(app, -20);
+    const { programId, versionId } = await draft(1);
+    await releaseViaApi(app, admin, {
+      programId,
+      versionId,
+      semesterId: first.id,
+      cohortIds: [cohort.id],
+    });
+    const other = await draft(1);
+    await releaseViaApi(app, admin, {
+      programId: other.programId,
+      versionId: other.versionId,
+      semesterId: first.id,
+    });
+    const schedule = `/api/programs/${programId}/cohort-versions`;
+    const original = (await admin.get(schedule).expect(200)).body;
+    expect(original.assignments).toHaveLength(1);
+    const id = original.assignments[0].id;
+    const changeStatus = (disabled: boolean, expectedRevision: string) =>
+      admin
+        .patch(`${schedule}/${id}/status`)
+        .set(CSRF)
+        .send({ disabled, expectedRevision })
+        .expect(200);
+    const disabled = (await changeStatus(true, original.revision)).body;
+    const readAssignment = () =>
+      prisma.cohortVersion.findUniqueOrThrow({
+        where: { id },
+        include: { events: true },
+      });
+    const before = await readAssignment();
+    expect(before).toMatchObject({
+      disabledAt: expect.any(Date),
+      statusRevision: 1,
+      events: [{ action: 'DISABLE', revision: 1 }],
+    });
+
+    const base = `/api/cohorts/${cohort.id}`;
+    const preview = await admin.get(`${base}/active-programs`).expect(200);
+    expect(preview.body).toContainEqual(
+      expect.objectContaining({
+        programId,
+        activeVersionId: versionId,
+        alreadyAssigned: false,
+        assignmentDisabled: true,
+        assignedVersionNumber: null,
+        appliedIntakeYears: [],
+      }),
+    );
+    const submit = (fromSemesterId: string, versionIds: string[]) =>
+      admin
+        .post(`${base}/bulk-assign`)
+        .set(CSRF)
+        .send({ fromSemesterId, versionIds })
+        .expect(201);
+    expect((await submit(first.id, [versionId, other.versionId])).body).toEqual(
+      {
+        assigned: 1,
+        skipped: 1,
+      },
+    );
+    expect(await readAssignment()).toEqual(before);
+    expect((await submit(later.id, [versionId])).body).toEqual({
+      assigned: 0,
+      skipped: 1,
+    });
+    expect(await readAssignment()).toEqual(before);
+    expect((await admin.get(schedule).expect(200)).body).toEqual(disabled);
+
+    const restored = await changeStatus(false, disabled.revision);
+    expect(restored.body.assignments).toEqual(original.assignments);
+    expect((await readAssignment()).statusRevision).toBe(2);
+  });
+
+  it('rejects a school-wide 824-row selection and accepts exactly 300 programs atomically', async () => {
+    const cohort = await createCohort(app, 'K-REL-LARGE');
+    const semester = await createSemester(app, -30);
+    const faculty = await prisma.orgUnit.findUniqueOrThrow({
+      where: { unitCode: 'KHOA_CNTT' },
+    });
+    const programs = await prisma.program.createManyAndReturn({
+      data: Array.from({ length: 300 }, (_, index) => ({
+        programCode: `BULK-${index}`,
+        facultyId: faculty.id,
+        degreeLevel: 'BACHELOR' as const,
+      })),
+      select: { id: true },
+    });
+    const versions = await prisma.programVersion.createManyAndReturn({
+      data: programs.map(({ id }) => ({
+        programId: id,
+        programName: 'Bulk program',
+        majorCode: 'REL',
+        majorName: 'REL',
+        semesterCount: 8,
+        totalCredits: 3,
+        compulsoryCredits: 3,
+        electiveCredits: 0,
+        status: 'ACTIVE' as const,
+        versionNumber: '1.0',
+        effectiveSemesterId: semester.id,
+        publishedAt: new Date(),
+      })),
+      select: { id: true },
+    });
+    const ids = versions.map(({ id }) => id);
+    const send = (versionIds: string[]) =>
+      admin
+        .post(`/api/cohorts/${cohort.id}/bulk-assign`)
+        .set(CSRF)
+        .send({ fromSemesterId: semester.id, versionIds });
+    for (const size of [301, 824]) {
+      const rejected = await send([
+        ...ids,
+        ...Array.from({ length: size - 300 }, (_, i) => `extra-${i}`),
+      ]).expect(400);
+      expect(rejected.body.code).toBe('VALIDATION_FAILED');
+    }
+    const count = () =>
+      prisma.cohortVersion.count({ where: { cohortId: cohort.id } });
+    expect(await count()).toBe(0);
+    expect((await send(ids).expect(201)).body).toEqual({
+      assigned: 300,
+      skipped: 0,
+    });
+    expect((await send(ids).expect(201)).body).toEqual({
+      assigned: 0,
+      skipped: 300,
+    });
+    expect(await count()).toBe(300);
   });
 
   it('keeps the program list and its current version unaffected by a release in another program', async () => {

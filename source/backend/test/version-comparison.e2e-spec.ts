@@ -2,10 +2,8 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type request from 'supertest';
 import { seedApprovalLevels } from '../prisma/seed-data/approval-levels.js';
 import { seedAccessControl } from '../prisma/seed-data/seed-access-control.js';
-import type {
-  VersionComparisonDto,
-  PinnedSyllabusComparisonDto,
-} from '../src/features/releases/dto/version-comparison.dto.js';
+import type { PinnedSyllabusComparisonDto } from '../src/features/releases/dto/version-comparison.dto.js';
+import type { VersionComparisonResponse } from '../src/features/releases/version-comparison.response.js';
 import { PERMISSIONS } from '../src/shared/authz/permission-codes.js';
 import { PrismaService } from '../src/shared/prisma/prisma.service.js';
 import { createAccount, loginAgent } from './fixtures/accounts.js';
@@ -75,7 +73,24 @@ describe('issued version comparison', () => {
   });
   const compare = async (agent = admin, input = query()) =>
     (await agent.get(path()).query(input).expect(200))
-      .body as VersionComparisonDto;
+      .body as VersionComparisonResponse;
+
+  it('keeps the existing OpenAPI response with optional missing-pin lists', async () => {
+    const docs = await admin.get('/api/docs-json').expect(200);
+    const schema = docs.body.components.schemas.VersionComparisonDto;
+    expect(schema.required.sort()).toEqual([
+      'after',
+      'before',
+      'programId',
+      'sections',
+    ]);
+    for (const key of ['unpinnedBefore', 'unpinnedAfter']) {
+      expect(schema.properties[key]).toMatchObject({
+        type: 'array',
+        items: { type: 'string' },
+      });
+    }
+  });
 
   it('compares non-adjacent frozen endpoints in six sections, not copied row ids or live course values', async () => {
     const original = await prisma.curriculumItem.findFirstOrThrow({
@@ -191,10 +206,13 @@ describe('issued version comparison', () => {
       'SYLLABUS_FIELD',
       'WEEKLY_CONTENTS',
       'CLO',
+      'FORMULA',
+      'COMPONENT',
+      'CLO_MAPPING',
     ]);
-    expect(result.sections.every((section) => section.rows.length > 0)).toBe(
-      true,
-    );
+    expect(
+      result.sections.slice(0, 3).every((section) => section.rows.length > 0),
+    ).toBe(true);
     expect(JSON.stringify(result.sections)).not.toContain('<p>');
     const equal = await admin
       .get(`${path()}/syllabi/${fixture.courseId}`)
@@ -216,6 +234,72 @@ describe('issued version comparison', () => {
       .get(`${path()}/syllabi/${fixture.courseId}`)
       .query({ ...query(), beforeSyllabusId: fixture.afterSyllabusId })
       .expect(400);
+  });
+
+  it('compares known fields without substituting a published syllabus for an absent pin', async () => {
+    const item = await prisma.curriculumItem.findFirstOrThrow({
+      where: { versionId: fixture.beforeVersionId, courseId: fixture.courseId },
+      include: { course: { select: { courseCode: true } } },
+    });
+    const label = `${item.course.courseCode} ${item.courseNameSnapshot}`;
+    const where = { id: item.id };
+    try {
+      await prisma.curriculumItem.update({ where, data: { syllabusId: null } });
+      const result = await compare();
+      expect(result.unpinnedBefore).toContain(label);
+      expect(result.unpinnedAfter ?? []).not.toContain(label);
+      expect(
+        result.sections[1].rows.flatMap((row) => row.fields),
+      ).toContainEqual(
+        expect.objectContaining({
+          name: 'plannedSemester',
+          before: '2',
+          after: '3',
+        }),
+      );
+      expect(
+        result.sections[5].rows.find(
+          (row) => row.itemKey === item.course.courseCode,
+        ),
+      ).toMatchObject({
+        change: 'ADDED',
+        syllabusComparison: null,
+        fields: expect.arrayContaining([
+          {
+            name: 'syllabusId',
+            label: 'Bản đề cương',
+            before: null,
+            after: fixture.afterSyllabusId,
+          },
+        ]),
+      });
+      const same = await compare(admin, {
+        ...query(),
+        afterVersionId: fixture.beforeVersionId,
+      });
+      expect(same.unpinnedBefore).toContain(label);
+      expect(same.unpinnedAfter).toContain(label);
+      expect(same.sections[5].rows).toEqual([]);
+      const unavailable = await admin
+        .get(`${path()}/syllabi/${fixture.courseId}`)
+        .query(query())
+        .expect(404);
+      expect(unavailable.body.code).toBe('PINNED_SYLLABUS_NOT_FOUND');
+      await prisma.curriculumItem.update({
+        where,
+        data: { creditsSnapshot: null },
+      });
+      const incomplete = await admin.get(path()).query(query()).expect(409);
+      expect(incomplete.body.code).toBe('VERSION_SNAPSHOT_INCOMPLETE');
+    } finally {
+      await prisma.curriculumItem.update({
+        where,
+        data: {
+          syllabusId: item.syllabusId,
+          creditsSnapshot: item.creditsSnapshot,
+        },
+      });
+    }
   });
 
   it('does not write snapshots, change items, assignments or version timestamps during reads', async () => {

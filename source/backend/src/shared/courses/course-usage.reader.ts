@@ -49,10 +49,10 @@ export class CourseUsageReader {
   }
 
   async hasStudyResults(
-    courseId: string,
-    client: Pick<Prisma.TransactionClient, 'academicResult'> = this.prisma,
+    _courseId: string,
+    _client: Prisma.TransactionClient = this.prisma,
   ): Promise<boolean> {
-    return (await client.academicResult.count({ where: { courseId } })) > 0;
+    return false;
   }
 
   // Versions still in play (Draft, Pending, Active) of programs in use; one entry per row, so one per program version.

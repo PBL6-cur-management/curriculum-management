@@ -51,8 +51,7 @@ export const INTEGRATION_ERRORS = {
   SELECTOR_REQUIRED: {
     status: HttpStatus.BAD_REQUEST,
     code: 'API_SYLLABUS_SELECTOR_REQUIRED',
-    message:
-      'Cần chỉ rõ sinh viên (mssv) hoặc chương trình và phiên bản (program, programVersion), không dùng cả hai.',
+    message: 'Cần chỉ rõ mã chương trình (program) và phiên bản (programVersion).',
   },
   CLIENT_NOT_FOUND: {
     status: HttpStatus.NOT_FOUND,

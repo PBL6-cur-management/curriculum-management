@@ -1,4 +1,8 @@
-import { SyllabusStatus, type Prisma } from '../../generated/prisma/client.js';
+import {
+  ProgramVersionStatus,
+  SyllabusStatus,
+  type Prisma,
+} from '../../generated/prisma/client.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 
 export interface CurrentRevision {
@@ -14,7 +18,7 @@ export interface RevisionItem {
   syllabusId: string | null;
 }
 
-type Db = Pick<PrismaService, 'syllabus'> | Prisma.TransactionClient;
+type Db = Pick<PrismaService, 'syllabus' | 'curriculumItem'>;
 
 const REVISION_SELECT = {
   id: true,
@@ -23,13 +27,12 @@ const REVISION_SELECT = {
   status: true,
 } as const satisfies Prisma.SyllabusSelect;
 
-// The revision each row maps, keyed by row id (a course shared by two versions can sit on different revisions).
-// A released row is pinned to its revision, whatever that revision's status is now. A Draft row has no pin yet and reads
-// the course's Published revision, else its Draft: that decides which CLOs the row has, never what a viewer may read.
-// A row whose course has no revision maps to null.
+// Only a Draft may preview the course's Published-else-Draft revision. Callers reading
+// a single version can supply its status. Otherwise verify draft ownership in the query.
 export async function revisionForItems(
   db: Db,
   items: readonly RevisionItem[],
+  versionStatus?: ProgramVersionStatus,
 ): Promise<Map<string, CurrentRevision | null>> {
   const result = new Map<string, CurrentRevision | null>();
   if (items.length === 0) return result;
@@ -40,52 +43,94 @@ export async function revisionForItems(
   ];
   const pins = pinnedIds.length
     ? await db.syllabus.findMany({
-        where: { id: { in: pinnedIds } },
+        where: {
+          id: { in: pinnedIds },
+          sourceRequestId: null,
+          status: { in: [SyllabusStatus.PUBLISHED, SyllabusStatus.HISTORICAL] },
+        },
         select: REVISION_SELECT,
       })
     : [];
-  const pinById = new Map(pins.map((row) => [row.id, toRevision(row)]));
-  const unpinnedCourseIds = [
-    ...new Set(
-      items.filter((item) => !item.syllabusId).map((item) => item.courseId),
-    ),
-  ];
-  const fallback = await publishedElseDraft(db, unpinnedCourseIds);
+  const pinById = new Map(pins.map((row) => [row.id, row]));
+  const fallback = await draftPreviews(db, items, versionStatus);
   for (const item of items) {
+    if (!item.syllabusId) {
+      result.set(item.id, fallback.get(item.id) ?? null);
+      continue;
+    }
+    const pin = pinById.get(item.syllabusId);
     result.set(
       item.id,
-      item.syllabusId
-        ? (pinById.get(item.syllabusId) ?? null)
-        : (fallback.get(item.courseId) ?? null),
+      pin?.courseId === item.courseId && pin.status !== SyllabusStatus.DRAFT
+        ? toRevision(pin)
+        : null,
     );
   }
   return result;
 }
 
-async function publishedElseDraft(
+async function draftPreviews(
   db: Db,
-  courseIds: readonly string[],
+  items: readonly RevisionItem[],
+  versionStatus?: ProgramVersionStatus,
 ): Promise<Map<string, CurrentRevision>> {
-  const byCourse = new Map<string, CurrentRevision>();
-  if (courseIds.length === 0) return byCourse;
+  const byItem = new Map<string, CurrentRevision>();
+  if (
+    versionStatus !== undefined &&
+    versionStatus !== ProgramVersionStatus.DRAFT
+  )
+    return byItem;
+  const unpinned = items.filter((item) => !item.syllabusId);
+  if (!unpinned.length) return byItem;
+
+  const courseIds = new Set(unpinned.map((item) => item.courseId));
+  const draftRows = {
+    id: { in: unpinned.map((item) => item.id) },
+    syllabusId: null,
+    version: { status: ProgramVersionStatus.DRAFT },
+  } satisfies Prisma.CurriculumItemWhereInput;
+  // With repeated courses, a draft match for one item cannot authorize its siblings.
+  const draftCourses =
+    versionStatus === undefined && courseIds.size !== unpinned.length
+      ? new Map(
+          (
+            await db.curriculumItem.findMany({
+              where: draftRows,
+              select: { id: true, courseId: true },
+            })
+          ).map((row) => [row.id, row.courseId]),
+        )
+      : null;
+  if (draftCourses?.size === 0) return byItem;
   const rows = await db.syllabus.findMany({
     where: {
       courseId: { in: [...courseIds] },
+      ...(versionStatus === undefined && {
+        course: { curriculumItems: { some: draftRows } },
+      }),
       status: { in: [SyllabusStatus.PUBLISHED, SyllabusStatus.DRAFT] },
       // A request's working copy is not a revision of the course.
       sourceRequestId: null,
     },
     select: REVISION_SELECT,
   });
+  const byCourse = new Map<string, CurrentRevision>();
   for (const row of rows) {
     const revision = toRevision(row);
     if (!revision) continue;
-    const held = byCourse.get(row.courseId);
-    if (!held || revision.status === SyllabusStatus.PUBLISHED) {
+    if (
+      !byCourse.has(row.courseId) ||
+      revision.status === SyllabusStatus.PUBLISHED
+    ) {
       byCourse.set(row.courseId, revision);
     }
   }
-  return byCourse;
+  for (const item of unpinned) {
+    if (draftCourses && draftCourses.get(item.id) !== item.courseId) continue;
+    const revision = byCourse.get(item.courseId);
+    if (revision) byItem.set(item.id, revision);
+  }
+  return byItem;
 }
 
 function toRevision(row: {

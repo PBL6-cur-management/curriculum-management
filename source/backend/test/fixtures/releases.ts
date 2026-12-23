@@ -53,9 +53,13 @@ export function pastSemesterId(app: NestExpressApplication): Promise<string> {
   return held;
 }
 
-export async function createCohort(app: NestExpressApplication, code: string) {
+export async function createCohort(
+  app: NestExpressApplication,
+  code: string,
+  intakeYear = todayDate().getUTCFullYear() - 2,
+) {
   return app.get(PrismaService).cohort.create({
-    data: { cohortCode: code, intakeYear: 2026 },
+    data: { cohortCode: code, intakeYear },
   });
 }
 

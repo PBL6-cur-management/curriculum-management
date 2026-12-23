@@ -12,6 +12,7 @@ import { AppException } from '../../shared/exception/app.exception.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
 import {
   lockPrograms,
+  lockSemester,
   RELEASE_TRANSACTION,
 } from '../../shared/releases/release-locks.js';
 import { RELEASE_ERRORS } from '../../shared/releases/release.errors.js';
@@ -68,11 +69,12 @@ export class ReleasesService {
   ): Promise<VersionDetailDto> {
     assertSchoolWideDirect(access, PERMISSIONS.VERSION_PUBLISH);
     const released = await this.prisma.$transaction(async (tx) => {
+      await lockSemester(tx, dto.effectiveSemesterId);
+      await lockRequisiteGraph(tx);
       await lockPrograms(tx, [programId]);
       await plainFirstDraft(tx, programId, versionId);
       const semester = await requireSemesterStart(tx, dto.effectiveSemesterId);
       await assertCohortsExist(tx, dto.cohortIds);
-      await lockRequisiteGraph(tx);
       return this.publisher.promote(tx, {
         versionId,
         programId,

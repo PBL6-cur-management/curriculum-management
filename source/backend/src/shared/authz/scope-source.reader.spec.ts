@@ -92,34 +92,4 @@ describe('ScopeSourceReader', () => {
     });
     expect(findMany).not.toHaveBeenCalled();
   });
-
-  it('derives OWN_ENROLLMENT as the linked student only, never their programs (F-20 BE-06)', async () => {
-    const findUnique = vi.fn().mockResolvedValue({ id: 'student-1' });
-    const studentReader = new ScopeSourceReader({
-      student: { findUnique },
-    } as unknown as PrismaService);
-    expect(
-      await studentReader.activeTargets(
-        ScopeSource.OWN_ENROLLMENT,
-        'user-1',
-        TODAY,
-      ),
-    ).toEqual({ studentIds: ['student-1'] });
-    expect(findUnique).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { userId: 'user-1' } }),
-    );
-  });
-
-  it('derives nothing for an account that is not linked to a student', async () => {
-    const studentReader = new ScopeSourceReader({
-      student: { findUnique: vi.fn().mockResolvedValue(null) },
-    } as unknown as PrismaService);
-    expect(
-      await studentReader.activeTargets(
-        ScopeSource.OWN_ENROLLMENT,
-        'staff',
-        TODAY,
-      ),
-    ).toEqual({});
-  });
 });

@@ -5,10 +5,10 @@ import { PrismaService } from '../src/shared/prisma/prisma.service.js';
 import { createAccount, loginAgent } from './fixtures/accounts.js';
 import { createProgram } from './fixtures/programs.js';
 import {
-  graduationHarness,
-  seedGraduationFixture,
-  type GraduationFixture,
-} from './fixtures/graduation.js';
+  releasedProgramHarness,
+  seedReleasedProgramFixture,
+  type ReleasedProgramFixture,
+} from './fixtures/released-program.js';
 
 const XLSX =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -30,13 +30,13 @@ async function sheetNames(body: Buffer) {
 }
 
 describe('Accreditation reports (F-23)', () => {
-  const harness = graduationHarness();
-  let left: GraduationFixture;
-  let right: GraduationFixture;
+  const harness = releasedProgramHarness();
+  let left: ReleasedProgramFixture;
+  let right: ReleasedProgramFixture;
 
   beforeAll(async () => {
-    left = await seedGraduationFixture(harness.app, harness.office);
-    right = await seedGraduationFixture(harness.app, harness.office);
+    left = await seedReleasedProgramFixture(harness.app, harness.office);
+    right = await seedReleasedProgramFixture(harness.app, harness.office);
   });
 
   it('compares two versions of the same program and exports the same split (US-105)', async () => {
@@ -174,7 +174,7 @@ describe('Accreditation reports (F-23)', () => {
   });
 
   it('labels the credit subtotal as partial in Excel for a course-count group', async () => {
-    const fixture = await seedGraduationFixture(harness.app, harness.office, {
+    const fixture = await seedReleasedProgramFixture(harness.app, harness.office, {
       minCredits: null,
       minCourses: 2,
     });

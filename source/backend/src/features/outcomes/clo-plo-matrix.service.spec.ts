@@ -118,6 +118,7 @@ describe('CloPloMatrixService', () => {
       deleteMany: ReturnType<typeof vi.fn>;
       createMany: ReturnType<typeof vi.fn>;
     };
+    $queryRaw: ReturnType<typeof vi.fn>;
     $transaction: ReturnType<typeof vi.fn>;
   };
   let service: CloPloMatrixService;
@@ -158,10 +159,15 @@ describe('CloPloMatrixService', () => {
       },
       cLOPLOMapping: {
         findMany: vi.fn().mockResolvedValue([]),
-        deleteMany: vi.fn().mockReturnValue('delete'),
-        createMany: vi.fn().mockReturnValue('create'),
+        deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+        createMany: vi.fn().mockResolvedValue({ count: 0 }),
       },
-      $transaction: vi.fn().mockResolvedValue([]),
+      $queryRaw: vi.fn().mockResolvedValue([]),
+      $transaction: vi.fn((work: unknown) =>
+        typeof work === 'function'
+          ? (work as (tx: unknown) => Promise<unknown>)(prisma)
+          : Promise.all(work as Promise<unknown>[]),
+      ),
     };
     service = new CloPloMatrixService(prisma as unknown as PrismaService);
   });
@@ -263,6 +269,21 @@ describe('CloPloMatrixService', () => {
       await expect(
         service.replaceLinks('i1', { links: [] }, R5_G1),
       ).rejects.toMatchObject({ code: 'OUT_OF_SCOPE' });
+    });
+
+    it('refuses replacing links if version left DRAFT while waiting on the lock (P0-12)', async () => {
+      prisma.programVersion.findUnique.mockResolvedValueOnce({
+        status: ProgramVersionStatus.ACTIVE,
+      });
+
+      await expect(
+        service.replaceLinks(
+          'i1',
+          { links: [{ cloId: 'c1', ploId: 'p2' }] },
+          R3,
+        ),
+      ).rejects.toMatchObject({ code: 'VERSION_NOT_EDITABLE' });
+      expect(prisma.cLOPLOMapping.deleteMany).not.toHaveBeenCalled();
     });
 
     it('maps a foreign key violation to PLO_NOT_MAPPED_TO_COURSE', async () => {

@@ -21,10 +21,33 @@ import {
 export interface ReleasedProgramSnapshot {
   version: IssuedVersionDto;
   entries: SnapshotEntry[];
+  unpinned: { courseId: string; label: string }[];
   pinsByCourseCode: ReadonlyMap<
     string,
     { courseId: string; syllabusId: string; revisionNumber: number }
   >;
+}
+
+const PIN_SELECT = {
+  id: true,
+  courseId: true,
+  status: true,
+  revisionNumber: true,
+  sourceRequestId: true,
+} as const satisfies Prisma.SyllabusSelect;
+type Pin = Prisma.SyllabusGetPayload<{ select: typeof PIN_SELECT }>;
+
+function isIssuedRevision(
+  syllabus: Pin | null,
+  courseId: string,
+): syllabus is Pin & { revisionNumber: number } {
+  return (
+    syllabus !== null &&
+    syllabus.courseId === courseId &&
+    syllabus.status !== 'DRAFT' &&
+    syllabus.revisionNumber !== null &&
+    syllabus.sourceRequestId === null
+  );
 }
 
 export async function readReleasedVersionSnapshot(
@@ -46,22 +69,20 @@ export async function readReleasedVersionSnapshot(
           course: { select: { courseCode: true } },
           electiveGroup: { select: { groupCode: true } },
           track: { select: { trackCode: true } },
-          syllabus: {
-            select: {
-              id: true,
-              courseId: true,
-              status: true,
-              revisionNumber: true,
-              sourceRequestId: true,
-            },
-          },
+          syllabus: { select: PIN_SELECT },
           requisites: {
             include: { sourceCourse: { select: { courseCode: true } } },
           },
           ploMappings: {
             include: {
-              plo: { select: { ploCode: true } },
-              cloLinks: { include: { clo: { select: { cloCode: true } } } },
+              plo: { select: { ploCode: true, versionId: true } },
+              cloLinks: {
+                include: {
+                  clo: {
+                    select: { cloCode: true, syllabus: { select: PIN_SELECT } },
+                  },
+                },
+              },
             },
           },
         },
@@ -79,6 +100,7 @@ export async function readReleasedVersionSnapshot(
     throw new AppException(APPLIED_VERSION_ERRORS.VERSION_NOT_ISSUED);
   }
   const entries: SnapshotEntry[] = [];
+  const unpinned: ReleasedProgramSnapshot['unpinned'] = [];
   const pinsByCourseCode = new Map<
     string,
     { courseId: string; syllabusId: string; revisionNumber: number }
@@ -126,15 +148,7 @@ export async function readReleasedVersionSnapshot(
   }
   for (const item of version.curriculumItems) {
     const syllabus = item.syllabus;
-    if (
-      item.courseNameSnapshot === null ||
-      item.creditsSnapshot === null ||
-      !syllabus ||
-      syllabus.courseId !== item.courseId ||
-      syllabus.status === 'DRAFT' ||
-      syllabus.revisionNumber === null ||
-      syllabus.sourceRequestId !== null
-    ) {
+    if (item.courseNameSnapshot === null || item.creditsSnapshot === null) {
       throw new AppException(APPLIED_VERSION_ERRORS.SNAPSHOT_INCOMPLETE);
     }
     const code = item.course.courseCode;
@@ -152,6 +166,7 @@ export async function readReleasedVersionSnapshot(
         sortOrder: scalar(item.sortOrder),
         blockSymbol: item.blockSymbol,
         isElective: scalar(item.isElective),
+        isCore: scalar(item.isCore),
         electiveGroup: item.electiveGroup?.groupCode ?? null,
         track: trackCode,
         htDa: scalar(item.htDa),
@@ -161,17 +176,34 @@ export async function readReleasedVersionSnapshot(
         note: item.note,
       }),
     );
-    entries.push(
-      entry(RELEASED_SNAPSHOT_ENTITY.PINNED_SYLLABUS, itemKey, label, item.id, {
+    // Publication permits no syllabus. A dangling or invalid pin is still corrupt.
+    if (item.syllabusId === null && syllabus === null) {
+      unpinned.push({ courseId: item.courseId, label });
+    } else {
+      if (
+        !isIssuedRevision(syllabus, item.courseId) ||
+        syllabus.id !== item.syllabusId
+      ) {
+        throw new AppException(APPLIED_VERSION_ERRORS.SNAPSHOT_INCOMPLETE);
+      }
+      entries.push(
+        entry(
+          RELEASED_SNAPSHOT_ENTITY.PINNED_SYLLABUS,
+          itemKey,
+          label,
+          item.id,
+          {
+            syllabusId: syllabus.id,
+            revisionNumber: scalar(syllabus.revisionNumber),
+          },
+        ),
+      );
+      pinsByCourseCode.set(itemKey, {
+        courseId: item.courseId,
         syllabusId: syllabus.id,
-        revisionNumber: scalar(syllabus.revisionNumber),
-      }),
-    );
-    pinsByCourseCode.set(itemKey, {
-      courseId: item.courseId,
-      syllabusId: syllabus.id,
-      revisionNumber: syllabus.revisionNumber,
-    });
+        revisionNumber: syllabus.revisionNumber,
+      });
+    }
     for (const requisite of item.requisites) {
       const source = requisite.sourceCourse.courseCode;
       entries.push(
@@ -185,6 +217,11 @@ export async function readReleasedVersionSnapshot(
       );
     }
     for (const mapping of item.ploMappings) {
+      // The composite FK protects the cell, but the PLO can still belong to
+      // another version and the CLO to another course or syllabus revision.
+      if (mapping.plo.versionId !== version.id) {
+        throw new AppException(APPLIED_VERSION_ERRORS.SNAPSHOT_INCOMPLETE);
+      }
       const plo = mapping.plo.ploCode;
       entries.push(
         entry(
@@ -192,10 +229,20 @@ export async function readReleasedVersionSnapshot(
           JSON.stringify([itemKey, plo]),
           `${codeDisplay} — ${plo}`,
           mapping.id,
-          { weight: scalar(mapping.weight) },
+          {
+            weight: scalar(mapping.weight),
+            contributionLevel: mapping.contributionLevel,
+          },
         ),
       );
       for (const link of mapping.cloLinks) {
+        const owner = link.clo.syllabus;
+        if (
+          !isIssuedRevision(owner, item.courseId) ||
+          (item.syllabusId !== null && item.syllabusId !== owner.id)
+        ) {
+          throw new AppException(APPLIED_VERSION_ERRORS.SNAPSHOT_INCOMPLETE);
+        }
         entries.push(
           entry(
             'CLO_PLO',
@@ -218,6 +265,18 @@ export async function readReleasedVersionSnapshot(
       }),
     );
   }
+  // The drilldown URL identifies a course, not a track. Never substitute a
+  // different track's pin when that course has no unique historical revision.
+  const unavailable = new Set(unpinned.map((item) => item.courseId));
+  const byCourse = new Map<string, string>();
+  for (const { courseId, syllabusId } of pinsByCourseCode.values()) {
+    if (byCourse.has(courseId) && byCourse.get(courseId) !== syllabusId)
+      unavailable.add(courseId);
+    byCourse.set(courseId, syllabusId);
+  }
+  for (const [key, pin] of pinsByCourseCode) {
+    if (unavailable.has(pin.courseId)) pinsByCourseCode.delete(key);
+  }
   return {
     version: {
       id: version.id,
@@ -227,6 +286,7 @@ export async function readReleasedVersionSnapshot(
       effectiveSemester: toSemesterDto(version.effectiveSemester),
     },
     entries,
+    unpinned,
     pinsByCourseCode,
   };
 }

@@ -59,7 +59,10 @@ export const pdfPath = (exportId: string) => `${PDF_FILE_DIR}/${exportId}.pdf`;
 
 export function snapshotOf(
   version: PublicationVersion & {
-    cohortVersions?: readonly { cohort: { cohortCode: string } }[];
+    cohortVersions?: readonly {
+      disabledAt?: Date | null;
+      cohort: { cohortCode: string };
+    }[];
   },
   degreeLevel: string,
   capturedAt: Date,
@@ -67,7 +70,9 @@ export function snapshotOf(
 ): ProgramPdfSnapshot {
   const cohorts =
     assignedCohorts ??
-    version.cohortVersions?.map((row) => row.cohort.cohortCode) ??
+    version.cohortVersions
+      ?.filter((row) => !row.disabledAt)
+      .map((row) => row.cohort.cohortCode) ??
     [];
   const baseStatus = STATUS_LABELS[version.status];
   const statusLabel =
@@ -154,7 +159,7 @@ export class ProgramPdfExportsService {
         select: { degreeLevel: true },
       }),
       this.prisma.cohortVersion.findMany({
-        where: { programVersionId: version.id },
+        where: { programVersionId: version.id, disabledAt: null },
         select: { cohort: { select: { cohortCode: true } } },
         orderBy: { cohort: { intakeYear: 'asc' } },
       }),

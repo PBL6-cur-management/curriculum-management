@@ -7,7 +7,6 @@ export const PERMISSIONS = {
   DIRECTOR_ASSIGN: 'director.assign',
   DELEGATION_MANAGE: 'delegation.manage',
   INTEGRATION_CLIENT_MANAGE: 'integrationClient.manage',
-  SYNC_CONFIGURE: 'sync.configure',
   BACKUP_VIEW: 'backup.view',
   AUDIT_LOG_VIEW: 'auditLog.view',
   COURSE_VIEW: 'course.view',
@@ -40,10 +39,6 @@ export const PERMISSIONS = {
   DATA_IMPORT_EXCEL: 'data.importExcel',
   REPORT_EXPORT_ACCREDITATION: 'report.exportAccreditation',
   REPORT_BENCHMARK: 'report.benchmark',
-  STUDENT_VIEW_PROGRESS: 'student.viewProgress',
-  STUDENT_VIEW_REGISTRATION_ELIGIBILITY: 'student.viewRegistrationEligibility',
-  GRADUATION_VIEW: 'graduation.view',
-  GRADUATION_AUDIT: 'graduation.audit',
 } as const;
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

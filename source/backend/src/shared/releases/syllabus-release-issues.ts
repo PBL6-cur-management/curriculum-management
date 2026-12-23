@@ -51,9 +51,8 @@ export function syllabusPublishIssues(
   return issues;
 }
 
-// Each course row of a version needs a complete revision to publish with: its explicit pin, else the course's ordinary
-// Published revision, else its ordinary Draft. Pins that predate the grade formula are checked like any other; a legacy
-// incomplete revision stays readable but cannot enter a new release. Read-only, so the preview and the release check one rule.
+// Use the same first-pin rule as VersionPublisher.freezeRows. A legacy row
+// copied without a pin remains missing, even if the course now has a syllabus.
 export async function collectSyllabusIssues(
   db: Db,
   versionId: string,
@@ -63,11 +62,16 @@ export async function collectSyllabusIssues(
     select: {
       courseId: true,
       syllabusId: true,
+      courseNameSnapshot: true,
+      creditsSnapshot: true,
       course: { select: { courseCode: true } },
     },
     orderBy: [{ plannedSemester: 'asc' }, { sortOrder: 'asc' }, { id: 'asc' }],
   });
   if (items.length === 0) return [];
+  const needsFirstPin = (item: (typeof items)[number]) =>
+    item.syllabusId === null &&
+    (item.courseNameSnapshot === null || item.creditsSnapshot === null);
   const pinIds = items.flatMap((item) =>
     item.syllabusId === null ? [] : [item.syllabusId],
   );
@@ -77,9 +81,7 @@ export async function collectSyllabusIssues(
         { id: { in: pinIds } },
         {
           courseId: {
-            in: items
-              .filter((item) => item.syllabusId === null)
-              .map((item) => item.courseId),
+            in: items.filter(needsFirstPin).map((item) => item.courseId),
           },
           status: { in: [SyllabusStatus.PUBLISHED, SyllabusStatus.DRAFT] },
           sourceRequestId: null,
@@ -97,11 +99,10 @@ export async function collectSyllabusIssues(
       courseCode: item.course.courseCode,
     };
     const own = revisions.filter((row) => row.courseId === item.courseId);
-    const candidate =
-      item.syllabusId === null
-        ? (own.find((row) => row.status === SyllabusStatus.PUBLISHED) ??
-          own.find((row) => row.status === SyllabusStatus.DRAFT))
-        : own.find((row) => row.id === item.syllabusId);
+    const candidate = needsFirstPin(item)
+      ? (own.find((row) => row.status === SyllabusStatus.PUBLISHED) ??
+        own.find((row) => row.status === SyllabusStatus.DRAFT))
+      : own.find((row) => row.id === item.syllabusId);
     if (!candidate) {
       reported.add(item.courseId);
       issues.push({

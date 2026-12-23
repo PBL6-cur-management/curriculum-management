@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import {
-  ChangeRequestType,
   ProgramVersionStatus,
   type ChangeRequest,
   type Prisma,
@@ -31,6 +30,7 @@ import {
   lockCourses,
   lockPrograms,
 } from '../../shared/releases/release-locks.js';
+import { syncActiveProgramMajor } from '../../shared/releases/version.activator.js';
 import { RELEASE_ERRORS } from '../../shared/releases/release.errors.js';
 import {
   assertCohortsExist,
@@ -48,6 +48,8 @@ import {
   type VersionBump,
 } from '../../shared/releases/version-number.js';
 import { fromIsoDay } from '../../shared/time/today.js';
+import { approvalScope, impactRevision } from './final-approval-scope.js';
+import { SUBMISSION_ERRORS } from './change-request-feature.errors.js';
 import type { FinalApproveDto } from './final-approval.dto.js';
 
 export interface ApplyContext {
@@ -101,8 +103,12 @@ export class FinalApprovalApplier {
     await lockPrograms(tx, [copy.programId]);
     const base = await newestReleasedVersion(tx, copy.programId);
     if (!base) throw new AppException(RELEASE_ERRORS.ITEM_APPLY_FAILED);
+    // A competing approval may have committed while we waited for the graph and program locks.
+    if (copy.baseVersionId !== base.id) {
+      throw new AppException(SUBMISSION_ERRORS.STALE_BASE);
+    }
     await assertNotBeforeBase(tx, base, context.semester);
-    const promoted = await this.promote(
+    return this.promote(
       tx,
       request,
       copy.id,
@@ -110,23 +116,6 @@ export class FinalApprovalApplier {
       bumpForRequest(request),
       context,
     );
-    if (
-      request.requestType === ChangeRequestType.PROGRAM_INFO &&
-      copy.majorCode &&
-      tx.major?.findUnique
-    ) {
-      const matchedMajor = await tx.major.findUnique({
-        where: { majorCode: copy.majorCode },
-        select: { id: true },
-      });
-      if (matchedMajor && tx.program?.update) {
-        await tx.program.update({
-          where: { id: copy.programId },
-          data: { majorId: matchedMajor.id },
-        });
-      }
-    }
-    return promoted;
   }
 
   // SYLLABUS_CONTENT, GRADING_FORMULA and course-level OUTCOME: the copy is published as the next revision FIRST,
@@ -150,6 +139,25 @@ export class FinalApprovalApplier {
     );
     await lockCourses(tx, [courseId]);
     const targets = await newestVersionsContainingCourse(tx, courseId);
+    if (targets.length === 0 && context.dto.cohortIds?.length)
+      throw new AppException(RELEASE_ERRORS.COHORTS_NOT_ALLOWED);
+    const scope = await approvalScope(tx, request, targets);
+    if (scope.unreviewedProgramCodes.length) {
+      throw new AppException(
+        RELEASE_ERRORS.APPROVAL_SCOPE_CHANGED,
+        scope.unreviewedProgramCodes.map((code) => ({
+          field: code,
+          constraints: ['APPROVAL_REQUIRED'],
+        })),
+      );
+    }
+    if (
+      scope.impactRevision !== impactRevision(request, known) ||
+      (context.dto.expectedImpactRevision !== undefined &&
+        context.dto.expectedImpactRevision !== scope.impactRevision)
+    ) {
+      throw new AppException(RELEASE_ERRORS.APPROVAL_PREVIEW_CHANGED);
+    }
     const { revision } = await this.syllabi.publishFromRequest(
       tx,
       copy.id,
@@ -169,15 +177,22 @@ export class FinalApprovalApplier {
           data: {
             programId: target.programId,
             status: ProgramVersionStatus.DRAFT,
+            // This shell belongs to the request, not to the director's independent draft.
+            // Promotion clears the unique link before we start the next program.
+            sourceRequestId: request.id,
+            baseVersionId: target.id,
             ...versionCopyFields(target),
           },
           select: { id: true },
         });
         await this.copier.copy(tx, target.id, shell.id);
-        await tx.curriculumItem.updateMany({
+        const pinned = await tx.curriculumItem.updateMany({
           where: { versionId: shell.id, courseId },
           data: { syllabusId: revision.id },
         });
+        if (pinned.count !== target._count.curriculumItems) {
+          throw new AppException(RELEASE_ERRORS.ITEM_APPLY_FAILED);
+        }
         await repointCourseLinks(tx, shell.id, courseId, revision.id);
         released.push(
           await this.promote(
@@ -225,7 +240,7 @@ export class FinalApprovalApplier {
       where: { programId: base.programId, versionNumber: { not: null } },
       select: { versionNumber: true },
     });
-    return this.publisher.promote(tx, {
+    const promoted = await this.publisher.promote(tx, {
       versionId,
       programId: base.programId,
       versionNumber: nextReleaseNumber(
@@ -242,8 +257,13 @@ export class FinalApprovalApplier {
       today: context.today,
       previousVersionId: base.id,
       originRequestId: request.id,
+      preserveSnapshots:
+        workspaceKindFor(request.requestType, request.targetType) ===
+        WORKSPACE_KIND.SYLLABUS,
       cohortIds: context.dto.cohortIds ?? [],
     });
+    await syncActiveProgramMajor(tx, promoted, request.requestType);
+    return promoted;
   }
 
   // COURSE_RELATION: each authored item runs through the writer that owns the rule, in authored order.

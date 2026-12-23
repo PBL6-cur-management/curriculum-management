@@ -90,6 +90,7 @@ function setup() {
     cohort: { id: 'c1', cohortCode: 'K2023', intakeYear: 2023 },
     version: { ...version, status: 'PENDING', effectiveSemester: first },
     fromSemester: first,
+    disabledAt: null,
     createdAt: date,
   };
   const assignments: CohortAssignmentFact[] = [];
@@ -99,8 +100,10 @@ function setup() {
   }));
   const calls: string[] = [];
   const tx = {
-    $queryRaw: vi.fn(async () => {
-      calls.push('lock');
+    $queryRaw: vi.fn(async (statement: TemplateStringsArray) => {
+      calls.push(
+        statement[0].includes('"Semester"') ? 'semester-lock' : 'program-lock',
+      );
       return [];
     }),
     program: {
@@ -111,10 +114,19 @@ function setup() {
     },
     programVersion: { findFirst: vi.fn().mockResolvedValue(version) },
     semester: { findUnique: vi.fn().mockResolvedValue(later) },
-    cohort: { count: vi.fn().mockResolvedValue(2) },
+    cohort: {
+      count: vi.fn().mockResolvedValue(2),
+      findMany: vi.fn().mockResolvedValue([
+        { id: 'c1', intakeYear: 2023 },
+        { id: 'c2', intakeYear: 2023 },
+      ]),
+    },
     cohortVersion: {
       createMany: vi.fn().mockResolvedValue({ count: 2 }),
-      update: vi.fn().mockResolvedValue({}),
+      update: vi.fn().mockResolvedValue({ statusRevision: 1 }),
+    },
+    cohortVersionEvent: {
+      create: vi.fn().mockResolvedValue({}),
     },
   };
   const prisma = {
@@ -149,13 +161,13 @@ function setup() {
 }
 describe('CohortVersionsService', () => {
   beforeEach(() => vi.resetAllMocks());
-  it('locks the program then authorizes inside one Serializable transaction, with one batch insert', async () => {
+  it('locks the semester before the program and reads the latest committed schedule, with one batch insert', async () => {
     const { service, tx, prisma, calls } = setup();
     expect((await service.assign('p', dto, access())).revision).toBe(revision);
-    expect(calls).toEqual(['lock', 'program']);
+    expect(calls).toEqual(['semester-lock', 'program-lock', 'program']);
     expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), {
       ...RELEASE_TRANSACTION,
-      isolationLevel: 'Serializable',
+      isolationLevel: 'ReadCommitted',
     });
     expect(tx.cohortVersion.createMany).toHaveBeenCalledExactlyOnceWith({
       data: [
@@ -235,6 +247,41 @@ describe('CohortVersionsService', () => {
       include: { effectiveSemester: true },
     });
   });
+  it('rejects assigning, updating, or restoring a semester earlier than cohort intakeYear (P1-08)', async () => {
+    const { service, fact, assignments, later, first, tx } = setup();
+    tx.cohort.findMany.mockResolvedValue([
+      { id: 'c1', intakeYear: 2027 },
+      { id: 'c2', intakeYear: 2023 },
+    ]);
+    await expect(service.assign('p', dto, access())).rejects.toMatchObject({
+      code: 'BEFORE_COHORT_INTAKE',
+    });
+    expect(tx.cohortVersion.createMany).not.toHaveBeenCalled();
+
+    fact.cohort.intakeYear = 2027;
+    assignments.push(fact);
+    later.academicYear = '2026-2027';
+    await expect(
+      service.update(
+        'p',
+        fact.id,
+        { fromSemesterId: 's2', expectedRevision: revision },
+        access(),
+      ),
+    ).rejects.toMatchObject({ code: 'BEFORE_COHORT_INTAKE' });
+
+    fact.disabledAt = new Date('2026-01-01');
+    first.academicYear = '2025-2026';
+    await expect(
+      service.setStatus(
+        'p',
+        fact.id,
+        { disabled: false, expectedRevision: revision },
+        access(),
+      ),
+    ).rejects.toMatchObject({ code: 'BEFORE_COHORT_INTAKE' });
+  });
+
   it('requires known starts and refuses starts before release eligibility', async () => {
     const { service, later, tx } = setup();
     later.startDate = new Date('2024-01-01');
@@ -321,6 +368,23 @@ describe('CohortVersionsService', () => {
       code: expected,
     });
   });
+  it.each(['40001', '40P01'])(
+    'maps a raw row lock conflict %s to a stale schedule',
+    async (code) => {
+      const { service, tx } = setup();
+      tx.$queryRaw.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('lock', {
+          code: 'P2010',
+          meta: { code },
+          clientVersion: '7',
+        }),
+      );
+      await expect(service.assign('p', dto, access())).rejects.toMatchObject({
+        code: 'ASSIGNMENT_STATE_CHANGED',
+      });
+      expect(tx.cohortVersion.createMany).not.toHaveBeenCalled();
+    },
+  );
   it('does not hide unrelated database failures', async () => {
     const { service, tx } = setup();
     const failure = new Error('unexpected');

@@ -136,6 +136,7 @@ export const programInclude = (today: Date) =>
         signedDate: true,
         publishedAt: true,
         cohortVersions: {
+          where: { disabledAt: null },
           select: {
             cohort: {
               select: { id: true, cohortCode: true, intakeYear: true },

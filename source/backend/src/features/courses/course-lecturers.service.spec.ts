@@ -232,7 +232,9 @@ describe('CourseLecturersService', () => {
         expect(prisma.user.findMany).toHaveBeenCalledWith({
           where: {
             status: UserStatus.ACTIVE,
-            student: null,
+            roleAssignments: {
+              none: { revokedAt: null, role: { roleCode: 'R6' } },
+            },
             courseTeachingAssignments: { none: { courseId: 'c1' } },
             OR: ['fullName', 'userCode', 'username', 'email'].map((field) => ({
               [field]: { contains: 'Nguyen', mode: 'insensitive' },
@@ -277,7 +279,9 @@ describe('CourseLecturersService', () => {
           expect.objectContaining({
             where: {
               status: UserStatus.ACTIVE,
-              student: null,
+              roleAssignments: {
+                none: { revokedAt: null, role: { roleCode: 'R6' } },
+              },
               courseTeachingAssignments: { none: { courseId: 'c1' } },
             },
           }),
@@ -331,6 +335,7 @@ describe('CourseLecturersService', () => {
     prisma.user.findUnique.mockResolvedValue({
       id: 'u2',
       status: UserStatus.ACTIVE,
+      roleAssignments: [],
     });
     prisma.courseLecturer.findUnique.mockResolvedValue(null);
     prisma.courseLecturer.findMany.mockResolvedValue([
@@ -379,7 +384,7 @@ describe('CourseLecturersService', () => {
     prisma.user.findUnique.mockResolvedValue({
       id: 'u2',
       status: UserStatus.ACTIVE,
-      student: { id: 's1' },
+      roleAssignments: [{ id: 'ra-r6' }],
     });
     const service = new CourseLecturersService(prisma as never);
     await expect(
@@ -391,7 +396,15 @@ describe('CourseLecturersService', () => {
     ).rejects.toMatchObject({ code: 'LECTURER_NOT_FOUND' });
     expect(prisma.user.findUnique).toHaveBeenCalledWith({
       where: { id: 'u2' },
-      select: { id: true, status: true, student: { select: { id: true } } },
+      select: {
+        id: true,
+        status: true,
+        roleAssignments: {
+          where: { revokedAt: null, role: { roleCode: 'R6' } },
+          select: { id: true },
+          take: 1,
+        },
+      },
     });
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
@@ -483,6 +496,7 @@ describe('CourseLecturersService', () => {
     prisma.user.findUnique.mockResolvedValue({
       id: 'u2',
       status: UserStatus.ACTIVE,
+      roleAssignments: [],
     });
     prisma.courseLecturer.findUnique.mockResolvedValue({ id: 'cl-existing' });
     const service = new CourseLecturersService(prisma as never);

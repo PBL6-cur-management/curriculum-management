@@ -55,7 +55,6 @@ export const USER_DETAIL_SELECT = {
     select: { id: true },
     take: 1,
   },
-  student: { select: { id: true } },
 } as const satisfies Prisma.UserSelect;
 
 export type UserRow = Prisma.UserGetPayload<{
@@ -126,9 +125,6 @@ function collectActiveRoleCodes(row: UserRow, today: Date): string[] {
     }
   }
   if (row.courseTeachingAssignments?.length) codes.add('R5');
-  if (row.student) {
-    codes.add('R6');
-  }
   return [...codes].sort((a, b) => a.localeCompare(b));
 }
 

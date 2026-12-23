@@ -173,15 +173,6 @@ describe('ProgramTracksService.remove', () => {
     expect(tx.programTrack.delete).not.toHaveBeenCalled();
   });
 
-  it('still rejects tracks with enrolled students', async () => {
-    findUnique.mockResolvedValue({ ...track, _count: { enrollments: 1 } });
-    await expect(service.remove('t1', R1)).rejects.toMatchObject({
-      code: 'TRACK_IN_USE_BY_STUDENTS',
-    });
-    expect(tx.curriculumItem.updateMany).not.toHaveBeenCalled();
-    expect(tx.programTrack.delete).not.toHaveBeenCalled();
-  });
-
   it('does not delete the track if moving groups fails', async () => {
     const error = new Error('group update failed');
     tx.electiveGroup.updateMany.mockRejectedValue(error);

@@ -356,8 +356,6 @@ function buildRoleCodeFilter(
       { subjectGroupMemberships: { some: activeMembershipWhere(today) } },
       { courseTeachingAssignments: { some: GROUP_TEACHING } },
     );
-  } else if (roleCode === 'R6') {
-    branches.push({ student: { isNot: null } });
   }
   return branches.length === 1 ? branches[0] : { OR: branches };
 }

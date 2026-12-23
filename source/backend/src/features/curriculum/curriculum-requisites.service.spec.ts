@@ -89,7 +89,12 @@ describe('CurriculumRequisitesService', () => {
     ReturnType<typeof vi.fn>
   >;
   let course: { findMany: ReturnType<typeof vi.fn> };
+  let programVersion: {
+    findFirst: ReturnType<typeof vi.fn>;
+    findUnique: ReturnType<typeof vi.fn>;
+  };
   let executeRaw: ReturnType<typeof vi.fn>;
+  let queryRaw: ReturnType<typeof vi.fn>;
   let reader: Record<'findItem' | 'itemDto', ReturnType<typeof vi.fn>>;
   let service: CurriculumRequisitesService;
 
@@ -112,6 +117,13 @@ describe('CurriculumRequisitesService', () => {
       ),
     };
     executeRaw = vi.fn().mockResolvedValue(1);
+    queryRaw = vi.fn().mockResolvedValue([]);
+    programVersion = {
+      findFirst: vi.fn().mockResolvedValue(null),
+      findUnique: vi
+        .fn()
+        .mockResolvedValue({ status: ProgramVersionStatus.DRAFT }),
+    };
     reader = {
       findItem: vi.fn().mockResolvedValue(ITEM),
       itemDto: vi.fn().mockResolvedValue({ id: 'i1' }),
@@ -120,8 +132,9 @@ describe('CurriculumRequisitesService', () => {
       courseRelation,
       curriculumRequisite,
       course,
-      programVersion: { findFirst: vi.fn().mockResolvedValue(null) },
+      programVersion,
       $executeRaw: executeRaw,
+      $queryRaw: queryRaw,
     };
     client.$transaction = (work: (tx: unknown) => Promise<unknown>) =>
       work(client);
@@ -326,6 +339,17 @@ describe('CurriculumRequisitesService', () => {
           access('VIA_REQUEST', false, ['H']),
         ),
       ).rejects.toMatchObject({ code: 'OUT_OF_SCOPE' });
+    });
+
+    it('rejects a version promoted out of DRAFT while waiting on the lock (P0-12)', async () => {
+      programVersion.findUnique.mockResolvedValueOnce({
+        status: ProgramVersionStatus.ACTIVE,
+      });
+      await expect(
+        service.replace('i1', { requisites: [prerequisite('A')] }, R1),
+      ).rejects.toMatchObject({ code: 'VERSION_NOT_EDITABLE' });
+      expect(queryRaw).toHaveBeenCalledOnce();
+      expect(curriculumRequisite.deleteMany).not.toHaveBeenCalled();
     });
   });
 });

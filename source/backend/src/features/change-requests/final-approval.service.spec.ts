@@ -72,6 +72,7 @@ describe('FinalApprovalService', () => {
     semester: { findUnique: ReturnType<typeof vi.fn> };
     changeItem: { count: ReturnType<typeof vi.fn> };
     user: { findUnique: ReturnType<typeof vi.fn> };
+    $queryRaw: ReturnType<typeof vi.fn>;
     $executeRaw: ReturnType<typeof vi.fn>;
   };
   let recorder: Record<string, ReturnType<typeof vi.fn>>;
@@ -105,6 +106,7 @@ describe('FinalApprovalService', () => {
       },
       changeItem: { count: vi.fn().mockResolvedValue(0) },
       user: { findUnique: vi.fn().mockResolvedValue(null) },
+      $queryRaw: vi.fn(step('semester-lock')),
       $executeRaw: vi.fn(step('graph-lock')),
     };
     recorder = {
@@ -177,6 +179,7 @@ describe('FinalApprovalService', () => {
       await service.approve('r1', dto, OFFICE);
 
       expect(calls).toEqual([
+        'semester-lock',
         'claim',
         'graph-lock',
         'apply',
@@ -370,7 +373,55 @@ describe('FinalApprovalService', () => {
         ).toBe(true);
       });
 
-      it('allows a started semester for grading changes only when R1 confirms allowPastSemester', async () => {
+      it('refuses a started semester for GRADING_FORMULA even when allowPastSemester is true (P0-02, BR-16)', async () => {
+        db.semester.findUnique.mockResolvedValue({
+          id: 'sem',
+          semesterCode: 'old',
+          startDate: PAST,
+        });
+        const gradingRequest = {
+          ...request,
+          requestType: ChangeRequestType.GRADING_FORMULA,
+          targetType: 'COURSE',
+          courseId: 'c1',
+          programId: null,
+          createdByAcademicOffice: true,
+        };
+        db.changeRequest.findFirst.mockResolvedValue(gradingRequest);
+        db.changeRequest.findUniqueOrThrow.mockResolvedValue(gradingRequest);
+
+        await expect(
+          service.approve('r1', { ...dto, allowPastSemester: true }, OFFICE),
+        ).rejects.toMatchObject({ code: 'SEMESTER_ALREADY_STARTED' });
+        expect(applier.apply).not.toHaveBeenCalled();
+      });
+
+      it('runs stale check after acquiring graph and course locks for COURSE_RELATION (P0-13)', async () => {
+        const relationRequest = {
+          ...request,
+          requestType: ChangeRequestType.COURSE_RELATION,
+          targetType: 'COURSE',
+          courseId: 'c1',
+          programId: null,
+        };
+        db.changeRequest.findFirst.mockResolvedValue(relationRequest);
+        db.changeRequest.findUniqueOrThrow.mockResolvedValue(relationRequest);
+        stale.isStale.mockImplementation(async () => {
+          calls.push('stale-check');
+          return false;
+        });
+
+        await service.approve('r1', dto, OFFICE);
+
+        expect(calls.indexOf('graph-lock')).toBeLessThan(
+          calls.indexOf('stale-check'),
+        );
+        expect(calls.indexOf('stale-check')).toBeLessThan(
+          calls.indexOf('apply'),
+        );
+      });
+
+      it('allows a started semester for non-grading changes only when R1 confirms allowPastSemester', async () => {
         db.semester.findUnique.mockResolvedValue({
           id: 'sem',
           semesterCode: 'old',

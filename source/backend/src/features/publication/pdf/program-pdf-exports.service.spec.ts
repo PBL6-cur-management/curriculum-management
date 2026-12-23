@@ -76,6 +76,19 @@ describe('ProgramPdfExportsService & snapshotOf', () => {
     );
   });
 
+  it('excludes disabled links from embedded PDF snapshot data', () => {
+    const version = {
+      ...makeVersion(),
+      cohortVersions: [
+        { cohort: { cohortCode: 'K2024' }, disabledAt: new Date() },
+        { cohort: { cohortCode: 'K2025' }, disabledAt: null },
+      ],
+    };
+    expect(
+      snapshotOf(version, DegreeLevel.MASTER, new Date()).statusLabel,
+    ).toBe('Mới nhất (Khóa áp dụng: K2025)');
+  });
+
   it('includes assigned cohorts when queuing a PDF export job', async () => {
     let queuedData: PdfJobData | undefined;
     const queue = {
@@ -89,23 +102,22 @@ describe('ProgramPdfExportsService & snapshotOf', () => {
       }),
       getJobs: vi.fn().mockResolvedValue([]),
     } as unknown as Queue<PdfJobData>;
+    const findCohorts = vi
+      .fn()
+      .mockResolvedValue([
+        { cohort: { cohortCode: 'K2024' } },
+        { cohort: { cohortCode: 'K2025' } },
+      ]);
     const prisma = {
       program: {
         findUniqueOrThrow: vi
           .fn()
           .mockResolvedValue({ degreeLevel: DegreeLevel.MASTER }),
       },
-      cohortVersion: {
-        findMany: vi.fn().mockResolvedValue([
-          { cohort: { cohortCode: 'K2024' } },
-          { cohort: { cohortCode: 'K2025' } },
-        ]),
-      },
+      cohortVersion: { findMany: findCohorts },
     } as unknown as PrismaService;
     const source = {
-      read: vi
-        .fn()
-        .mockResolvedValue(makeVersion(ProgramVersionStatus.ACTIVE)),
+      read: vi.fn().mockResolvedValue(makeVersion(ProgramVersionStatus.ACTIVE)),
     } as unknown as PublicationSourceReader;
     const files = {} as FileStorageService;
 
@@ -117,6 +129,11 @@ describe('ProgramPdfExportsService & snapshotOf', () => {
     );
 
     expect(exported.state).toBe('QUEUED');
+    expect(findCohorts).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { programVersionId: 'ver-1', disabledAt: null },
+      }),
+    );
     expect(queuedData?.snapshot.degreeLevel).toBe('Thạc sĩ');
     expect(queuedData?.snapshot.statusLabel).toBe(
       'Mới nhất (Khóa áp dụng: K2024, K2025)',

@@ -70,11 +70,6 @@ const CUSTOM_ROLE_ROUTES = {
   [PERMISSIONS.VERSION_ASSIGN_COHORT]: [
     ['get', '/api/cohorts/:id/active-programs'],
     ['post', '/api/cohorts/:id/bulk-assign'],
-    ['post', '/api/students/enrollments/bulk-transfer'],
-    ['patch', '/api/students/:studentId/enrollments/:enrollmentId/track'],
-  ],
-  [PERMISSIONS.STUDENT_VIEW_PROGRESS]: [
-    ['get', '/api/students/enrollments/transfers/export'],
   ],
 } as const;
 
@@ -215,20 +210,6 @@ describe('user account management', () => {
               const response = await call.send({ unknownField: true });
               expect(response.status, path).toBe(400);
               expect(response.body.code, path).toBe('VALIDATION_FAILED');
-            } else if (permission === PERMISSIONS.STUDENT_VIEW_PROGRESS) {
-              // The guard admits this grant, but transfer exports also require
-              // an office or director assignment in staffStudentScope.
-              await call.query({ unknownField: true }).expect(400);
-              await agent
-                .get(url)
-                .expect(403)
-                .expect(({ body }) => {
-                  expect(body.code).toBe('PERMISSION_DENIED');
-                });
-              await adminAgent
-                .get(url)
-                .expect('Content-Type', /spreadsheetml\.sheet/)
-                .expect(200);
             } else {
               const response = await call;
               expect(response.status, path).toBe(url === path ? 200 : 404);
@@ -242,8 +223,6 @@ describe('user account management', () => {
           const call = agent[method](url).set(CSRF);
           if (method === 'post' || method === 'patch') {
             call.send({ unknownField: true });
-          } else if (permission === PERMISSIONS.STUDENT_VIEW_PROGRESS) {
-            call.query({ unknownField: true });
           }
           const denied = await call;
           expect(denied.status, path).toBe(403);
@@ -268,12 +247,8 @@ describe('user account management', () => {
       // dDUT API (F-21): authenticated by integration key, not by session.
       'GET /api/v1/hoc-phan',
       'GET /api/v1/hoc-phan/:maHP',
-      'GET /api/v1/sinh-vien/:mssv/chuong-trinh',
       'GET /api/v1/chuong-trinh/:maCT/phien-ban/:soPB',
       'GET /api/v1/hoc-phan/:maHP/de-cuong',
-      'GET /api/v1/sinh-vien/:mssv/tien-do',
-      'GET /api/v1/sinh-vien/:mssv/hoc-phan-du-dieu-kien',
-      'GET /api/v1/sinh-vien/:mssv/xet-tot-nghiep',
     ]);
     const authenticatedRoutes = new Set([
       'GET /api/auth/me',

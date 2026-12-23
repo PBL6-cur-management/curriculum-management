@@ -12,17 +12,12 @@ export const INTEGRATION = {
   ABORTED_HTTP_STATUS: 499,
   OPENAPI_VERSION: '1.0.0',
   API_VERSION: 'v1',
-  // Synthetic role code: never a database role, so no staff or student check ever matches it by accident.
   ROLE_CODE: 'INTEGRATION',
 } as const;
 
 export const INTEGRATION_RESOURCES = [
-  'STUDENT_PROGRAM',
   'PROGRAM_VERSION',
   'SYLLABUS',
-  'PROGRESS',
-  'ELIGIBILITY',
-  'GRADUATION',
   'COURSE_CATALOG',
   'COURSE_DETAIL',
 ] as const;

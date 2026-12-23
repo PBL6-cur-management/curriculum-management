@@ -44,6 +44,6 @@ export const SEED_ROLES: readonly {
   {
     roleCode: ROLE_CODES.R6,
     roleName: 'Sinh viên',
-    scopeSource: ScopeSource.OWN_ENROLLMENT,
+    scopeSource: ScopeSource.NONE,
   },
 ];

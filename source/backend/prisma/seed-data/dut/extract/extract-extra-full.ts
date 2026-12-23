@@ -6,10 +6,15 @@ import {
 } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {
-  Prisma,
-  StudentStatus,
-} from '../../../../src/generated/prisma/client.js';
+import { Prisma } from '../../../../src/generated/prisma/client.js';
+
+const StudentStatus = {
+  STUDYING: 'STUDYING',
+  ON_LEAVE: 'ON_LEAVE',
+  WITHDRAWN: 'WITHDRAWN',
+  GRADUATED: 'GRADUATED',
+} as const;
+type StudentStatus = (typeof StudentStatus)[keyof typeof StudentStatus];
 import { readMirrorCsv, type MirrorRow as RawRow } from '../../../demo-mirror.js';
 import {
   admissionTermFromStudentCode,

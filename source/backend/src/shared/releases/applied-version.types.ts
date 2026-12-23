@@ -21,6 +21,7 @@ export interface CohortAssignmentFact {
   version: IssuedVersionFact;
   fromSemester: StartedSemester;
   createdAt: Date;
+  disabledAt: Date | null;
 }
 export interface CohortVersionResolution {
   programId: string;
