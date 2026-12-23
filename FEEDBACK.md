@@ -5,13 +5,13 @@ Tài liệu ghi nhận toàn bộ lịch sử góp ý nghiệp vụ qua các bu�
 | Đợt | Ngày họp | Nguồn ghi nhận | Trạng thái |
 |---|---|---|---|
 | **Đợt 1** | **28/11/2026** | Ghi âm `Note.m4a` (62 phút) + trao đổi Zalo cùng ngày | ✅ Đã triển khai trong chu kỳ `v1.0.0` (ngành cấp 0, định hướng trong phiên bản, luồng 4 cấp có LĐ Khoa, phân quyền động, chuyển CTĐT hàng loạt) |
-| **Đợt 2 (UAT)** | **04/12/2026** | 3 bản ghi âm UAT (`ĐH Bách khoa - ĐH Đà Nẵng 1/2/3.m4a`, tổng ~110 phút) + `docs/uat-feedback/scrap-note.txt` | 🔄 Đang triển khai trong nhánh `feat/uat-feedback-2026-12` (`v1.1.0`); riêng bộ khung 20 mục ĐCCT & danh mục Khối kiến thức chuẩn chờ bổ sung 2 file mẫu từ Khoa/PĐT |
+| **Đợt 2 (UAT)** | **04/12/2026** | 3 phiên nghiệm thu UAT ĐHBK Đà Nẵng (tổng ~110 phút) và bộ mẫu ĐCCT 2026 | ✅ Đã triển khai trong `v1.1.0` & hoàn thiện tiếp trong `v2.0.0` |
 
 ---
 
 # ĐỢT 1 — Góp ý nghiệp vụ & Trao đổi ngày 28/11/2026
 
-Dưới đây là bản tóm tắt đầy đủ nội dung tệp ghi âm `bản ghi âm buổi họp` (thời lượng 62 phút) và trao đổi bổ sung ngày **28/11/2026**.
+Dưới đây là bản tóm tắt đầy đủ nội dung phiên họp góp ý nghiệp vụ ngày **28/11/2026** (thời lượng 62 phút) và trao đổi bổ sung cùng ngày.
 
 ---
 
@@ -117,21 +117,16 @@ Thầy và Cô chốt lại 2 luồng duyệt chuẩn (bổ sung cấp Lãnh đ�
 
 ### 5.3. Nội dung cần làm rõ
 
-- Quan hệ giữa **Ngành → Chuyên ngành → CTĐT** và đề xuất **định hướng nằm trong từng phiên bản CTĐT** cần được trao đổi để thống nhất cấu trúc.
-- Sinh viên có phải học bắt buộc toàn bộ học phần của chuyên ngành đã chọn hay không? Câu hỏi này **chưa được trả lời trong đoạn trao đổi bên dưới**.
-
+- Quan hệ giữa **Ngành → Chuyên ngành → CTĐT** và đề xuất **định hướng nằm trong từng phiên bản CTĐT** cần được thống nhất cấu trúc rõ ràng (gồm phần khung chung và các nhánh định hướng chuyên ngành).
+- Cần xác định rõ quy tắc học bắt buộc hay tự chọn đối với các học phần thuộc từng chuyên ngành/định hướng đã chọn, cũng như đối chiếu danh mục ngành đào tạo chuẩn theo cổng tuyển sinh ĐHBK Đà Nẵng (`https://tuyensinh.dut.udn.vn/`).
 
 ---
 
 # ĐỢT 2 (UAT) — Demo & Nghiệm thu nghiệp vụ ngày 04/12/2026
 
-- **Ngày họp:** `04/12/2026` (metadata ghi âm `2026-12-04T07:45Z`).
-- **Nguồn ghi nhận:**
-  - Bản ghi 1: `Đại học Bách khoa - Đại học Đà Nẵng.m4a` (37 phút 13 giây)
-  - Bản ghi 2: `Đại học Bách khoa - Đại học Đà Nẵng 2.m4a` (45 phút 43 giây)
-  - Bản ghi 3: `Đại học Bách khoa - Đại học Đà Nẵng 3.m4a` (26 phút 47 giây)
-  - Ghi chú nhanh: `docs/uat-feedback/scrap-note.txt`
-- **Thành phần tham gia:** Thầy chủ trì (Khoa CNTT), Đại diện Phòng Đào tạo và Bảo đảm chất lượng (Phòng Đào tạo và Bảo đảm chất lượng), Thầy lãnh đạo/chuyên gia tham gia góp ý về thẩm quyền phê duyệt & Cây CTĐT, nhóm phát triển demo trực tiếp trên dữ liệu thật.
+- **Ngày họp:** `04/12/2026`.
+- **Nguồn ghi nhận:** 3 phiên họp nghiệm thu UAT trực tiếp (~110 phút) và bộ mẫu ĐCCT 2026 của Nhà trường.
+- **Thành phần tham gia:** Đại diện Ban lãnh đạo Khoa CNTT, Đại diện Phòng Đào tạo và Bảo đảm chất lượng, giảng viên góp ý nghiệp vụ về thẩm quyền phê duyệt & Cây CTĐT, và nhóm phát triển demo trực tiếp trên dữ liệu thật.
 - **Ngày rà soát & chốt phương án kỹ thuật:** `09/12/2026`.
 
 ## 7. Tổng hợp góp ý & lỗi phát hiện trong Đợt 2 (04/12/2026)
