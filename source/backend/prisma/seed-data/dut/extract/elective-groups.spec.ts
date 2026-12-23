@@ -25,6 +25,24 @@ const credits = new Map([
 ]);
 
 describe('buildElectiveLayout', () => {
+  it('keeps two complete lists with the same wording separate (KTR, semester 8)', () => {
+    const rows = ['E2a', 'E2b', 'E2a', 'E2b'].map((code) =>
+      row(8, code, true, 'Chọn 1 trong 2'),
+    );
+    const result = buildElectiveLayout({
+      rows,
+      credits,
+      semesterBudgets: new Map([[8, '4']]),
+      totalCredits: '4',
+      declaredElectiveCredits: '4',
+    });
+    expect(rows.map(({ key }) => result.groupOf.get(key))).toEqual([
+      'HK8-1', 'HK8-1', 'HK8-2', 'HK8-2',
+    ]);
+    expect(result.balanced).toBe(true);
+    expect(result.listSizeMismatches).toBe(0);
+  });
+
   it('anchors a "Chọn k trong n" group and fills it with blank-note rows', () => {
     const rows = [
       row(1, 'C3', false),
@@ -148,5 +166,25 @@ describe('buildElectiveLayout', () => {
     });
     expect(layout.balanced).toBe(false);
     expect(layout.requiredCredits).toBe('6');
+  });
+
+  it('preserves declared credits when compulsory rows alone exceed the total', () => {
+    const layout = buildElectiveLayout({
+      rows: [
+        row(1, 'C3', false),
+        row(1, 'C2', false),
+        row(1, 'E2a', true, 'KTĐT'),
+        row(1, 'E2b', true, 'KTVT'),
+        row(1, 'E3a', false, 'KTĐT'),
+      ],
+      credits,
+      semesterBudgets: new Map(),
+      totalCredits: '4',
+      declaredElectiveCredits: '1',
+    });
+    expect(layout.reclassifiedRows).toBe(1);
+    expect(layout.compulsoryCredits).toBe('3');
+    expect(layout.electiveCredits).toBe('1');
+    expect(layout.balanced).toBe(false);
   });
 });

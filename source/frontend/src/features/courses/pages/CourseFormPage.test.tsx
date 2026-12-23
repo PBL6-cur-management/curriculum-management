@@ -219,6 +219,7 @@ describe('CourseFormPage', () => {
     });
     await pickType('Lý thuyết');
     await pickKnowledgeBlock();
+    fireEvent.click(screen.getByRole('switch', { name: 'Học phần cốt lõi' }));
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     await waitFor(() => expect(writes(fetchMock)).toHaveLength(1));
     const [url, init] = writes(fetchMock)[0];
@@ -230,6 +231,7 @@ describe('CourseFormPage', () => {
       courseType: 'THEORY',
       ownerFacultyId: 'f1',
       knowledgeBlockId: 'kb1',
+      isCore: true,
     });
     expect(await screen.findByText('Chi tiết học phần')).toBeInTheDocument();
   });
@@ -269,10 +271,14 @@ describe('CourseFormPage', () => {
     const fetchMock = renderForm('/courses/c1/edit', () => json(course), {
       ...course,
       englishName: 'Introduction to Programming',
+      isCore: true,
     });
     const code = await screen.findByLabelText('Mã học phần');
     await waitFor(() => expect(code).toHaveValue('IT001'));
     expect(code).toBeDisabled();
+    const core = screen.getByRole('switch', { name: 'Học phần cốt lõi' });
+    expect(core).toBeChecked();
+    fireEvent.click(core);
     expect(screen.queryByLabelText('Tên tiếng Anh')).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Số tín chỉ'), {
       target: { value: '3' },
@@ -286,6 +292,8 @@ describe('CourseFormPage', () => {
     expect(body).not.toHaveProperty('courseCode');
     expect(body).toMatchObject({
       credits: '3',
+      isCore: false,
+      knowledgeBlockId: 'kb1',
       ownerGroupId: 'g1',
       englishName: 'Introduction to Programming',
     });

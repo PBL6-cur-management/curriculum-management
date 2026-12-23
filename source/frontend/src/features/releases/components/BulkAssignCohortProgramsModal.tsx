@@ -85,9 +85,20 @@ export function BulkAssignCohortProgramsModal({
 
   const items = useMemo(() => preview.data ?? [], [preview.data]);
 
+  // The reference year determines which programs to copy. Search only hides rows.
+  const yearItems = useMemo(
+    () =>
+      referenceYear === undefined
+        ? items
+        : items.filter((item) =>
+            item.appliedIntakeYears?.includes(referenceYear),
+          ),
+    [items, referenceYear],
+  );
+
   const eligibleIds = useMemo(() => {
     const semStart = selectedSemester?.startDate ?? null;
-    return items
+    return yearItems
       .filter((item) => {
         if (item.alreadyAssigned) return false;
         if (
@@ -100,7 +111,7 @@ export function BulkAssignCohortProgramsModal({
         return true;
       })
       .map((item) => item.activeVersionId);
-  }, [items, selectedSemester?.startDate]);
+  }, [yearItems, selectedSemester?.startDate]);
 
   const availableYears = useMemo(() => {
     const set = new Set<number>();
@@ -114,13 +125,7 @@ export function BulkAssignCohortProgramsModal({
 
   const filteredItems = useMemo(() => {
     const q = searchText.trim().toLowerCase();
-    return items.filter((item) => {
-      if (
-        referenceYear !== undefined &&
-        !(item.appliedIntakeYears ?? []).includes(referenceYear)
-      ) {
-        return false;
-      }
+    return yearItems.filter((item) => {
       if (!q) return true;
       return (
         item.programCode.toLowerCase().includes(q) ||
@@ -128,7 +133,7 @@ export function BulkAssignCohortProgramsModal({
         item.facultyName.toLowerCase().includes(q)
       );
     });
-  }, [items, searchText, referenceYear]);
+  }, [yearItems, searchText]);
 
   const filteredEligibleIds = useMemo(() => {
     const allowed = new Set(eligibleIds);
@@ -141,9 +146,7 @@ export function BulkAssignCohortProgramsModal({
   const selectedKeys = (
     userSelection && userSelection.cohortId === effectiveCohortId
       ? userSelection.keys
-      : referenceYear !== undefined
-        ? filteredEligibleIds
-        : eligibleIds
+      : eligibleIds
   ).filter((id) => eligibleIdSet.has(id));
   const visibleIds = new Set(filteredItems.map((item) => item.activeVersionId));
   const hiddenSelectedCount = selectedKeys.filter(
@@ -164,6 +167,7 @@ export function BulkAssignCohortProgramsModal({
   ].filter(Boolean);
 
   const handleSubmit = async () => {
+    if (preview.isError || bulkAssign.isPending) return;
     if (missingFields.length > 0) {
       setAttemptedSubmit(true);
       return;
@@ -258,6 +262,7 @@ export function BulkAssignCohortProgramsModal({
       cancelText="Hủy"
       afterClose={() => setAttemptedSubmit(false)}
       confirmLoading={bulkAssign.isPending}
+      okButtonProps={{ disabled: preview.isError }}
       onOk={() => void handleSubmit()}
       onCancel={onClose}
       destroyOnHidden
@@ -266,7 +271,7 @@ export function BulkAssignCohortProgramsModal({
         <Alert
           type="info"
           showIcon
-          title="Chọn khóa tuyển sinh và học kỳ bắt đầu để áp dụng đồng loạt các phiên bản CTĐT hiện hành (ACTIVE). CTĐT nào không tuyển sinh trong năm đó có thể bỏ tick."
+          title="Chọn khóa tuyển sinh và học kỳ bắt đầu. Lọc theo năm để chọn các CTĐT đã áp dụng cho khóa năm đó. Hệ thống sẽ gán phiên bản hiện hành của từng CTĐT được chọn."
         />
         {attemptedSubmit && missingFields.length > 0 && (
           <Alert
@@ -285,6 +290,7 @@ export function BulkAssignCohortProgramsModal({
               Khóa tuyển sinh
             </Typography.Text>
             <Select
+              aria-label="Khóa tuyển sinh"
               style={{ width: '100%' }}
               showSearch
               optionFilterProp="label"
@@ -307,6 +313,7 @@ export function BulkAssignCohortProgramsModal({
               Áp dụng từ học kỳ
             </Typography.Text>
             <Select
+              aria-label="Áp dụng từ học kỳ"
               style={{ width: '100%' }}
               showSearch
               optionFilterProp="label"
@@ -325,24 +332,14 @@ export function BulkAssignCohortProgramsModal({
         <Flex justify="space-between" align="center" wrap gap={8}>
           <Space wrap size="small">
             <Select<number>
+              aria-label="Lọc theo năm áp dụng trước"
               allowClear
               style={{ width: 220 }}
               placeholder="Lọc theo năm áp dụng trước"
               value={referenceYear}
               onChange={(year) => {
                 setReferenceYear(year);
-                if (year !== undefined) {
-                  const allowed = new Set(eligibleIds);
-                  const next = items
-                    .filter((item) =>
-                      (item.appliedIntakeYears ?? []).includes(year),
-                    )
-                    .map((item) => item.activeVersionId)
-                    .filter((id) => allowed.has(id));
-                  setUserSelection({ cohortId: effectiveCohortId, keys: next });
-                } else {
-                  setUserSelection(null);
-                }
+                setUserSelection(null);
               }}
               options={availableYears.map((y) => ({
                 value: y,
@@ -390,13 +387,26 @@ export function BulkAssignCohortProgramsModal({
         <Table<CohortBulkAssignPreviewItem>
           rowKey="activeVersionId"
           size="small"
-          loading={preview.isPending}
-          dataSource={filteredItems}
+          loading={preview.isLoading}
+          dataSource={preview.isError ? [] : filteredItems}
           columns={columns}
           pagination={false}
           scroll={{ y: 340, x: 760 }}
           locale={{
-            emptyText: 'Không có CTĐT hiện hành nào phù hợp.',
+            emptyText: preview.isError ? (
+              <Alert
+                type="error"
+                showIcon
+                title="Không tải được danh sách CTĐT hiện hành."
+                action={
+                  <Button onClick={() => void preview.refetch()}>
+                    Tải lại danh sách CTĐT
+                  </Button>
+                }
+              />
+            ) : (
+              'Không có CTĐT hiện hành nào phù hợp.'
+            ),
           }}
           rowSelection={{
             preserveSelectedRowKeys: true,
@@ -406,16 +416,9 @@ export function BulkAssignCohortProgramsModal({
                 cohortId: effectiveCohortId,
                 keys: keys.map(String),
               }),
-            getCheckboxProps: (record) => {
-              const tooEarly = Boolean(
-                selectedSemester?.startDate &&
-                record.effectiveSemesterStartDate &&
-                selectedSemester.startDate < record.effectiveSemesterStartDate,
-              );
-              return {
-                disabled: record.alreadyAssigned || tooEarly,
-              };
-            },
+            getCheckboxProps: (record) => ({
+              disabled: !eligibleIdSet.has(record.activeVersionId),
+            }),
           }}
         />
       </Flex>

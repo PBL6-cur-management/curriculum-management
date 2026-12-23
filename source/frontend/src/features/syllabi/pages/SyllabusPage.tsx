@@ -91,6 +91,8 @@ export function SyllabusPage() {
         <Empty description={NO_SYLLABUS} />
       ) : (
         <Tabs
+          key={requestId}
+          defaultActiveKey={requestId ? data.draft?.id : undefined}
           items={[
             ...revisions.map((revision) => {
               const canAttachWorkingCopy =

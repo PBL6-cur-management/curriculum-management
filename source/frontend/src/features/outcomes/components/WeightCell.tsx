@@ -76,8 +76,14 @@ export function WeightCell({
     <Checkbox
       checked={checked}
       disabled={busy}
-      aria-label={ariaLabel}
+      aria-label={
+        cell?.contributionLevel
+          ? `${ariaLabel}, mức ${cell.contributionLevel}`
+          : ariaLabel
+      }
       onChange={(event) => handleToggle(event.target.checked)}
-    />
+    >
+      {cell?.contributionLevel}
+    </Checkbox>
   );
 }

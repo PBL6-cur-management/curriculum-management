@@ -9,6 +9,11 @@ interface CoursePloGridProps {
 
 // Rows are the curriculum rows in semester order, columns the PLOs; a filled cell is a course that contributes.
 export function CoursePloGrid({ matrix }: CoursePloGridProps) {
+  const hasTracks = matrix.rows.some((row) => row.trackCode);
+  const courseLabel = (row: CoursePloRow) =>
+    hasTracks
+      ? `${row.course.courseCode} (${row.trackCode ?? 'Khung chung'})`
+      : row.course.courseCode;
   const columns: TableColumnsType<CoursePloRow> = [
     {
       title: 'HK',
@@ -21,7 +26,7 @@ export function CoursePloGrid({ matrix }: CoursePloGridProps) {
       fixed: 'left',
       width: 260,
       render: (_value, row) =>
-        `${row.course.courseCode} — ${row.course.courseName}`,
+        `${courseLabel(row)} — ${row.course.courseName}`,
     },
     {
       title: 'Số TC',
@@ -39,7 +44,7 @@ export function CoursePloGrid({ matrix }: CoursePloGridProps) {
         <WeightCell
           itemId={row.itemId}
           ploId={plo.id}
-          ariaLabel={`Đóng góp ${row.course.courseCode} cho ${plo.ploCode}`}
+          ariaLabel={`Đóng góp ${courseLabel(row)} cho ${plo.ploCode}`}
           cell={row.cells.find((cell) => cell.ploId === plo.id)}
           canEdit={matrix.canEdit}
         />

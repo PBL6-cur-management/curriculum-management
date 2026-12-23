@@ -59,10 +59,9 @@ function touchStudent(
   });
 }
 
-export async function createAdmissionEnrollment(
-  tx: Prisma.TransactionClient,
+function admissionData(
   input: AdmissionEnrollmentInput,
-): Promise<string> {
+): Prisma.ProgramEnrollmentCreateManyInput {
   const { assignment } = input;
   if (
     assignment.version.programId !== input.programId ||
@@ -70,6 +69,42 @@ export async function createAdmissionEnrollment(
   ) {
     throw invalidInterval();
   }
+  return {
+    studentId: input.studentId,
+    programId: input.programId,
+    cohortId: input.cohortId,
+    appliedVersionId: assignment.version.id,
+    admissionVersionId: assignment.version.id,
+    cohortAssignmentId: assignment.id,
+    fromSemesterId: input.admissionSemesterId,
+    enrollmentType: EnrollmentType.PRIMARY,
+    isException: false,
+    status: EnrollmentStatus.ACTIVE,
+    createdById: input.actorId,
+  };
+}
+
+// Only for students just inserted in this transaction under the program locks.
+// Their initial revision covers both inserts and they cannot have prior enrollments.
+export async function admitNewStudents(
+  tx: Prisma.TransactionClient,
+  inputs: readonly AdmissionEnrollmentInput[],
+): Promise<void> {
+  if (!inputs.length) return;
+  const data = inputs.map(admissionData);
+  for (const semesterId of new Set(
+    inputs.map((row) => row.admissionSemesterId),
+  )) {
+    await requireSemesterStart(tx, semesterId);
+  }
+  await tx.programEnrollment.createMany({ data });
+}
+
+export async function createAdmissionEnrollment(
+  tx: Prisma.TransactionClient,
+  input: AdmissionEnrollmentInput,
+): Promise<string> {
+  const data = admissionData(input);
   await requireSemesterStart(tx, input.admissionSemesterId);
   await lockPrograms(tx, [input.programId]);
   await lockStudents(tx, [input.studentId]);
@@ -82,19 +117,7 @@ export async function createAdmissionEnrollment(
   });
   if (existing) throw invalidInterval();
   const created = await tx.programEnrollment.create({
-    data: {
-      studentId: input.studentId,
-      programId: input.programId,
-      cohortId: input.cohortId,
-      appliedVersionId: assignment.version.id,
-      admissionVersionId: assignment.version.id,
-      cohortAssignmentId: assignment.id,
-      fromSemesterId: input.admissionSemesterId,
-      enrollmentType: EnrollmentType.PRIMARY,
-      isException: false,
-      status: EnrollmentStatus.ACTIVE,
-      createdById: input.actorId,
-    },
+    data,
     select: { id: true },
   });
   await touchStudent(tx, input.studentId, { dataSource: input.source });

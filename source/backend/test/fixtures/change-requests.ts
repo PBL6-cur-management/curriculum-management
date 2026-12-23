@@ -42,6 +42,7 @@ export interface RequestStep {
   approver: { id: string; fullName: string } | null;
   forSubjectGroup: { groupCode: string } | null;
   forProgram: { programCode: string } | null;
+  forFaculty: { unitCode: string } | null;
   action: string;
   isSkipped: boolean;
   skipReason: string | null;

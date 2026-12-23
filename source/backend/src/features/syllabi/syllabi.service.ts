@@ -198,10 +198,17 @@ export class SyllabiService {
         id: true,
         status: true,
         versionNumber: true,
+        programName: true,
         program: { select: { id: true, facultyId: true, programCode: true } },
         curriculumItems: {
           where: { courseId: course.id },
-          select: { id: true, courseId: true, syllabusId: true },
+          select: {
+            id: true,
+            courseId: true,
+            syllabusId: true,
+            isElective: true,
+            plannedSemester: true,
+          },
         },
       },
     });
@@ -222,7 +229,17 @@ export class SyllabiService {
       : null;
     return {
       course: toSyllabusCourseDto(course),
-      programsUsing: await this.usage.programsUsing(course.id),
+      // Sections 7 and 12 belong to this version, even after it leaves active use.
+      programsUsing: version.curriculumItems.map((entry) => ({
+        curriculumItemId: entry.id,
+        versionId: version.id,
+        isElective: entry.isElective,
+        programId: version.program.id,
+        programCode: version.program.programCode,
+        programName: version.programName,
+        versionLabel: version.versionNumber,
+        plannedSemester: entry.plannedSemester,
+      })),
       published: row && toSyllabusDto(row, () => false),
       draft: null,
       canCreate: false,

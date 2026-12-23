@@ -9,6 +9,7 @@ import {
   Length,
   Matches,
   MaxLength,
+  ValidateIf,
 } from 'class-validator';
 import { CourseType } from '../../generated/prisma/client.js';
 import {
@@ -99,7 +100,7 @@ export class CreateCourseDto {
     default: false,
     description: 'Đánh dấu học phần cốt lõi dùng để tính điểm đạt PLO/CLO.',
   })
-  @IsOptional()
+  @ValidateIf((_dto, value) => value !== undefined)
   @IsBoolean()
   isCore?: boolean;
 }

@@ -62,7 +62,7 @@ interface WorkflowStepNode {
 }
 
 const DIRECTOR_ROUTING_NOTE =
-  'Phòng Đào tạo và Bảo đảm chất lượng cấu hình Cấp 2 theo khối kiến thức. Khối Giáo dục đại cương mặc định bỏ qua Cấp 2. Ngoại lệ của từng học phần được ưu tiên hơn mặc định của khối.';
+  'Phòng Đào tạo và Bảo đảm chất lượng cấu hình Cấp 2 theo khối kiến thức. Ngoại lệ của từng học phần được ưu tiên hơn mặc định của khối. Nếu chưa có cấu hình, học phần vẫn cần Giám đốc CTĐT duyệt.';
 
 const COURSE_STEPS: readonly WorkflowStepNode[] = [
   {

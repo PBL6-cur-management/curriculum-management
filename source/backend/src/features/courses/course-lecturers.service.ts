@@ -86,17 +86,26 @@ export class CourseLecturersService {
         : undefined;
     const course = await this.prisma.course.findUnique({
       where: { id: courseId, ...(scope && { AND: [scope] }) },
-      select: { id: true },
+      select: { id: true, status: true },
     });
-    if (!course) {
+    if (
+      !course ||
+      (course.status === CourseStatus.CANCELLED &&
+        access &&
+        !access.has(PERMISSIONS.COURSE_EDIT))
+    ) {
       throw new AppException(COURSE_ERRORS.COURSE_NOT_FOUND);
     }
+    return this.assignments(courseId, access);
+  }
+
+  private async assignments(courseId: string, access?: AccessContext) {
     const rows = await this.prisma.courseLecturer.findMany({
       where: { courseId },
       select: COURSE_LECTURER_SELECT,
       orderBy: [{ isPrimary: 'desc' }, { lecturer: { fullName: 'asc' } }],
     });
-    return rows.map(toCourseLecturerDto);
+    return rows.map((row) => toCourseLecturerDto(row, access?.isPublicDemo));
   }
 
   async searchCandidates(
@@ -106,7 +115,7 @@ export class CourseLecturersService {
   ): Promise<CourseLecturerCandidateDto[]> {
     await this.requireManageableCourse(courseId, access);
     const search = q?.trim();
-    return this.prisma.user.findMany({
+    const candidates = await this.prisma.user.findMany({
       where: {
         status: UserStatus.ACTIVE,
         student: null,
@@ -115,8 +124,17 @@ export class CourseLecturersService {
           OR: [
             { fullName: { contains: search, mode: 'insensitive' } },
             { userCode: { contains: search, mode: 'insensitive' } },
-            { username: { contains: search, mode: 'insensitive' } },
-            { email: { contains: search, mode: 'insensitive' } },
+            ...(access.isPublicDemo
+              ? []
+              : [
+                  {
+                    username: {
+                      contains: search,
+                      mode: 'insensitive' as const,
+                    },
+                  },
+                  { email: { contains: search, mode: 'insensitive' as const } },
+                ]),
           ],
         }),
       },
@@ -131,6 +149,13 @@ export class CourseLecturersService {
       orderBy: { fullName: 'asc' },
       take: 30,
     });
+    return access.isPublicDemo
+      ? candidates.map((row) => ({
+          ...row,
+          username: row.userCode,
+          email: null,
+        }))
+      : candidates;
   }
 
   async add(
@@ -141,9 +166,13 @@ export class CourseLecturersService {
     const course = await this.requireManageableCourse(courseId, access);
     const lecturer = await this.prisma.user.findUnique({
       where: { id: dto.lecturerId },
-      select: { id: true, status: true },
+      select: { id: true, status: true, student: { select: { id: true } } },
     });
-    if (!lecturer || lecturer.status !== UserStatus.ACTIVE) {
+    if (
+      !lecturer ||
+      lecturer.status !== UserStatus.ACTIVE ||
+      lecturer.student
+    ) {
       throw new AppException(COURSE_LECTURER_ERRORS.LECTURER_NOT_FOUND);
     }
     const existing = await this.prisma.courseLecturer.findUnique({
@@ -175,7 +204,7 @@ export class CourseLecturersService {
     this.logger.log(
       `Assigned lecturer ${lecturer.id} (primary=${makePrimary}) to course ${course.id} by ${access.userId}`,
     );
-    return this.list(course.id);
+    return this.assignments(course.id, access);
   }
 
   async update(
@@ -207,7 +236,7 @@ export class CourseLecturersService {
     this.logger.log(
       `Updated lecturer ${lecturerId} (primary=${dto.isPrimary}) on course ${course.id} by ${access.userId}`,
     );
-    return this.list(course.id);
+    return this.assignments(course.id, access);
   }
 
   async remove(
@@ -225,7 +254,7 @@ export class CourseLecturersService {
     this.logger.log(
       `Removed lecturer ${lecturerId} from course ${course.id} by ${access.userId}`,
     );
-    return this.list(course.id);
+    return this.assignments(course.id, access);
   }
 
   private async requireManageableCourse(

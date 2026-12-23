@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { App } from 'antd';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CourseSyllabusInlineSection } from '../../courses/components/CourseSyllabusInlineSection';
 import type { CourseSyllabus } from '../api/syllabi';
 import { attachment, clo, courseSyllabus, ME, syllabus } from '../testFixtures';
 import { SyllabusPage } from './SyllabusPage';
@@ -14,23 +15,31 @@ function renderPage(
   data: CourseSyllabus | Response,
   respond: (url: string, init?: RequestInit) => Response | undefined = () =>
     undefined,
+  { embedded = false, search = '' } = {},
 ) {
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     const custom = respond(url, init);
     if (custom) return Promise.resolve(custom);
     if (url === '/api/auth/me') return Promise.resolve(json(ME));
-    if (url === '/api/courses/c1/syllabus')
+    if (url === `/api/courses/c1/syllabus${search}`)
       return Promise.resolve(data instanceof Response ? data : json(data));
     return Promise.resolve(json({}));
   });
   vi.stubGlobal('fetch', fetchMock);
   const router = createMemoryRouter(
     [
-      { path: '/courses/:courseId/syllabus', element: <SyllabusPage /> },
+      {
+        path: '/courses/:courseId/syllabus',
+        element: embedded ? (
+          <CourseSyllabusInlineSection courseId="c1" />
+        ) : (
+          <SyllabusPage />
+        ),
+      },
       { path: '/courses/:courseId/syllabus/edit', element: <p>Màn sửa</p> },
     ],
-    { initialEntries: ['/courses/c1/syllabus'] },
+    { initialEntries: [`/courses/c1/syllabus${search}`] },
   );
   render(
     <QueryClientProvider
@@ -54,6 +63,60 @@ function renderPage(
 afterEach(() => vi.unstubAllGlobals());
 
 describe('SyllabusPage', () => {
+  it.each([false, true])(
+    'renders all 20 sections in order with the selected program matrix (embedded=%s)',
+    async (embedded) => {
+      const data = courseSyllabus();
+      renderPage(
+        {
+          ...data,
+          programsUsing: [
+            {
+              ...data.programsUsing[0],
+              versionId: 'v1',
+              curriculumItemId: 'i1',
+              isElective: true,
+            },
+          ],
+          draft: syllabus({
+            clos: [clo('a', 1)],
+            approvalSigners: { compiler: 'Nguyễn Văn A' },
+            otherContent: '<p>Thảo luận nhóm</p>',
+          }),
+        },
+        (url) => {
+          if (url.endsWith('/curriculum-items/i1/clo-plo-matrix'))
+            return json({ links: [{ cloId: 'a', ploId: 'p' }] });
+          if (url.endsWith('/v1/course-plo-matrix'))
+            return json({
+              plos: [{ id: 'p', ploCode: 'PLO1' }],
+              rows: [
+                {
+                  itemId: 'i1',
+                  cells: [{ ploId: 'p', contributionLevel: 'IT' }],
+                },
+              ],
+            });
+        },
+        { embedded },
+      );
+      await screen.findByText('Thông tin chung học phần');
+      if (embedded)
+        fireEvent.click(screen.getByText('Thông tin chung học phần'));
+      await screen.findByText('Tự chọn');
+      const numbers = Array.from(
+        document.querySelectorAll('.ant-descriptions-item-label, section > h5'),
+        (element) => Number(element.textContent?.match(/^(\d+)\./)?.[1]),
+      ).filter(Number.isFinite);
+      expect(numbers).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
+      const matrix = screen.getByText(/^12\. /).closest('section')!;
+      expect(await within(matrix).findByText('IT')).toBeInTheDocument();
+      expect(within(matrix).getByText('✓')).toBeInTheDocument();
+      expect(screen.getByText('Nguyễn Văn A')).toBeInTheDocument();
+      expect(screen.getByText('Thảo luận nhóm')).toBeInTheDocument();
+    },
+  );
+
   it('shows compact inline empty states for missing section content without empty tables or illustrations', async () => {
     renderPage(
       courseSyllabus({
@@ -216,6 +279,39 @@ describe('SyllabusPage', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: 'Sửa công thức điểm' }),
     );
+    expect(await screen.findByText('Màn sửa')).toBeInTheDocument();
+  });
+
+  it('opens the requested working copy even when a published revision exists', async () => {
+    renderPage(
+      courseSyllabus({
+        published: syllabus({ id: 's0', status: 'PUBLISHED' }),
+        draft: syllabus({
+          revisionNumber: null,
+          sourceRequest: {
+            id: 'r1',
+            requestCode: 'DX-2026-0001',
+            status: 'DRAFT',
+          },
+          otherContent: '<p>Chỉ có trong đề xuất</p>',
+        }),
+      }),
+      undefined,
+      { search: '?requestId=r1' },
+    );
+    expect(
+      await screen.findByRole('tab', { selected: true }),
+    ).toHaveTextContent('Bản nháp của đề xuất');
+    expect(screen.getByText('Chỉ có trong đề xuất')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Ban hành — bản 1' }));
+    expect(screen.getByRole('tab', { selected: true })).toHaveTextContent(
+      'Ban hành — bản 1',
+    );
+  });
+
+  it('offers a draft editor to a CLO-only editor without granting content editing', async () => {
+    renderPage(courseSyllabus({ editPath: null, canEditClos: true }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sửa CLO' }));
     expect(await screen.findByText('Màn sửa')).toBeInTheDocument();
   });
 
@@ -475,9 +571,11 @@ describe('SyllabusPage', () => {
     const descLabels = Array.from(
       document.querySelectorAll('.ant-descriptions-item-label'),
     ).map((el) => el.textContent);
-    expect(
-      descLabels.indexOf('6 & 7. Điều kiện tham gia & Loại HP'),
-    ).toBeLessThan(descLabels.indexOf('8. Thuộc khối kiến thức'));
+    expect(descLabels.filter((label) => /^[678]\./.test(label ?? ''))).toEqual([
+      '6. Điều kiện tham gia học phần',
+      '7. Loại học phần',
+      '8. Thuộc khối kiến thức',
+    ]);
 
     expect(
       screen.getAllByText('Sau khi kết thúc học phần sinh viên có khả năng:')

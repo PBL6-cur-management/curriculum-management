@@ -1,6 +1,7 @@
 import type { Prisma } from '../../generated/prisma/client.js';
 import { fromIsoDay } from '../time/today.js';
 import {
+  admitNewStudents,
   applyEnrollmentCommand,
   createAdmissionEnrollment,
   endStudentEnrollments,
@@ -50,6 +51,7 @@ function client() {
       findFirst: vi.fn().mockResolvedValue(null),
       findMany: vi.fn().mockResolvedValue([]),
       create: vi.fn().mockResolvedValue({ id: 'new' }),
+      createMany: vi.fn().mockResolvedValue({ count: 2 }),
       update: vi.fn().mockResolvedValue({}),
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
@@ -101,6 +103,37 @@ describe('createAdmissionEnrollment', () => {
     actorId: null,
     source: 'SCHOOL_DB' as const,
   };
+
+  it('batches new students under one semester check and pins both versions', async () => {
+    const db = client();
+    const first = { ...input, actorId: 'office', source: 'EXCEL' as const };
+    await admitNewStudents(asTx(db), [first, { ...first, studentId: 'st2' }]);
+    expect(db.semester.findUnique).toHaveBeenCalledTimes(1);
+    expect(db.programEnrollment.createMany).toHaveBeenCalledTimes(1);
+    expect(db.programEnrollment.createMany).toHaveBeenCalledWith({
+      data: ['st', 'st2'].map((studentId) => ({
+        studentId,
+        programId: 'p1',
+        cohortId: 'c1',
+        fromSemesterId: 's-from',
+        appliedVersionId: 'v1',
+        admissionVersionId: 'v1',
+        cohortAssignmentId: 'a1',
+        enrollmentType: 'PRIMARY',
+        status: 'ACTIVE',
+        isException: false,
+        createdById: 'office',
+      })),
+    });
+  });
+
+  it('rejects a mismatched assignment before inserting any batch enrollments', async () => {
+    const db = client();
+    await expect(
+      admitNewStudents(asTx(db), [input, { ...input, cohortId: 'other' }]),
+    ).rejects.toMatchObject({ code: 'INVALID_ENROLLMENT_INTERVAL' });
+    expect(db.programEnrollment.createMany).not.toHaveBeenCalled();
+  });
 
   it('pins the assignment version and records the nullable actor and source', async () => {
     const db = client();

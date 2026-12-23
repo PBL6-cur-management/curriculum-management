@@ -5,6 +5,7 @@ import {
   StarOutlined,
 } from '@ant-design/icons';
 import {
+  Alert,
   App,
   Button,
   Card,
@@ -40,6 +41,10 @@ export function CourseLecturersSection({ course }: { course: CourseDetail }) {
   const addMutation = useAddCourseLecturer(course.id);
   const updateMutation = useUpdateCourseLecturer(course.id);
   const removeMutation = useRemoveCourseLecturer(course.id);
+  const saving =
+    addMutation.isPending ||
+    updateMutation.isPending ||
+    removeMutation.isPending;
 
   const candidates = useCourseLecturerCandidates(
     course.id,
@@ -121,7 +126,11 @@ export function CourseLecturersSection({ course }: { course: CourseDetail }) {
                   <Button
                     size="small"
                     icon={<StarOutlined />}
-                    loading={updateMutation.isPending}
+                    disabled={saving}
+                    loading={
+                      updateMutation.isPending &&
+                      updateMutation.variables.lecturerId === row.lecturerId
+                    }
                     onClick={() =>
                       updateMutation.mutate(
                         { lecturerId: row.lecturerId, isPrimary: true },
@@ -142,6 +151,7 @@ export function CourseLecturersSection({ course }: { course: CourseDetail }) {
                   </Button>
                 )}
                 <Popconfirm
+                  disabled={saving}
                   title={`Gỡ ${row.fullName} khỏi học phần này?`}
                   okText="Gỡ"
                   cancelText="Hủy"
@@ -157,6 +167,11 @@ export function CourseLecturersSection({ course }: { course: CourseDetail }) {
                   <Button
                     size="small"
                     danger
+                    disabled={saving}
+                    loading={
+                      removeMutation.isPending &&
+                      removeMutation.variables === row.lecturerId
+                    }
                     icon={<DeleteOutlined />}
                     aria-label={`Gỡ giảng viên ${row.fullName}`}
                   />
@@ -177,6 +192,7 @@ export function CourseLecturersSection({ course }: { course: CourseDetail }) {
             type="primary"
             size="small"
             icon={<PlusOutlined />}
+            disabled={saving}
             onClick={() => setOpen(true)}
           >
             Thêm giảng viên
@@ -188,6 +204,7 @@ export function CourseLecturersSection({ course }: { course: CourseDetail }) {
         rowKey="id"
         size="small"
         pagination={false}
+        scroll={{ x: 800 }}
         columns={columns}
         dataSource={lecturers}
         locale={{
@@ -195,31 +212,60 @@ export function CourseLecturersSection({ course }: { course: CourseDetail }) {
         }}
       />
       <Modal
-        open={open}
+        open={open && course.canManageLecturers}
         title="Phân công giảng viên giảng dạy học phần"
         okText="Lưu"
         cancelText="Hủy"
         confirmLoading={addMutation.isPending}
+        okButtonProps={{ disabled: candidates.isError }}
         onOk={() => void handleAdd()}
         onCancel={closeModal}
         destroyOnHidden
       >
         <Flex vertical gap="middle">
           <Typography.Text type="secondary">
-            Điều phối nhóm chuyên môn thao tác trực tiếp phân công giảng viên
-            chính và giảng viên đồng giảng dạy (không cần qua quy trình duyệt).
+            Phân công có hiệu lực ngay khi lưu. Nếu không chọn vai trò chính,
+            giảng viên sẽ được phân công đồng giảng dạy.
           </Typography.Text>
+          {candidates.isError && (
+            <Alert
+              type="error"
+              showIcon
+              title="Không tải được danh sách giảng viên."
+              action={
+                <Button
+                  size="small"
+                  loading={candidates.isFetching}
+                  onClick={() => void candidates.refetch()}
+                >
+                  Thử lại
+                </Button>
+              }
+            />
+          )}
           <Select
+            aria-label="Giảng viên cần phân công"
             showSearch
             filterOption={false}
+            allowClear
+            disabled={addMutation.isPending}
+            notFoundContent={
+              candidates.isFetching || candidates.isError
+                ? null
+                : 'Không có giảng viên phù hợp chưa được phân công.'
+            }
             placeholder="Tìm theo tên hoặc mã cán bộ..."
             value={pickedUserId}
-            onSearch={setSearch}
+            onSearch={(text) => {
+              setSearch(text);
+              if (text) setPickedUserId(undefined);
+            }}
             onChange={(val) => setPickedUserId(val)}
             loading={candidates.isFetching}
             options={options}
           />
           <Checkbox
+            disabled={addMutation.isPending}
             checked={asPrimary}
             aria-describedby={asPrimary ? 'primary-lecturer-help' : undefined}
             onChange={(e) => setAsPrimary(e.target.checked)}

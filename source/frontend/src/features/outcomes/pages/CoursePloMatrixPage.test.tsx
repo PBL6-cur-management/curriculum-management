@@ -33,6 +33,23 @@ describe('CoursePloMatrixPage', () => {
     expect(checkboxes2[0]).not.toBeChecked();
   });
 
+  it('distinguishes the same course in parallel tracks and writes to the chosen row', async () => {
+    const row = coursePloMatrix().rows[1]!;
+    const { writes } = renderPage(
+      coursePloMatrix({
+        rows: [
+          { ...row, trackCode: 'CNPM' },
+          { ...row, itemId: 'i3', trackCode: 'HTTT' },
+        ],
+      }),
+    );
+    expect(await screen.findByText(/CNPM/)).toBeInTheDocument();
+    expect(screen.getByText(/HTTT/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox', { name: /IT002.*HTTT.*PLO1/ }));
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]?.url).toBe('/api/curriculum-items/i3/plo-weights/p-PLO1');
+  });
+
   it('saves mapping with default weight 1 when checking an unmapped cell', async () => {
     const { writes } = renderPage();
     const row = await rowOf('IT002');
@@ -62,6 +79,15 @@ describe('CoursePloMatrixPage', () => {
     });
   });
 
+  it('keeps existing contribution levels visible alongside editable checkboxes', async () => {
+    const data = coursePloMatrix();
+    data.rows[0]!.cells[0]!.contributionLevel = 'IT';
+    renderPage(data);
+    const row = await rowOf('IT001');
+    expect(within(row).getByText('IT')).toBeInTheDocument();
+    expect(within(row).getAllByRole('checkbox')[0]).toBeChecked();
+  });
+
   it('is read-only when the caller cannot edit', async () => {
     renderPage(coursePloMatrix({ canEdit: false, editPath: null }));
     const row = await rowOf('IT001');
@@ -69,5 +95,6 @@ describe('CoursePloMatrixPage', () => {
       within(row).getByRole('img', { name: 'check' }),
     ).toBeInTheDocument();
     expect(within(row).queryAllByRole('checkbox')).toHaveLength(0);
+    expect(screen.queryByText(/Đánh dấu/)).not.toBeInTheDocument();
   });
 });

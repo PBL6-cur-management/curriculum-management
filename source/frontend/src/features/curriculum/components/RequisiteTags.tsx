@@ -9,7 +9,7 @@ interface RequisiteTagsProps {
   item: CurriculumItem;
 }
 
-// Prior-study and prerequisite sources should sit in an earlier semester; a corequisite may share or follow it.
+// EC-10 allows the same planned semester. Registration checks are separate.
 const ORDERED_TYPES = ['PRIOR', 'PREREQUISITE'];
 
 export function RequisiteTags({ item }: RequisiteTagsProps) {
@@ -20,7 +20,7 @@ export function RequisiteTags({ item }: RequisiteTagsProps) {
         const later =
           ORDERED_TYPES.includes(requisite.relationType) &&
           requisite.sourceSemester !== null &&
-          requisite.sourceSemester >= item.plannedSemester;
+          requisite.sourceSemester > item.plannedSemester;
         const tag = (
           <Tag
             key={requisite.id}

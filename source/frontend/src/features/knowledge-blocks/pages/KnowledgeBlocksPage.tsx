@@ -49,6 +49,8 @@ export function KnowledgeBlocksPage() {
   const deleteBlock = useDeleteKnowledgeBlock();
   const setBlockRouting = useSetBlockDirectorApproval();
   const setCourseOverride = useSetCourseDirectorOverride();
+  const savingRouting =
+    setBlockRouting.isPending || setCourseOverride.isPending;
 
   const [editing, setEditing] = useState<KnowledgeBlockItem | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
@@ -97,7 +99,6 @@ export function KnowledgeBlocksPage() {
           blockCode: values.blockCode,
           blockName: values.blockName,
           requiresDirectorApproval: values.requiresDirectorApproval,
-          sortOrder: (blocks.data?.length ?? 0) + 1,
         });
         void message.success('Đã thêm khối kiến thức mới.');
       }
@@ -164,8 +165,13 @@ export function KnowledgeBlocksPage() {
       render: (_v, row) => (
         <Space>
           <Switch
+            aria-label={`Yêu cầu duyệt Cấp 2 cho khối ${row.blockName}`}
             checked={row.requiresDirectorApproval}
-            loading={setBlockRouting.isPending}
+            disabled={savingRouting}
+            loading={
+              setBlockRouting.isPending &&
+              setBlockRouting.variables.id === row.id
+            }
             onChange={(checked) =>
               setBlockRouting.mutate(
                 { id: row.id, requiresDirectorApproval: checked },
@@ -210,7 +216,10 @@ export function KnowledgeBlocksPage() {
             cancelText="Hủy"
             onConfirm={() =>
               deleteBlock.mutate(row.id, {
-                onSuccess: () => void message.success('Đã xóa khối kiến thức.'),
+                onSuccess: () => {
+                  setSelectedBlockId((id) => (id === row.id ? undefined : id));
+                  void message.success('Đã xóa khối kiến thức.');
+                },
                 onError: (err) =>
                   void message.error(errorMessage(err, 'Không xóa được khối.')),
               })
@@ -272,6 +281,12 @@ export function KnowledgeBlocksPage() {
       width: 230,
       render: (_v, row) => (
         <Select<string>
+          aria-label={`Quy định duyệt Cấp 2 cho ${row.courseCode}`}
+          disabled={savingRouting || routingCourses.isPlaceholderData}
+          loading={
+            setCourseOverride.isPending &&
+            setCourseOverride.variables.courseId === row.id
+          }
           size="small"
           style={{ width: '100%' }}
           value={
@@ -301,7 +316,9 @@ export function KnowledgeBlocksPage() {
           options={[
             {
               value: 'DEFAULT',
-              label: `Theo khối (${row.blockDefaultRequiresDirector ? 'Qua Cấp 2' : 'Bỏ qua'})`,
+              label: row.knowledgeBlockId
+                ? `Theo khối (${row.blockDefaultRequiresDirector ? 'Qua Cấp 2' : 'Bỏ qua'})`
+                : 'Mặc định (Qua Cấp 2)',
             },
             { value: 'REQUIRE', label: 'Bắt buộc qua GĐ CTĐT' },
             { value: 'SKIP', label: 'Bỏ qua GĐ CTĐT' },
@@ -368,6 +385,7 @@ export function KnowledgeBlocksPage() {
                     <Space wrap>
                       <Select
                         allowClear
+                        aria-label="Lọc theo khối kiến thức"
                         style={{ width: 280 }}
                         placeholder="Lọc theo khối kiến thức"
                         value={selectedBlockId}
@@ -398,7 +416,11 @@ export function KnowledgeBlocksPage() {
                         </Typography.Text>
                         <Button
                           size="small"
-                          disabled={blocks.isError || setBlockRouting.isPending}
+                          disabled={
+                            blocks.isError ||
+                            savingRouting ||
+                            routingCourses.isFetching
+                          }
                           onClick={() =>
                             confirmBlockRouting(selectedBlock, true)
                           }
@@ -407,7 +429,11 @@ export function KnowledgeBlocksPage() {
                         </Button>
                         <Button
                           size="small"
-                          disabled={blocks.isError || setBlockRouting.isPending}
+                          disabled={
+                            blocks.isError ||
+                            savingRouting ||
+                            routingCourses.isFetching
+                          }
                           onClick={() =>
                             confirmBlockRouting(selectedBlock, false)
                           }
@@ -436,7 +462,7 @@ export function KnowledgeBlocksPage() {
                       scroll={{ x: 'max-content' }}
                       rowKey="id"
                       size="small"
-                      loading={routingCourses.isPending}
+                      loading={routingCourses.isFetching}
                       columns={routingColumns}
                       dataSource={routingCourses.data ?? []}
                       pagination={{ pageSize: 20, showSizeChanger: true }}

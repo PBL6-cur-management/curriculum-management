@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { AuthenticatedUser } from '../../shared/auth/authenticated-user.js';
 import { ScopeType } from '../../generated/prisma/client.js';
 import {
@@ -29,6 +29,7 @@ export class MeDto {
   @ApiProperty() fullName: string;
   @ApiProperty({ type: String, nullable: true }) email: string | null;
   @ApiProperty() mustChangePassword: boolean;
+  @ApiPropertyOptional() isPublicDemo?: boolean;
   @ApiProperty({ type: OrgUnitRefDto, nullable: true })
   orgUnit: OrgUnitRefDto | null;
   @ApiProperty({ type: String, nullable: true })
@@ -72,7 +73,8 @@ export function toMeDto(
     username: user.username,
     userCode: user.userCode,
     fullName: user.fullName,
-    email: user.email,
+    email: access.isPublicDemo ? null : user.email,
+    ...(access.isPublicDemo && { isPublicDemo: true }),
     mustChangePassword: user.mustChangePassword,
     orgUnit,
     activeRoleCode: access.activeRoleCode ?? null,

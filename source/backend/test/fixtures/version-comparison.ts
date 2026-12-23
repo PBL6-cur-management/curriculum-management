@@ -2,11 +2,11 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type request from 'supertest';
 import { PrismaService } from '../../src/shared/prisma/prisma.service.js';
 import { createAccount, loginAgent } from './accounts.js';
-import { openRequest, submitRequest } from './change-requests.js';
+import { decide, openRequest, submitRequest } from './change-requests.js';
 import { createCourse } from './courses.js';
 import { addCurriculumItem } from './curriculum.js';
 import { createClo, createPlo, putLinks, setPloWeight } from './outcomes.js';
-import { createProgram } from './programs.js';
+import { assignDirector, createProgram } from './programs.js';
 import {
   createCohort,
   createSemester,
@@ -61,6 +61,18 @@ export async function releasedComparisonFixture(
   const program = await createProgram(app, {
     programCode: programCode ?? `${prefix}P`,
   });
+  const faculty = await loginAgent(
+    app,
+    await createAccount(app, `cmpfaculty${counter}`, 'R2', {
+      unitCode: 'KHOA_CNTT',
+    }),
+  );
+  const directorAccount = await createAccount(app, `cmpdir${counter}`);
+  await assignDirector(app, {
+    programId: program.id,
+    userId: directorAccount.id,
+  });
+  const director = await loginAgent(app, directorAccount);
   const beforeVersionId = program.versions[0].id;
   const preservedCohort = await createCohort(app, `${prefix}-PRESERVED`);
   const unselectedCohort = await createCohort(app, `${prefix}-UNSELECTED`);
@@ -136,7 +148,7 @@ export async function releasedComparisonFixture(
   await admin
     .patch(`/api/program-versions/${copyId}/info`)
     .set(CSRF)
-    .send({ programName: 'Chương trình đã cập nhật' })
+    .send({ semesterCount: 9 })
     .expect(expectFixtureStatus(200));
   await admin
     .patch(`/api/curriculum-items/${copied.id}`)
@@ -170,6 +182,9 @@ export async function releasedComparisonFixture(
     })
     .expect(expectFixtureStatus(200));
   await submitRequest(admin, structure.id).expect(expectFixtureStatus(200));
+  await decide(faculty, structure.id, 'approve').expect(
+    expectFixtureStatus(200),
+  );
   const structureRelease = await approver
     .post(`/api/change-requests/${structure.id}/final-approve`)
     .set(CSRF)
@@ -208,6 +223,12 @@ export async function releasedComparisonFixture(
     data: { description: 'CLO mới' },
   });
   await submitRequest(admin, syllabus.id).expect(expectFixtureStatus(200));
+  await decide(director, syllabus.id, 'approve').expect(
+    expectFixtureStatus(200),
+  );
+  await decide(faculty, syllabus.id, 'approve').expect(
+    expectFixtureStatus(200),
+  );
   const syllabusRelease = await approver
     .post(`/api/change-requests/${syllabus.id}/final-approve`)
     .set(CSRF)

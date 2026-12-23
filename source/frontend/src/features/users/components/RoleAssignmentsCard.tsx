@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import {
+  Alert,
+  App,
   Button,
   Card,
   Popconfirm,
@@ -12,6 +14,7 @@ import { Link } from 'react-router';
 import { ROUTES } from '../../../routes';
 import type { TableColumnsType } from 'antd';
 import { useMe } from '../../../shared/auth/useMe';
+import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import { useRoleAssignments, useRevokeRole } from '../hooks/useRoleAssignments';
 import type { RoleAssignment } from '../api/roleAssignments';
 import {
@@ -28,7 +31,9 @@ interface RoleAssignmentsCardProps {
 
 export function RoleAssignmentsCard({ userId }: RoleAssignmentsCardProps) {
   const { data: me } = useMe();
-  const { data = [], isPending } = useRoleAssignments(userId);
+  const { message } = App.useApp();
+  const canChange = Boolean(me && me.id !== userId);
+  const { data = [], isPending, isError, refetch } = useRoleAssignments(userId);
   const revoke = useRevokeRole(userId);
   const [assigning, setAssigning] = useState(false);
   const columns: TableColumnsType<RoleAssignment> = [
@@ -75,12 +80,28 @@ export function RoleAssignmentsCard({ userId }: RoleAssignmentsCardProps) {
           <Tooltip title="Suy ra từ phân công; thay đổi ở màn hình phân công">
             Theo phân công
           </Tooltip>
-        ) : (row.state === 'ACTIVE' || row.state === 'SCHEDULED') && row.id ? (
+        ) : canChange &&
+          (row.state === 'ACTIVE' || row.state === 'SCHEDULED') &&
+          row.id ? (
           <Popconfirm
-            title="Thu hồi vai trò này?"
-            onConfirm={() => revoke.mutate(row.id!)}
+            title={`Thu hồi vai trò ${row.role.roleName}?`}
+            okText="Thu hồi"
+            cancelText="Hủy"
+            onConfirm={async () => {
+              try {
+                await revoke.mutateAsync(row.id!);
+                void message.success('Đã thu hồi vai trò');
+              } catch (error) {
+                void message.error(
+                  errorMessage(
+                    error,
+                    'Không thu hồi được vai trò. Vui lòng thử lại.',
+                  ),
+                );
+              }
+            }}
           >
-            <Button danger size="small">
+            <Button danger size="small" disabled={revoke.isPending}>
               Thu hồi
             </Button>
           </Popconfirm>
@@ -91,20 +112,29 @@ export function RoleAssignmentsCard({ userId }: RoleAssignmentsCardProps) {
     <Card
       title="Vai trò và phạm vi"
       extra={
-        me?.id !== userId && (
+        canChange && (
           <Button type="primary" onClick={() => setAssigning(true)}>
             Gán vai trò
           </Button>
         )
       }
     >
-      <Table<RoleAssignment>
-        rowKey={(row) => row.id ?? `${row.role.roleCode}-${row.scopeType}`}
-        columns={columns}
-        dataSource={data}
-        loading={isPending}
-        pagination={false}
-      />
+      {isError ? (
+        <Alert
+          type="error"
+          showIcon
+          title="Không tải được lịch sử gán vai trò"
+          action={<Button onClick={() => void refetch()}>Thử lại</Button>}
+        />
+      ) : (
+        <Table<RoleAssignment>
+          rowKey={(row) => row.id ?? `${row.role.roleCode}-${row.scopeType}`}
+          columns={columns}
+          dataSource={data}
+          loading={isPending}
+          pagination={false}
+        />
+      )}
       <Typography.Paragraph type="secondary" style={{ marginTop: 16 }}>
         Đổi phạm vi bằng cách thu hồi dòng cũ rồi gán dòng mới; lịch sử giữ cả
         hai.

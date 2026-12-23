@@ -8,7 +8,10 @@ import {
 import type { components } from '../../../shared/api/schema';
 
 // Optional additions keep older responses and generated schemas compatible.
-export type CourseUsage = components['schemas']['CourseUsageDto'] & {
+export type CourseUsage = Omit<
+  components['schemas']['CourseUsageDto'],
+  'curriculumItemId' | 'versionId' | 'isElective'
+> & {
   curriculumItemId?: string;
   versionId?: string;
   isElective?: boolean;
@@ -51,7 +54,10 @@ export type SyllabusTimeAllocation =
   components['schemas']['SyllabusTimeAllocationDto'];
 export type SyllabusApprovalSigners =
   components['schemas']['SyllabusApprovalSignersDto'];
-export type SyllabusCourse = components['schemas']['SyllabusCourseDto'] & {
+export type SyllabusCourse = Omit<
+  components['schemas']['SyllabusCourseDto'],
+  'prerequisites' | 'priorCourses' | 'corequisites'
+> & {
   prerequisites?: string[];
   priorCourses?: string[];
   corequisites?: string[];

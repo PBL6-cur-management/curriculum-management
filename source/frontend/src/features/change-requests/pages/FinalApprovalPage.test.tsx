@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { ConfigProvider } from 'antd';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   FinalApprovalPreview,
@@ -75,9 +76,17 @@ function renderPage(
   return renderRequestPage({
     path: '/change-requests/:requestId/final-approval',
     entry: '/change-requests/r1/final-approval',
-    element: <FinalApprovalPage />,
+    element: (
+      <ConfigProvider theme={{ token: { motion: false } }}>
+        <FinalApprovalPage />
+      </ConfigProvider>
+    ),
     reads: {
       ...(data ? { [PREVIEW_URL]: data } : {}),
+      '/api/change-requests/r2/final-approval': preview({
+        requestId: 'r2',
+        requestCode: 'DX-2026-0002',
+      }),
       '/api/semesters': [SEMESTER, STARTED_SEMESTER, ANOTHER_STARTED_SEMESTER],
       '/api/cohorts': [COHORT],
     },
@@ -147,6 +156,59 @@ describe('FinalApprovalPage', () => {
     });
   });
 
+  it('does not carry a signed PDF or decision number to a different request', async () => {
+    const { router, writes } = renderPage(preview());
+    fireEvent.change(await screen.findByLabelText('Văn bản phê duyệt'), {
+      target: { value: 'QĐ-1' },
+    });
+    const file = new File(['%PDF-1.4'], 'quyet-dinh-1.pdf', {
+      type: 'application/pdf',
+    });
+    fireEvent.change(document.querySelector('input[type="file"]')!, {
+      target: { files: [file] },
+    });
+    await screen.findByText('Chờ tải lên khi xác nhận phê duyệt');
+    await act(async () => {
+      await router.navigate('/change-requests/r2/final-approval');
+    });
+    await screen.findByText('Đề xuất DX-2026-0002');
+    expect(screen.queryByText('quyet-dinh-1.pdf')).toBeNull();
+    expect(screen.queryByText('Chờ tải lên khi xác nhận phê duyệt')).toBeNull();
+    expect(screen.getByLabelText('Văn bản phê duyệt')).toHaveValue('');
+    expect(writes).toEqual([]);
+  });
+
+  it('keeps the file editable and stops approval when the PDF upload fails', async () => {
+    const { writes } = renderPage(
+      preview({ effectiveSemester: SEMESTER }),
+      () => Response.json({ message: 'Tệp PDF không hợp lệ' }, { status: 400 }),
+    );
+    const date = await screen.findByLabelText('Ngày phê duyệt');
+    fireEvent.mouseDown(date);
+    fireEvent.change(date, { target: { value: '01/09/2026' } });
+    fireEvent.keyDown(date, { key: 'Enter' });
+    const file = new File(['invalid'], 'loi.pdf', { type: 'application/pdf' });
+    fireEvent.change(document.querySelector('input[type="file"]')!, {
+      target: { files: [file] },
+    });
+    await screen.findByText('Chờ tải lên khi xác nhận phê duyệt');
+    fireEvent.click(screen.getByRole('button', { name: 'Phê duyệt cuối' }));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() =>
+      expect(within(dialog).getByText(/Tệp loi.pdf sẽ được lưu/)).toBeVisible(),
+    );
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Phê duyệt cuối' }),
+    );
+    await screen.findByText('Tệp PDF không hợp lệ');
+    expect(writes.map((write) => write.url)).toEqual([
+      '/api/change-requests/r1/documents',
+    ]);
+    await waitFor(() =>
+      expect(document.querySelector('input[type="file"]')).toBeEnabled(),
+    );
+  });
+
   it('locks confirmation during upload and reuses the document after an approval failure', async () => {
     let attempts = 0;
     const { writes } = renderPage(
@@ -184,15 +246,24 @@ describe('FinalApprovalPage', () => {
     const uploadResponse = new Promise<Response>((resolve) => {
       finishUpload = resolve;
     });
-    const upload = vi.fn(() => uploadResponse);
+    const upload = vi.fn(
+      (_input: RequestInfo | URL, _init?: RequestInit) => uploadResponse,
+    );
     vi.mocked(fetch).mockImplementationOnce(upload);
     fireEvent.click(confirm);
     expect(confirm).toBeDisabled();
     fireEvent.click(confirm);
     expect(upload).toHaveBeenCalledOnce();
+    const [url, init] = upload.mock.calls[0];
+    expect(url).toBe('/api/change-requests/r1/documents');
+    const form = init?.body as FormData;
+    expect(form.get('documentType')).toBe('APPROVAL_DECISION');
+    expect(form.get('file')).toMatchObject({ name: file.name, type: file.type });
     expect(attempts).toBe(0);
     finishUpload(Response.json({ id: 'doc1' }));
     await screen.findByText('Không thể ban hành');
+    expect(screen.getByText('Đã đính kèm quyet-dinh.pdf')).toBeInTheDocument();
+    expect(document.querySelector('input[type="file"]')).toBeNull();
     await waitFor(() =>
       expect(approveButton).not.toHaveClass('ant-btn-loading'),
     );
@@ -205,6 +276,26 @@ describe('FinalApprovalPage', () => {
     expect(writes.map(({ url }) => url)).toEqual(
       Array(2).fill('/api/change-requests/r1/final-approve'),
     );
+    expect(writes[1].body).toMatchObject({ decisionNumber: null });
+  });
+
+  it('blocks an undated proposed semester before a signed document can be uploaded', async () => {
+    const { writes } = renderPage(
+      preview({
+        effectiveSemester: { ...SEMESTER, id: 'undated', startDate: null },
+      }),
+    );
+    const approve = await screen.findByRole('button', {
+      name: 'Phê duyệt cuối',
+    });
+    expect(approve).toBeDisabled();
+    expect(
+      screen.getByText(/Học kỳ đề xuất chưa có ngày bắt đầu/),
+    ).toBeInTheDocument();
+    fireEvent.mouseDown(screen.getByLabelText('Học kỳ hiệu lực'));
+    fireEvent.click(await screen.findByText('2026-2027-2 · 2027-01-18'));
+    await waitFor(() => expect(approve).toBeEnabled());
+    expect(writes).toEqual([]);
   });
 
   it('cannot be approved while the base has moved', async () => {

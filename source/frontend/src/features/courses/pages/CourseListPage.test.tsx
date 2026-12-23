@@ -1,11 +1,21 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { App } from 'antd';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { App, ConfigProvider } from 'antd';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CourseListPage, toCourseQuery } from './CourseListPage';
 
 const allowed = vi.hoisted(() => new Set<string>());
+const download = vi.hoisted(() => vi.fn());
+vi.mock('../../reports/api/reports', () => ({
+  downloadCoursesSummary: download,
+}));
 vi.mock('../../../shared/auth/useCan', () => ({
   useCan: (code: string) => allowed.has(code),
 }));
@@ -49,9 +59,11 @@ function mockFetch() {
     const url = String(input);
     const body = url.includes('/api/courses')
       ? page
-      : url.includes('/org-units') || url.includes('/subject-groups')
-        ? []
-        : {};
+      : url.includes('/knowledge-blocks')
+        ? [{ id: 'kb1', blockCode: 'CSN', blockName: 'Cơ sở ngành' }]
+        : url.includes('/org-units') || url.includes('/subject-groups')
+          ? []
+          : {};
     return Promise.resolve(new Response(JSON.stringify(body)));
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -65,18 +77,20 @@ function courseRequests(fetchMock: ReturnType<typeof mockFetch>): URL[] {
     .map((url) => new URL(url, 'http://localhost'));
 }
 
-function renderPage() {
+function renderPage(path = '/courses') {
   return render(
     <QueryClientProvider
       client={
         new QueryClient({ defaultOptions: { queries: { retry: false } } })
       }
     >
-      <App>
-        <MemoryRouter>
-          <CourseListPage />
-        </MemoryRouter>
-      </App>
+      <ConfigProvider theme={{ token: { motion: false } }}>
+        <App>
+          <MemoryRouter initialEntries={[path]}>
+            <CourseListPage />
+          </MemoryRouter>
+        </App>
+      </ConfigProvider>
     </QueryClientProvider>,
   );
 }
@@ -84,6 +98,71 @@ function renderPage() {
 describe('CourseListPage', () => {
   beforeEach(() => {
     allowed.clear();
+    download.mockReset();
+  });
+
+  it('keeps picker scope out of catalog URLs and explains faculty-only export filtering', async () => {
+    const fetchMock = mockFetch();
+    renderPage(
+      '/courses?ownerFacultyId=f1&ownerGroupId=g1&q=IT&isCore=false&knowledgeBlockId=kb1&allCatalog=true',
+    );
+    await screen.findByText('Nhập môn lập trình');
+    const params = courseRequests(fetchMock).at(-1)!.searchParams;
+    expect(params.has('allCatalog')).toBe(false);
+    expect(params.get('ownerGroupId')).toBe('g1');
+    expect(params.get('knowledgeBlockId')).toBe('kb1');
+    expect(params.get('isCore')).toBe('false');
+    expect(await screen.findByText('Cơ sở ngành')).toBeVisible();
+    expect(screen.getByText('Không cốt lõi')).toBeVisible();
+    expect(screen.getByText(/Chỉ bộ lọc khoa áp dụng/)).toBeVisible();
+    fireEvent.click(
+      screen.getByRole('button', { name: /Xuất Excel thống kê/ }),
+    );
+    await waitFor(() => expect(download).toHaveBeenCalledWith('f1'));
+  });
+
+  it('resets pagination and keeps false when filtering by non-core courses', async () => {
+    const fetchMock = mockFetch();
+    renderPage('/courses?page=2&knowledgeBlockId=kb1');
+    await screen.findByText('Nhập môn lập trình');
+    fireEvent.mouseDown(
+      screen.getByRole('combobox', { name: 'Lọc học phần cốt lõi' }),
+    );
+    fireEvent.click(
+      await screen.findByText('Không cốt lõi', {
+        selector: '.ant-select-item-option-content',
+      }),
+    );
+    await waitFor(() => {
+      const params = courseRequests(fetchMock).at(-1)!.searchParams;
+      expect(params.get('isCore')).toBe('false');
+      expect(params.get('page')).toBe('1');
+      expect(params.get('knowledgeBlockId')).toBe('kb1');
+    });
+  });
+
+  it('requires a knowledge block in the quick creation modal', async () => {
+    allowed.add('course.edit');
+    const fetchMock = mockFetch();
+    renderPage();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Thêm học phần' }),
+    );
+    const dialog = within(await screen.findByRole('dialog'));
+    const block = dialog.getByLabelText('Khối kiến thức');
+    fireEvent.click(dialog.getByRole('button', { name: 'Lưu' }));
+    await waitFor(() => expect(block).toBeInvalid());
+    await waitFor(() =>
+      expect(dialog.getByText('Chọn khối kiến thức.')).toBeVisible(),
+    );
+    fireEvent.mouseDown(block);
+    fireEvent.click(
+      await screen.findByText('Cơ sở ngành (CSN)', {
+        selector: '.ant-select-item-option-content',
+      }),
+    );
+    await waitFor(() => expect(block).toBeValid());
+    expect(courseRequests(fetchMock)).toHaveLength(1);
   });
 
   it('renders rows without the other-faculty tag/filter and hides the add button without course.edit', async () => {
@@ -93,10 +172,16 @@ describe('CourseListPage', () => {
     const row = screen.getByText('Giải tích').closest('tr')!;
     expect(screen.getByRole('columnheader', { name: 'Khoa' })).toBeVisible();
     expect(screen.queryByRole('columnheader', { name: 'Loại' })).toBeNull();
-    expect(screen.queryByRole('columnheader', { name: 'Nhóm chuyên môn' })).toBeNull();
+    expect(
+      screen.queryByRole('columnheader', { name: 'Nhóm chuyên môn' }),
+    ).toBeNull();
     expect(row).not.toHaveTextContent('Khoa khác');
-    expect(screen.queryByRole('radio', { name: 'Của Khoa' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('radio', { name: 'Khoa khác' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('radio', { name: 'Của Khoa' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('radio', { name: 'Khoa khác' }),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Thêm học phần' }),
     ).not.toBeInTheDocument();
@@ -109,7 +194,10 @@ describe('CourseListPage', () => {
     const button = await screen.findByRole('button', { name: 'Thêm học phần' });
     fireEvent.click(button);
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByLabelText('Mã học phần')).toBeInTheDocument();
+    expect(screen.getByLabelText('Mã học phần')).toHaveAttribute(
+      'placeholder',
+      'Tự sinh theo khoa',
+    );
   });
 
   it('sends one search request after the debounce with q', async () => {
@@ -117,10 +205,9 @@ describe('CourseListPage', () => {
     renderPage();
     await screen.findByText('Nhập môn lập trình');
     const before = courseRequests(fetchMock).length;
-    fireEvent.change(
-      screen.getByPlaceholderText('Tìm mã, tên học phần...'),
-      { target: { value: 'IT0' } },
-    );
+    fireEvent.change(screen.getByPlaceholderText('Tìm mã, tên học phần...'), {
+      target: { value: 'IT0' },
+    });
     expect(courseRequests(fetchMock)).toHaveLength(before);
     await waitFor(() =>
       expect(courseRequests(fetchMock).at(-1)?.searchParams.get('q')).toBe(

@@ -164,10 +164,41 @@ describe('registration eligibility API', () => {
     expect(
       answer.items[0].requiredConcurrentCourses.map((course) => course.id),
     ).toEqual([fixture.courseIds.get('2')]);
-    await setEligibilityResult(app, fixture, '1', 'EXEMPT', null, officeId);
+    // DEC-11 gives score10 precedence even when the legacy score4 would pass.
+    await setEligibilityResult(
+      app,
+      fixture,
+      '1',
+      'PASSED',
+      '3',
+      officeId,
+      '2.49',
+    );
+    expect(
+      (await getEligibility(office, fixture)).items[0].reasons[0].code,
+    ).toBe('PREREQUISITE_SCORE_TOO_LOW');
+    await setEligibilityResult(
+      app,
+      fixture,
+      '1',
+      'PASSED',
+      '1',
+      officeId,
+      '2.5',
+    );
+    expect((await getEligibility(office, fixture)).items[0].eligibility).toBe(
+      'CONDITIONAL',
+    );
+    await setEligibilityResult(app, fixture, '1', 'PASSED', null, officeId);
     expect(
       (await getEligibility(office, fixture)).items[0].reasons[0].code,
     ).toBe('PREREQUISITE_SCORE_MISSING');
+    await setEligibilityResult(app, fixture, '1', 'EXEMPT', null, officeId);
+    expect((await getEligibility(office, fixture)).items[0]).toMatchObject({
+      eligibility: 'CONDITIONAL',
+      reasons: [{ code: 'COREQUISITE_REQUIRED' }],
+      requiredConcurrentCourses: [{ id: fixture.courseIds.get('2') }],
+    });
     await setEligibilityResult(app, fixture, '0', 'EXEMPT', null, officeId);
     expect((await getEligibility(office, fixture)).items[0]).toMatchObject({
       completed: true,
@@ -207,7 +238,7 @@ describe('registration eligibility API', () => {
         .evaluate(fixture, tx),
     );
     const http = await getEligibility(office, fixture);
-    expect({ ...http, evaluatedAt: direct.evaluatedAt }).toEqual(direct);
+    expect(http).toEqual({ ...direct, evaluatedAt: expect.any(String) });
   });
   it('fails closed on explicit snapshot corruption', async () => {
     const itemId = other.itemIds.get('0')!;

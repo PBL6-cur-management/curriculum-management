@@ -8,6 +8,7 @@ import {
   type ChangeItemDraft,
 } from '../../shared/change-requests/diff/snapshot-entry.js';
 import { AUTHORED_ENTITY } from '../../shared/change-requests/authored-item.types.js';
+import { SKIP_REASONS } from '../../shared/change-requests/approval.constants.js';
 import { HOME_FACULTY_CODE } from '../../shared/org-units/home-faculty.js';
 import { RoutingPlanner, type RoutingSubject } from './routing-planner.js';
 
@@ -75,7 +76,10 @@ function world(state: World) {
         },
       ),
     },
-    course: { findMany: vi.fn().mockResolvedValue(state.courses ?? []) },
+    course: {
+      findMany: vi.fn().mockResolvedValue(state.courses ?? []),
+      findUnique: vi.fn().mockResolvedValue(null),
+    },
     subjectGroup: {
       findMany: vi.fn().mockResolvedValue(
         (state.groups ?? []).map((id) => ({
@@ -233,6 +237,55 @@ describe('RoutingPlanner', () => {
       'p3',
     ]);
     expect(plan.affectedPrograms).toHaveLength(3);
+  });
+
+  it.each([
+    { block: false, override: null, required: false },
+    { block: true, override: false, required: false },
+    { block: false, override: true, required: true },
+    { block: true, override: null, required: true },
+    { block: null, override: null, required: true },
+  ])('routes level 2 with block=$block and override=$override (UAT2-05)', async ({
+    block,
+    override,
+    required,
+  }) => {
+    const db = world({
+      groups: ['gA'],
+      members: [coordinator('gA', 'coordA')],
+      programs: [program('p1'), program('p2')],
+      directors: required
+        ? [director('p1', 'dir1'), director('p2', 'dir2')]
+        : [],
+    });
+    vi.mocked(db.course.findUnique).mockResolvedValue({
+      requiresDirectorApprovalOverride: override,
+      knowledgeBlock: block === null ? null : { requiresDirectorApproval: block },
+    } as never);
+    const plan = await planner.plan(db, courseRequest(), [], TODAY);
+    expect(db.course.findUnique).toHaveBeenCalledWith({
+      where: { id: 'cA' },
+      select: {
+        requiresDirectorApprovalOverride: true,
+        knowledgeBlock: { select: { requiresDirectorApproval: true } },
+      },
+    });
+    expect(plan.affectedPrograms.map((p) => p.id)).toEqual(['p1', 'p2']);
+    const pending = plan.steps.filter((step) => !step.isSkipped);
+    expect(pending.map((step) => step.approvalLevel)).toEqual(
+      required ? [1, 2, 2, 3, 4] : [1, 3, 4],
+    );
+    if (required) {
+      expect(level(plan, 2).map((step) => step.approverId)).toEqual([
+        'dir1',
+        'dir2',
+      ]);
+    } else {
+      expect(db.programDirectorAssignment.findMany).not.toHaveBeenCalled();
+      expect(level(plan, 2)).toMatchObject([
+        { isSkipped: true, skipReason: SKIP_REASONS.DIRECTOR_EXEMPT },
+      ]);
+    }
   });
 
   it('skips levels 1, 2 and 3 for a course of another faculty (KB-043)', async () => {

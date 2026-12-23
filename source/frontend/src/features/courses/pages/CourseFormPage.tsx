@@ -283,7 +283,7 @@ export function CourseFormPage() {
         <Form.Item
           name="knowledgeBlockId"
           label="Khối kiến thức"
-          rules={[{ required: true, message: 'Chọn khối kiến thức.' }]}
+          rules={COURSE_RULES.knowledgeBlockId}
         >
           <Select
             allowClear
@@ -294,7 +294,11 @@ export function CourseFormPage() {
             }))}
           />
         </Form.Item>
-        <Form.Item name="courseSymbol" label="Ký hiệu học phần (tùy chọn)">
+        <Form.Item
+          name="courseSymbol"
+          label="Ký hiệu học phần (tùy chọn)"
+          rules={COURSE_RULES.courseSymbol}
+        >
           <Input placeholder="Ví dụ: IT101" />
         </Form.Item>
         <Form.Item

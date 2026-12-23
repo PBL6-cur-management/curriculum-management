@@ -1,4 +1,8 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import puppeteer from 'puppeteer';
 import type request from 'supertest';
+import { vi } from 'vitest';
 import { createAccount, loginAgent } from './fixtures/accounts.js';
 import {
   graduationHarness,
@@ -18,6 +22,28 @@ function bytes(call: request.Test) {
 }
 
 describe('Graphs, PDF, timeline and health (F-24)', () => {
+  // On Windows the Puppeteer download may be absent. Keep the real worker and sandbox.
+  beforeAll(() => {
+    const programFiles = process.env['ProgramFiles(x86)'];
+    if (
+      process.platform !== 'win32' ||
+      !programFiles ||
+      process.env.PDF_BROWSER_PATH ||
+      existsSync(puppeteer.executablePath())
+    ) {
+      return;
+    }
+    const edge = join(
+      programFiles,
+      'Microsoft',
+      'Edge',
+      'Application',
+      'msedge.exe',
+    );
+    if (existsSync(edge)) vi.stubEnv('PDF_BROWSER_PATH', edge);
+  });
+  afterAll(() => vi.unstubAllEnvs());
+
   const harness = graduationHarness();
   let fixture: GraduationFixture;
   const base = () =>

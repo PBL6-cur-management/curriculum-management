@@ -289,6 +289,7 @@ describe('VersionTimelinePage (MH-46)', () => {
       <VersionTimelinePage />,
     );
     expect(await screen.findByText('K24 từ 2024-1')).toBeTruthy();
+    expect(screen.getByText(/Văn bản phê duyệt 12\/QĐ/)).toBeTruthy();
     expect(
       screen
         .getByRole('link', { name: 'So sánh với phiên bản 1.0' })

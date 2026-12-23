@@ -4,15 +4,10 @@ import type { CurriculumWarning } from '../api/curriculum';
 
 interface CurriculumWarningsPanelProps {
   warnings: CurriculumWarning[];
+  onViewItem: (itemId: string) => void;
 }
 
 export const itemElementId = (itemId: string) => `curriculum-item-${itemId}`;
-
-function scrollToItem(itemId: string) {
-  document
-    .getElementById(itemElementId(itemId))
-    ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-}
 
 const ALERT_TYPE = { ERROR: 'error', HIGH: 'warning', INFO: 'info' } as const;
 const RANK = { ERROR: 0, HIGH: 1, INFO: 2 } as const;
@@ -28,6 +23,7 @@ const OPEN_LIMIT = 3;
 // warnings, then reminders. A long list folds behind a count instead of pushing the table off-screen.
 export function CurriculumWarningsPanel({
   warnings,
+  onViewItem,
 }: CurriculumWarningsPanelProps) {
   const [expanded, setExpanded] = useState(false);
   if (warnings.length === 0) return null;
@@ -91,7 +87,7 @@ export function CurriculumWarningsPanel({
                   <Button
                     size="small"
                     type="link"
-                    onClick={() => scrollToItem(warning.itemId!)}
+                    onClick={() => onViewItem(warning.itemId!)}
                   >
                     Xem
                   </Button>

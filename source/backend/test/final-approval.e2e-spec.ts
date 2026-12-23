@@ -47,6 +47,8 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
   let prisma: PrismaService;
   let admin: Agent;
   let admin2: Agent;
+  let faculty: Agent;
+  let memberId: string;
   let memberA: Agent;
   let coordA: Agent;
   let directorA: Agent;
@@ -69,7 +71,12 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
     admin = await loginAgent(app, await createAccount(app, 'faadmin', 'R1'));
     admin2 = await loginAgent(app, await createAccount(app, 'faadmin2', 'R1'));
     const memberAccount = await createAccount(app, 'famember');
-    await addMembership(app, { groupId: ga, userId: memberAccount.id });
+    faculty = await loginAgent(
+      app,
+      await createAccount(app, 'fafaculty', 'R2', { unitCode: 'KHOA_CNTT' }),
+    );
+    memberId = memberAccount.id;
+    await addMembership(app, { groupId: ga, userId: memberId });
     memberA = await loginAgent(app, memberAccount);
     const coordAccount = await createAccount(app, 'facoord');
     for (const memberRole of [
@@ -95,19 +102,9 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
 
   const processor = () => app.get(ReleaseActivationProcessor);
 
-  // Level 1 and 2 approvals by whoever holds the row, until the request waits for the academic office.
-  async function toLevelThree(requestId: string, approvers: Agent[]) {
-    for (let round = 0; round < 4; round += 1) {
-      if (
-        (await readRequest(admin, requestId)).status ===
-        'PENDING_ACADEMIC_OFFICE'
-      ) {
-        return;
-      }
-      for (const approver of approvers) {
-        if ((await decide(approver, requestId, 'approve')).status === 200)
-          break;
-      }
+  async function toAcademicOffice(requestId: string, approvers: Agent[] = []) {
+    for (const approver of [...approvers, faculty]) {
+      await decide(approver, requestId, 'approve').expect(200);
     }
     expect((await readRequest(admin, requestId)).status).toBe(
       'PENDING_ACADEMIC_OFFICE',
@@ -166,7 +163,7 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
       .send({ plannedSemester: 2 })
       .expect(200);
     await submitRequest(directorA, created.id).expect(200);
-    await toLevelThree(created.id, [coordA]);
+    await toAcademicOffice(created.id);
     return {
       course,
       program,
@@ -185,7 +182,7 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
         kind: 'PROGRAM_VERSION',
         stale: false,
         canAssignCohorts: true,
-        canAllowPastSemester: false,
+        canAllowPastSemester: true,
         affectedPrograms: [
           expect.objectContaining({
             baseVersionNumber: '1.0',
@@ -202,7 +199,7 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
       expect(
         (await readRequest(directorA, requestId)).permissions.canFinalApprove,
       ).toBe(false);
-      // The plain route still refuses level 3 of a data request.
+      // The plain route still refuses level 4 of a data request.
       expect(
         (await decide(admin, requestId, 'approve').expect(409)).body.code,
       ).toBe('FINAL_APPROVAL_REQUIRED');
@@ -256,7 +253,7 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
       ).body.rounds[0].steps;
       expect(
         history.find(
-          (step: { approvalLevel: number }) => step.approvalLevel === 3,
+          (step: { approvalLevel: number }) => step.approvalLevel === 4,
         ),
       ).toMatchObject({
         action: 'APPROVE',
@@ -320,7 +317,7 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
         .send({ programName: 'Tên chương trình mới' })
         .expect(200);
       await submitRequest(admin2, created.id).expect(200);
-      await toLevelThree(created.id, [directorA, coordA]);
+      await toAcademicOffice(created.id);
       const past = await createSemester(app, -90);
 
       // The creator never approves their own request; a started semester needs the flag.
@@ -366,16 +363,13 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
       );
     });
 
-    it('takes a past semester from nobody else and refuses an unknown or undated one', async () => {
+    it('requires office confirmation for a past semester on a director request and refuses unknown or undated semesters', async () => {
       const { requestId } = await programRequest(code('FAD'));
       const past = await createSemester(app, -90);
 
-      for (const extra of [{}, { allowPastSemester: true }]) {
-        expect(
-          (await finalApprove(admin, requestId, past.id, extra).expect(409))
-            .body.code,
-        ).toBe('SEMESTER_ALREADY_STARTED');
-      }
+      expect(
+        (await finalApprove(admin, requestId, past.id).expect(409)).body.code,
+      ).toBe('SEMESTER_ALREADY_STARTED');
       expect(
         (
           await finalApprove(
@@ -392,9 +386,16 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
       expect((await readRequest(admin, requestId)).status).toBe(
         'PENDING_ACADEMIC_OFFICE',
       );
+      const confirmed = await finalApprove(admin, requestId, past.id, {
+        allowPastSemester: true,
+      }).expect(200);
+      expect(confirmed.body).toMatchObject({
+        status: 'EFFECTIVE',
+        release: { pastSemesterAllowed: true },
+      });
     });
 
-    it('refuses a stale base: the request stays at level 3 and nothing is released (EC-27)', async () => {
+    it('refuses a stale base: the request stays at level 4 and nothing is released (EC-27)', async () => {
       const { program, requestId } = await programRequest(code('FAS'));
       await releaseAnotherVersion(admin, program.programId, program.versionId);
 
@@ -431,18 +432,22 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
       expect(await versionsOf(program.programId)).toHaveLength(2);
     });
 
-    it('refuses a caller with no row to decide and an organisational request', async () => {
+    it('refuses faculty at the office step and hides the program request from unrelated group staff', async () => {
       const { requestId } = await programRequest(code('FAN'));
       const semester = await createSemester(app, 60);
 
       expect(
-        (await finalApprove(coordA, requestId, semester.id).expect(403)).body
+        (await finalApprove(faculty, requestId, semester.id).expect(403)).body
           .code,
       ).toBe('NOT_YOUR_STEP');
-      expect(
-        (await finalApprove(memberA, requestId, semester.id).expect(404)).body
-          .code,
-      ).toBe('REQUEST_NOT_FOUND');
+      for (const outsider of [coordA, memberA]) {
+        const hidden = await finalApprove(
+          outsider,
+          requestId,
+          semester.id,
+        ).expect(404);
+        expect(hidden.body.code).toBe('REQUEST_NOT_FOUND');
+      }
     });
   });
 
@@ -495,6 +500,10 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
           versionId,
           prepareSyllabi: false,
         });
+        await assignDirector(app, {
+          programId: program.id,
+          userId: directorAId,
+        });
         programs.push({ programId: program.id, versionId });
       }
       await prisma.program.update({
@@ -504,8 +513,11 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
       return { course, clos, programs, firstRevision: syllabus.id as string };
     }
 
-    // memberA drops CLO2 and rewrites the objectives on the request's copy, then the request reaches level 3.
+    // memberA drops CLO2 and rewrites the objectives on the request's copy, then the request reaches level 4.
     async function revisionRequest(courseId: string) {
+      await prisma.courseLecturer.create({
+        data: { courseId, lecturerId: memberId },
+      });
       const created = await openRequest(memberA, {
         requestType: 'SYLLABUS_CONTENT',
         targetType: 'COURSE',
@@ -526,7 +538,7 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
       );
       await memberA.delete(`/api/clos/${doomed.id}`).set(CSRF).expect(204);
       await submitRequest(memberA, created.id).expect(200);
-      await toLevelThree(created.id, [coordA]);
+      await toAcademicOffice(created.id, [coordA, directorA]);
       return created.id as string;
     }
 
@@ -537,7 +549,7 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
       const shown = (await preview(admin, requestId).expect(200)).body;
       expect(shown.kind).toBe('SYLLABUS');
       expect(shown.affectedPrograms).toHaveLength(3);
-      expect(shown.canAssignCohorts).toBe(false);
+      expect(shown.canAssignCohorts).toBe(true);
       expect(
         shown.affectedPrograms.map(
           (p: { nextVersionNumber: string }) => p.nextVersionNumber,
@@ -548,17 +560,17 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
       );
       expect(dropped.sort()).toEqual([0, 0, 1]);
 
-      const refusedCohort = await finalApprove(
-        admin,
-        requestId,
-        (await createSemester(app, 60)).id,
-        { cohortIds: [(await createCohort(app, code('K-FAX-'))).id] },
-      ).expect(409);
-      expect(refusedCohort.body.code).toBe('COHORTS_NOT_ALLOWED');
-
       const semester = await createSemester(app, 60);
+      const refusedCohort = await finalApprove(admin, requestId, semester.id, {
+        cohortIds: ['missing-cohort'],
+      }).expect(404);
+      expect(refusedCohort.body.code).toBe('COHORT_NOT_FOUND');
+
+      const cohort = await createCohort(app, code('K-FAX-'));
       const approved = (
-        await finalApprove(admin, requestId, semester.id).expect(200)
+        await finalApprove(admin, requestId, semester.id, {
+          cohortIds: [cohort.id],
+        }).expect(200)
       ).body;
 
       expect(approved.status).toBe('APPROVED');
@@ -578,6 +590,11 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
       });
       for (const { programId } of programs.slice(0, 3)) {
         const [oldVersion, newVersion] = await versionsOf(programId);
+        expect(
+          await prisma.cohortVersion.count({
+            where: { cohortId: cohort.id, programVersionId: newVersion.id },
+          }),
+        ).toBe(1);
         expect(oldVersion).toMatchObject({
           versionNumber: '1.0',
           status: 'ACTIVE',
@@ -666,15 +683,15 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
     it('releases all programs or none: a failing third program rolls the revision back too', async () => {
       const { course, programs } = await sharedCourse();
       const requestId = await revisionRequest(course.id);
-      // The third program's frame is made unreachable behind the API's back, so only its check can catch it.
-      const third = (await versionsOf(programs[2].programId))[0];
-      await prisma.electiveGroup.create({
-        data: {
-          versionId: third.id,
-          groupCode: 'BAD',
-          groupName: 'Không đạt',
-          minCourses: 5,
-        },
+      // Fan-out locks programs in ID order. Only the last base starts too late.
+      const third = programs
+        .slice(0, 3)
+        .sort((a, b) => (a.programId < b.programId ? -1 : 1))[2];
+      const later = await createSemester(app, 90);
+      const base = await prisma.programVersion.update({
+        where: { id: third.versionId },
+        data: { status: 'PENDING', effectiveSemesterId: later.id },
+        include: { program: true },
       });
       const semester = await createSemester(app, 60);
 
@@ -682,7 +699,8 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
         409,
       );
 
-      expect(refused.body.code).toBe('CONSISTENCY_FAILED');
+      expect(refused.body.code).toBe('EFFECTIVE_BEFORE_BASE');
+      expect(refused.body.message).toContain(base.program.programCode);
       expect((await readRequest(admin, requestId)).status).toBe(
         'PENDING_ACADEMIC_OFFICE',
       );
@@ -700,16 +718,26 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
         ]),
       );
 
-      // Once the cause is gone the same request goes through.
-      await prisma.electiveGroup.deleteMany({
-        where: { versionId: third.id, groupCode: 'BAD' },
+      // An unreachable elective minimum is advisory, so retrying with a valid semester succeeds.
+      await prisma.electiveGroup.create({
+        data: {
+          versionId: third.versionId,
+          groupCode: 'BAD',
+          groupName: 'Không đạt',
+          minCourses: 5,
+        },
       });
-      await finalApprove(admin, requestId, semester.id).expect(200);
-      expect(await versionsOf(programs[2].programId)).toHaveLength(2);
+      await finalApprove(admin, requestId, later.id).expect(200);
+      for (const { programId } of programs.slice(0, 3)) {
+        expect(await versionsOf(programId)).toHaveLength(2);
+      }
     });
 
     it('publishes the revision and closes Effective when no program holds the course', async () => {
       const course = await publishedCourse(app, admin, code('FAZ'), ga);
+      await prisma.courseLecturer.create({
+        data: { courseId: course.id, lecturerId: memberId },
+      });
       const created = await openRequest(memberA, {
         requestType: 'SYLLABUS_CONTENT',
         targetType: 'COURSE',
@@ -721,7 +749,7 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
         .send({ objectives: '<p>Chỉ có đề cương</p>' })
         .expect(200);
       await submitRequest(memberA, created.id).expect(200);
-      await toLevelThree(created.id, [coordA]);
+      await toAcademicOffice(created.id, [coordA]);
 
       const done = (
         await finalApprove(
@@ -756,7 +784,7 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
         .send({ items })
         .expect(200);
       await submitRequest(directorA, created.id).expect(200);
-      await toLevelThree(created.id, [coordA]);
+      await toAcademicOffice(created.id, [coordA]);
       return created.id as string;
     }
 

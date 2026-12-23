@@ -121,7 +121,7 @@ describe('dDUT read API (F-21)', () => {
     });
   });
 
-  it('serves the six resources with the same answers the web gives, writing nothing academic (US-099/100, CV-242)', async () => {
+  it('serves public codes and the same academic answers as the web without writing academic data (US-099/100, CV-242)', async () => {
     const fixture = await seedGraduationFixture(harness.app, harness.office);
     await setGraduationResult(
       harness,
@@ -141,12 +141,29 @@ describe('dDUT read API (F-21)', () => {
     expect(program.headers['cache-control']).toContain('no-store');
     expect(program.headers['x-request-id']).toBeTruthy();
     expect(program.body.meta.apiVersion).toBe('v1');
-    expect(program.body.context).toMatchObject({
+    const { versionNumber } =
+      await harness.prisma.programVersion.findUniqueOrThrow({
+        where: { id: fixture.versionId },
+        select: { versionNumber: true },
+      });
+    const publicContext = {
       studentCode: mssv,
-      programVersionId: fixture.versionId,
-      enrollmentId: fixture.enrollmentId,
+      programCode: fixture.world.programCode,
+      versionNumber,
       semesterCode: semester,
+    };
+    expect(program.body.context).toMatchObject({
+      ...publicContext,
+      versionSource: 'COHORT',
     });
+
+    const { courseCode } = fixture.world;
+    const catalog = await v1('/hoc-phan', apiKey)
+      .query({ search: courseCode })
+      .expect(200);
+    expect(catalog.body.items).toMatchObject([{ courseCode, credits: '3' }]);
+    const detail = await v1(`/hoc-phan/${courseCode}`, apiKey).expect(200);
+    expect(detail.body).toMatchObject({ courseCode, credits: '3' });
 
     const version = await v1(
       `/chuong-trinh/${program.body.context.programCode}/phien-ban/${program.body.context.versionNumber}`,
@@ -171,11 +188,19 @@ describe('dDUT read API (F-21)', () => {
       .get(`/api/students/${fixture.studentId}/registration-eligibility`)
       .query(query)
       .expect(200);
-    const strip = (body: { items: unknown[]; context: unknown }) => ({
-      items: body.items,
-      context: body.context,
+    expect(web.body.context).toMatchObject({
+      enrollmentId: fixture.enrollmentId,
+      programVersionId: fixture.versionId,
+      ...query,
     });
-    expect(strip(eligibility.body.eligibility)).toEqual(strip(web.body));
+    expect(eligibility.body.eligibility.context).toEqual({
+      ...publicContext,
+      source: web.body.context.source,
+    });
+    const publicItems = JSON.stringify(web.body.items, (key, value: unknown) =>
+      ['itemId', 'id', 'evidenceResultId'].includes(key) ? undefined : value,
+    );
+    expect(eligibility.body.eligibility.items).toEqual(JSON.parse(publicItems));
 
     const graduation = await v1(`/sinh-vien/${mssv}/xet-tot-nghiep`, apiKey)
       .query({ semester })
@@ -185,6 +210,11 @@ describe('dDUT read API (F-21)', () => {
       .query(query)
       .expect(200);
     expect(graduation.body.graduation.status).toBe(webGraduation.body.status);
+    expect(graduation.body.graduation.result).toMatchObject({
+      cumulativeGpa: '3.5',
+      minGraduationGpa: '2',
+      conclusion: webGraduation.body.result.conclusion,
+    });
     expect(graduation.body.graduation.result?.credits).toEqual(
       webGraduation.body.result?.credits,
     );
@@ -199,15 +229,26 @@ describe('dDUT read API (F-21)', () => {
     const states = new Map(
       progress.body.terms
         .flatMap(
-          (term: { courses: { itemId: string; state: string }[] }) =>
+          (term: { courses: { courseCode: string; state: string }[] }) =>
             term.courses,
         )
-        .map((course: { itemId: string; state: string }) => [
-          course.itemId,
+        .map((course: { courseCode: string; state: string }) => [
+          course.courseCode,
           course.state,
         ]),
     );
-    expect(states.get(fixture.itemIds.mandatory)).toBe('PASSED');
+    expect(states.get(courseCode)).toBe('PASSED');
+    for (const response of [
+      program,
+      catalog,
+      detail,
+      version,
+      eligibility,
+      graduation,
+      progress,
+    ]) {
+      expect(JSON.stringify(response.body)).not.toMatch(/"(?:id|\w+Id)":/);
+    }
 
     // The result-change receipt (index 4) is written by the background scanner for the seeded result, not by a read.
     const academicWrites = (counts: number[]) =>
@@ -258,7 +299,10 @@ describe('dDUT read API (F-21)', () => {
     expect([200, 404]).toContain(byStudent.status);
     if (byStudent.status === 404)
       expect(byStudent.body.code).toBe('API_SYLLABUS_NOT_ISSUED');
-    else expect(byStudent.body.context.studentCode).toBe(mssv);
+    else {
+      expect(byStudent.body.context.studentCode).toBe(mssv);
+      expect(JSON.stringify(byStudent.body)).not.toMatch(/"(?:id|\w+Id)":/);
+    }
     await v1('/chuong-trinh/KHONGCO/phien-ban/1.0', apiKey).expect(404);
     await v1('/chuong-trinh/KHONGCO/phien-ban/abc', apiKey).expect(404);
   });
@@ -302,6 +346,8 @@ describe('dDUT read API (F-21)', () => {
       .get('/api/v1/docs-json')
       .expect(200);
     expect(Object.keys(docs.body.paths)).toEqual([
+      '/api/v1/hoc-phan',
+      '/api/v1/hoc-phan/{maHP}',
       '/api/v1/sinh-vien/{mssv}/chuong-trinh',
       '/api/v1/chuong-trinh/{maCT}/phien-ban/{soPB}',
       '/api/v1/hoc-phan/{maHP}/de-cuong',

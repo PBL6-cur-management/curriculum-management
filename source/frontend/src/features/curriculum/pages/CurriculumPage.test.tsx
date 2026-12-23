@@ -136,6 +136,21 @@ describe('CurriculumPage', () => {
     expect(screen.getAllByLabelText('Kéo để đổi thứ tự')).toHaveLength(3);
   });
 
+  it('allows filtering after following a focus link', async () => {
+    const scroll = vi.mocked(Element.prototype.scrollIntoView);
+    scroll.mockClear();
+    renderPage(fixture(), 200, '?focus=i-PHY101');
+    await screen.findByText('PHY101');
+    expect(scroll.mock.contexts).toContain(
+      document.getElementById('curriculum-item-i-PHY101'),
+    );
+    fireEvent.change(
+      screen.getByPlaceholderText('Tìm theo mã hoặc tên học phần'),
+      { target: { value: 'MAT101' } },
+    );
+    expect(courseCodes()).toEqual(['MAT101']);
+  });
+
   it('searches code and name while ignoring case', async () => {
     renderPage();
     await screen.findByText('MAT101');
@@ -256,9 +271,18 @@ describe('CurriculumPage', () => {
     expect(
       within(entries[1]).queryByRole('button', { name: 'Xem' }),
     ).not.toBeInTheDocument();
+    fireEvent.change(
+      screen.getByPlaceholderText('Tìm theo mã hoặc tên học phần'),
+      { target: { value: 'MAT101' } },
+    );
+    expect(courseCodes()).toEqual(['MAT101']);
+    fireEvent.click(within(entries[0]).getByRole('button', { name: 'Xem' }));
+    expect((await screen.findByText('IT301')).closest('tr')).toHaveClass(
+      'ant-table-row-selected',
+    );
   });
 
-  it('marks a requisite planned in a later semester', async () => {
+  it.each([2, 3])('marks only later prerequisites (source semester %i, EC-10)', async (sourceSemester) => {
     renderPage(
       fixture({
         items: [
@@ -269,7 +293,7 @@ describe('CurriculumPage', () => {
                 id: 'r1',
                 relationType: 'PREREQUISITE',
                 minScore: '2',
-                sourceSemester: 3,
+                sourceSemester,
                 sourceCourse: {
                   id: 'c-MAT101',
                   courseCode: 'MAT101',
@@ -285,6 +309,9 @@ describe('CurriculumPage', () => {
     );
     expect(await screen.findByText(/Tiên quyết: MAT101/)).toBeInTheDocument();
     expect(screen.getByText(/≥ 2/)).toBeInTheDocument();
+    const tag = screen.getByText(/Tiên quyết: MAT101/).closest('.ant-tag');
+    if (sourceSemester === 3) expect(tag).toHaveClass('ant-tag-error');
+    else expect(tag).not.toHaveClass('ant-tag-error');
   });
 
   it('shows every semester as a card in the by-semester view, an empty one saying so', async () => {
@@ -463,6 +490,39 @@ describe('CurriculumPage', () => {
     expect(
       screen.queryByText('Tạo đề xuất thêm chuyên ngành'),
     ).not.toBeInTheDocument();
+  });
+
+  it('checks the selected track against declared credits independently', async () => {
+    const first = trackFixture();
+    const second = trackFixture({
+      id: 't2',
+      trackCode: 'HTTT',
+      trackName: 'Hệ thống thông tin',
+    });
+    const credits = fixture().programCredits;
+    renderPage(
+      fixture({
+        tracks: [first, second],
+        trackCredits: [
+          { trackId: first.id, ...credits },
+          {
+            trackId: second.id,
+            computed: credits.declared,
+            declared: credits.declared,
+            mismatch: false,
+          },
+        ],
+      }),
+      200,
+      '?track=t2',
+    );
+    expect(await screen.findByText('Khớp khai báo')).toBeInTheDocument();
+    expect(screen.getByText('Khung chung + HTTT')).toBeInTheDocument();
+    expect(screen.getByText('150 / 150')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /CNPM/ }));
+    expect(screen.getByText('Lệch khai báo')).toBeInTheDocument();
+    expect(screen.getByText('Khung chung + CNPM')).toBeInTheDocument();
+    expect(screen.getByText('11.5 / 150')).toBeInTheDocument();
   });
 
   it('pre-filters the table by the ?track= URL param', async () => {

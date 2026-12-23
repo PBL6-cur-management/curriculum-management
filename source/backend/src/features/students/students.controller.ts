@@ -21,6 +21,7 @@ import {
 import type { Response } from 'express';
 import type { AccessContext } from '../../shared/authz/access-context.js';
 import { CurrentAccess } from '../../shared/authz/current-access.decorator.js';
+import { ExcludePublicDemo } from '../../shared/authz/exclude-public-demo.decorator.js';
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
 import { RequirePermission } from '../../shared/authz/require-permission.decorator.js';
 import { AcademicResultPageDto } from './dto/academic-result.dto.js';
@@ -62,6 +63,7 @@ import { StudentsReadService } from './students-read.service.js';
 @ApiTags('students')
 @ApiCookieAuth()
 @Controller('students')
+@ExcludePublicDemo()
 export class StudentsController {
   constructor(
     private readonly reads: StudentsReadService,

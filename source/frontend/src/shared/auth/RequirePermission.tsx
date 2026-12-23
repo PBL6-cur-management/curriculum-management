@@ -8,13 +8,19 @@ import { useMe } from './useMe';
 
 interface RequirePermissionProps {
   code: PermissionCode;
+  excludePublicDemo?: boolean;
   children: ReactNode;
 }
 
-export function RequirePermission({ code, children }: RequirePermissionProps) {
+export function RequirePermission({
+  code,
+  children,
+  excludePublicDemo,
+}: RequirePermissionProps) {
   const navigate = useNavigate();
   const { data: me } = useMe();
-  if (!useCan(code)) {
+  const blockedOnDemo = excludePublicDemo && me?.isPublicDemo;
+  if (!useCan(code) || blockedOnDemo) {
     const availableRoles = me?.availableRoles ?? [];
     const activeRole =
       availableRoles.find((role) => role.roleCode === me?.activeRoleCode) ??
@@ -24,9 +30,11 @@ export function RequirePermission({ code, children }: RequirePermissionProps) {
         status="403"
         title="Bạn không có quyền truy cập trang này"
         subTitle={
-          availableRoles.length > 1
-            ? `Bạn đang dùng vai trò ${activeRole?.roleName ?? me?.activeRoleCode}. Bạn có thể đổi vai trò ở cuối thanh điều hướng bên trái.`
-            : undefined
+          blockedOnDemo
+            ? 'Tài khoản demo không được xem hồ sơ nhân sự.'
+            : availableRoles.length > 1
+              ? `Bạn đang dùng vai trò ${activeRole?.roleName ?? me?.activeRoleCode}. Bạn có thể đổi vai trò ở cuối thanh điều hướng bên trái.`
+              : undefined
         }
         extra={
           <Button type="primary" onClick={() => void navigate(ROUTES.home)}>

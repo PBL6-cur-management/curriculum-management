@@ -106,6 +106,7 @@ const cohortTermCodes = new Set([
 const knownCourseCodes = new Set(courseRows.map((row) => row.MaHP));
 const usedCourseCodes = new Set([
   ...frameRows.map((row) => row.MaHP),
+  ...requisites.map((row) => row.MaHPdk).filter((code) => knownCourseCodes.has(code)),
   ...people.results
     .map((result) => result.courseCode)
     .filter((code) => knownCourseCodes.has(code)),

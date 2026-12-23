@@ -439,26 +439,85 @@ describe('corrections and signed attachments (US-076, US-077, MH-49)', () => {
     expect(historical.body.code).toBe('VERSION_NOT_CORRECTABLE');
   });
 
-  it('refuses to issue a correction whose frame no longer passes the consistency check', async () => {
+  it('issues a correction with an unreachable minimum and preserves the original frame and pins', async () => {
     const { programId, versionId } = await released();
+    const original = await read(programId, versionId);
+    const consistency = async (id: string) =>
+      (await admin.get(`/api/program-versions/${id}/consistency`).expect(200))
+        .body;
+    const baseline = await consistency(versionId);
+    expect(baseline).toMatchObject({ passes: true, groups: [] });
     const draft = await open(programId, versionId);
-    await admin
+    const group = await admin
       .post(`/api/program-versions/${draft.id}/elective-groups`)
       .set(CSRF)
       .send({ groupCode: 'TC1', groupName: 'Không đạt nổi', minCourses: 5 })
       .expect(201);
 
-    const refused = await issue(programId, versionId, draft.id).expect(409);
+    const report = await consistency(draft.id);
+    expect(report).toMatchObject({
+      passes: false,
+      errorCount: 1,
+      groups: [
+        { id: group.body.id, groupCode: 'TC1', minCourses: 5, itemCount: 0 },
+      ],
+      issues: [
+        {
+          code: 'GROUP_MINIMUM_UNREACHABLE',
+          severity: 'ERROR',
+          groupId: group.body.id,
+          message: expect.stringContaining('TC1'),
+        },
+        ...baseline.issues,
+      ],
+    });
 
-    expect(refused.body.code).toBe('CONSISTENCY_FAILED');
-    expect((await read(programId, versionId)).status).toBe('ACTIVE');
-    expect(
-      (
-        await prisma.programVersion.findUniqueOrThrow({
-          where: { id: draft.id },
-        })
-      ).status,
-    ).toBe('DRAFT');
+    const issued = (await issue(programId, versionId, draft.id).expect(201))
+      .body as ReleasedVersion;
+    expect(issued).toMatchObject({
+      id: draft.id,
+      status: 'ACTIVE',
+      versionNumber: '1.1',
+      isCorrectionDraft: false,
+      correctionOf: { id: versionId, versionNumber: '1.0' },
+      previousVersion: { id: versionId },
+      correctionReason: 'Sửa sai sót của bản đã ban hành.',
+      effectiveSemester: original.effectiveSemester,
+      decisionNumber: original.decisionNumber,
+      signedDate: original.signedDate,
+      rows: draft.rows,
+    });
+    expect(await consistency(issued.id)).toMatchObject({
+      version: { status: 'ACTIVE' },
+      groups: report.groups,
+      issues: report.issues,
+      passes: false,
+    });
+    expect(await read(programId, versionId)).toMatchObject({
+      status: 'HISTORICAL',
+      versionNumber: '1.0',
+      correctedBy: { id: issued.id, versionNumber: '1.1' },
+      rows: original.rows,
+    });
+    // Detail can fall back to the course's current revision. Verify both stored pins directly.
+    const pins = original.rows.map((row) => ({
+      courseId: row.courseId,
+      syllabusId: row.syllabus!.id,
+    }));
+    for (const id of [versionId, issued.id]) {
+      expect(
+        await prisma.curriculumItem.findMany({
+          where: { versionId: id },
+          orderBy: { sortOrder: 'asc' },
+          select: { courseId: true, syllabusId: true },
+        }),
+      ).toEqual(pins);
+    }
+    expect(await consistency(versionId)).toMatchObject({
+      groups: [],
+      issues: baseline.issues,
+      passes: true,
+    });
   });
 
   describe('signed attachments (US-077, CV-193)', () => {

@@ -401,7 +401,7 @@ describe('Student list and academic result imports with the real worker', () => 
         (await downloadCredentials(batch.id)).body,
       );
       const student = request.agent(app.getHttpServer());
-      await student
+      const login = await student
         .post('/api/auth/login')
         .set(CSRF)
         .send({
@@ -409,11 +409,22 @@ describe('Student list and academic result imports with the real worker', () => 
           password: credential!.password,
         })
         .expect(200);
+      expect(login.body.mustChangePassword).toBe(true);
+      const own = await prisma.student.findUniqueOrThrow({
+        where: { studentCode },
+      });
+      const ownResults = () =>
+        student.get(`/api/students/${own.id}/results`).query({
+          semesterId: world.admissionSemesterId,
+          programId: world.programId,
+        });
       const blocked = await student.get('/api/students/any').query({
         semesterId: world.admissionSemesterId,
       });
       expect(blocked.status).toBe(403);
       expect(blocked.body.code).toBe('PASSWORD_CHANGE_REQUIRED');
+      const pending = await ownResults().expect(403);
+      expect(pending.body.code).toBe('PASSWORD_CHANGE_REQUIRED');
 
       await student
         .post('/api/auth/change-password')
@@ -423,15 +434,9 @@ describe('Student list and academic result imports with the real worker', () => 
           newPassword: 'NewPassw0rd!x',
         })
         .expect(204);
-      const own = await prisma.student.findUniqueOrThrow({
-        where: { studentCode },
-      });
-      const allowed = await student
-        .get(`/api/students/${own.id}/results`)
-        .query({
-          semesterId: world.admissionSemesterId,
-          programId: world.programId,
-        });
+      const me = await student.get('/api/auth/me').expect(200);
+      expect(me.body.mustChangePassword).toBe(false);
+      const allowed = await ownResults();
       expect(allowed.status).toBe(200);
       expect(allowed.body.total).toBe(0);
     });
@@ -698,6 +703,21 @@ describe('Student list and academic result imports with the real worker', () => 
             where: { studentCode: { startsWith: 'PERF' } },
           }),
         ).toBe(STUDENT_LIMITS.PERFORMANCE_ROWS);
+        expect(
+          await prisma.programEnrollment.count({
+            where: {
+              student: {
+                studentCode: { startsWith: 'PERF' },
+                user: { mustChangePassword: true },
+              },
+              enrollmentType: 'PRIMARY',
+              status: 'ACTIVE',
+              appliedVersionId: world.versionId,
+              admissionVersionId: world.versionId,
+              fromSemesterId: world.admissionSemesterId,
+            },
+          }),
+        ).toBe(STUDENT_LIMITS.PERFORMANCE_ROWS);
 
         const resultFile = await resultWorkbook(
           rows.map((row) => resultRow(world, row.studentCode!)),
@@ -730,8 +750,9 @@ describe('Student list and academic result imports with the real worker', () => 
         const resultCommitMs = performance.now() - resultCommitStart;
         expect(resultDone.status).toBe(ImportBatchStatus.COMMITTED);
 
-        console.info(
-          `NFR-05 students dry-run ${Math.round(studentDryMs)} ms, commit ${Math.round(studentCommitMs)} ms; results dry-run ${Math.round(resultDryMs)} ms, commit ${Math.round(resultCommitMs)} ms`,
+        // Preserve timings in the QA log even when Vitest hides passing tests' console output.
+        process.stdout.write(
+          `NFR-05 students dry-run ${Math.round(studentDryMs)} ms, commit ${Math.round(studentCommitMs)} ms; results dry-run ${Math.round(resultDryMs)} ms, commit ${Math.round(resultCommitMs)} ms\n`,
         );
         for (const elapsed of [
           studentDryMs,

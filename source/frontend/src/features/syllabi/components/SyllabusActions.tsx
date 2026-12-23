@@ -87,10 +87,19 @@ export function SyllabusActions({ data }: SyllabusActionsProps) {
         {EDIT_GRADING}
       </Button>
     ) : null;
-  if (!contentAction && !gradingAction) return null;
+  // A direct text or formula editor already exposes the CLO tab.
+  const cloAction =
+    data.draft &&
+    data.canEditClos &&
+    data.editPath !== 'DIRECT' &&
+    data.gradingEditPath !== 'DIRECT' ? (
+      <Button onClick={() => void navigate(editorPath)}>Sửa CLO</Button>
+    ) : null;
+  if (!contentAction && !gradingAction && !cloAction) return null;
   return (
     <Flex gap="small" wrap>
       {contentAction}
+      {cloAction}
       {gradingAction}
     </Flex>
   );

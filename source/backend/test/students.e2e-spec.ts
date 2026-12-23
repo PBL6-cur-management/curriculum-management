@@ -176,13 +176,18 @@ describe('Students API', () => {
         .expect(200);
       const items = [...first.body.items, ...second.body.items] as {
         id: string;
-        fullName: string;
       }[];
       expect(new Set(items.map((row) => row.id)).size).toBe(items.length);
-      const names = items.map((row) => row.fullName);
-      expect(names).toEqual(
-        [...names].sort((a, b) => a.localeCompare(b, 'vi')),
-      );
+      const newest = await prisma.student.findMany({
+        select: { id: true },
+        orderBy: [
+          { cohort: { intakeYear: 'desc' } },
+          { createdAt: 'desc' },
+          { id: 'desc' },
+        ],
+        take: 4,
+      });
+      expect(items.map((row) => row.id)).toEqual(newest.map((row) => row.id));
 
       const search = await admin
         .get('/api/students')
@@ -227,18 +232,24 @@ describe('Students API', () => {
       expect(detail.body.enrollments).toHaveLength(1);
     });
 
-    it('requires a program for a director and hides foreign students', async () => {
+    it('infers a directed program and hides foreign students', async () => {
       const noProgram = await director
         .get(`/api/students/${inA[0]!.studentId}`)
-        .query(semester());
-      expect(noProgram.status).toBe(400);
-      expect(noProgram.body.code).toBe('PROGRAM_CONTEXT_REQUIRED');
+        .query(semester())
+        .expect(200);
 
       const own = await director
         .get(`/api/students/${inA[0]!.studentId}`)
         .query(inProgram(worldA))
         .expect(200);
       expect(own.body.canManageEnrollments).toBe(false);
+      expect(noProgram.body).toEqual(own.body);
+
+      const outOfScope = await director
+        .get(`/api/students/${inB[0]!.studentId}`)
+        .query(semester())
+        .expect(403);
+      expect(outOfScope.body.code).toBe('OUT_OF_SCOPE');
 
       const foreign = await director
         .get(`/api/students/${inB[0]!.studentId}`)

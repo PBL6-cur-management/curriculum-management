@@ -13,10 +13,11 @@ import {
   seedPrograms,
 } from '../prisma/seed-data/programs.js';
 import { seedAccessControl } from '../prisma/seed-data/seed-access-control.js';
+import { HOME_FACULTY_CODE } from '../src/shared/org-units/home-faculty.js';
 import { PrismaService } from '../src/shared/prisma/prisma.service.js';
 import { toIsoDay } from '../src/shared/time/today.js';
 import { createAccount, loginAgent } from './fixtures/accounts.js';
-import { createCourse } from './fixtures/courses.js';
+import { assignCourseLecturer, createCourse } from './fixtures/courses.js';
 import { addCurriculumItem, readCurriculum } from './fixtures/curriculum.js';
 import { createProgram } from './fixtures/programs.js';
 import {
@@ -53,7 +54,12 @@ describe('programs and program directors', () => {
     prisma = app.get(PrismaService);
     await seedAccessControl(prisma);
     admin = await loginAgent(app, await createAccount(app, 'pgadmin', 'R1'));
-    viewer = await loginAgent(app, await createAccount(app, 'pgviewer', 'R2'));
+    viewer = await loginAgent(
+      app,
+      await createAccount(app, 'pgviewer', 'R2', {
+        unitCode: HOME_FACULTY_CODE,
+      }),
+    );
     // R6 is derived from enrolment (F-17), so the test gives it by hand and scopes it to a unit other than the programs' faculty.
     student = await loginAgent(
       app,
@@ -283,7 +289,8 @@ describe('programs and program directors', () => {
       .set(CSRF)
       .send({ programName: 'Do giám đốc sửa' })
       .expect(200);
-    await agent.get(`/api/programs/${b}`).expect(200);
+    const list = await agent.get('/api/programs?q=P_SCOPE_').expect(200);
+    expect(list.body).toMatchObject({ total: 1, items: [{ id: a }] });
     const outside = await agent
       .patch(`/api/programs/${b}`)
       .set(CSRF)
@@ -295,8 +302,8 @@ describe('programs and program directors', () => {
       editPath: 'DIRECT',
       canManage: false,
     });
-    const detailB = await agent.get(`/api/programs/${b}`).expect(200);
-    expect(detailB.body.editPath).toBeNull();
+    const detailB = await agent.get(`/api/programs/${b}`).expect(404);
+    expect(detailB.body.code).toBe('PROGRAM_NOT_FOUND');
     // R3 may not deactivate, create or clone even on the directed program.
     await agent.post(`/api/programs/${a}/deactivate`).set(CSRF).expect(403);
     await agent.post('/api/programs').set(CSRF).send(body('P_R3')).expect(403);
@@ -344,11 +351,25 @@ describe('programs and program directors', () => {
       userId: account.id,
       memberRole: SubjectGroupMemberRole.MEMBER,
     });
+    await assignCourseLecturer(admin, mine.id, account.id);
+    await agent
+      .post('/api/auth/active-role')
+      .set(CSRF)
+      .send({ roleCode: 'R5' })
+      .expect(200);
+    await agent.get(`/api/courses/${mine.id}`).expect(200);
+    await agent.get(`/api/programs/${a}`).expect(404);
     await agent
       .patch(`/api/courses/${mine.id}`)
       .set(CSRF)
       .send({ courseName: 'Giảng viên sửa' })
       .expect(200);
+    await agent
+      .post('/api/auth/active-role')
+      .set(CSRF)
+      .send({ roleCode: 'R3' })
+      .expect(200);
+    await agent.get(`/api/courses/${mine.id}`).expect(404);
     await agent
       .patch(`/api/programs/${a}`)
       .set(CSRF)

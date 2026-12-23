@@ -1,7 +1,7 @@
 import { EditOutlined } from '@ant-design/icons';
 import { Button, Flex, Result, Segmented, Skeleton } from 'antd';
-import { useEffect, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useParams, useSearchParams } from 'react-router';
 import { FOCUS_PARAM } from '../../../routes';
 import { ApiError } from '../../../shared/api/client';
 import { RequestDraftBanner } from '../../../shared/change-requests/RequestDraftBanner';
@@ -44,7 +44,9 @@ export function CurriculumPage() {
   const { versionId = '' } = useParams();
   const { data: curriculum, isPending, error } = useCurriculum(versionId);
   const [view, setView] = useState<CurriculumView>(CURRICULUM_VIEW.rows);
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const focusedLocation = useRef<string | null>(null);
   const { filters, setFilters, visible, filtered } = useCurriculumFilters(
     curriculum?.items ?? [],
     searchParams.get('track') ?? undefined,
@@ -63,17 +65,22 @@ export function CurriculumPage() {
   const focusKnown = Boolean(
     focusId && curriculum?.items.some((row) => row.id === focusId),
   );
-  // Arriving from the consistency result: clear a filter that hides the row, then bring it into view.
+  // Reveal once per navigation. Later searches may hide the focused row.
   useEffect(() => {
-    if (!focusKnown) return;
+    if (!focusKnown) {
+      focusedLocation.current = null;
+      return;
+    }
+    if (focusedLocation.current === location.key) return;
     if (!focusVisible) {
       setFilters(EMPTY_CURRICULUM_FILTERS);
       return;
     }
+    focusedLocation.current = location.key;
     document
       .getElementById(itemElementId(focusId!))
       ?.scrollIntoView({ block: 'center' });
-  }, [focusKnown, focusVisible, focusId, setFilters]);
+  }, [focusKnown, focusVisible, focusId, location.key, setFilters]);
 
   if (isPending) return <Skeleton active />;
   if (!curriculum) {
@@ -88,6 +95,12 @@ export function CurriculumPage() {
   }
 
   const { version } = curriculum;
+  const creditTrack =
+    curriculum.tracks.find((track) => track.id === filters.trackFilter) ??
+    curriculum.tracks[0];
+  const credits = curriculum.trackCredits?.find(
+    (entry) => entry.trackId === creditTrack?.id,
+  );
   const canSelect = curriculum.canEditStructure;
   const includeCommon = filters.trackIncludeCommon ?? true;
   const showTrackSection =
@@ -111,7 +124,10 @@ export function CurriculumPage() {
         }}
       >
         <ProgramCreditsLine
-          credits={curriculum.programCredits}
+          credits={credits ?? curriculum.programCredits}
+          trackCode={
+            credits ? creditTrack?.trackCode : curriculum.tracks[0]?.trackCode
+          }
           semesterCount={version.semesterCount}
           action={
             curriculum.canEditStructure ? (
@@ -140,7 +156,14 @@ export function CurriculumPage() {
         </Flex>
       </Flex>
 
-      <CurriculumWarningsPanel warnings={curriculum.warnings} />
+      <CurriculumWarningsPanel
+        warnings={curriculum.warnings}
+        onViewItem={(itemId) => {
+          const next = new URLSearchParams(searchParams);
+          next.set(FOCUS_PARAM, itemId);
+          setSearchParams(next, { replace: true, state: location.state });
+        }}
+      />
 
       {/* Band 2: Unified track pills (when present) + search & filters inside one clean card */}
       <Flex

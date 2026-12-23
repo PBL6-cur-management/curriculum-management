@@ -11,6 +11,7 @@ import {
 import type {
   CreateRoleRequest,
   MatrixCell,
+  PermissionMatrix,
   SetRolePermissionRequest,
   UpdateRoleRequest,
 } from '../api/permissionMatrix';
@@ -74,17 +75,12 @@ export function useDeleteRole() {
 
 export function useMatrixMutations() {
   const client = useQueryClient();
-  async function update(
+  function update(
     roleCode: string,
     permissionCode: string,
     cell: MatrixCell | undefined,
   ) {
-    client.setQueryData<{
-      roles: never[];
-      permissions: never[];
-      cells: MatrixCell[];
-      lockedCells: { roleCode: string; permissionCode: string }[];
-    }>(
+    client.setQueryData<PermissionMatrix>(
       PERMISSION_MATRIX_QUERY_KEY,
       (current) =>
         current && {
@@ -101,7 +97,9 @@ export function useMatrixMutations() {
           ],
         },
     );
-    await Promise.all([
+  }
+  function refresh() {
+    return Promise.all([
       client.invalidateQueries({ queryKey: PERMISSION_MATRIX_QUERY_KEY }),
       client.invalidateQueries({ queryKey: meQueryKey }),
     ]);
@@ -129,5 +127,5 @@ export function useMatrixMutations() {
     onSuccess: (_, variables) =>
       update(variables.roleCode, variables.permissionCode, undefined),
   });
-  return { set, clear };
+  return { set, clear, refresh };
 }

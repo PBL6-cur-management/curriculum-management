@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { App } from 'antd';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { AccountPage } from './AccountPage';
 
@@ -21,21 +22,45 @@ function renderAccount(fetchMock: ReturnType<typeof vi.fn>) {
   return render(
     <QueryClientProvider client={client}>
       <App>
-        <AccountPage />
+        <MemoryRouter>
+          <AccountPage />
+        </MemoryRouter>
       </App>
     </QueryClientProvider>,
   );
 }
 
 describe('AccountPage', () => {
+  it('keeps the public demo account read-only even when opened directly', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(Response.json({ ...account, isPublicDemo: true }));
+    renderAccount(fetchMock);
+    expect(await screen.findByText('Quản trị')).toBeInTheDocument();
+    expect(
+      screen.getByText('Tài khoản demo không hỗ trợ đổi mật khẩu.'),
+    ).toBeVisible();
+    expect(
+      screen.queryByLabelText('Mật khẩu hiện tại'),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Đổi mật khẩu' }),
+    ).not.toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
   it('shows identity fields and empty email', async () => {
     renderAccount(
       vi.fn().mockResolvedValue(new Response(JSON.stringify(account))),
     );
     expect(await screen.findByText('Quản trị')).toBeInTheDocument();
     expect(screen.getByText('Chưa có')).toBeInTheDocument();
+    expect(
+      screen.queryByText(
+        'Bạn cần đổi mật khẩu trước khi tiếp tục sử dụng hệ thống.',
+      ),
+    ).not.toBeInTheDocument();
   });
-  it('does not show the forced password-change warning', async () => {
+  it('shows a warning when the account requires a password change', async () => {
     renderAccount(
       vi
         .fn()
@@ -47,10 +72,10 @@ describe('AccountPage', () => {
     );
     expect(await screen.findByText('Quản trị')).toBeInTheDocument();
     expect(
-      screen.queryByText(
+      screen.getByText(
         'Bạn cần đổi mật khẩu trước khi tiếp tục sử dụng hệ thống.',
       ),
-    ).not.toBeInTheDocument();
+    ).toBeInTheDocument();
   });
   it('rejects a mismatched confirmation without sending a request', async () => {
     const fetchMock = vi

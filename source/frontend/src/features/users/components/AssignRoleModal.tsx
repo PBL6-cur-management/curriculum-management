@@ -1,6 +1,6 @@
 import { App, DatePicker, Form, Modal, Radio, Select } from 'antd';
 import dayjs from 'dayjs';
-import { ApiError } from '../../../shared/api/client';
+import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import { OrgUnitSelect } from '../../../shared/org-units/OrgUnitSelect';
 import { ISO_DAY_FORMAT } from '../../../shared/validity/validity';
 import { useAssignRole, useRoles } from '../hooks/useRoleAssignments';
@@ -35,22 +35,27 @@ export function AssignRoleModal({
       await assign.mutateAsync({
         roleId: values.roleId,
         scopeType: values.scopeType,
-        ...(values.scopeUnitId ? { scopeUnitId: values.scopeUnitId } : {}),
+        ...(values.scopeType === 'UNIT'
+          ? { scopeUnitId: values.scopeUnitId }
+          : {}),
         validFrom: values.validFrom.format(ISO_DAY_FORMAT),
         ...(values.validTo
           ? { validTo: values.validTo.format(ISO_DAY_FORMAT) }
           : {}),
       });
-      form.resetFields();
+      void message.success('Đã gán vai trò');
       onClose();
     } catch (error) {
-      if (error instanceof ApiError) message.error(error.message);
+      void message.error(
+        errorMessage(error, 'Không gán được vai trò. Vui lòng thử lại.'),
+      );
     }
   }
   return (
     <Modal
       open={open}
       title="Gán vai trò"
+      afterClose={() => form.resetFields()}
       onCancel={onClose}
       onOk={() => form.submit()}
       confirmLoading={assign.isPending}
@@ -103,12 +108,13 @@ export function AssignRoleModal({
         <Form.Item
           name="validTo"
           label="Có hiệu lực đến"
+          dependencies={['validFrom']}
           rules={[
             ({ getFieldValue }) => ({
-              validator(_, value) {
+              validator(_, value?: dayjs.Dayjs) {
                 return !value ||
                   !getFieldValue('validFrom') ||
-                  value.isSameOrAfter(getFieldValue('validFrom'), 'day')
+                  !value.isBefore(getFieldValue('validFrom'), 'day')
                   ? Promise.resolve()
                   : Promise.reject(
                       new Error('Ngày kết thúc không trước ngày bắt đầu'),

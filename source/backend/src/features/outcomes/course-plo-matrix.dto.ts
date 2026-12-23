@@ -55,6 +55,7 @@ export class CoursePloCourseDto {
 
 export class CoursePloRowDto {
   @ApiProperty() itemId!: string;
+  @ApiProperty({ type: String, nullable: true }) trackCode!: string | null;
   @ApiProperty() plannedSemester!: number;
   @ApiProperty({ type: CoursePloCourseDto }) course!: CoursePloCourseDto;
   @ApiProperty({ type: [CoursePloCellDto], description: 'Mapped PLOs only' })

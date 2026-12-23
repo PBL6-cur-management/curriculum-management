@@ -32,11 +32,12 @@ function renderGuard(path: string) {
     ],
     { initialEntries: [path] },
   );
-  return render(
+  render(
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  return router;
 }
 
 describe('RequireAuth', () => {
@@ -48,7 +49,7 @@ describe('RequireAuth', () => {
     renderGuard('/');
     expect(await screen.findByText('login marker')).toBeInTheDocument();
   });
-  it('allows authenticated users even when mustChangePassword is true', async () => {
+  it('keeps the complete bookmark while redirecting a pending user to the account page', async () => {
     vi.stubGlobal(
       'fetch',
       vi
@@ -59,8 +60,25 @@ describe('RequireAuth', () => {
           ),
         ),
     );
-    renderGuard('/');
-    expect(await screen.findByText('home marker')).toBeInTheDocument();
+    const bookmark = '/?page=3#details';
+    const router = renderGuard(bookmark);
+    expect(await screen.findByText('account marker')).toBeInTheDocument();
+    expect(screen.queryByText('home marker')).not.toBeInTheDocument();
+    expect(router.state.location.state).toEqual({ from: bookmark });
+    expect(router.state.historyAction).toBe('REPLACE');
+  });
+  it('does not redirect the password form to itself', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          Response.json({ ...normalUser, mustChangePassword: true }),
+        ),
+    );
+    const router = renderGuard('/account/');
+    expect(await screen.findByText('account marker')).toBeInTheDocument();
+    expect(router.state.historyAction).toBe('POP');
   });
   it('renders the requested page for an authenticated user', async () => {
     vi.stubGlobal(

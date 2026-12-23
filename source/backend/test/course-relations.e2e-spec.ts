@@ -8,7 +8,13 @@ import {
 import { seedAccessControl } from '../prisma/seed-data/seed-access-control.js';
 import { PrismaService } from '../src/shared/prisma/prisma.service.js';
 import { createAccount, loginAgent } from './fixtures/accounts.js';
-import { createCourse, createForeignFaculty } from './fixtures/courses.js';
+import {
+  assignCourseLecturer,
+  createCourse,
+  createForeignFaculty,
+} from './fixtures/courses.js';
+import { addCurriculumItem } from './fixtures/curriculum.js';
+import { assignDirector, createProgram } from './fixtures/programs.js';
 import {
   addMembership,
   createSubjectGroup,
@@ -28,8 +34,8 @@ describe('course relations', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let admin: Agent;
-  let director: Agent;
   let lecturer: Agent;
+  let lecturerId: string;
   let student: Agent;
   let g1Id: string;
   let g2Id: string;
@@ -47,9 +53,9 @@ describe('course relations', () => {
     g1Id = (await createSubjectGroup(app, 'REL_G1')).id;
     g2Id = (await createSubjectGroup(app, 'REL_G2')).id;
     admin = await loginAgent(app, await createAccount(app, 'reladmin', 'R1'));
-    director = await loginAgent(app, await createAccount(app, 'reldir', 'R3'));
     student = await loginAgent(app, await createAccount(app, 'relstu', 'R6'));
     const lecturerAccount = await createAccount(app, 'rellecturer');
+    lecturerId = lecturerAccount.id;
     await addMembership(app, { groupId: g1Id, userId: lecturerAccount.id });
     lecturer = await loginAgent(app, lecturerAccount);
     // Concurrent requests need a server that stays up between them.
@@ -107,9 +113,9 @@ describe('course relations', () => {
       a.id,
       b.id,
       'PREREQUISITE',
-      '2.5',
+      '4.5',
     ).expect(201);
-    expect(withScore.body.minScore).toBe('2.5');
+    expect(withScore.body.minScore).toBe('4.5');
     const without = await relate(admin, a.id, c.id, 'PREREQUISITE').expect(201);
     expect(without.body.minScore).toBeNull();
 
@@ -118,7 +124,7 @@ describe('course relations', () => {
       b.id,
       c.id,
       'PREREQUISITE',
-      '4.5',
+      '10.01',
     ).expect(400);
     expect(tooHigh.body.code).toBe('VALIDATION_FAILED');
     expect(tooHigh.body.details[0].field).toBe('minScore');
@@ -129,9 +135,9 @@ describe('course relations', () => {
     const patched = await admin
       .patch(`/api/course-relations/${without.body.id}`)
       .set(CSRF)
-      .send({ minScore: '3' })
+      .send({ minScore: '10' })
       .expect(200);
-    expect(patched.body.minScore).toBe('3');
+    expect(patched.body.minScore).toBe('10');
     const cleared = await admin
       .patch(`/api/course-relations/${without.body.id}`)
       .set(CSRF)
@@ -237,7 +243,8 @@ describe('course relations', () => {
       groupId: g2Id,
     });
     const [free] = await courses('OWN_FREE');
-    // The requirement belongs to the target: a G1 member may declare it with any source.
+    await assignCourseLecturer(admin, own.id, lecturerId);
+    // The assigned lecturer may declare any source for their own target.
     await relate(lecturer, free.id, own.id, 'PREREQUISITE').expect(201);
     const outside = await relate(
       lecturer,
@@ -265,6 +272,16 @@ describe('course relations', () => {
       facultyCode: MATH_CODE,
     });
     const [home, other] = await courses('FOR_HOME', 'FOR_OTHER');
+    const program = await createProgram(app, { programCode: 'REL_PROG' });
+    const account = await createAccount(app, 'reldir');
+    await assignDirector(app, { programId: program.id, userId: account.id });
+    for (const course of [math, home, other]) {
+      await addCurriculumItem(admin, program.versions[0].id, {
+        courseId: course.id,
+        plannedSemester: 1,
+      });
+    }
+    const director = await loginAgent(app, account);
     // The requirement belongs to the target: a home course needing a foreign one is the director's to declare.
     await relate(director, math.id, home.id, 'PREREQUISITE').expect(201);
     // A foreign course holding the requirement is not.

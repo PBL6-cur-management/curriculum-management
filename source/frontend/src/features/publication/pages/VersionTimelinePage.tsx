@@ -12,6 +12,7 @@ import {
   PageSkeleton,
 } from '../../../shared/design-system';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
+import { formatDecisionNumber } from '../../../shared/releases/decisionNumber';
 import type { TimelineEvent } from '../api/publication';
 import { useVersionTimeline } from '../hooks/usePublication';
 
@@ -48,8 +49,9 @@ function EventBody({
         ) : null}
       </Space>
       <Typography.Text type="secondary">
-        Hiệu lực từ {event.effectiveSemester?.semesterCode ?? 'chưa xác định'} ·
-        QĐ {event.decisionNumber ?? 'chưa có'} · ban hành{' '}
+        Hiệu lực từ {event.effectiveSemester?.semesterCode ?? 'chưa xác định'} ·{' '}
+        {event.decisionNumber?.trim() && 'Văn bản phê duyệt '}
+        {formatDecisionNumber(event.decisionNumber)} · ban hành{' '}
         {date(event.publishedAt)}
       </Typography.Text>
       {event.assignments.length ? (

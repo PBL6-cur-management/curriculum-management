@@ -32,7 +32,9 @@ import {
 } from '../../../shared/design-system';
 
 export function SubjectGroupListPage() {
-  const canManage = useCan(PERMISSIONS.orgUnitManage);
+  const canManage = useCan(PERMISSIONS.orgUnitManage, {
+    excludePublicDemo: true,
+  });
   const [params, setParams] = useState<SubjectGroupListParams>({});
   const [editing, setEditing] = useState<SubjectGroupSummary | undefined>();
   const [formOpen, setFormOpen] = useState(false);
@@ -40,7 +42,12 @@ export function SubjectGroupListPage() {
     null,
   );
   const { message } = App.useApp();
-  const { data = [], isPending, isError } = useSubjectGroups(params);
+  const {
+    data = [],
+    isFetching,
+    isFetchedAfterMount,
+    isError,
+  } = useSubjectGroups(params);
   const activate = useActivateSubjectGroup();
   async function activateGroup(group: SubjectGroupSummary) {
     try {
@@ -206,9 +213,9 @@ export function SubjectGroupListPage() {
       <Card>
         <Table
           rowKey="id"
-          loading={isPending}
+          loading={isFetching}
           columns={columns}
-          dataSource={data}
+          dataSource={isFetching && !isFetchedAfterMount ? [] : data}
           tableLayout="fixed"
           scroll={{ x: 998 }}
           locale={{ emptyText: 'Chưa có nhóm chuyên môn' }}

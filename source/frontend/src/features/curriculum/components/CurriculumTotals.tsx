@@ -26,11 +26,13 @@ const SEMESTER_COLUMNS: TableColumnsType<SemesterTotal> = [
 
 export function ProgramCreditsLine({
   credits,
+  trackCode,
   semesterCount,
   action,
   inline = false,
 }: {
   credits: Curriculum['programCredits'];
+  trackCode?: string;
   semesterCount?: number;
   action?: ReactNode;
   inline?: boolean;
@@ -38,6 +40,9 @@ export function ProgramCreditsLine({
   const { computed, declared, mismatch } = credits;
   const content = (
     <Flex wrap align="center" gap={12} className="tabular">
+      {trackCode && (
+        <Typography.Text strong>Khung chung + {trackCode}</Typography.Text>
+      )}
       <Flex wrap align="center" gap={10}>
         <Typography.Text style={{ fontSize: 13 }}>
           <Typography.Text type="secondary">Tổng TC: </Typography.Text>

@@ -98,6 +98,31 @@ describe('SubjectGroupsService', () => {
     expect(assertCan).not.toHaveBeenCalled();
   });
 
+  it('applies the same R4 group restriction to a bookmarked detail as to the list, even with ALL view', async () => {
+    const access = {
+      activeRoleCode: 'R4',
+      assignments: [
+        { scope: { ...SCOPED, subjectGroupIds: new Set(['own']) } },
+      ],
+      scopeFor: () => ({ all: true }),
+      assertCan: vi.fn().mockReturnValue('DIRECT'),
+    } as unknown as AccessContext;
+    await service.list({}, access);
+    const filter = [{ id: { in: ['own'] } }];
+    expect(findMany.mock.calls[0][0].where.AND).toEqual(filter);
+    findUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: GROUP.id });
+    await expect(service.detail(GROUP.id, access)).rejects.toMatchObject({
+      code: 'OUT_OF_SCOPE',
+    });
+    expect(findUnique.mock.calls[0][0].where).toEqual({
+      id: GROUP.id,
+      AND: filter,
+    });
+    expect(findUnique.mock.calls[1][0].select).toEqual({ id: true });
+  });
+
   it('rejects non-faculty and inactive owners and maps duplicate codes', async () => {
     const dto = {
       groupCode: 'GROUP',

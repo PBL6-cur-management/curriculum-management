@@ -199,6 +199,16 @@ describe('auth endpoints', () => {
       data: { mustChangePassword: true },
     });
     await passwordAgent
+      .get('/api/users')
+      .expect(403)
+      .expect(({ body }) => expect(body.code).toBe('PASSWORD_CHANGE_REQUIRED'));
+    await passwordAgent
+      .post('/api/auth/change-password')
+      .set(CSRF)
+      .send({ currentPassword: 'wrongpass1', newPassword: 'newpass123' })
+      .expect(400)
+      .expect(({ body }) => expect(body.code).toBe('CURRENT_PASSWORD_WRONG'));
+    await passwordAgent
       .get('/api/auth/me')
       .expect(200)
       .expect(({ body }) => expect(body.mustChangePassword).toBe(true));
@@ -211,6 +221,10 @@ describe('auth endpoints', () => {
       .get('/api/auth/me')
       .expect(200)
       .expect(({ body }) => expect(body.mustChangePassword).toBe(false));
+    await passwordAgent
+      .get('/api/users')
+      .expect(403)
+      .expect(({ body }) => expect(body.code).toBe('PERMISSION_DENIED'));
     const stored = await prisma.user.findUniqueOrThrow({
       where: { username: ACTIVE.username },
       select: { passwordHash: true },

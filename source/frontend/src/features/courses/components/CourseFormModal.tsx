@@ -37,8 +37,8 @@ const TYPE_OPTIONS = (Object.keys(COURSE_TYPE_LABELS) as CourseType[]).map(
   (value) => ({ value, label: COURSE_TYPE_LABELS[value] }),
 );
 
-function facultyCodePrefix(unitCode?: string | null): string {
-  if (!unitCode) return '102';
+function facultyCodePrefix(unitCode?: string | null): string | null {
+  if (!unitCode) return null;
   if (unitCode === 'KHOA_CNTT') return '102';
   const match = unitCode.match(/(\d{3})/);
   return match ? match[1] : '999';
@@ -54,7 +54,7 @@ export function CourseFormModal({
   const facultyId = Form.useWatch('ownerFacultyId', form);
   const canPickGroup = useCan(PERMISSIONS.subjectGroupView);
   const { data: orgUnits = [] } = useOrgUnits();
-  const { data: knowledgeBlocks = [] } = useKnowledgeBlocks(open);
+  const blocks = useKnowledgeBlocks(open);
   const { data: groups = [] } = useSubjectGroups(
     { facultyId, status: 'ACTIVE' },
     open && canPickGroup && Boolean(facultyId),
@@ -137,9 +137,11 @@ export function CourseFormModal({
           label="Mã học phần"
           rules={COURSE_RULES.courseCode}
           normalize={(value: string) => value?.toUpperCase() ?? ''}
-          extra={`Để trống để hệ thống tự sinh mã theo khoa (vd: ${codePrefix}xxxx).`}
+          extra="Để trống để hệ thống tự sinh mã theo khoa phụ trách."
         >
-          <Input placeholder={`Tự sinh (${codePrefix}xxxx) nếu để trống`} />
+          <Input
+            placeholder={codePrefix ? `${codePrefix}xxxx` : 'Tự sinh theo khoa'}
+          />
         </Form.Item>
         <Form.Item
           name="courseName"
@@ -171,12 +173,19 @@ export function CourseFormModal({
         <Form.Item
           name="knowledgeBlockId"
           label="Khối kiến thức"
+          rules={COURSE_RULES.knowledgeBlockId}
           extra="Thuộc danh mục khối kiến thức chuẩn của trường (dùng cho ĐCCT và cấu hình duyệt Cấp 2)."
         >
           <Select
-            allowClear
+            loading={blocks.isFetching}
+            status={blocks.isError ? 'error' : undefined}
+            notFoundContent={
+              blocks.isError
+                ? 'Không tải được khối kiến thức. Hãy mở lại biểu mẫu.'
+                : 'Chưa có khối kiến thức.'
+            }
             placeholder="Chọn khối kiến thức"
-            options={knowledgeBlocks.map((b) => ({
+            options={(blocks.data ?? []).map((b) => ({
               value: b.id,
               label: `${b.blockName} (${b.blockCode})`,
             }))}
@@ -184,7 +193,11 @@ export function CourseFormModal({
         </Form.Item>
         <Row gutter={12}>
           <Col span={14}>
-            <Form.Item name="courseSymbol" label="Ký hiệu học phần (tùy chọn)">
+            <Form.Item
+              name="courseSymbol"
+              label="Ký hiệu học phần (tùy chọn)"
+              rules={COURSE_RULES.courseSymbol}
+            >
               <Input placeholder="Ví dụ: IT101" />
             </Form.Item>
           </Col>

@@ -13,6 +13,11 @@ export const COURSE_ERRORS = {
     code: 'COURSE_CODE_TAKEN',
     message: 'Mã học phần đã tồn tại.',
   },
+  KNOWLEDGE_BLOCK_NOT_FOUND: {
+    status: HttpStatus.BAD_REQUEST,
+    code: 'KNOWLEDGE_BLOCK_NOT_FOUND',
+    message: 'Khối kiến thức không còn tồn tại. Hãy chọn khối khác.',
+  },
   OWNER_FACULTY_INVALID: COURSE_WRITE_ERRORS.OWNER_FACULTY_INVALID,
   OWNER_GROUP_INVALID: COURSE_WRITE_ERRORS.OWNER_GROUP_INVALID,
   COURSE_CANCELLED: COURSE_WRITE_ERRORS.COURSE_CANCELLED,

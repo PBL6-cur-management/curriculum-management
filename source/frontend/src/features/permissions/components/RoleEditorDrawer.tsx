@@ -1,9 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import {
-  CopyOutlined,
-  LockOutlined,
-  UndoOutlined,
-} from '@ant-design/icons';
+import { useMemo, useState } from 'react';
+import { CopyOutlined, LockOutlined, UndoOutlined } from '@ant-design/icons';
 import {
   App,
   Button,
@@ -22,6 +18,7 @@ import {
   theme,
 } from 'antd';
 import type { PermissionCode } from '../../../shared/auth/permissions';
+import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import type { PermissionMatrix } from '../api/permissionMatrix';
 import {
   CELL_OPTIONS,
@@ -75,38 +72,39 @@ export function RoleEditorDrawer({
 }: RoleEditorDrawerProps) {
   const { modal, message } = App.useApp();
   const { token } = theme.useToken();
-  const { set, clear } = useMatrixMutations();
-  const [pending, setPending] = useState<Map<string, CellKey>>(new Map());
+  const { set, clear, refresh } = useMatrixMutations();
+  const roleCode = role?.roleCode ?? '';
+  const [pending, setPending] = useState<Map<string, CellKey>>(() =>
+    initialTemplateRoleCode
+      ? templateChanges(initialTemplateRoleCode)
+      : new Map(),
+  );
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState('');
   const [groupFilter, setGroupFilter] = useState<string | undefined>();
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [selectedCodes, setSelectedCodes] = useState<Set<string>>(new Set());
 
-  const roleCode = role?.roleCode ?? '';
   const current = (permission: Permission) =>
     cellKeyOf(index.cell(roleCode, permission.permissionCode));
   const value = (permission: Permission) =>
     pending.get(permission.permissionCode) ?? current(permission);
 
-  // Pre-fill from template role when opening immediately after role creation.
-  useEffect(() => {
-    if (!role || !initialTemplateRoleCode) return;
+  // A template is a starting point. Refetches must not overwrite edits or retry saved cells.
+  function templateChanges(sourceRoleCode: string) {
     const nextMap = new Map<string, CellKey>();
     for (const permission of permissions) {
-      if (index.locked(role.roleCode, permission.permissionCode)) continue;
+      if (index.locked(roleCode, permission.permissionCode)) continue;
       const tplKey = cellKeyOf(
-        index.cell(initialTemplateRoleCode, permission.permissionCode),
+        index.cell(sourceRoleCode, permission.permissionCode),
       );
-      const curKey = cellKeyOf(
-        index.cell(role.roleCode, permission.permissionCode),
-      );
+      const curKey = cellKeyOf(index.cell(roleCode, permission.permissionCode));
       if (tplKey !== curKey) {
         nextMap.set(permission.permissionCode, tplKey);
       }
     }
-    setPending(nextMap);
-  }, [role, initialTemplateRoleCode, permissions, index]);
+    return nextMap;
+  }
 
   function change(permission: Permission, next: CellKey) {
     if (index.locked(roleCode, permission.permissionCode)) return;
@@ -138,26 +136,11 @@ export function RoleEditorDrawer({
   }
 
   function copyFromRole(sourceRoleCode: string) {
-    let changedCount = 0;
-    setPending((previous) => {
-      const updated = new Map(previous);
-      for (const permission of permissions) {
-        if (index.locked(roleCode, permission.permissionCode)) continue;
-        const sourceKey = cellKeyOf(
-          index.cell(sourceRoleCode, permission.permissionCode),
-        );
-        if (sourceKey === current(permission)) {
-          updated.delete(permission.permissionCode);
-        } else {
-          updated.set(permission.permissionCode, sourceKey);
-          changedCount++;
-        }
-      }
-      return updated;
-    });
+    const changes = templateChanges(sourceRoleCode);
+    setPending(changes);
     void message.info(
-      changedCount > 0
-        ? `Đã nạp bộ quyền mẫu từ ${sourceRoleCode} (${changedCount} quyền thay đổi — bấm Áp dụng để lưu).`
+      changes.size > 0
+        ? `Đã nạp bộ quyền mẫu từ ${sourceRoleCode} (${changes.size} quyền thay đổi — bấm Áp dụng để lưu).`
         : `Vai trò này đã có bộ quyền giống ${sourceRoleCode}.`,
     );
   }
@@ -187,7 +170,8 @@ export function RoleEditorDrawer({
       ) {
         return false;
       }
-      const val = pending.get(permission.permissionCode) ??
+      const val =
+        pending.get(permission.permissionCode) ??
         cellKeyOf(index.cell(roleCode, permission.permissionCode));
       if (statusFilter === 'granted' && val === 'none') return false;
       if (statusFilter === 'ungranted' && val !== 'none') return false;
@@ -195,7 +179,15 @@ export function RoleEditorDrawer({
         return false;
       return true;
     });
-  }, [permissions, groupFilter, search, statusFilter, pending, index, roleCode]);
+  }, [
+    permissions,
+    groupFilter,
+    search,
+    statusFilter,
+    pending,
+    index,
+    roleCode,
+  ]);
 
   const visibleGroups = useMemo(
     () => [...new Set(visiblePermissions.map((item) => item.functionGroup))],
@@ -303,6 +295,7 @@ export function RoleEditorDrawer({
       ),
       onOk: async () => {
         setSaving(true);
+        const remaining = new Map(changes);
         try {
           for (const [code, next] of changes) {
             const option = CELL_OPTIONS.find((entry) => entry.key === next);
@@ -314,12 +307,24 @@ export function RoleEditorDrawer({
                 body: { mode: option.mode, scope: option.scope },
               });
             else await clear.mutateAsync({ roleCode, permissionCode });
+            remaining.delete(code);
           }
           message.success(
             `Đã áp dụng ${changes.length} thay đổi cho ${roleCode}`,
           );
           close();
+        } catch (error) {
+          setPending(remaining);
+          const saved = changes.length - remaining.size;
+          const reason = errorMessage(
+            error,
+            'Vui lòng kiểm tra kết nối và thử lại.',
+          );
+          void message.error(
+            `Đã lưu ${saved}/${changes.length} thay đổi. Không lưu được quyền “${name(changes[saved][0])}”. ${reason}`,
+          );
         } finally {
+          await refresh();
           setSaving(false);
         }
       },

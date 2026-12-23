@@ -85,7 +85,11 @@ export class CoursesService {
       }),
       this.prisma.course.count({ where }),
     ]);
-    return toPage(rows.map(toCourseSummaryDto), total, query);
+    return toPage(
+      rows.map((row) => toCourseSummaryDto(row, access.isPublicDemo)),
+      total,
+      query,
+    );
   }
 
   async detail(
@@ -110,6 +114,7 @@ export class CoursesService {
       courseTarget(owners),
       newObjectState(owners),
     );
+    await this.assertKnowledgeBlock(dto.knowledgeBlockId);
     const manualCode = dto.courseCode?.trim().toUpperCase() || null;
     const maxAttempts = manualCode ? 1 : AUTO_CODE_RETRY_ATTEMPTS;
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
@@ -197,6 +202,7 @@ export class CoursesService {
         newObjectState(owners),
       );
     }
+    await this.assertKnowledgeBlock(dto.knowledgeBlockId);
     const row = await this.prisma.course.update({
       where: { id: courseId },
       data: {
@@ -361,9 +367,15 @@ export class CoursesService {
     access: AccessContext,
   ): Promise<CourseHistoryDto> {
     const course = await this.findVisibleOrThrow(courseId, access);
+    // Match the syllabus revision list: scoped program readers cannot see drafts.
+    const seesDrafts = access.scopeFor(PERMISSIONS.PROGRAM_VIEW).all;
     const [revisions, requests] = await Promise.all([
       this.prisma.syllabus.findMany({
-        where: { courseId: course.id, sourceRequestId: null },
+        where: {
+          courseId: course.id,
+          sourceRequestId: null,
+          ...(!seesDrafts && { status: { not: SyllabusStatus.DRAFT } }),
+        },
         orderBy: [{ revisionNumber: 'desc' }, { createdAt: 'desc' }],
         select: {
           id: true,
@@ -381,7 +393,9 @@ export class CoursesService {
       this.prisma.changeRequest.findMany({
         where: {
           courseId: course.id,
-          status: { not: ChangeRequestStatus.DRAFT },
+          status: {
+            in: [ChangeRequestStatus.APPROVED, ChangeRequestStatus.EFFECTIVE],
+          },
         },
         orderBy: { createdAt: 'desc' },
         select: {
@@ -451,7 +465,7 @@ export class CoursesService {
           ? this.courseLecturers.canManage(row, access)
           : Promise.resolve(false),
       ]);
-    return Object.assign(toCourseSummaryDto(row), {
+    return Object.assign(toCourseSummaryDto(row, access.isPublicDemo), {
       programsUsing,
       editPath: cancelled
         ? null
@@ -500,6 +514,21 @@ export class CoursesService {
       this.usage.hasStudyResults(courseId),
     ]);
     return released || results;
+  }
+
+  private async assertKnowledgeBlock(
+    id: string | null | undefined,
+  ): Promise<void> {
+    if (id == null) return;
+    const block = await this.prisma.knowledgeBlock.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+    if (!block) {
+      throw new AppException(COURSE_ERRORS.KNOWLEDGE_BLOCK_NOT_FOUND, [
+        { field: 'knowledgeBlockId', constraints: ['exists'] },
+      ]);
+    }
   }
 
   private assertOwners(

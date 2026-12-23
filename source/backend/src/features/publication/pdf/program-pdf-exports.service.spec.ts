@@ -17,6 +17,7 @@ import {
   snapshotOf,
   type PdfJobData,
 } from './program-pdf-exports.service.js';
+import { programPdfHtml } from './program-pdf.template.js';
 
 function makeVersion(
   status: ProgramVersionStatus = ProgramVersionStatus.ACTIVE,
@@ -43,6 +44,20 @@ function makeVersion(
 }
 
 describe('ProgramPdfExportsService & snapshotOf', () => {
+  it.each([null, '1234/QĐ-ĐHBK'])(
+    'prints the approval date and optional approval reference %s (UAT2-06)',
+    (decisionNumber) => {
+      const version = { ...makeVersion(), decisionNumber };
+      const html = programPdfHtml(
+        snapshotOf(version, DegreeLevel.MASTER, new Date()),
+      );
+      expect(html).toContain('<th>Ngày phê duyệt</th><td>2026-08-01</td>');
+      expect(html).toContain(
+        `<th>Văn bản phê duyệt</th><td>${decisionNumber ?? 'Chưa có'}</td>`,
+      );
+    },
+  );
+
   it('maps MASTER and DOCTORATE degree labels and renders ACTIVE status as Mới nhất', () => {
     const now = new Date('2026-11-28T04:00:00.000Z');
     const masterSnap = snapshotOf(makeVersion(), DegreeLevel.MASTER, now);

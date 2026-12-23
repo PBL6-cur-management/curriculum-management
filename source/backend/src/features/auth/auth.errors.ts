@@ -10,7 +10,8 @@ export const AUTH_ERRORS = {
   ACCOUNT_DISABLED: {
     status: HttpStatus.FORBIDDEN,
     code: 'ACCOUNT_DISABLED',
-    message: 'Tài khoản đã bị vô hiệu hóa. Vui lòng liên hệ Phòng Đào tạo.',
+    message:
+      'Tài khoản đã bị vô hiệu hóa. Vui lòng liên hệ Phòng Đào tạo và Bảo đảm chất lượng.',
   },
   CURRENT_PASSWORD_WRONG: {
     status: HttpStatus.BAD_REQUEST,

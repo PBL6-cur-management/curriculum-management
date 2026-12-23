@@ -7,13 +7,18 @@ import {
   Prisma,
   SubjectGroupMemberRole,
 } from '../src/generated/prisma/client.js';
+import { seedKnowledgeBlocks } from '../prisma/seed-data/knowledge-blocks.js';
 import { seedAccessControl } from '../prisma/seed-data/seed-access-control.js';
 import { HOME_FACULTY_CODE } from '../src/shared/org-units/home-faculty.js';
 import { PrismaService } from '../src/shared/prisma/prisma.service.js';
 import { createAccount, loginAgent } from './fixtures/accounts.js';
-import { createCourse, createForeignFaculty } from './fixtures/courses.js';
+import {
+  assignCourseLecturer,
+  createCourse,
+  createForeignFaculty,
+} from './fixtures/courses.js';
 import { addCurriculumItem } from './fixtures/curriculum.js';
-import { createProgram } from './fixtures/programs.js';
+import { assignDirector, createProgram } from './fixtures/programs.js';
 import { releaseViaApi } from './fixtures/releases.js';
 import {
   addMembership,
@@ -41,6 +46,8 @@ describe('course catalog', () => {
   let coordinator: Agent;
   let lecturer: Agent;
   let student: Agent;
+  let lecturerId: string;
+  let directedVersionId: string;
   let homeId: string;
   let mathId: string;
   let g1Id: string;
@@ -55,6 +62,7 @@ describe('course catalog', () => {
     app = await createTestApp();
     prisma = app.get(PrismaService);
     await seedAccessControl(prisma);
+    await seedKnowledgeBlocks(prisma);
     homeId = (
       await prisma.orgUnit.findUniqueOrThrow({
         where: { unitCode: HOME_FACULTY_CODE },
@@ -64,7 +72,14 @@ describe('course catalog', () => {
     g1Id = (await createSubjectGroup(app, 'CAT_G1')).id;
     g2Id = (await createSubjectGroup(app, 'CAT_G2')).id;
     admin = await loginAgent(app, await createAccount(app, 'catadmin', 'R1'));
-    director = await loginAgent(app, await createAccount(app, 'catdir', 'R3'));
+    const directorAccount = await createAccount(app, 'catdir');
+    const program = await createProgram(app, { programCode: 'CAT_PROG' });
+    directedVersionId = program.versions[0].id;
+    await assignDirector(app, {
+      programId: program.id,
+      userId: directorAccount.id,
+    });
+    director = await loginAgent(app, directorAccount);
     student = await loginAgent(
       app,
       await createAccount(app, 'catstudent', 'R6'),
@@ -82,6 +97,7 @@ describe('course catalog', () => {
     }
     coordinator = await loginAgent(app, coordinatorAccount);
     const lecturerAccount = await createAccount(app, 'catlecturer');
+    lecturerId = lecturerAccount.id;
     await addMembership(app, { groupId: g1Id, userId: lecturerAccount.id });
     lecturer = await loginAgent(app, lecturerAccount);
   });
@@ -208,15 +224,32 @@ describe('course catalog', () => {
     expect(wrongFaculty.body.code).toBe('OWNER_FACULTY_INVALID');
   });
 
-  it('lets a group member edit a course of the group but not another group', async () => {
+  it('shows R5 assigned courses only and refuses edits in another group', async () => {
+    const block = await prisma.knowledgeBlock.findUniqueOrThrow({
+      where: { blockCode: 'CSN' },
+    });
     const own = await createCourse(app, {
       courseCode: 'SCOPE1',
       groupId: g1Id,
+      knowledgeBlockId: block.id,
     });
     const other = await createCourse(app, {
       courseCode: 'SCOPE2',
       groupId: g2Id,
+      knowledgeBlockId: block.id,
     });
+    await lecturer.get(`/api/courses/${own.id}`).expect(404);
+    await assignCourseLecturer(coordinator, own.id, lecturerId);
+    const list = await lecturer
+      .get('/api/courses')
+      .query({ knowledgeBlockId: block.id, isCore: false })
+      .expect(200);
+    expect(list.body).toMatchObject({
+      total: 1,
+      items: [{ id: own.id, knowledgeBlock: { blockCode: 'CSN' } }],
+    });
+    const detail = await lecturer.get(`/api/courses/${own.id}`).expect(200);
+    expect(detail.body.editPath).toBe('DIRECT');
     const edited = await lecturer
       .patch(`/api/courses/${own.id}`)
       .set(CSRF)
@@ -229,8 +262,8 @@ describe('course catalog', () => {
       .send({ courseName: 'Không được' })
       .expect(403);
     expect(refused.body.code).toBe('OUT_OF_SCOPE');
-    const view = await lecturer.get(`/api/courses/${other.id}`).expect(200);
-    expect(view.body.editPath).toBeNull();
+    const view = await lecturer.get(`/api/courses/${other.id}`).expect(404);
+    expect(view.body.code).toBe('COURSE_NOT_FOUND');
   });
 
   it('refuses a coordinator moving a course to a group they do not coordinate', async () => {
@@ -274,6 +307,11 @@ describe('course catalog', () => {
       .send({ courseName: 'X' })
       .expect(403);
     expect(refusedLecturer.body.code).toBe('OUT_OF_SCOPE');
+    await director.get(`/api/courses/${created.body.id}`).expect(404);
+    await addCurriculumItem(admin, directedVersionId, {
+      courseId: created.body.id,
+      plannedSemester: 1,
+    });
     const refusedDirector = await director
       .patch(`/api/courses/${created.body.id}`)
       .set(CSRF)
@@ -293,6 +331,10 @@ describe('course catalog', () => {
 
   it('lets the director edit a home-faculty course directly before release', async () => {
     const course = await createCourse(app, { courseCode: 'DIR01' });
+    await addCurriculumItem(admin, directedVersionId, {
+      courseId: course.id,
+      plannedSemester: 2,
+    });
     await director
       .patch(`/api/courses/${course.id}`)
       .set(CSRF)
@@ -470,6 +512,7 @@ describe('course catalog', () => {
       codes(
         await admin
           .get('/api/courses?q=STL_&status=ACTIVE&status=DISCONTINUED')
+          .query({ sort: 'courseCode', order: 'asc' })
           .expect(200),
       ),
     ).toEqual(['STL_ACT', 'STL_OLD']);
@@ -481,7 +524,7 @@ describe('course catalog', () => {
     const lonely = await createCourse(app, { courseCode: 'USE_NONE' });
     const program = await createProgram(app, { programCode: 'USE_PROG' });
     const versionId = program.versions[0].id;
-    await addCurriculumItem(admin, versionId, {
+    const item = await addCurriculumItem(admin, versionId, {
       courseId: course.id,
       plannedSemester: 4,
     });
@@ -492,6 +535,9 @@ describe('course catalog', () => {
         programId: program.id,
         programCode: 'USE_PROG',
         programName: 'Chương trình USE_PROG',
+        versionId,
+        curriculumItemId: item.id,
+        isElective: false,
         versionLabel: null,
         plannedSemester: 4,
       },

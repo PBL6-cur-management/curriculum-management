@@ -4,29 +4,28 @@ import { Link } from 'react-router';
 import { ROUTES } from '../../../routes';
 import { useMe } from '../../../shared/auth/useMe';
 import { palette, radius } from '../../../shared/design-system/tokens';
-import { APP_MENU, visibleLeaves } from '../../../shared/layout/menuItems';
+import { accountMenu, visibleLeaves } from '../../../shared/layout/menuItems';
 
 const SECTIONS: { title: string; paths: string[] }[] = [
   {
     title: 'Việc cần làm',
-    paths: [ROUTES.approvalQueue, ROUTES.changeRequests, ROUTES.notifications],
-  },
-  {
-    title: 'Chương trình và học phần',
     paths: [
-      ROUTES.majors,
-      ROUTES.programs,
-      ROUTES.courses,
-      ROUTES.equivalenceGroups,
-      ROUTES.semesters,
+      ROUTES.approvalQueue,
+      ROUTES.changeRequests,
+      ROUTES.notifications,
+      ROUTES.approvalWorkflow,
     ],
   },
   {
-    title: 'Sinh viên và dữ liệu',
+    title: 'Chương trình và học phần',
+    paths: [ROUTES.majors, ROUTES.programs, ROUTES.courses, ROUTES.semesters],
+  },
+  {
+    title: 'Báo cáo và dữ liệu',
     paths: [
-      ROUTES.students,
-      ROUTES.graduationBatches,
-      ROUTES.graduation,
+      ROUTES.reportComparison,
+      ROUTES.reportCredits,
+      ROUTES.reportStatistics,
       ROUTES.dataIntegration,
     ],
   },
@@ -35,6 +34,7 @@ const SECTIONS: { title: string; paths: string[] }[] = [
     paths: [
       ROUTES.users,
       ROUTES.orgUnits,
+      ROUTES.knowledgeBlocks,
       ROUTES.subjectGroups,
       ROUTES.permissionMatrix,
     ],
@@ -88,7 +88,7 @@ function HomeLinkRow({ to, label }: HomeLinkRowProps) {
 export function HomePage() {
   const { data: me } = useMe();
   const leaves = visibleLeaves(
-    APP_MENU,
+    accountMenu(me?.isPublicDemo),
     me?.permissions ?? [],
     me?.roles.map((role) => role.roleCode) ?? [],
     me?.canApprove ?? false,

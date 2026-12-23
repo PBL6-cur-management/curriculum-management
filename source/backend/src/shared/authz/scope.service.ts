@@ -5,6 +5,7 @@ import {
   ScopeType,
 } from '../../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { maySelfApprove } from '../change-requests/self-approval.js';
 import { todayDate } from '../time/today.js';
 import { coversDay } from '../time/validity.js';
 import {
@@ -16,10 +17,34 @@ import {
   type RoleSummary,
   type ScopeTarget,
 } from './access-context.js';
-import type { PermissionCode } from './permission-codes.js';
+import { PERMISSIONS, type PermissionCode } from './permission-codes.js';
 import { ScopeSourceReader } from './scope-source.reader.js';
 
 const ROLE_ORDER: readonly string[] = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6'];
+
+// Keep the public R1–R5 walkthrough separate from student records, credentials,
+// integrations and administrative grants, including grants derived from teaching.
+const PRIVATE_PERMISSIONS = new Set<PermissionCode>([
+  PERMISSIONS.USER_MANAGE,
+  PERMISSIONS.PERMISSION_MANAGE,
+  PERMISSIONS.DELEGATION_MANAGE,
+  PERMISSIONS.DIRECTOR_ASSIGN,
+  PERMISSIONS.INTEGRATION_CLIENT_MANAGE,
+  PERMISSIONS.SYNC_CONFIGURE,
+  PERMISSIONS.BACKUP_VIEW,
+  PERMISSIONS.AUDIT_LOG_VIEW,
+  PERMISSIONS.DATA_IMPORT_EXCEL,
+  PERMISSIONS.STUDENT_VIEW_PROGRESS,
+  PERMISSIONS.STUDENT_VIEW_REGISTRATION_ELIGIBILITY,
+  PERMISSIONS.GRADUATION_VIEW,
+  PERMISSIONS.GRADUATION_AUDIT,
+]);
+
+function publicDemoAssignment(assignment: ActiveAssignment): ActiveAssignment {
+  const permissions = new Map(assignment.permissions);
+  for (const code of PRIVATE_PERMISSIONS) permissions.delete(code);
+  return { ...assignment, permissions };
+}
 
 function distinctRoles(
   assignments: readonly ActiveAssignment[],
@@ -68,11 +93,16 @@ export class ScopeService {
     activeRoleCode?: string | null,
   ): Promise<AccessContext> {
     const today = todayDate();
-    const [manual, derived] = await Promise.all([
+    const [manual, derived, isPublicDemo] = await Promise.all([
       this.loadManualAssignments(userId, today),
       this.loadDerivedAssignments(userId, today),
+      // Only prisma/demo-account.ts sets this flag, even for a custom username.
+      maySelfApprove(this.prisma, userId),
     ]);
-    const allAssignments = [...manual, ...derived];
+    const assignments = [...manual, ...derived];
+    const allAssignments = isPublicDemo
+      ? assignments.map(publicDemoAssignment)
+      : assignments;
     const allRoles = distinctRoles(allAssignments);
     if (activeRoleCode && allRoles.length > 0) {
       const effectiveRole = allRoles.some(
@@ -83,10 +113,22 @@ export class ScopeService {
       const filtered = allAssignments.filter(
         (assignment) => assignment.roleCode === effectiveRole,
       );
-      return new AccessContext(userId, filtered, effectiveRole, allRoles);
+      return new AccessContext(
+        userId,
+        filtered,
+        effectiveRole,
+        allRoles,
+        isPublicDemo,
+      );
     }
     const singleRole = allRoles.length === 1 ? allRoles[0]!.roleCode : null;
-    return new AccessContext(userId, allAssignments, singleRole, allRoles);
+    return new AccessContext(
+      userId,
+      allAssignments,
+      singleRole,
+      allRoles,
+      isPublicDemo,
+    );
   }
 
   private async loadManualAssignments(

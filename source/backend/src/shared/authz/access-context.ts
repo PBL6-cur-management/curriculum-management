@@ -60,10 +60,13 @@ export class AccessContext {
     readonly assignments: readonly ActiveAssignment[],
     readonly activeRoleCode: string | null = null,
     readonly allRoles: readonly RoleSummary[] = [],
+    readonly isPublicDemo = false,
   ) {}
 
   hasRole(roleCode: string): boolean {
-    return this.assignments.some((assignment) => assignment.roleCode === roleCode);
+    return this.assignments.some(
+      (assignment) => assignment.roleCode === roleCode,
+    );
   }
 
   isOnlyRole(roleCode: string): boolean {

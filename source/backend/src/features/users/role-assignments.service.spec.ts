@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   OrgUnitType,
+  Prisma,
   ScopeSource,
   ScopeType,
 } from '../../generated/prisma/client.js';
@@ -129,9 +130,24 @@ describe('RoleAssignmentsService', () => {
 
   it('rejects R1, R2 and derived non-R5 system roles, while allowing R5 and custom roles', async () => {
     for (const blocked of [
-      { id: 'r1', roleCode: 'R1', isSystemRole: true, scopeSource: ScopeSource.NONE },
-      { id: 'r2', roleCode: 'R2', isSystemRole: true, scopeSource: ScopeSource.NONE },
-      { id: 'r3', roleCode: 'R3', isSystemRole: true, scopeSource: ScopeSource.PROGRAM_DIRECTOR },
+      {
+        id: 'r1',
+        roleCode: 'R1',
+        isSystemRole: true,
+        scopeSource: ScopeSource.NONE,
+      },
+      {
+        id: 'r2',
+        roleCode: 'R2',
+        isSystemRole: true,
+        scopeSource: ScopeSource.NONE,
+      },
+      {
+        id: 'r3',
+        roleCode: 'R3',
+        isSystemRole: true,
+        scopeSource: ScopeSource.PROGRAM_DIRECTOR,
+      },
     ]) {
       roleFindUnique.mockResolvedValueOnce(blocked);
       await expect(
@@ -156,7 +172,9 @@ describe('RoleAssignmentsService', () => {
       createdAt: DATE,
       revokedAt: null,
     });
-    await expect(service.assign('target', dto(), 'actor')).resolves.toMatchObject({
+    await expect(
+      service.assign('target', dto(), 'actor'),
+    ).resolves.toMatchObject({
       role: { roleCode: 'CVHT' },
     });
   });
@@ -194,5 +212,19 @@ describe('RoleAssignmentsService', () => {
     await expect(
       service.revoke('target', 'assignment', 'actor'),
     ).rejects.toMatchObject({ code: 'ASSIGNMENT_ALREADY_REVOKED' });
+  });
+
+  it('reports a simultaneous duplicate grant as an overlap instead of a server error', async () => {
+    assignmentCreate.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError('duplicate', {
+        code: 'P2002',
+        clientVersion: 'test',
+      }),
+    );
+    await expect(
+      service.assign('target', dto(), 'actor'),
+    ).rejects.toMatchObject({
+      code: 'ASSIGNMENT_OVERLAP',
+    });
   });
 });

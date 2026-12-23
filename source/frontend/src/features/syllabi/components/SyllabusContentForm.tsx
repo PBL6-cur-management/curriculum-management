@@ -151,43 +151,25 @@ export function SyllabusContentForm({
       {
         onSuccess: (stored) => {
           void message.success(SAVED);
-          const sentText = (
-            Object.keys(body) as Array<keyof UpdateSyllabusRequest>
-          ).filter(
-            (key): key is SyllabusSectionField =>
-              key !== 'timeAllocation' && key !== 'approvalSigners',
-          );
-          const storedValues: ContentValues = {
-            ...Object.fromEntries(
-              sentText.map((field) => [field, stored[field]]),
-            ),
-            ...(body.timeAllocation !== undefined
-              ? { timeAllocation: stored.timeAllocation ?? {} }
-              : {}),
-            ...(body.approvalSigners !== undefined
-              ? { approvalSigners: stored.approvalSigners ?? {} }
-              : {}),
-          };
+          const submitted = Object.keys(body) as Array<
+            keyof UpdateSyllabusRequest
+          >;
           const nextBaseline: Syllabus = {
             ...baseline,
-            ...Object.fromEntries(
-              sentText.map((field) => [field, stored[field]]),
-            ),
-            ...(body.timeAllocation !== undefined
-              ? { timeAllocation: stored.timeAllocation }
-              : {}),
-            ...(body.approvalSigners !== undefined
-              ? { approvalSigners: stored.approvalSigners }
-              : {}),
+            ...Object.fromEntries(submitted.map((key) => [key, stored[key]])),
           };
           setBaseline(nextBaseline);
-          form.setFieldsValue(storedValues);
-          const mergedValues: ContentValues = {
-            ...form.getFieldsValue(true),
-            ...storedValues,
-          };
-          const nextDirty =
-            Object.keys(buildDiff(nextBaseline, mergedValues)).length > 0;
+          // Only apply server normalization to fields that still match the submitted patch.
+          const current = buildDiff(baseline, form.getFieldsValue(true));
+          const unchanged = submitted.filter(
+            (key) => JSON.stringify(current[key]) === JSON.stringify(body[key]),
+          );
+          const normalized = toContentValues(stored);
+          form.setFieldsValue(
+            Object.fromEntries(unchanged.map((key) => [key, normalized[key]])),
+          );
+          const remaining = buildDiff(nextBaseline, form.getFieldsValue(true));
+          const nextDirty = Object.keys(remaining).length > 0;
           setDirty(nextDirty);
           onDirtyChange?.(nextDirty);
         },

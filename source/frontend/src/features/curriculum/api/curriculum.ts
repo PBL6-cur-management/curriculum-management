@@ -1,7 +1,11 @@
 import { downloadFile, getJson, sendJson } from '../../../shared/api/client';
 import type { components } from '../../../shared/api/schema';
 
-export type Curriculum = components['schemas']['CurriculumDto'];
+export type Curriculum = components['schemas']['CurriculumDto'] & {
+  trackCredits?: (components['schemas']['ProgramCreditsDto'] & {
+    trackId: string;
+  })[];
+};
 export type CurriculumItem = components['schemas']['CurriculumItemDto'];
 export type CurriculumRequisite =
   components['schemas']['CurriculumRequisiteDto'];

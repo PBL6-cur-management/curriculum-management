@@ -195,6 +195,9 @@ async function main() {
   }
 
   const usedCourseCodes = new Set(frameRows.map((row) => row.MaHP));
+  const knownCodes = new Set(courseRows.map((row) => row.MaHP));
+  for (const { MaHPdk } of requisites)
+    if (knownCodes.has(MaHPdk)) usedCourseCodes.add(MaHPdk);
   const catalog = extractCatalog({
     courses: courseRows,
     units: unitRows,

@@ -144,8 +144,10 @@ function accessRow(status: SyllabusStatus, course = courseRow()) {
 
 describe('SyllabiService', () => {
   let prisma: {
+    programVersion: { findFirst: ReturnType<typeof vi.fn> };
     course: { findUnique: ReturnType<typeof vi.fn> };
     syllabus: {
+      findUniqueOrThrow: ReturnType<typeof vi.fn>;
       findMany: ReturnType<typeof vi.fn>;
       findFirst: ReturnType<typeof vi.fn>;
       findUnique: ReturnType<typeof vi.fn>;
@@ -158,8 +160,10 @@ describe('SyllabiService', () => {
 
   beforeEach(() => {
     prisma = {
+      programVersion: { findFirst: vi.fn() },
       course: { findUnique: vi.fn().mockResolvedValue(courseRow()) },
       syllabus: {
+        findUniqueOrThrow: vi.fn(),
         findMany: vi.fn().mockResolvedValue([]),
         findFirst: vi.fn().mockResolvedValue(null),
         findUnique: vi.fn(),
@@ -178,6 +182,43 @@ describe('SyllabiService', () => {
   });
 
   describe('forCourse', () => {
+    it('uses the historical curriculum rows for sections 7 and 12 of a pinned syllabus', async () => {
+      const pinned = revisionRow(SyllabusStatus.HISTORICAL);
+      prisma.syllabus.findMany.mockResolvedValue([pinned]);
+      prisma.syllabus.findUniqueOrThrow.mockResolvedValue(pinned);
+      prisma.programVersion.findFirst.mockResolvedValue({
+        id: 'old',
+        status: 'HISTORICAL',
+        programName: 'Công nghệ thông tin',
+        versionNumber: '1.0',
+        program: { id: 'p1', facultyId: 'home', programCode: 'CNTT' },
+        curriculumItems: [
+          {
+            id: 'old-item',
+            courseId: 'c1',
+            syllabusId: pinned.id,
+            plannedSemester: 3,
+            isElective: true,
+          },
+        ],
+      });
+
+      const result = await service.forCourse('c1', R1, undefined, 'old');
+      expect(result.published?.id).toBe(pinned.id);
+      expect(result.programsUsing).toEqual([
+        {
+          curriculumItemId: 'old-item',
+          versionId: 'old',
+          programId: 'p1',
+          programCode: 'CNTT',
+          programName: 'Công nghệ thông tin',
+          versionLabel: '1.0',
+          plannedSemester: 3,
+          isElective: true,
+        },
+      ]);
+    });
+
     it('offers creation to a request holder in scope when there is no revision (KB-036)', async () => {
       const result = await service.forCourse('c1', R3);
 

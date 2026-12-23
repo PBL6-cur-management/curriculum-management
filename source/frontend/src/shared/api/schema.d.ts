@@ -692,6 +692,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/courses/{courseId}/lecturer-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CoursesController_lecturerCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/courses/{courseId}/lecturers": {
         parameters: {
             query?: never;
@@ -3891,6 +3907,7 @@ export interface components {
             fullName: string;
             email: string | null;
             mustChangePassword: boolean;
+            isPublicDemo?: boolean;
             orgUnit: components["schemas"]["OrgUnitRefDto"] | null;
             activeRoleCode: string | null;
             availableRoles: components["schemas"]["AvailableRoleDto"][];
@@ -4337,6 +4354,9 @@ export interface components {
             isCore: boolean;
         };
         CourseUsageDto: {
+            curriculumItemId: string;
+            versionId: string;
+            isElective: boolean;
             programId: string;
             programCode: string;
             programName: string;
@@ -4445,6 +4465,14 @@ export interface components {
             courseName: string;
             revisions: components["schemas"]["CourseHistoryRevisionDto"][];
             changeRequests: components["schemas"]["CourseHistoryRequestDto"][];
+        };
+        CourseLecturerCandidateDto: {
+            id: string;
+            userCode: string;
+            fullName: string;
+            username: string;
+            email: string | null;
+            orgUnit: components["schemas"]["OrgUnitRefDto"] | null;
         };
         AddCourseLecturerDto: {
             /** @description ID tài khoản giảng viên. */
@@ -4996,6 +5024,12 @@ export interface components {
             declared: components["schemas"]["CreditBreakdownDto"];
             mismatch: boolean;
         };
+        TrackCreditsDto: {
+            computed: components["schemas"]["CreditBreakdownDto"];
+            declared: components["schemas"]["CreditBreakdownDto"];
+            mismatch: boolean;
+            trackId: string;
+        };
         /** @enum {string} */
         CurriculumWarningCode: "EMPTY_SEMESTER" | "REQUISITE_NOT_EARLIER" | "REQUISITE_OUTSIDE" | "ELECTIVE_WITHOUT_GROUP" | "DUPLICATE_COURSE" | "GROUP_MINIMUM_UNREACHABLE" | "REQUISITE_CYCLE" | "CREDIT_MISMATCH" | "CREDIT_MISMATCH_ACCEPTED" | "MISSING_SYLLABUS";
         /** @enum {string} */
@@ -5020,6 +5054,7 @@ export interface components {
             electiveGroups: components["schemas"]["ElectiveGroupDto"][];
             tracks: components["schemas"]["ProgramTrackDto"][];
             programCredits: components["schemas"]["ProgramCreditsDto"];
+            trackCredits: components["schemas"]["TrackCreditsDto"][];
             warnings: components["schemas"]["CurriculumWarningDto"][];
         };
         CreateCurriculumItemDto: {
@@ -5282,6 +5317,7 @@ export interface components {
         };
         CoursePloRowDto: {
             itemId: string;
+            trackCode: string | null;
             plannedSemester: number;
             course: components["schemas"]["CoursePloCourseDto"];
             /** @description Mapped PLOs only */
@@ -5407,6 +5443,9 @@ export interface components {
             ownerGroupName: string | null;
             primaryLecturerName: string | null;
             coLecturerNames: string[];
+            prerequisites: string[];
+            priorCourses: string[];
+            corequisites: string[];
         };
         SyllabusTimeAllocationDto: {
             theory?: string | null;
@@ -5882,7 +5921,7 @@ export interface components {
             status: components["schemas"]["ProgramVersionStatus"];
         };
         RequestReleaseDto: {
-            decisionNumber: string;
+            decisionNumber: string | null;
             /** Format: date */
             signedDate: string;
             effectiveSemester: components["schemas"]["SemesterDto"] | null;
@@ -9728,6 +9767,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CourseHistoryDto"];
+                };
+            };
+        };
+    };
+    CoursesController_lecturerCandidates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseLecturerCandidateDto"][];
                 };
             };
         };

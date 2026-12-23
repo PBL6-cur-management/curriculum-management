@@ -285,6 +285,21 @@ describe('SyllabusEditorPage', () => {
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
   });
 
+  it('opens only the CLO tab for a CLO-only editor', async () => {
+    renderPage(courseSyllabus({ editPath: null, canEditClos: true }));
+    expect(
+      await screen.findByRole('tab', { selected: true }),
+    ).toHaveTextContent('CLO');
+    expect(screen.getByRole('tab', { name: 'Nội dung' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(screen.getByRole('tab', { name: 'Công thức điểm' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+  });
+
   it('lets a grading-only editor in, with the text tabs off and the formula tab open', async () => {
     renderPage(
       courseSyllabus({
@@ -333,6 +348,67 @@ describe('SyllabusEditorPage', () => {
       '15. Kế hoạch giảng dạy và học',
       'Tệp đính kèm',
     ]);
+  });
+
+  it('drops discarded content before the user returns and saves another section', async () => {
+    const { fetchMock } = renderPage(courseSyllabus());
+    fireEvent.change(await screen.findByLabelText('Lý thuyết'), {
+      target: { value: '45 tiết' },
+    });
+    fireEvent.click(screen.getByRole('tab', { name: 'CLO' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Bỏ thay đổi' }));
+    await screen.findByRole('tab', { name: 'CLO', selected: true });
+    fireEvent.click(screen.getByRole('tab', { name: 'Nội dung' }));
+    expect(await screen.findByLabelText('Lý thuyết')).toHaveValue('');
+    fireEvent.change(screen.getByLabelText('Trưởng khoa'), {
+      target: { value: 'Nguyễn Văn A' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu nội dung' }));
+    await screen.findByText('Đã lưu.');
+    const [, init] = writes(fetchMock, 'PATCH')[0] as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toEqual({
+      approvalSigners: { facultyDean: 'Nguyễn Văn A' },
+    });
+  });
+
+  it('keeps changes typed into submitted fields while the save is pending', async () => {
+    const { fetchMock } = renderPage(courseSyllabus());
+    const theory = await screen.findByLabelText('Lý thuyết');
+    const objectives = screen.getByLabelText('10. Mục tiêu của học phần');
+    let finishSave!: (response: Response) => void;
+    fetchMock.mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          finishSave = resolve;
+        }),
+    );
+    fireEvent.change(theory, { target: { value: '15 tiết' } });
+    fireEvent.change(objectives, { target: { value: 'Bản đầu' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu nội dung' }));
+    await waitFor(() => expect(writes(fetchMock, 'PATCH')).toHaveLength(1));
+    fireEvent.change(theory, { target: { value: '30 tiết' } });
+    fireEvent.change(objectives, { target: { value: 'Bản tiếp theo' } });
+    finishSave(
+      json(
+        syllabus({
+          timeAllocation: { theory: '15 tiết' },
+          objectives: 'Bản đầu',
+        }),
+      ),
+    );
+    await screen.findByText('Đã lưu.');
+    expect(theory).toHaveValue('30 tiết');
+    expect(objectives).toHaveValue('Bản tiếp theo');
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Có thay đổi chưa lưu',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu nội dung' }));
+    await waitFor(() => expect(writes(fetchMock, 'PATCH')).toHaveLength(2));
+    const [, init] = writes(fetchMock, 'PATCH')[1] as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toEqual({
+      objectives: 'Bản tiếp theo',
+      timeAllocation: { theory: '30 tiết' },
+    });
   });
 
   it('says nothing changed instead of sending an empty save', async () => {

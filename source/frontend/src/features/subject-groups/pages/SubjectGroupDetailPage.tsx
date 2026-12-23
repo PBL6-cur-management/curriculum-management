@@ -29,21 +29,33 @@ import { BackLink, PageSkeleton } from '../../../shared/design-system';
 
 export function SubjectGroupDetailPage() {
   const { groupId = '' } = useParams();
-  const canManage = useCan(PERMISSIONS.orgUnitManage);
-  const { data: group, isPending, error } = useSubjectGroup(groupId);
-  const courses = useCourseList({
-    ownerGroupId: groupId,
-    page: 1,
-    pageSize: 10,
+  const canManage = useCan(PERMISSIONS.orgUnitManage, {
+    excludePublicDemo: true,
   });
+  const canViewCourses = useCan(PERMISSIONS.courseView);
+  const {
+    data: group,
+    isPending,
+    isFetching,
+    isFetchedAfterMount,
+    error,
+  } = useSubjectGroup(groupId);
   const [showHistory, setShowHistory] = useState(false);
   const [memberRole, setMemberRole] = useState<
     SubjectGroupMember['memberRole'] | null
   >(null);
-  if (isPending) return <PageSkeleton />;
-  if (!group) {
+  if (isPending || (isFetching && !isFetchedAfterMount))
+    return <PageSkeleton />;
+  if (error || !group) {
     if (error instanceof ApiError && error.status === 403)
       return <Result status="403" title="Nhóm này nằm ngoài phạm vi của bạn" />;
+    if (error && !(error instanceof ApiError && error.status === 404))
+      return (
+        <Result
+          status="error"
+          title="Không tải được thông tin nhóm chuyên môn"
+        />
+      );
     return <Result status="404" title="Không tìm thấy nhóm chuyên môn" />;
   }
   const visibleRows = showHistory
@@ -59,13 +71,6 @@ export function SubjectGroupDetailPage() {
       )
       .map((row) => row.lecturer.id),
   ]);
-  const managedCourses = Array.isArray(courses.data?.items)
-    ? courses.data.items
-    : [];
-  const managedCourseTotal =
-    typeof courses.data?.total === 'number'
-      ? courses.data.total
-      : managedCourses.length;
   return (
     <Flex vertical gap="middle">
       <BackLink to={ROUTES.subjectGroups}>Nhóm chuyên môn</BackLink>
@@ -121,54 +126,7 @@ export function SubjectGroupDetailPage() {
           activeCoordinatorIds={activeCoordinatorIds}
         />
       </Card>
-      <Card
-        title={`Học phần phụ trách (${managedCourseTotal})`}
-        extra={
-          <Link to={withQuery(ROUTES.courses, { ownerGroupId: group.id })}>
-            <Button type="link" style={{ paddingInline: 0 }}>
-              Xem tất cả học phần
-            </Button>
-          </Link>
-        }
-      >
-        <Table<CourseSummary>
-          rowKey="id"
-          size="small"
-          pagination={false}
-          loading={courses.isPending}
-          dataSource={managedCourses}
-          locale={{
-            emptyText: 'Nhóm chuyên môn chưa phụ trách học phần nào.',
-          }}
-          columns={[
-            {
-              title: 'Mã học phần',
-              dataIndex: 'courseCode',
-              width: 140,
-              render: (code: string, row) => (
-                <Link
-                  to={generatePath(ROUTES.courseDetail, { courseId: row.id })}
-                >
-                  {code}
-                </Link>
-              ),
-            },
-            { title: 'Tên học phần', dataIndex: 'courseName' },
-            {
-              title: 'Khối kiến thức',
-              dataIndex: ['knowledgeBlock', 'blockName'],
-              width: 180,
-              render: (name?: string) => name ?? '—',
-            },
-            {
-              title: 'Tín chỉ',
-              dataIndex: 'credits',
-              width: 90,
-              align: 'right',
-            },
-          ]}
-        />
-      </Card>
+      {canViewCourses && <GroupCourses groupId={group.id} />}
       <AddMemberModal
         groupId={group.id}
         memberRole={memberRole}
@@ -176,5 +134,75 @@ export function SubjectGroupDetailPage() {
         onClose={() => setMemberRole(null)}
       />
     </Flex>
+  );
+}
+
+interface GroupCoursesProps {
+  groupId: string;
+}
+
+function GroupCourses({ groupId }: GroupCoursesProps) {
+  const courses = useCourseList({
+    ownerGroupId: groupId,
+    page: 1,
+    pageSize: 10,
+  });
+  if (courses.isError)
+    return (
+      <Alert type="error" showIcon title="Không tải được học phần phụ trách" />
+    );
+  const loading =
+    courses.isPlaceholderData ||
+    (courses.isFetching && !courses.isFetchedAfterMount);
+  const managedCourses =
+    !loading && Array.isArray(courses.data?.items) ? courses.data.items : [];
+  const total = courses.data?.total ?? managedCourses.length;
+  return (
+    <Card
+      title={loading ? 'Học phần phụ trách' : `Học phần phụ trách (${total})`}
+      extra={
+        <Link to={withQuery(ROUTES.courses, { ownerGroupId: groupId })}>
+          Xem tất cả học phần
+        </Link>
+      }
+    >
+      <Table<CourseSummary>
+        rowKey="id"
+        size="small"
+        pagination={false}
+        loading={loading}
+        dataSource={managedCourses}
+        locale={{
+          emptyText: 'Nhóm chuyên môn chưa phụ trách học phần nào.',
+        }}
+        columns={[
+          {
+            title: 'Mã học phần',
+            dataIndex: 'courseCode',
+            width: 140,
+            render: (code: string, row) => (
+              <Link
+                to={generatePath(ROUTES.courseDetail, { courseId: row.id })}
+              >
+                {code}
+              </Link>
+            ),
+          },
+          { title: 'Tên học phần', dataIndex: 'courseName' },
+          {
+            title: 'Khối kiến thức',
+            dataIndex: ['knowledgeBlock', 'blockName'],
+            width: 180,
+            render: (name?: string) => name ?? '—',
+          },
+          {
+            title: 'Tín chỉ',
+            dataIndex: 'credits',
+            width: 90,
+            align: 'right',
+          },
+        ]}
+      />
+    </Card>
   );
 }

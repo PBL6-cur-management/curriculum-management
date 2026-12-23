@@ -143,6 +143,24 @@ describe('FinalApprovalService', () => {
   });
 
   describe('approve', () => {
+    it('records the approval date without requiring a document number (UAT2-06)', async () => {
+      await service.approve(
+        'r1',
+        {
+          signedDate: dto.signedDate,
+          effectiveSemesterId: dto.effectiveSemesterId,
+        },
+        OFFICE,
+      );
+      expect(db.changeRequest.update).toHaveBeenCalledWith({
+        where: { id: 'r1' },
+        data: expect.objectContaining({
+          decisionNumber: null,
+          signedDate: new Date('2026-10-01T00:00:00.000Z'),
+        }),
+      });
+    });
+
     it('passes the selected role to the final decision authorization check', async () => {
       const access = new AccessContext(OFFICE.userId, OFFICE.assignments, 'R1');
       await service.approve('r1', dto, access);

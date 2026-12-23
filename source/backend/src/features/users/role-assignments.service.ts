@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ScopeSource, ScopeType } from '../../generated/prisma/client.js';
 import { AppException } from '../../shared/exception/app.exception.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
+import { mapUniqueViolation } from '../../shared/prisma/unique-violation.js';
 import { todayDate } from '../../shared/time/today.js';
 import {
   parsePeriod,
@@ -72,17 +73,26 @@ export class RoleAssignmentsService {
     }
     const period = parsePeriod(dto.validFrom, dto.validTo);
     await this.assertNoOverlap(userId, role.id, scopeUnitId ?? null, period);
-    const row = await this.prisma.roleAssignment.create({
-      data: {
-        userId,
-        roleId: role.id,
-        scopeType: dto.scopeType,
-        scopeUnitId: scopeUnitId ?? null,
-        ...period,
-        assignedById: actorId,
-      },
-      select: ROLE_ASSIGNMENT_SELECT,
-    });
+    const row = await this.prisma.roleAssignment
+      .create({
+        data: {
+          userId,
+          roleId: role.id,
+          scopeType: dto.scopeType,
+          scopeUnitId: scopeUnitId ?? null,
+          ...period,
+          assignedById: actorId,
+        },
+        select: ROLE_ASSIGNMENT_SELECT,
+      })
+      .catch((error: unknown) => {
+        // A concurrent grant may have filled the same active slot after the overlap check.
+        throw mapUniqueViolation(
+          error,
+          USER_ERRORS.ASSIGNMENT_OVERLAP,
+          'roleId',
+        );
+      });
     this.logger.log(
       `Role ${role.roleCode} (${dto.scopeType} ${scopeUnitId ?? '-'}, ${dto.validFrom}..${dto.validTo ?? '∞'}) granted to ${userId} by ${actorId}`,
     );

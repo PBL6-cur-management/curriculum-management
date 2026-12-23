@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 import {
   CourseStatus,
   CourseType,
@@ -22,6 +24,7 @@ import { CourseQueryDto } from './course-query.dto.js';
 import { COURSE_INCLUDE, type CourseRow } from './course.dto.js';
 import { CoursesService } from './courses.service.js';
 import { CreateCourseDto } from './create-course.dto.js';
+import { UpdateCourseDto } from './update-course.dto.js';
 
 const NOW = new Date('2026-10-19T00:00:00.000Z');
 const HOME = { id: 'home', unitCode: HOME_FACULTY_CODE, unitName: 'Khoa CNTT' };
@@ -60,7 +63,10 @@ function row(patch: Partial<CourseRow> = {}): CourseRow {
 }
 
 interface Cell {
-  code: typeof PERMISSIONS.COURSE_EDIT | typeof PERMISSIONS.COURSE_VIEW;
+  code:
+    | typeof PERMISSIONS.COURSE_EDIT
+    | typeof PERMISSIONS.COURSE_VIEW
+    | typeof PERMISSIONS.PROGRAM_VIEW;
   mode: PermissionMode;
   all?: boolean;
 }
@@ -128,6 +134,46 @@ function query(patch: Partial<CourseQueryDto> = {}): CourseQueryDto {
   return Object.assign(new CourseQueryDto(), patch);
 }
 
+describe('Course field validation', () => {
+  it('accepts a false core flag and nullable optional metadata, but rejects null for required columns', async () => {
+    const valid = plainToInstance(UpdateCourseDto, {
+      isCore: false,
+      courseSymbol: null,
+      englishName: null,
+      ownerGroupId: null,
+    });
+    expect(await validate(valid)).toEqual([]);
+    const fields = [
+      'courseName',
+      'credits',
+      'courseType',
+      'ownerFacultyId',
+      'isCore',
+    ];
+    const invalid = plainToInstance(
+      UpdateCourseDto,
+      Object.fromEntries(fields.map((key) => [key, null])),
+    );
+    expect(
+      (await validate(invalid)).map((issue) => issue.property).sort(),
+    ).toEqual(fields.sort());
+  });
+
+  it('parses explicit false course filters without enabling the picker option', async () => {
+    const filters = plainToInstance(CourseQueryDto, {
+      isCore: 'false',
+      allCatalog: 'false',
+      foreign: 'false',
+    });
+    expect(await validate(filters)).toEqual([]);
+    expect(filters).toMatchObject({
+      isCore: false,
+      allCatalog: false,
+      foreign: false,
+    });
+  });
+});
+
 describe('CoursesService', () => {
   let course: Record<
     'findMany' | 'findUnique' | 'count' | 'create' | 'update',
@@ -137,6 +183,9 @@ describe('CoursesService', () => {
   let subjectGroup: { findUnique: ReturnType<typeof vi.fn> };
   let courseRelation: { upsert: ReturnType<typeof vi.fn> };
   let equivalentCourseGroup: { findUnique: ReturnType<typeof vi.fn> };
+  let syllabus: { findMany: ReturnType<typeof vi.fn> };
+  let changeRequest: { findMany: ReturnType<typeof vi.fn> };
+  let knowledgeBlock: { findUnique: ReturnType<typeof vi.fn> };
   let usage: Record<keyof CourseUsageReader, ReturnType<typeof vi.fn>>;
   let service: CoursesService;
 
@@ -177,14 +226,18 @@ describe('CoursesService', () => {
     };
     courseRelation = { upsert: vi.fn().mockResolvedValue({}) };
     equivalentCourseGroup = { findUnique: vi.fn().mockResolvedValue(null) };
+    syllabus = { findMany: vi.fn().mockResolvedValue([]) };
+    changeRequest = { findMany: vi.fn().mockResolvedValue([]) };
+    knowledgeBlock = { findUnique: vi.fn().mockResolvedValue(null) };
     const client: Record<string, unknown> = {
       course,
       orgUnit,
       subjectGroup,
       courseRelation,
       equivalentCourseGroup,
-      syllabus: { findMany: vi.fn().mockResolvedValue([]) },
-      changeRequest: { findMany: vi.fn().mockResolvedValue([]) },
+      syllabus,
+      changeRequest,
+      knowledgeBlock,
     };
     // Interactive transactions run the callback against the same mock; array transactions resolve together.
     client.$transaction = (work: unknown) =>
@@ -198,6 +251,28 @@ describe('CoursesService', () => {
   });
 
   describe('list', () => {
+    it.each([
+      ['R4', { ownerGroupId: { in: ['g1'] } }],
+      ['R5', { lecturers: { some: { lecturerId: 'user' } } }],
+    ] as const)(
+      'intersects the %s scope with block and non-core filters for rows and totals',
+      async (role, scope) => {
+        const actor = new AccessContext('user', R4.assignments, role);
+        await service.list(
+          query({ knowledgeBlockId: 'kb1', isCore: false, ownerGroupId: 'g2' }),
+          actor,
+        );
+        const where = course.findMany.mock.calls[0][0].where;
+        expect(where).toMatchObject({
+          knowledgeBlockId: 'kb1',
+          isCore: false,
+          ownerGroupId: 'g2',
+          AND: [scope],
+        });
+        expect(course.count).toHaveBeenCalledWith({ where });
+      },
+    );
+
     it('searches code and name case-insensitively', async () => {
       await service.list(query({ q: 'it0' }), R1);
       expect(course.findMany.mock.calls[0][0].where.AND).toEqual([
@@ -279,6 +354,92 @@ describe('CoursesService', () => {
       );
     },
   );
+
+  it('limits adjustment history to approved/effective changes and flags only the published revision', async () => {
+    syllabus.findMany.mockResolvedValue([
+      {
+        id: 'v2',
+        revisionNumber: 2,
+        status: 'PUBLISHED',
+        signedDate: NOW,
+        originRequest: { id: 'r1', requestCode: 'DX1', title: 'Sửa' },
+      },
+      { id: 'v1', revisionNumber: 1, status: 'HISTORICAL' },
+    ]);
+    const history = await service.history('course', R6);
+    expect(syllabus.findMany.mock.calls[0][0].where).toEqual({
+      courseId: 'course',
+      sourceRequestId: null,
+      status: { not: 'DRAFT' },
+    });
+    expect(changeRequest.findMany.mock.calls[0][0].where).toEqual({
+      courseId: 'course',
+      status: { in: ['APPROVED', 'EFFECTIVE'] },
+    });
+    expect(history.revisions).toMatchObject([
+      {
+        id: 'v2',
+        isActive: true,
+        approvedDate: '2026-10-19',
+        originRequestCode: 'DX1',
+      },
+      {
+        id: 'v1',
+        isActive: false,
+        approvedDate: null,
+        originRequestCode: null,
+      },
+    ]);
+  });
+
+  it('keeps numbered drafts for staff while excluding change-request working copies', async () => {
+    const staff = access([
+      { code: PERMISSIONS.COURSE_VIEW, mode: 'DIRECT', all: true },
+      { code: PERMISSIONS.PROGRAM_VIEW, mode: 'DIRECT', all: true },
+    ]);
+    await service.history('course', staff);
+    expect(syllabus.findMany.mock.calls[0][0].where).toEqual({
+      courseId: 'course',
+      sourceRequestId: null,
+    });
+  });
+
+  it.each(['create', 'update'] as const)(
+    'reports a deleted knowledge block on %s before writing',
+    async (operation) => {
+      const input = { knowledgeBlockId: 'deleted' };
+      const pending =
+        operation === 'create'
+          ? service.create({ ...CREATE, ...input }, R1)
+          : service.update('course', input, R1);
+      await expect(pending).rejects.toMatchObject({
+        code: 'KNOWLEDGE_BLOCK_NOT_FOUND',
+        details: [{ field: 'knowledgeBlockId', constraints: ['exists'] }],
+      });
+      expect(course[operation]).not.toHaveBeenCalled();
+    },
+  );
+
+  it('persists a selected block and core flag, including an explicit false on edit', async () => {
+    knowledgeBlock.findUnique.mockResolvedValue({ id: 'kb1' });
+    await service.create(
+      { ...CREATE, knowledgeBlockId: 'kb1', isCore: true },
+      R1,
+    );
+    expect(course.create.mock.calls[0][0].data).toMatchObject({
+      knowledgeBlockId: 'kb1',
+      isCore: true,
+    });
+    await service.update(
+      'course',
+      { knowledgeBlockId: 'kb1', isCore: false },
+      R1,
+    );
+    expect(course.update.mock.calls[0][0].data).toMatchObject({
+      knowledgeBlockId: 'kb1',
+      isCore: false,
+    });
+  });
 
   describe('detail', () => {
     it.each(['detail', 'history'] as const)(
