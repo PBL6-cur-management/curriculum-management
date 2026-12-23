@@ -129,7 +129,7 @@ export function SemesterDetailPage() {
                 Ngày bắt đầu:{' '}
                 <SemesterStartDate
                   startDate={semester.startDate}
-                  estimated={Boolean(semester.startDateEstimated)}
+                  estimated={semester.startDateEstimated}
                 />
               </span>
             </Flex>

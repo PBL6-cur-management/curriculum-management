@@ -66,9 +66,7 @@ export function ProgramTracksSection({ program }: ProgramTracksSectionProps) {
   const canEditCurriculum = useCan(PERMISSIONS.curriculumEdit);
   const canCreateRequest = useCan(PERMISSIONS.changeRequestCreate);
   const isProgramProposer = Boolean(
-    me?.roles?.some(
-      (role) => role.roleCode === 'R1' || role.roleCode === 'R3',
-    ),
+    me?.roles?.some((role) => role.roleCode === 'R1' || role.roleCode === 'R3'),
   );
   const version = pickRepresentativeVersion(program);
   const versionId = version?.id ?? '';
@@ -171,7 +169,9 @@ export function ProgramTracksSection({ program }: ProgramTracksSectionProps) {
                       <Tag color="geekblue" style={{ marginInlineEnd: 0 }}>
                         {track.trackCode}
                       </Tag>
-                      <Typography.Text strong>{track.trackName}</Typography.Text>
+                      <Typography.Text strong>
+                        {track.trackName}
+                      </Typography.Text>
                     </Flex>
                     {track.description && (
                       <Typography.Paragraph

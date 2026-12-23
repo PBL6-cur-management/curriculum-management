@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { Alert, Button, Flex, Modal, Tooltip, Typography } from 'antd';
 import { generatePath, Link } from 'react-router';
 import { ROUTES } from '../../../routes';
@@ -35,11 +35,7 @@ export function CommitImportButton({ batch }: CommitImportButtonProps) {
           programId: batch.program.id,
           versionId: batch.versionId,
         })
-      : batch.importType === 'STUDENT_LIST' ||
-          batch.importType === 'ACADEMIC_RESULT' ||
-          batch.importType === 'PROGRAM_TRANSFER'
-        ? ROUTES.students
-        : ROUTES.courses;
+      : ROUTES.courses;
   return (
     <Flex vertical gap="small">
       {commit.error && (
@@ -90,13 +86,7 @@ export function CommitImportButton({ batch }: CommitImportButtonProps) {
           Ghi {batch.totalRows} dòng vào{' '}
           {batch.program
             ? `${batch.program.programCode} — ${batch.program.programName}`
-            : batch.importType === 'STUDENT_LIST'
-              ? 'hồ sơ sinh viên'
-              : batch.importType === 'ACADEMIC_RESULT'
-                ? 'kết quả học tập'
-                : batch.importType === 'PROGRAM_TRANSFER'
-                  ? 'ghi danh chuyển chương trình'
-                  : 'danh mục học phần'}
+            : 'danh mục học phần'}
           ?
         </Typography.Paragraph>
         <Alert

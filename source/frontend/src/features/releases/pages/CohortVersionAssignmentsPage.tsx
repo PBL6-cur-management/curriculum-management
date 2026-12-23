@@ -3,10 +3,12 @@ import { useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { DetailPageLayout } from '../../../shared/design-system/DetailPageLayout';
 import { PageHeader } from '../../../shared/design-system/PageHeader';
+import type { CohortVersionAssignment } from '../api/releases';
 import { AppliedCohortVersionPanel } from '../components/AppliedCohortVersionPanel';
 import { CohortAssignmentProgramPicker } from '../components/CohortAssignmentProgramPicker';
 import { CohortVersionAssignmentForm } from '../components/CohortVersionAssignmentForm';
 import { CohortVersionAssignmentsTable } from '../components/CohortVersionAssignmentsTable';
+import { CohortVersionStatusModal } from '../components/CohortVersionStatusModal';
 import { ReleaseQueryError } from '../components/VersionComparisonSections';
 import {
   ASSIGNMENT_NOTE,
@@ -14,12 +16,16 @@ import {
 } from '../constants/releaseLabels';
 import { useCohortVersions, useVersionHistory } from '../hooks/useReleases';
 
+type AssignmentDialog =
+  | { type: 'form'; assignmentId?: string }
+  | { type: 'status'; row: CohortVersionAssignment; revision: string };
+
 function ProgramCohortAssignments({ programId }: { programId: string }) {
   const schedule = useCohortVersions(programId);
   const history = useVersionHistory(programId);
   const [search] = useSearchParams();
   const initialCohortId = search.get('cohortId') ?? undefined;
-  const [dialog, setDialog] = useState<{ assignmentId?: string } | null>(null);
+  const [dialog, setDialog] = useState<AssignmentDialog | null>(null);
   return (
     <DetailPageLayout>
       <PageHeader
@@ -29,11 +35,12 @@ function ProgramCohortAssignments({ programId }: { programId: string }) {
           <Button
             type="primary"
             disabled={
+              Boolean(dialog) ||
               !schedule.data ||
               !history.data ||
               Boolean(schedule.error || history.error)
             }
-            onClick={() => setDialog({})}
+            onClick={() => setDialog({ type: 'form' })}
           >
             Gán phiên bản
           </Button>
@@ -59,7 +66,16 @@ function ProgramCohortAssignments({ programId }: { programId: string }) {
           <CohortVersionAssignmentsTable
             programId={programId}
             assignments={schedule.data.assignments}
-            onEdit={(assignmentId) => setDialog({ assignmentId })}
+            busy={Boolean(dialog)}
+            canEdit={Boolean(history.data && !history.error)}
+            onEdit={(assignmentId) => setDialog({ type: 'form', assignmentId })}
+            onChangeStatus={(row) =>
+              setDialog({
+                type: 'status',
+                row,
+                revision: schedule.data.revision,
+              })
+            }
           />
         )
       )}
@@ -69,7 +85,19 @@ function ProgramCohortAssignments({ programId }: { programId: string }) {
           retry={() => void history.refetch()}
         />
       )}
-      {dialog && schedule.data && history.data && (
+      {dialog?.type === 'status' && (
+        <CohortVersionStatusModal
+          programId={programId}
+          assignment={dialog.row}
+          expectedRevision={dialog.revision}
+          stale={
+            Boolean(schedule.error) ||
+            schedule.data?.revision !== dialog.revision
+          }
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.type === 'form' && schedule.data && history.data && (
         <CohortVersionAssignmentForm
           key={dialog.assignmentId ?? 'create'}
           assignments={schedule.data}

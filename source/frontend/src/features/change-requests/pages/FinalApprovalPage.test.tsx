@@ -1,4 +1,10 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { ConfigProvider } from 'antd';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
@@ -150,6 +156,7 @@ describe('FinalApprovalPage', () => {
     expect(writes).toHaveLength(1);
     expect(writes[0].url).toBe('/api/change-requests/r1/final-approve');
     expect(writes[0].body).toMatchObject({
+      cohortIds: [],
       decisionNumber: 'QĐ-123/ĐHBK',
       signedDate: '2026-09-01',
       effectiveSemesterId: 's1',
@@ -258,7 +265,10 @@ describe('FinalApprovalPage', () => {
     expect(url).toBe('/api/change-requests/r1/documents');
     const form = init?.body as FormData;
     expect(form.get('documentType')).toBe('APPROVAL_DECISION');
-    expect(form.get('file')).toMatchObject({ name: file.name, type: file.type });
+    expect(form.get('file')).toMatchObject({
+      name: file.name,
+      type: file.type,
+    });
     expect(attempts).toBe(0);
     finishUpload(Response.json({ id: 'doc1' }));
     await screen.findByText('Không thể ban hành');
@@ -396,10 +406,86 @@ describe('FinalApprovalPage', () => {
     },
   );
 
+  it('keeps a long list of missing syllabi out of the table and available on demand', async () => {
+    const syllabusIssues: FinalApprovalProgram['syllabusIssues'] = Array.from(
+      { length: 75 },
+      (_, i) => ({
+        courseId: `course-${i}`,
+        courseCode: `IT${i}`,
+        code: 'MISSING_SYLLABUS',
+        details: [],
+      }),
+    );
+    renderPage(preview({ affectedPrograms: [{ ...PROGRAM, syllabusIssues }] }));
+    const details = await screen.findByRole('button', {
+      name: 'Xem 75 mục của CT01',
+    });
+    expect(screen.queryByText(/IT74/)).not.toBeInTheDocument();
+    fireEvent.click(details);
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getAllByRole('listitem')).toHaveLength(75);
+    expect(
+      within(dialog).getByText('IT74: Chưa có đề cương'),
+    ).toBeInTheDocument();
+  });
+
+  it('blocks missing reviews before upload and identifies each program', async () => {
+    const { writes } = renderPage(
+      preview({ unreviewedProgramCodes: ['CT01', 'CT02'] }),
+    );
+    expect(await screen.findByText(/CT01, CT02/)).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Phê duyệt cuối' }),
+    ).toBeDisabled();
+    expect(writes).toEqual([]);
+  });
+
+  it('rejects a semester earlier than a pending base even if it is in the future', async () => {
+    renderPage(
+      preview({ effectiveSemester: SEMESTER, earliestStartDate: '2027-08-01' }),
+    );
+    expect(await screen.findByText(/01\/08\/2027/)).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Phê duyệt cuối' }),
+    ).toBeDisabled();
+  });
+
+  it('identifies a conflicting program and permits release without the proposed cohort', async () => {
+    const { writes } = renderPage(
+      preview({
+        canAssignCohorts: true,
+        affectedPrograms: [PROGRAM],
+        targetCohorts: [COHORT],
+        effectiveSemester: SEMESTER,
+        assignmentStarts: [
+          {
+            cohortId: COHORT.id,
+            programCode: 'CT01',
+            startDate: SEMESTER.startDate,
+          },
+        ],
+      }),
+    );
+    expect(await screen.findByText(/CT01 \(K25\)/)).toBeVisible();
+    const button = screen.getByRole('button', { name: 'Phê duyệt cuối' });
+    expect(button).toBeDisabled();
+    fireEvent.click(
+      document.querySelector('.ant-select-selection-item-remove')!,
+    );
+    await waitFor(() => expect(button).toBeEnabled());
+    expect(screen.getByText(/Chỉ ban hành, không gán khóa/)).toBeVisible();
+    expect(writes).toEqual([]);
+  });
+
   it('prefills effectiveSemesterId and cohortIds from the request proposal', async () => {
     const { writes } = renderPage(
       preview({
         canAssignCohorts: true,
+        impactRevision: 'a'.repeat(64),
+        affectedPrograms: [
+          PROGRAM,
+          { ...PROGRAM, programId: 'p2', programCode: 'CT02' },
+        ],
         effectiveSemester: SEMESTER,
         targetCohorts: [COHORT],
       }),
@@ -414,11 +500,17 @@ describe('FinalApprovalPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Phê duyệt cuối' }));
 
     const dialog = await screen.findByRole('dialog');
+    await waitFor(() =>
+      expect(
+        within(dialog).getByText('2 CTĐT × 1 khóa = 2 lượt gán'),
+      ).toBeVisible(),
+    );
     fireEvent.click(
       within(dialog).getByRole('button', { name: 'Phê duyệt cuối' }),
     );
     await screen.findByText('Chi tiết đề xuất');
     expect(writes[0].body).toMatchObject({
+      expectedImpactRevision: 'a'.repeat(64),
       effectiveSemesterId: 's1',
       cohortIds: ['k25'],
     });

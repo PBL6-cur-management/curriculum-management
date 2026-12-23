@@ -40,7 +40,9 @@ describe('VersionInfoEditPage', () => {
 
   it('hides credits and semesterCount fields inside a PROGRAM_INFO change request', async () => {
     renderInfo(INFO);
-    expect(await screen.findByLabelText('Tên chương trình')).toBeInTheDocument();
+    expect(
+      await screen.findByLabelText('Tên chương trình'),
+    ).toBeInTheDocument();
     expect(screen.getByLabelText('Mã ngành')).toBeInTheDocument();
     expect(screen.getByLabelText('Tên ngành')).toBeInTheDocument();
     expect(screen.queryByLabelText('Số học kỳ')).toBeNull();

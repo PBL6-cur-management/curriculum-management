@@ -1,4 +1,5 @@
-import { Alert, Flex, List, Table, Tag, Typography } from 'antd';
+import { Alert, Button, Flex, List, Modal, Table, Tag, Typography } from 'antd';
+import { useState } from 'react';
 import type {
   FinalApprovalProgram,
   FinalApprovalPreview as Preview,
@@ -38,6 +39,8 @@ function syllabusIssueText(
 
 // MH-43 preview: what the approval will do, program by program. Advisory; the approval recomputes it all.
 export function FinalApprovalPreview({ preview }: FinalApprovalPreviewProps) {
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const detail = preview.affectedPrograms.find((p) => p.programId === detailId);
   const totalPrograms = preview.affectedPrograms.length;
   const passedPrograms = preview.affectedPrograms.filter(
     (program) =>
@@ -65,49 +68,77 @@ export function FinalApprovalPreview({ preview }: FinalApprovalPreviewProps) {
             đạt kiểm tra nhất quán
           </Typography.Text>
           <Table<FinalApprovalProgram>
-          rowKey="programId"
-          size="small"
-          pagination={false}
-          dataSource={preview.affectedPrograms}
-          columns={[
-            { title: 'Chương trình', dataIndex: 'programCode' },
-            {
-              title: 'Phiên bản hiện tại',
-              dataIndex: 'baseVersionNumber',
-              render: (value: string | null) => value ?? '—',
-            },
-            { title: 'Số phiên bản mới', dataIndex: 'nextVersionNumber' },
-            {
-              title: 'Liên kết CLO–PLO sẽ mất',
-              dataIndex: 'droppedCloLinks',
-            },
-            {
-              title: 'Kiểm tra trước ban hành',
-              key: 'issues',
-              render: (_: unknown, program) => {
-                const errors = program.consistencyIssues.filter(
-                  (issue) => issue.severity === 'ERROR',
-                );
-                if (errors.length === 0 && program.syllabusIssues.length === 0)
-                  return <Tag color="success">Đạt</Tag>;
-                return (
-                  <Flex vertical align="start" gap="small">
-                    <Tag color="warning">Cảnh báo (không chặn)</Tag>
-                    <List
-                      size="small"
-                      dataSource={[
-                        ...errors.map((issue) => issue.message),
-                        ...program.syllabusIssues.map(syllabusIssueText),
-                      ]}
-                      renderItem={(text) => <List.Item>{text}</List.Item>}
-                    />
-                  </Flex>
-                );
+            rowKey="programId"
+            size="small"
+            pagination={
+              totalPrograms > 10
+                ? { pageSize: 10, showSizeChanger: false }
+                : false
+            }
+            scroll={{ x: 810 }}
+            dataSource={preview.affectedPrograms}
+            columns={[
+              { title: 'Chương trình', dataIndex: 'programCode' },
+              {
+                title: 'Phiên bản nền',
+                dataIndex: 'baseVersionNumber',
+                render: (value: string | null) => value ?? '—',
               },
-            },
-          ]}
-        />
+              { title: 'Số phiên bản mới', dataIndex: 'nextVersionNumber' },
+              {
+                title: 'Liên kết CLO–PLO sẽ mất',
+                dataIndex: 'droppedCloLinks',
+              },
+              {
+                title: 'Kiểm tra trước ban hành',
+                key: 'issues',
+                render: (_: unknown, program) => {
+                  const count =
+                    program.consistencyIssues.length +
+                    program.syllabusIssues.length;
+                  if (!count) return <Tag color="success">Đạt</Tag>;
+                  const passed =
+                    !program.consistencyIssues.some(
+                      (issue) => issue.severity === 'ERROR',
+                    ) && !program.syllabusIssues.length;
+                  return (
+                    <Flex align="center" wrap gap={4}>
+                      <Tag color={passed ? 'blue' : 'warning'}>
+                        {passed ? 'Đạt, có lưu ý' : 'Cảnh báo (không chặn)'}
+                      </Tag>
+                      <Button
+                        type="link"
+                        size="small"
+                        aria-label={`Xem ${count} mục của ${program.programCode}`}
+                        onClick={() => setDetailId(program.programId)}
+                      >
+                        Xem {count} mục
+                      </Button>
+                    </Flex>
+                  );
+                },
+              },
+            ]}
+          />
         </Flex>
+      )}
+      {detail && (
+        <Modal
+          open
+          title={`Kiểm tra trước ban hành · ${detail.programCode}`}
+          footer={null}
+          onCancel={() => setDetailId(null)}
+          styles={{ body: { maxHeight: '60vh', overflowY: 'auto' } }}
+        >
+          <ul>
+            {detail.consistencyIssues.map((issue, index) => (
+              <li key={`check-${index}`}>{issue.message}</li>
+            ))}
+            {detail.syllabusIssues.map((issue, index) => (
+              <li key={`syllabus-${index}`}>{syllabusIssueText(issue)}</li>
+            ))}
+          </ul>
+        </Modal>
       )}
       {preview.authoredLabels.length > 0 && (
         <List

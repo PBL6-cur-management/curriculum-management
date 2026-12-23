@@ -353,6 +353,90 @@ describe('CourseDetailPage', () => {
     );
   });
 
+  it('summarizes a large set, then exposes the links, thresholds and permitted actions on demand', async () => {
+    renderPage(() => json(course), {
+      relations: Array.from({ length: 12 }, (_, i) =>
+        relation({
+          id: `r${i}`,
+          sourceCourse: {
+            ...relation().sourceCourse,
+            id: `other-${i}`,
+            courseCode: `TEST${i}`,
+          },
+          editPath: i === 0 ? 'DIRECT' : null,
+        }),
+      ),
+    });
+    expect(await screen.findByText('Tiên quyết (12)')).toBeVisible();
+    const filter = screen.getByLabelText('Lọc sơ đồ quan hệ');
+    fireEvent.change(filter, { target: { value: 'test11' } });
+    expect(screen.getByText('Tiên quyết (1)')).toBeVisible();
+    fireEvent.change(filter, { target: { value: 'unknown-course' } });
+    expect(screen.getByText(/Không có quan hệ khớp/)).toBeVisible();
+    fireEvent.change(filter, { target: { value: 'tien quyet' } });
+    expect(screen.getByText('Tiên quyết (12)')).toBeVisible();
+    const toggle = screen.getByRole('button', {
+      name: 'Xem bảng quan hệ (12)',
+    });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(
+      screen.queryByText('Cần đạt tiên quyết học phần'),
+    ).not.toBeInTheDocument();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('link', { name: /TEST0 —/ })).toHaveAttribute(
+      'href',
+      '/courses/other-0',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Sửa ngưỡng điểm' }),
+    ).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Xóa' })).toBeEnabled();
+    expect(screen.getAllByText('Cần đạt tiên quyết học phần')).toHaveLength(10);
+    fireEvent.click(screen.getByTitle('2'));
+    expect(
+      await screen.findByRole('link', { name: /TEST11 —/ }),
+    ).toHaveAttribute('href', '/courses/other-11');
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(
+      screen.queryByText('Cần đạt tiên quyết học phần'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('keeps the group link and member navigation when equivalence is the only relation', async () => {
+    renderPage(() =>
+      json({
+        ...course,
+        equivalenceGroup: {
+          id: 'eq',
+          groupCode: 'A/B',
+          members: Array.from({ length: 6 }, (_, i) => ({
+            ...relation().sourceCourse,
+            id: `eq${i}`,
+            courseCode: `EQ${i}`,
+          })),
+        },
+      }),
+    );
+    expect(await screen.findByText('Tương đương (6)')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'A/B' })).toHaveAttribute(
+      'href',
+      '/equivalence-groups?q=A%2FB',
+    );
+    expect(
+      screen.queryByRole('link', { name: /EQ0 —/ }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Xem 6 học phần tương đương' }),
+    );
+    expect(screen.getByRole('link', { name: /EQ0 —/ })).toHaveAttribute(
+      'href',
+      '/courses/eq0',
+    );
+    expect(screen.queryByText('Chưa có quan hệ nào')).not.toBeInTheDocument();
+  });
+
   it('offers adding a relation only to holders of courseRelation.edit', async () => {
     renderPage(() => json(course));
     expect(

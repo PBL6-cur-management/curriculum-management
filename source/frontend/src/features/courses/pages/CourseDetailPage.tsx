@@ -150,6 +150,16 @@ export function CourseDetailPage() {
                 >
                   <CourseInfoCard course={course} />
                   <Divider />
+                  <CourseRelationsSection
+                    key={`relations:${course.id}`}
+                    course={course}
+                  />
+                  <Divider />
+                  <EquivalentCoursesCard
+                    key={`equivalent:${course.id}`}
+                    course={course}
+                  />
+                  <Divider />
                   <CourseLecturersSection key={course.id} course={course} />
                   {canViewSyllabus && (
                     <>
@@ -157,10 +167,6 @@ export function CourseDetailPage() {
                       <CourseSyllabusInlineSection courseId={course.id} />
                     </>
                   )}
-                  <Divider />
-                  <CourseRelationsSection course={course} />
-                  <Divider />
-                  <EquivalentCoursesCard course={course} />
                   <Divider />
                   <Card title={PROGRAMS_USING_TITLE}>
                     <ProgramsUsingList programs={course.programsUsing} />

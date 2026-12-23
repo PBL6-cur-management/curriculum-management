@@ -22,7 +22,10 @@ import { ApiError } from '../../../shared/api/client';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import { CohortSelect } from '../../../shared/releases/CohortSelect';
 import { SemesterSelect } from '../../../shared/releases/SemesterSelect';
-import { useSemesters } from '../../../shared/releases/useReleaseOptions';
+import {
+  useCohorts,
+  useSemesters,
+} from '../../../shared/releases/useReleaseOptions';
 import { FinalApprovalPreview } from '../components/FinalApprovalPreview';
 import {
   COURSE_CHANGE_NOTICE,
@@ -46,6 +49,7 @@ import {
 } from '../../../shared/design-system';
 
 interface Values {
+  expectedImpactRevision?: string;
   decisionNumber?: string;
   signedDate: Dayjs;
   effectiveSemesterId: string;
@@ -79,6 +83,8 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
   const { message } = App.useApp();
   const [form] = Form.useForm<Values>();
   const effectiveSemesterId = Form.useWatch('effectiveSemesterId', form);
+  const cohortIds = Form.useWatch('cohortIds', form);
+  const { data: cohorts = [] } = useCohorts();
   const allowPastSemester = Form.useWatch('allowPastSemester', form);
   const [todayVN, setTodayVN] = useState(() =>
     VIETNAM_DATE_FORMATTER.format(new Date()),
@@ -93,7 +99,17 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
   const approve = useFinalApprove(requestId);
   const back = generatePath(ROUTES.changeRequestDetail, { requestId });
 
-  if (preview.isPending) return <PageSkeleton />;
+  if (preview.isPending)
+    return (
+      <Flex vertical gap="middle">
+        <BackLink to={back}>Về đề xuất</BackLink>
+        <PageHeader title={FINAL_APPROVAL_TITLE} />
+        <Typography.Text role="status">
+          Đang kiểm tra các chương trình bị ảnh hưởng…
+        </Typography.Text>
+        <PageSkeleton />
+      </Flex>
+    );
   if (!preview.data) {
     const refused =
       preview.error instanceof ApiError && preview.error.status === 403;
@@ -127,7 +143,42 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
       program.consistencyIssues.some((issue) => issue.severity === 'ERROR') ||
       program.syllabusIssues.length > 0,
   );
+  const unreviewed = data.unreviewedProgramCodes ?? [];
+  const selectedIds = data.canAssignCohorts
+    ? (cohortIds ?? data.targetCohorts.map((row) => row.id))
+    : [];
+  const cohortNames = new Map(
+    [...data.targetCohorts, ...cohorts].map((row) => [row.id, row.cohortCode]),
+  );
+  const startsBeforeBase = !!(
+    data.earliestStartDate &&
+    selectedSemester?.startDate &&
+    selectedSemester.startDate < data.earliestStartDate
+  );
+  const conflicts = new Set(
+    (data.assignmentStarts ?? [])
+      .filter(
+        (row) =>
+          row.startDate === selectedSemester?.startDate &&
+          selectedIds.includes(row.cohortId),
+      )
+      .map(
+        (row) =>
+          `${row.programCode} (${cohortNames.get(row.cohortId) ?? row.cohortId})`,
+      ),
+  );
+  const programCount = data.affectedPrograms.length;
+  const assignmentSummary = selectedIds.length
+    ? `${programCount} CTĐT × ${selectedIds.length} khóa = ${programCount * selectedIds.length} lượt gán`
+    : 'Chỉ ban hành, không gán khóa.';
+  const previewChanged =
+    confirming !== null &&
+    confirming.expectedImpactRevision !== data.impactRevision;
   const approvalBlocked =
+    previewChanged ||
+    unreviewed.length > 0 ||
+    startsBeforeBase ||
+    conflicts.size > 0 ||
     data.stale ||
     missingStartDate ||
     (semesterStarted && (!data.canAllowPastSemester || !allowPastSemester));
@@ -149,7 +200,9 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
         allowPastSemester: data.canAllowPastSemester
           ? Boolean(values.allowPastSemester)
           : undefined,
-        cohortIds: data.canAssignCohorts ? (values.cohortIds ?? []) : undefined,
+        expectedImpactRevision: values.expectedImpactRevision,
+        // Omitting the field would reuse proposed cohorts even if there is no target left.
+        cohortIds: data.canAssignCohorts ? (values.cohortIds ?? []) : [],
       });
       void message.success('Đã phê duyệt cuối.');
       void navigate(back);
@@ -175,12 +228,20 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
     <Flex vertical gap="middle">
       <BackLink to={back}>Đề xuất {data.requestCode}</BackLink>
       <PageHeader title={FINAL_APPROVAL_TITLE} />
+      {unreviewed.length > 0 && (
+        <Alert
+          type="error"
+          showIcon
+          title={`Chưa thể ban hành · ${unreviewed.length} CTĐT thiếu bước duyệt`}
+          description={`Cần trình lại để duyệt đủ phạm vi trước khi ký. Các CTĐT cần kiểm tra gồm ${unreviewed.join(', ')}.`}
+        />
+      )}
       {hasProgramWarnings && (
         <Alert
           type="warning"
           showIcon
-          title="Có cảnh báo kiểm tra ở chương trình bị ảnh hưởng (không chặn phê duyệt)"
-          description="Một số chương trình còn mục chưa hoàn chỉnh về khung hoặc đề cương. Các mục này chỉ mang tính cảnh báo — bạn vẫn có thể tiếp tục phê duyệt cuối."
+          title="Cảnh báo về khung và đề cương"
+          description="Một số chương trình còn mục chưa hoàn chỉnh về khung hoặc đề cương. Các mục này chỉ mang tính cảnh báo. Phạm vi phê duyệt và lịch áp dụng được kiểm tra riêng."
         />
       )}
       <FinalApprovalPreview preview={data} />
@@ -197,7 +258,11 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
           allowPastSemester: false,
         }}
         onFinish={(values) => {
-          if (!approvalBlocked && !submitting.current) setConfirming(values);
+          if (!approvalBlocked && !submitting.current)
+            setConfirming({
+              ...values,
+              expectedImpactRevision: data.impactRevision,
+            });
         }}
       >
         <Form.Item
@@ -271,11 +336,49 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
             }}
           />
         </Form.Item>
-        {data.canAssignCohorts && (
-          <Form.Item name="cohortIds" label="Khóa áp dụng">
-            <CohortSelect />
-          </Form.Item>
+        {startsBeforeBase && (
+          <Alert
+            type="error"
+            showIcon
+            title="Học kỳ bắt đầu trước phiên bản nền"
+            description={`Chọn kỳ có ngày bắt đầu từ ${data.earliestStartDate?.split('-').reverse().join('/')} trở đi.`}
+          />
         )}
+        {data.canAssignCohorts && (
+          <>
+            <Form.Item
+              name="cohortIds"
+              label="Khóa áp dụng"
+              extra={
+                selectedIds.length
+                  ? 'Mỗi khóa được gán cho tất cả CTĐT ở trên. Bỏ chọn các khóa nếu chỉ muốn ban hành.'
+                  : undefined
+              }
+            >
+              <CohortSelect />
+            </Form.Item>
+            <Typography.Paragraph strong aria-live="polite">
+              {assignmentSummary}
+            </Typography.Paragraph>
+            {conflicts.size > 0 && (
+              <Alert
+                type="error"
+                showIcon
+                title={`Trùng ngày bắt đầu của ${conflicts.size} lịch gán`}
+                description={`Chọn kỳ khác hoặc bỏ khóa trùng để tiếp tục. Lịch đã có gồm ${[...conflicts].sort().join(', ')}.`}
+              />
+            )}
+          </>
+        )}
+        {data.kind === 'SYLLABUS' &&
+          !programCount &&
+          data.targetCohorts.length > 0 && (
+            <Alert
+              type="info"
+              showIcon
+              title="Không còn CTĐT dùng học phần này trong phiên bản nền. Chỉ ban hành đề cương, không gán khóa."
+            />
+          )}
         <Form.Item name="remark" label="Ghi chú" rules={[{ max: REMARK_MAX }]}>
           <Input.TextArea rows={2} maxLength={REMARK_MAX} />
         </Form.Item>
@@ -331,6 +434,27 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
         <Typography.Paragraph>
           {FINAL_APPROVE_CONFIRM_BODY}
         </Typography.Paragraph>
+        {previewChanged && (
+          <Alert
+            type="error"
+            showIcon
+            title="Phạm vi hoặc phiên bản nền đã đổi. Hủy xác nhận và xem lại danh sách CTĐT."
+          />
+        )}
+        {data.canAssignCohorts && (
+          <Typography.Paragraph>
+            <strong>{assignmentSummary}</strong>
+            {selectedIds.length > 0 && (
+              <>
+                {' '}
+                · Kỳ {selectedSemester?.semesterCode} ·{' '}
+                {selectedIds.map((id) => cohortNames.get(id) ?? id).join(', ')}.
+                Lịch gán có thể thay đổi phiên bản học của sinh viên khi đến kỳ
+                hiệu lực.
+              </>
+            )}
+          </Typography.Paragraph>
+        )}
         {approvalFile && (
           <Typography.Paragraph>
             {approvalFile.status === 'done'

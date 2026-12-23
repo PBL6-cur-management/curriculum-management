@@ -23,6 +23,8 @@ export type CohortVersionAssignment = Schemas['CohortVersionAssignmentDto'];
 export type AppliedCohortVersion = Schemas['AppliedCohortVersionDto'];
 export type AssignCohortVersionsInput = Schemas['AssignCohortVersionsDto'];
 export type UpdateCohortVersionInput = Schemas['UpdateCohortVersionDto'];
+export type UpdateCohortVersionStatusInput =
+  Schemas['SetCohortVersionStatusDto'];
 export type AssignmentProgramPage = Schemas['ProgramPageDto'];
 export type AssignmentProgramQuery = NonNullable<
   operations['ProgramsController_list']['parameters']['query']
@@ -140,6 +142,7 @@ export interface CohortBulkAssignPreviewItem {
   effectiveSemesterStartDate: string | null;
   appliedIntakeYears: number[];
   alreadyAssigned: boolean;
+  assignmentDisabled?: boolean;
   assignedVersionNumber: string | null;
 }
 
@@ -197,6 +200,16 @@ export const updateCohortVersion = (
   sendJson<CohortVersionList>(
     'PATCH',
     `${programPath(programId)}/cohort-versions/${encodeURIComponent(assignmentId)}`,
+    body,
+  );
+export const updateCohortVersionStatus = (
+  programId: string,
+  assignmentId: string,
+  body: UpdateCohortVersionStatusInput,
+) =>
+  sendJson<CohortVersionList>(
+    'PATCH',
+    `${programPath(programId)}/cohort-versions/${encodeURIComponent(assignmentId)}/status`,
     body,
   );
 export const fetchAppliedCohortVersion = (

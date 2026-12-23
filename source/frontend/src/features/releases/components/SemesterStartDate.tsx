@@ -4,7 +4,8 @@ import { formatDay } from '../utils/format';
 
 interface SemesterStartDateProps {
   startDate: string | null;
-  estimated: boolean;
+  // undefined: the API did not say whether the date is official; never shown as an official date.
+  estimated?: boolean;
   emptyLabel?: string;
 }
 
@@ -18,7 +19,8 @@ export function SemesterStartDate({
   return (
     <Space size={4} wrap>
       <span>{formatDay(startDate)}</span>
-      {estimated && <Tag>{ESTIMATED_DATE_LABEL}</Tag>}
+      {estimated === true && <Tag>{ESTIMATED_DATE_LABEL}</Tag>}
+      {estimated === undefined && <Tag>Chưa rõ ngày chính thức</Tag>}
     </Space>
   );
 }

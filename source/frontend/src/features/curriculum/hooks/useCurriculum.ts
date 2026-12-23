@@ -135,13 +135,8 @@ export const useCreateTrack = (versionId: string) =>
 export const useUpdateTrack = (versionId: string) =>
   useCurriculumMutation(
     versionId,
-    ({
-      trackId,
-      body,
-    }: {
-      trackId: string;
-      body: UpdateProgramTrackRequest;
-    }) => updateTrack(trackId, body),
+    ({ trackId, body }: { trackId: string; body: UpdateProgramTrackRequest }) =>
+      updateTrack(trackId, body),
   );
 export const useDeleteTrack = (versionId: string) =>
   useCurriculumMutation(versionId, (trackId: string) => deleteTrack(trackId));

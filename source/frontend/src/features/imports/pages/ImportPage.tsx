@@ -8,7 +8,6 @@ import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import { CommitImportButton } from '../components/CommitImportButton';
 import { ImportReport } from '../components/ImportReport';
 import { ImportUploadForm } from '../components/ImportUploadForm';
-import { StudentCredentialDownload } from '../components/StudentCredentialDownload';
 import {
   useCreateImport,
   useImportBatch,
@@ -82,12 +81,6 @@ export function ImportPage() {
         <>
           <ImportReport batch={batch.data} />
           <CommitImportButton batch={batch.data} />
-          {batch.data.importType === 'STUDENT_LIST' && (
-            <StudentCredentialDownload
-              batchId={batch.data.id}
-              committed={batch.data.status === 'COMMITTED'}
-            />
-          )}
         </>
       )}
     </DetailPageLayout>

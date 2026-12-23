@@ -18,9 +18,7 @@ export function buildMajorCodeRules(isEditing: boolean): Rule[] {
         if (isEditing) return Promise.resolve();
         const code = typeof value === 'string' ? value.trim() : '';
         const degreeGroup = getFieldValue('degreeGroup') as
-          | string
-          | null
-          | undefined;
+          string | null | undefined;
         if (!code) {
           if (degreeGroup && DEGREE_GROUP_PREFIX[degreeGroup]) {
             return Promise.resolve();

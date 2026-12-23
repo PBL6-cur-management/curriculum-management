@@ -59,3 +59,11 @@ export const STUDENT_ASSIGNMENT_NOTE =
   'Gán theo khóa; ghi danh và ngoại lệ từng sinh viên được xử lý ở tính năng hồ sơ sinh viên.';
 export const ASSIGNMENT_REVISION_CHANGED =
   'Lịch gán hoặc lịch học kỳ đã thay đổi. Nạp lại dữ liệu, kiểm tra lựa chọn và xác nhận lại.';
+export const ASSIGNMENT_STATUS_LABELS = {
+  ENABLED: 'Trong lịch',
+  DISABLED: 'Đã vô hiệu hóa',
+} as const;
+export const ASSIGNMENT_STATUS_COLORS = {
+  ENABLED: 'blue',
+  DISABLED: 'default',
+} as const;

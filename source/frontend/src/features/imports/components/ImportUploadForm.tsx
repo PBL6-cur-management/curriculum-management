@@ -18,7 +18,7 @@ import type {
 import {
   IMPORT_ACCEPT,
   IMPORT_FILE_MAX_BYTES,
-  IMPORT_TYPE_LABELS,
+  importTypeLabel,
 } from '../constants/importLabels';
 import { useDownloadTemplate, useImportTargets } from '../hooks/useImports';
 
@@ -84,33 +84,13 @@ export function ImportUploadForm({
         <Select
           options={types.map((option) => ({
             value: option.importType,
-            label: IMPORT_TYPE_LABELS[option.importType],
+            label: importTypeLabel(option.importType),
           }))}
           onChange={() =>
             form.setFieldsValue({ versionId: undefined, files: [] })
           }
         />
       </Form.Item>
-      {(importType === 'STUDENT_LIST' ||
-        importType === 'ACADEMIC_RESULT' ||
-        importType === 'PROGRAM_TRANSFER') && (
-        <Alert
-          type="info"
-          showIcon
-          title={
-            importType === 'STUDENT_LIST'
-              ? 'Dùng mã chương trình, học kỳ nhập học và học kỳ trạng thái trong tệp mẫu. Trạng thái: STUDYING, ON_LEAVE, WITHDRAWN, GRADUATED.'
-              : importType === 'ACADEMIC_RESULT'
-                ? 'Mỗi dòng là một lần học theo mã sinh viên, mã học phần và học kỳ. Giữ nguyên điểm từng thang; trạng thái: PASSED, FAILED, IN_PROGRESS, EXEMPT.'
-                : 'Mỗi dòng chuyển một sinh viên sang phiên bản chương trình đích từ học kỳ hiệu lực kèm số quyết định hoặc căn cứ.'
-          }
-          description={
-            importType === 'PROGRAM_TRANSFER'
-              ? 'Tải tệp mẫu để điền đúng mã sinh viên, phiên bản chương trình đích, định hướng (nếu có), học kỳ bắt đầu và căn cứ.'
-              : 'Dữ liệu từ cơ sở dữ liệu Trường được ưu tiên. Cảnh báo thiếu chương trình vẫn tạo hồ sơ và tài khoản nhưng chưa tạo ghi danh.'
-          }
-        />
-      )}
       {needsVersion && (
         <>
           {targets.error && (

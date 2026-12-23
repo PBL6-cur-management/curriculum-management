@@ -97,6 +97,8 @@ export function VersionComparisonPage() {
               beforeVersionId={before}
               afterVersionId={after}
               sections={query.data.sections}
+              unpinnedBefore={query.data.unpinnedBefore}
+              unpinnedAfter={query.data.unpinnedAfter}
             />
           </>
         )

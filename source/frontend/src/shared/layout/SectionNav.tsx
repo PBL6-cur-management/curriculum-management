@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+﻿import { useQuery } from '@tanstack/react-query';
 import { Flex } from 'antd';
 import { useLocation, useNavigate } from 'react-router';
 import { ROUTES } from '../../routes';
@@ -22,18 +22,6 @@ export const SECTIONS = {
   imports: [
     { path: ROUTES.imports, label: 'Nhập dữ liệu' },
     { path: ROUTES.importHistory, label: 'Lịch sử nhập liệu' },
-  ],
-  graduation: [
-    {
-      path: ROUTES.graduation,
-      label: 'Xét từng sinh viên',
-      anyPermissions: ['graduation.view'],
-    },
-    {
-      path: ROUTES.graduationBatches,
-      label: 'Xét hàng loạt',
-      anyPermissions: ['graduation.audit'],
-    },
   ],
 } as const satisfies Record<string, readonly SectionPage[]>;
 

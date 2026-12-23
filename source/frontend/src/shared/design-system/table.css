@@ -6,7 +6,11 @@
 }
 
 .ant-table-wrapper .ant-table-thead > tr > th.ant-table-cell,
-.ant-table-wrapper .ant-table.ant-table-small .ant-table-thead > tr > th.ant-table-cell {
+.ant-table-wrapper
+  .ant-table.ant-table-small
+  .ant-table-thead
+  > tr
+  > th.ant-table-cell {
   padding: 7px 10px;
   font-size: 12px;
   font-weight: 600;
@@ -24,7 +28,10 @@
   display: none !important;
 }
 
-.ant-table-wrapper .ant-table-thead > tr:first-child > th.ant-table-cell:last-child {
+.ant-table-wrapper
+  .ant-table-thead
+  > tr:first-child
+  > th.ant-table-cell:last-child {
   border-right: none !important;
 }
 
@@ -50,7 +57,11 @@
 }
 
 .ant-table-wrapper .ant-table-tbody > tr > td.ant-table-cell,
-.ant-table-wrapper .ant-table.ant-table-small .ant-table-tbody > tr > td.ant-table-cell {
+.ant-table-wrapper
+  .ant-table.ant-table-small
+  .ant-table-tbody
+  > tr
+  > td.ant-table-cell {
   font-size: 13px;
   padding: 7px 10px;
   line-height: 1.4;

@@ -1,12 +1,12 @@
 import type { ImportStatus, ImportType } from '../api/imports';
 
+// Chỉ hai loại nhập còn trong phạm vi hệ thống: danh mục học phần và khung CTĐT.
 export const IMPORT_TYPE_LABELS = {
   COURSE_CATALOG: 'Danh mục học phần',
   CURRICULUM: 'Khung chương trình',
-  STUDENT_LIST: 'Danh sách sinh viên',
-  ACADEMIC_RESULT: 'Kết quả học tập',
-  PROGRAM_TRANSFER: 'Chuyển CTĐT hàng loạt',
-} satisfies Record<ImportType, string>;
+};
+export const importTypeLabel = (type: ImportType): string =>
+  IMPORT_TYPE_LABELS[type as keyof typeof IMPORT_TYPE_LABELS] ?? type;
 export const IMPORT_STATUS_LABELS = {
   VALIDATING: 'Đang chạy thử',
   DRY_RUN: 'Chạy thử',

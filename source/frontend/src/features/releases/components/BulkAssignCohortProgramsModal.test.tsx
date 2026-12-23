@@ -1,9 +1,279 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { COHORT, SEMESTER, json, renderReleasePage } from '../testRender';
+import {
+  COHORT,
+  SEMESTER,
+  json,
+  renderReleasePage,
+  selectReleaseOption,
+} from '../testRender';
 import { BulkAssignCohortProgramsModal } from './BulkAssignCohortProgramsModal';
 
 afterEach(() => vi.unstubAllGlobals());
+
+const nextCohort = { id: 'k2', cohortCode: 'K2027', intakeYear: 2027 };
+const futureCohort = { id: 'k3', cohortCode: 'K2028', intakeYear: 2028 };
+const nextSemester = {
+  ...SEMESTER,
+  id: 's2',
+  semesterCode: '2710',
+  academicYear: '2027-2028',
+  termInYear: 1,
+  startDate: '2027-08-02',
+  startDateEstimated: true,
+};
+
+const sampleProgram = {
+  programCode: 'P1',
+  programName: 'CTĐT 1',
+  facultyName: 'CNTT',
+  activeVersionId: 'v1',
+  alreadyAssigned: false,
+  effectiveSemesterStartDate: '2026-01-01',
+};
+
+it('opens the latest cohort with a dated intake term and labels estimated dates', async () => {
+  const { reads, writes } = renderReleasePage({
+    path: '/',
+    entry: '/',
+    element: <BulkAssignCohortProgramsModal open onClose={vi.fn()} />,
+    reads: {
+      '/api/cohorts': [futureCohort, COHORT, nextCohort],
+      '/api/semesters': [
+        SEMESTER,
+        nextSemester,
+        {
+          ...nextSemester,
+          id: 's3',
+          academicYear: '2028-2029',
+          startDate: null,
+        },
+      ],
+      '/api/cohorts/k2/active-programs': [
+        sampleProgram,
+        {
+          ...sampleProgram,
+          programCode: 'P2',
+          activeVersionId: 'v2',
+          effectiveSemesterStartDate: null,
+        },
+      ],
+    },
+  });
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'Đang tải dữ liệu gán CTĐT',
+  );
+  expect(screen.queryByText('Không có CTĐT hiện hành nào phù hợp.')).toBeNull();
+  await waitFor(() =>
+    expect(screen.getByText('Thiếu ngày hiệu lực')).toBeVisible(),
+  );
+  expect(screen.getByText('K2027 (năm 2027)')).toBeVisible();
+  expect(screen.getByText(/2710 .*2027-08-02, ước lượng/)).toBeVisible();
+  expect(
+    screen.getByRole('button', { name: 'Áp dụng (1 CTĐT)' }),
+  ).toBeEnabled();
+  expect(reads).not.toContain('/api/cohorts/k3/active-programs');
+  expect(writes).toEqual([]);
+});
+
+it('keeps a locked cohort without borrowing a term and blocks applying an explicitly chosen earlier term', async () => {
+  const { writes } = renderReleasePage({
+    path: '/',
+    entry: '/',
+    element: (
+      <BulkAssignCohortProgramsModal
+        open
+        initialCohortId="k3"
+        lockCohort
+        onClose={vi.fn()}
+      />
+    ),
+    reads: {
+      '/api/cohorts': [futureCohort, nextCohort],
+      '/api/semesters': [nextSemester],
+      '/api/cohorts/k3/active-programs': [sampleProgram],
+    },
+  });
+  await waitFor(() =>
+    expect(screen.getByText(/Chưa có lịch học cho khóa 2028/)).toBeVisible(),
+  );
+  expect(screen.getByText('K2028 (năm 2028)')).toBeVisible();
+  expect(
+    screen.getByRole('button', { name: 'Áp dụng (0 CTĐT)' }),
+  ).toBeDisabled();
+  expect(screen.queryByText(/2710 .*2027-08-02/)).toBeNull();
+  await selectReleaseOption(
+    'Áp dụng từ học kỳ',
+    '2710 · 2027-2028 (bắt đầu 2027-08-02, ước lượng)',
+  );
+  expect(
+    await screen.findByText(/trước năm tuyển sinh của K2028/),
+  ).toBeVisible();
+  expect(
+    screen.getByRole('button', { name: 'Áp dụng (1 CTĐT)' }),
+  ).toBeDisabled();
+  expect(writes).toEqual([]);
+});
+
+it('reserves disabled assignments for explicit restoration through search, year filters and select all', async () => {
+  const { writes } = renderReleasePage({
+    path: '/',
+    entry: '/',
+    element: <BulkAssignCohortProgramsModal open onClose={vi.fn()} />,
+    reads: {
+      '/api/cohorts': [COHORT],
+      '/api/semesters': [SEMESTER],
+      '/api/cohorts/k1/active-programs': [
+        {
+          ...sampleProgram,
+          assignmentDisabled: true,
+          appliedIntakeYears: [2025],
+        },
+        {
+          ...sampleProgram,
+          programCode: 'P2',
+          activeVersionId: 'v2',
+          alreadyAssigned: true,
+          assignedVersionNumber: '1.0',
+          versionNumber: '2.0',
+          assignmentDisabled: true,
+          appliedIntakeYears: [2025],
+        },
+        {
+          ...sampleProgram,
+          programCode: 'P3',
+          activeVersionId: 'v3',
+          assignmentDisabled: false,
+          appliedIntakeYears: [2025],
+        },
+      ],
+    },
+    writeResponse: () => json({ assigned: 1, skipped: 0 }),
+  });
+  await waitFor(() =>
+    expect(screen.getByText(/“Khôi phục”.*lịch sử gán/)).toBeVisible(),
+  );
+  for (const code of ['P1', 'P2']) {
+    const row = within(screen.getByRole('row', { name: new RegExp(code) }));
+    expect(row.getByText('Đã vô hiệu hóa')).toBeVisible();
+    expect(row.getByRole('checkbox')).toBeDisabled();
+    expect(row.getByRole('checkbox')).not.toBeChecked();
+  }
+  expect(screen.getByText('Đã gán v1.0')).toBeVisible();
+  const apply = () => screen.getByRole('button', { name: 'Áp dụng (1 CTĐT)' });
+  const selectAll = () =>
+    screen.getByRole('button', { name: 'Chọn tất cả chưa gán' });
+  expect(apply()).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Bỏ chọn tất cả' }));
+  const headerCheckbox = () => screen.getAllByRole('checkbox')[0];
+  fireEvent.click(headerCheckbox());
+  expect(apply()).toBeEnabled();
+  expect(
+    within(screen.getByRole('row', { name: /P3/ })).getByRole('checkbox'),
+  ).toBeChecked();
+  fireEvent.click(headerCheckbox());
+  const search = screen.getByPlaceholderText(
+    'Tìm theo mã CTĐT, tên hoặc khoa...',
+  );
+  fireEvent.change(search, { target: { value: 'P1' } });
+  expect(selectAll()).toBeDisabled();
+  expect(headerCheckbox()).toBeDisabled();
+  expect(
+    screen.getByRole('button', { name: 'Áp dụng (0 CTĐT)' }),
+  ).toBeDisabled();
+  fireEvent.change(search, { target: { value: '' } });
+  await selectReleaseOption(
+    'Lọc theo năm áp dụng trước',
+    'Áp dụng năm 2025 (K2025)',
+  );
+  expect(apply()).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Bỏ chọn tất cả' }));
+  fireEvent.click(selectAll());
+  fireEvent.click(apply());
+  await waitFor(() =>
+    expect(writes).toEqual([
+      {
+        method: 'POST',
+        url: '/api/cohorts/k1/bulk-assign',
+        body: { fromSemesterId: 's1', versionIds: ['v3'] },
+      },
+    ]),
+  );
+});
+
+it('drops a manual selection if a refreshed preview reports the assignment as disabled', async () => {
+  const items = [{ ...sampleProgram, assignmentDisabled: false }];
+  const { client, writes } = renderReleasePage({
+    path: '/',
+    entry: '/',
+    element: <BulkAssignCohortProgramsModal open onClose={vi.fn()} />,
+    reads: {
+      '/api/cohorts': [COHORT],
+      '/api/semesters': [SEMESTER],
+      '/api/cohorts/k1/active-programs': items,
+    },
+  });
+  await screen.findByText('P1');
+  fireEvent.click(screen.getByRole('button', { name: 'Chọn tất cả chưa gán' }));
+  expect(
+    screen.getByRole('button', { name: 'Áp dụng (1 CTĐT)' }),
+  ).toBeEnabled();
+  items[0].assignmentDisabled = true;
+  await client.refetchQueries({ type: 'active' });
+  await screen.findByText('Đã vô hiệu hóa');
+  expect(
+    screen.getByRole('button', { name: 'Áp dụng (0 CTĐT)' }),
+  ).toBeDisabled();
+  expect(
+    screen.getByRole('button', { name: 'Chọn tất cả chưa gán' }),
+  ).toBeDisabled();
+  expect(writes).toEqual([]);
+});
+
+it('requires a narrower selection when the list exceeds the 300-version API limit', async () => {
+  const { writes } = renderReleasePage({
+    path: '/',
+    entry: '/',
+    element: <BulkAssignCohortProgramsModal open onClose={vi.fn()} />,
+    reads: {
+      '/api/cohorts': [COHORT],
+      '/api/semesters': [SEMESTER],
+      '/api/cohorts/k1/active-programs': Array.from(
+        { length: 301 },
+        (_, i) => ({
+          ...sampleProgram,
+          programCode: `P${i}`,
+          activeVersionId: `v${i}`,
+          appliedIntakeYears: [i === 300 ? 2025 : 2024],
+        }),
+      ),
+    },
+  });
+  await waitFor(() =>
+    expect(screen.getByText(/Tối đa 300 CTĐT/)).toBeVisible(),
+  );
+  expect(
+    screen.getByRole('button', { name: 'Chọn tất cả chưa gán' }),
+  ).toBeDisabled();
+  expect(
+    screen.getByRole('button', { name: 'Áp dụng (0 CTĐT)' }),
+  ).toBeDisabled();
+  await selectReleaseOption(
+    'Lọc theo năm áp dụng trước',
+    'Áp dụng năm 2024 (K2024)',
+  );
+  expect(
+    screen.getByRole('button', { name: 'Áp dụng (300 CTĐT)' }),
+  ).toBeEnabled();
+  await selectReleaseOption(
+    'Lọc theo năm áp dụng trước',
+    'Áp dụng năm 2025 (K2025)',
+  );
+  expect(
+    screen.getByRole('button', { name: 'Áp dụng (1 CTĐT)' }),
+  ).toBeEnabled();
+  expect(writes).toEqual([]);
+});
 
 it('explains missing selections inside the dialog without submitting', async () => {
   const { writes } = renderReleasePage({
@@ -12,6 +282,7 @@ it('explains missing selections inside the dialog without submitting', async () 
     element: <BulkAssignCohortProgramsModal open onClose={vi.fn()} />,
     reads: { '/api/cohorts': [], '/api/semesters': [] },
   });
+  await screen.findByText(/Chưa có khóa tuyển sinh khớp/);
   fireEvent.click(screen.getByRole('button', { name: 'Áp dụng (0 CTĐT)' }));
   const warning = await screen.findByText(
     /Chọn khóa tuyển sinh\. Chọn học kỳ áp dụng/,
@@ -26,6 +297,7 @@ it('excludes manually selected versions that become ineligible in an earlier sem
     ...SEMESTER,
     id: 's0',
     semesterCode: '2026-2027-1',
+    termInYear: 1,
     startDate: '2026-08-01',
   };
   const { writes } = renderReleasePage({
@@ -57,6 +329,10 @@ it('excludes manually selected versions that become ineligible in an earlier sem
     writeResponse: () => json({ assigned: 1, skipped: 0 }),
   });
   await screen.findByText('P1');
+  await selectReleaseOption(
+    'Áp dụng từ học kỳ',
+    '2026-2027-2 · 2026-2027 (bắt đầu 2027-01-18)',
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Chọn tất cả chưa gán' }));
   expect(
     screen.getByRole('button', { name: 'Áp dụng (2 CTĐT)' }),
@@ -146,7 +422,10 @@ it('distinguishes a failed program preview from an empty year and allows retry',
     reads: {
       '/api/cohorts': [COHORT],
       '/api/semesters': [SEMESTER],
-      '/api/cohorts/k1/active-programs': json({ message: 'Tạm gián đoạn' }, 503),
+      '/api/cohorts/k1/active-programs': json(
+        { message: 'Tạm gián đoạn' },
+        503,
+      ),
     },
   });
   const retry = await screen.findByRole('button', {
@@ -178,6 +457,7 @@ it('shows hidden selections and preserves them when toggling a visible row', asy
         programName: `CTĐT ${programCode}`,
         facultyName: 'CNTT',
         activeVersionId: programCode,
+        effectiveSemesterStartDate: '2026-01-01',
         alreadyAssigned: false,
       })),
     },
@@ -214,13 +494,16 @@ it('keeps default selection within the reference year after changing cohorts (UA
   const { writes } = renderReleasePage({
     path: '/',
     entry: '/',
-    element: <BulkAssignCohortProgramsModal open onClose={vi.fn()} />,
+    element: (
+      <BulkAssignCohortProgramsModal
+        open
+        initialCohortId="k1"
+        onClose={vi.fn()}
+      />
+    ),
     reads: {
-      '/api/cohorts': [
-        COHORT,
-        { id: 'k2', cohortCode: 'K2027', intakeYear: 2027 },
-      ],
-      '/api/semesters': [SEMESTER],
+      '/api/cohorts': [COHORT, nextCohort],
+      '/api/semesters': [SEMESTER, nextSemester],
       '/api/cohorts/k1/active-programs': items,
       '/api/cohorts/k2/active-programs': items.map((item) => ({
         ...item,
@@ -254,7 +537,7 @@ it('keeps default selection within the reference year after changing cohorts (UA
       {
         method: 'POST',
         url: '/api/cohorts/k2/bulk-assign',
-        body: { fromSemesterId: SEMESTER.id, versionIds: ['v2025-k2'] },
+        body: { fromSemesterId: nextSemester.id, versionIds: ['v2025-k2'] },
       },
     ]),
   );

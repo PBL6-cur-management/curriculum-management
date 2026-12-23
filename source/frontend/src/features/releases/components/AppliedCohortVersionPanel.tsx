@@ -1,4 +1,14 @@
-import { Alert, Card, Col, Form, Row, Select, Skeleton, Typography } from 'antd';
+import {
+  Alert,
+  Button,
+  Card,
+  Col,
+  Form,
+  Row,
+  Select,
+  Skeleton,
+  Typography,
+} from 'antd';
 import { useEffect } from 'react';
 import { generatePath, Link } from 'react-router';
 import { ROUTES } from '../../../routes';
@@ -90,7 +100,18 @@ export function AppliedCohortVersionPanel({
             <Typography.Paragraph style={{ marginBottom: 4 }}>
               Học kỳ tra cứu: {result.data.semester.semesterCode}
             </Typography.Paragraph>
-            {result.data.assignment ? (
+            {result.data.assignment?.disabledAt ? (
+              <Alert
+                type="warning"
+                showIcon
+                title="Dòng gán đã bị vô hiệu hóa. Hãy tra cứu lại để xác định phiên bản áp dụng."
+                action={
+                  <Button onClick={() => void result.refetch()}>
+                    Tra cứu lại
+                  </Button>
+                }
+              />
+            ) : result.data.assignment ? (
               <Typography.Paragraph style={{ marginBottom: 0 }}>
                 Phiên bản{' '}
                 <Link

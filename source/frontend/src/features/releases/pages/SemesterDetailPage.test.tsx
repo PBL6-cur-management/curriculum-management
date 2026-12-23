@@ -102,6 +102,8 @@ describe('SemesterDetailPage', () => {
 
   it('shows 404 state when semester is not found', async () => {
     renderDetail(json({ message: 'Không tìm thấy học kỳ.' }, 404));
-    expect(await screen.findByText('Không tìm thấy học kỳ')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Không tìm thấy học kỳ'),
+    ).toBeInTheDocument();
   });
 });

@@ -162,11 +162,7 @@ export function ProgramTrackModal({
             </Form.Item>
           </Col>
         </Row>
-        <Form.Item
-          name="description"
-          label="Mô tả"
-          rules={TRACK_DESC_RULES}
-        >
+        <Form.Item name="description" label="Mô tả" rules={TRACK_DESC_RULES}>
           <Input.TextArea rows={2} />
         </Form.Item>
       </Form>

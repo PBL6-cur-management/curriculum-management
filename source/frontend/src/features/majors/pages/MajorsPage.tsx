@@ -284,11 +284,7 @@ export function MajorsPage() {
         subtitle="Quản lý danh mục ngành đào tạo (Đại học, Thạc sĩ, Tiến sĩ) liên kết với các chương trình đào tạo."
         actions={
           canManage ? (
-            <Button
-              type="primary"
-              icon={<PlusOutlined />}
-              onClick={openCreate}
-            >
+            <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
               Thêm ngành
             </Button>
           ) : undefined

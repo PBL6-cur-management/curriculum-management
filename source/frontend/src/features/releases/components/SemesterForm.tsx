@@ -38,7 +38,9 @@ const TERM_SUFFIX: Record<number, string> = {
   4: '30',
 };
 
-function academicYearOptions(current?: string): { value: string; label: string }[] {
+function academicYearOptions(
+  current?: string,
+): { value: string; label: string }[] {
   const baseYear = new Date().getFullYear();
   const years = new Set<string>();
   for (let y = baseYear - 5; y <= baseYear + 5; y += 1) {
@@ -89,9 +91,7 @@ export function SemesterForm({ semester, onClose }: SemesterFormProps) {
             startDate,
           });
       void message.success(
-        semester
-          ? 'Đã lưu học kỳ.'
-          : `Đã thêm học kỳ ${saved.semesterCode}.`,
+        semester ? 'Đã lưu học kỳ.' : `Đã thêm học kỳ ${saved.semesterCode}.`,
       );
       onClose();
     } catch (error) {

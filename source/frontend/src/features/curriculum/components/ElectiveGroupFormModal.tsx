@@ -116,9 +116,7 @@ export function ElectiveGroupFormModal({
             },
           ]}
           extra={
-            group
-              ? undefined
-              : 'Để trống để hệ thống tự sinh (TC1, TC2, ...).'
+            group ? undefined : 'Để trống để hệ thống tự sinh (TC1, TC2, ...).'
           }
         >
           <Input

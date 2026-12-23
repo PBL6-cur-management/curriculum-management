@@ -289,18 +289,6 @@ describe('ProgramOverviewPage', () => {
     expect(selected()).toHaveValue('');
   });
 
-  it('shows a student the PLO list only', async () => {
-    renderPage(PROGRAM, [], { ...ME, roles: [{ roleCode: 'R6' }] });
-    await openTab('Chuẩn đầu ra');
-    expect(await here()).toBe('/programs/p1/versions/v1/plos');
-    expect(
-      screen.queryByRole('tab', { name: 'Ma trận học phần–PLO' }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('tab', { name: 'Phân tích' }),
-    ).not.toBeInTheDocument();
-  });
-
   it('opens the current version when the program has no Draft', async () => {
     renderPage({
       ...PROGRAM,
@@ -487,22 +475,16 @@ describe('ProgramOverviewPage', () => {
   });
 
   it('transforms into proposal mode and keeps the copy version on sub-tab navigation', async () => {
-    renderPage(
-      PROGRAM,
-      [],
-      ME,
-      '/programs/p1/versions/v_copy/curriculum',
-      {
-        id: 'v_copy',
-        versionNumber: '1.2',
+    renderPage(PROGRAM, [], ME, '/programs/p1/versions/v_copy/curriculum', {
+      id: 'v_copy',
+      versionNumber: '1.2',
+      status: 'DRAFT',
+      sourceRequest: {
+        id: 'req123',
+        requestCode: 'DX-2026-0113',
         status: 'DRAFT',
-        sourceRequest: {
-          id: 'req123',
-          requestCode: 'DX-2026-0113',
-          status: 'DRAFT',
-        },
       },
-    );
+    });
     expect(
       await screen.findByText('Bản nháp đề xuất DX-2026-0113'),
     ).toBeInTheDocument();
@@ -549,7 +531,9 @@ describe('ProgramOverviewPage', () => {
         },
       ],
     });
-    expect(await screen.findByText('Khóa tuyển sinh áp dụng')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Khóa tuyển sinh áp dụng'),
+    ).toBeInTheDocument();
     const k26 = screen.getByRole('link', { name: 'K2026' });
     const k25 = screen.getByRole('link', { name: 'K2025' });
     expect(k26).toHaveAttribute('href', '/cohorts/c26');

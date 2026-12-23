@@ -190,8 +190,8 @@ export function InitialReleasePage() {
         <Typography.Paragraph>{RELEASE_CONFIRM_BODY}</Typography.Paragraph>
         {confirming && (
           <Typography.Paragraph>
-            Phiên bản <strong>{confirming.versionNumber}</strong>, văn bản phê duyệt{' '}
-            <strong>{confirming.decisionNumber}</strong>.
+            Phiên bản <strong>{confirming.versionNumber}</strong>, văn bản phê
+            duyệt <strong>{confirming.decisionNumber}</strong>.
           </Typography.Paragraph>
         )}
       </Modal>

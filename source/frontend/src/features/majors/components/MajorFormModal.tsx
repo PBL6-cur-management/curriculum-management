@@ -160,11 +160,7 @@ export function MajorFormModal({
             }
           />
         </Form.Item>
-        <Form.Item
-          name="majorName"
-          label="Tên ngành"
-          rules={MAJOR_NAME_RULES}
-        >
+        <Form.Item name="majorName" label="Tên ngành" rules={MAJOR_NAME_RULES}>
           <Input placeholder="Ví dụ: Công nghệ Thông tin" />
         </Form.Item>
         <Form.Item name="facultyId" label="Khoa phụ trách">

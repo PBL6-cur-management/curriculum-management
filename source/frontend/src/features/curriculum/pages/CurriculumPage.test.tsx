@@ -84,8 +84,12 @@ describe('CurriculumPage', () => {
       data.version.status = status;
       renderPage(data, 200, '', ['curriculum.importExportExcel']);
       await screen.findByText('MAT101');
-      expect(screen.queryByRole('button', { name: /Excel/ })).not.toBeInTheDocument();
-      expect(screen.queryByRole('link', { name: /Excel/ })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: /Excel/ }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('link', { name: /Excel/ }),
+      ).not.toBeInTheDocument();
     },
   );
   it('lists the rows in TT order with every Excel column and the exact totals', async () => {
@@ -101,14 +105,7 @@ describe('CurriculumPage', () => {
     expect(rows[1]).toHaveTextContent('2.5');
     expect(rows[2]).toHaveTextContent('Tự chọn');
     expect(rows[2]).toHaveTextContent('TC1');
-    for (const header of [
-      'TT',
-      'Mã HP',
-      'HT ĐA',
-      'TQ ĐA',
-      'Học',
-      'Chuyển',
-    ])
+    for (const header of ['TT', 'Mã HP', 'HT ĐA', 'TQ ĐA', 'Học', 'Chuyển'])
       expect(
         within(table).getByRole('columnheader', { name: header }),
       ).toBeInTheDocument();
@@ -226,7 +223,9 @@ describe('CurriculumPage', () => {
     );
     const menus = await screen.findAllByRole('menu');
     const phyMenu = menus[menus.length - 1];
-    expect(within(phyMenu).getByRole('link', { name: 'Đề cương' })).toBeInTheDocument();
+    expect(
+      within(phyMenu).getByRole('link', { name: 'Đề cương' }),
+    ).toBeInTheDocument();
     expect(
       within(phyMenu).queryByRole('menuitem', { name: /Sửa/ }),
     ).not.toBeInTheDocument();
@@ -282,37 +281,40 @@ describe('CurriculumPage', () => {
     );
   });
 
-  it.each([2, 3])('marks only later prerequisites (source semester %i, EC-10)', async (sourceSemester) => {
-    renderPage(
-      fixture({
-        items: [
-          item('IT301', 'Mạng máy tính', {
-            plannedSemester: 2,
-            requisites: [
-              {
-                id: 'r1',
-                relationType: 'PREREQUISITE',
-                minScore: '2',
-                sourceSemester,
-                sourceCourse: {
-                  id: 'c-MAT101',
-                  courseCode: 'MAT101',
-                  courseName: 'Giải tích 1',
-                  credits: '3',
-                  status: 'ACTIVE',
+  it.each([2, 3])(
+    'marks only later prerequisites (source semester %i, EC-10)',
+    async (sourceSemester) => {
+      renderPage(
+        fixture({
+          items: [
+            item('IT301', 'Mạng máy tính', {
+              plannedSemester: 2,
+              requisites: [
+                {
+                  id: 'r1',
+                  relationType: 'PREREQUISITE',
+                  minScore: '2',
+                  sourceSemester,
+                  sourceCourse: {
+                    id: 'c-MAT101',
+                    courseCode: 'MAT101',
+                    courseName: 'Giải tích 1',
+                    credits: '3',
+                    status: 'ACTIVE',
+                  },
                 },
-              },
-            ],
-          }),
-        ],
-      }),
-    );
-    expect(await screen.findByText(/Tiên quyết: MAT101/)).toBeInTheDocument();
-    expect(screen.getByText(/≥ 2/)).toBeInTheDocument();
-    const tag = screen.getByText(/Tiên quyết: MAT101/).closest('.ant-tag');
-    if (sourceSemester === 3) expect(tag).toHaveClass('ant-tag-error');
-    else expect(tag).not.toHaveClass('ant-tag-error');
-  });
+              ],
+            }),
+          ],
+        }),
+      );
+      expect(await screen.findByText(/Tiên quyết: MAT101/)).toBeInTheDocument();
+      expect(screen.getByText(/≥ 2/)).toBeInTheDocument();
+      const tag = screen.getByText(/Tiên quyết: MAT101/).closest('.ant-tag');
+      if (sourceSemester === 3) expect(tag).toHaveClass('ant-tag-error');
+      else expect(tag).not.toHaveClass('ant-tag-error');
+    },
+  );
 
   it('shows every semester as a card in the by-semester view, an empty one saying so', async () => {
     renderPage();
@@ -422,7 +424,9 @@ describe('CurriculumPage', () => {
         ],
       }),
     );
-    expect(await screen.findByText('CNPM', { selector: 'strong' })).toBeInTheDocument();
+    expect(
+      await screen.findByText('CNPM', { selector: 'strong' }),
+    ).toBeInTheDocument();
     expect(courseCodes()).toEqual(['MAT101', 'IT301']);
 
     fireEvent.click(screen.getByRole('button', { name: /Khung chung/ }));
@@ -565,20 +569,6 @@ describe('CurriculumPage', () => {
     expect(courseCodes()).toEqual(['IT301']);
   });
 
-  it('does not show the student eligibility check toggle in the curriculum toolbar', async () => {
-    renderPage(
-      fixture(),
-      200,
-      '',
-      ['student.viewRegistrationEligibility'],
-      ['R1'],
-    );
-    await screen.findByText('MAT101');
-    expect(
-      screen.queryByRole('button', { name: /Kiểm tra ĐK SV/ }),
-    ).not.toBeInTheDocument();
-  });
-
   it('bulk-assigns selected items to a track', async () => {
     const cnpm = trackFixture();
     renderPage(fixture({ tracks: [cnpm] }));
@@ -611,9 +601,7 @@ describe('CurriculumPage', () => {
     fireEvent.click(options[options.length - 1]);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Gán' }));
     await vi.waitFor(() => expect(writes).toHaveLength(1));
-    expect(writes[0].url).toBe(
-      '/api/program-versions/v1/tracks/bulk-assign',
-    );
+    expect(writes[0].url).toBe('/api/program-versions/v1/tracks/bulk-assign');
     expect(writes[0].body).toEqual({
       itemIds: ['i-MAT101'],
       trackIds: ['t-cnpm'],
@@ -645,9 +633,7 @@ describe('CurriculumPage', () => {
 
   it('edits credits and semesterCount inside curriculum via Sửa TC & HK modal', async () => {
     renderPage(fixture());
-    fireEvent.click(
-      await screen.findByRole('button', { name: /Sửa TC & HK/ }),
-    );
+    fireEvent.click(await screen.findByRole('button', { name: /Sửa TC & HK/ }));
     const dialog = await screen.findByRole('dialog');
     const fetchMock = vi.mocked(fetch);
     const original = fetchMock.getMockImplementation()!;

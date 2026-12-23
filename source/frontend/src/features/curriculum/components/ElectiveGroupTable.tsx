@@ -62,7 +62,9 @@ export function ElectiveGroupTable({
       title: 'Định hướng',
       render: (_value, group) => {
         if (!group.trackId)
-          return <Typography.Text type="secondary">Khung chung</Typography.Text>;
+          return (
+            <Typography.Text type="secondary">Khung chung</Typography.Text>
+          );
         const track = tracksById.get(group.trackId);
         return track ? (
           <Tooltip title={track.trackName}>

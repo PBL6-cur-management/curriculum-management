@@ -25,6 +25,7 @@ import { ImportStatusTag } from '../components/ImportStatusTag';
 import {
   IMPORT_STATUS_LABELS,
   IMPORT_TYPE_LABELS,
+  importTypeLabel,
 } from '../constants/importLabels';
 import { useImports, useImportTypes } from '../hooks/useImports';
 
@@ -41,7 +42,7 @@ const columns: TableColumnsType<ImportSummary> = [
   {
     title: 'Loại dữ liệu',
     dataIndex: 'importType',
-    render: (type: ImportSummary['importType']) => IMPORT_TYPE_LABELS[type],
+    render: (type: ImportSummary['importType']) => importTypeLabel(type),
   },
   {
     title: 'Chương trình',
@@ -116,7 +117,7 @@ export function ImportHistoryPage() {
             style={{ minWidth: 200 }}
             options={types.data?.map((option) => ({
               value: option.importType,
-              label: IMPORT_TYPE_LABELS[option.importType],
+              label: importTypeLabel(option.importType),
             }))}
             onChange={(value) => change({ importType: value })}
           />
