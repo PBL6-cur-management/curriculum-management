@@ -52,7 +52,6 @@ describe('catalog course graph', () => {
       focus,
       branches,
       900,
-      1,
     );
     const centre = nodes[0];
     expect(centre).toMatchObject({ id: 'a', x: width / 2, y: height / 2 });
@@ -93,7 +92,6 @@ describe('catalog course graph', () => {
       courseWithGroup,
       branches,
       320,
-      1,
     );
     expect(edges).toHaveLength(1);
     expect(edges[0].relationType).toBe('EQUIVALENT');
@@ -104,33 +102,28 @@ describe('catalog course graph', () => {
   });
 
   it.each([270, 680, 1200])(
-    'pages all branches within the available %i px without overlapping nodes',
+    'lays out all branches in a single view within %i px without overlapping nodes',
     (width) => {
       const rows = Array.from({ length: 23 }, (_, i) =>
         row(String(i), 'PRIOR', i < 17),
       );
       const branches = relationBranches(focus, rows);
-      const last = layoutCourseRelations(focus, branches, width, 999);
-      expect(last.page).toBe(last.pages);
-      expect(last.vertical).toBe(width < 680);
+      const layout = layoutCourseRelations(focus, branches, width);
+      expect(layout.vertical).toBe(width < 680);
+      expect(layout.width).toBeLessThanOrEqual(width);
       const all: string[] = [];
-      for (let page = 1; page <= last.pages; page++) {
-        const layout = layoutCourseRelations(focus, branches, width, page);
-        expect(layout.height).toBeLessThanOrEqual(400);
-        expect(layout.width).toBeLessThanOrEqual(width);
-        for (const node of layout.nodes) {
-          expect(node.x - node.width! / 2).toBeGreaterThanOrEqual(0);
-          expect(node.x + node.width! / 2).toBeLessThanOrEqual(layout.width);
-          expect(node.y - node.height! / 2).toBeGreaterThanOrEqual(0);
-          expect(node.y + node.height! / 2).toBeLessThanOrEqual(layout.height);
-          if (node.courseId !== focus.id) all.push(node.courseId);
-          for (const other of layout.nodes) {
-            if (other.id === node.id) continue;
-            expect(
-              Math.abs(node.x - other.x) >= node.width! ||
-                Math.abs(node.y - other.y) >= node.height!,
-            ).toBe(true);
-          }
+      for (const node of layout.nodes) {
+        expect(node.x - node.width! / 2).toBeGreaterThanOrEqual(0);
+        expect(node.x + node.width! / 2).toBeLessThanOrEqual(layout.width);
+        expect(node.y - node.height! / 2).toBeGreaterThanOrEqual(0);
+        expect(node.y + node.height! / 2).toBeLessThanOrEqual(layout.height);
+        if (node.courseId !== focus.id) all.push(node.courseId);
+        for (const other of layout.nodes) {
+          if (other.id === node.id) continue;
+          expect(
+            Math.abs(node.x - other.x) >= node.width! ||
+              Math.abs(node.y - other.y) >= node.height!,
+          ).toBe(true);
         }
       }
       expect(all.sort()).toEqual(rows.map((item) => item.other.id).sort());

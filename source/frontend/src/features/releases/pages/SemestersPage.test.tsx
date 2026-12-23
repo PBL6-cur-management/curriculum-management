@@ -162,4 +162,31 @@ describe('SemestersPage (MH-10)', () => {
     expect(screen.queryByRole('button', { name: /Xóa/ })).toBeNull();
     expect(screen.queryByText(/Chuyển khóa/)).toBeNull();
   });
+
+  it('paginates semesters and cohorts when there are more than 10 rows', async () => {
+    const manySemesters = Array.from({ length: 12 }, (_, idx) => ({
+      ...SEMESTER,
+      id: `s-${idx + 1}`,
+      semesterCode: `26${String(idx + 1).padStart(2, '0')}`,
+    }));
+    const manyCohorts = Array.from({ length: 12 }, (_, idx) => ({
+      id: `c-${idx + 1}`,
+      cohortCode: `K${2026 - idx}`,
+      intakeYear: 2026 - idx,
+    }));
+    renderReleasePage({
+      path: '/semesters',
+      entry: '/semesters',
+      element: <SemestersPage />,
+      permissions: ['semester.manage'],
+      reads: { '/api/semesters': manySemesters, '/api/cohorts': manyCohorts },
+    });
+
+    expect(await screen.findByText('12 học kỳ')).toBeInTheDocument();
+    expect(screen.getByText('12 khóa tuyển sinh')).toBeInTheDocument();
+    expect(screen.getByText('2601')).toBeInTheDocument();
+    expect(screen.queryByText('2612')).not.toBeInTheDocument();
+    expect(screen.getByText('K2026')).toBeInTheDocument();
+    expect(screen.queryByText('K2015')).not.toBeInTheDocument();
+  });
 });

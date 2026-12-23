@@ -115,11 +115,11 @@ export function CohortVersionStatusModal({
       </Typography.Paragraph>
       <Typography.Paragraph>
         {disabling
-          ? 'Tra cứu theo khóa sẽ bỏ qua dòng này. Kết quả có thể trở về phiên bản trước hoặc chưa có phiên bản áp dụng. Sinh viên đang gắn với dòng này sẽ giữ phiên bản hiện tại và tạm dừng chuyển tự động cho đến khi khôi phục hoặc có quyết định riêng. Bạn có thể khôi phục ngay trên dòng này.'
-          : 'Dòng này sẽ được xét lại từ học kỳ đã ghi. Kết quả tra cứu các học kỳ trước có thể thay đổi.'}
+          ? 'Tra cứu theo khóa sẽ bỏ qua dòng này. Kết quả có thể trở về phiên bản trước đó hoặc chưa có phiên bản áp dụng. Bạn có thể khôi phục ngay trên dòng này.'
+          : 'Dòng này sẽ được xét lại từ học kỳ đã ghi. Kết quả tra cứu các học kỳ liên quan có thể thay đổi.'}
       </Typography.Paragraph>
       <Typography.Paragraph>
-        Phiên bản đã ban hành và lịch sử ghi danh của sinh viên được giữ nguyên.
+        Phiên bản đã ban hành và lịch sử thay đổi gán khóa được giữ nguyên.
       </Typography.Paragraph>
       {needsReload && !update.isPending ? (
         <Alert type="warning" showIcon title={ASSIGNMENT_REVISION_CHANGED} />

@@ -5608,10 +5608,17 @@ export interface components {
             programName: string;
             versionId: string;
             versionNumber: string | null;
+            /** @enum {string} */
+            versionStatus: "DRAFT" | "PENDING" | "ACTIVE" | "HISTORICAL";
             decisionNumber: string | null;
             fromSemesterId: string;
             fromSemesterCode: string;
             fromAcademicYear: string;
+            /** Format: date */
+            fromSemesterStartDate: string | null;
+            /** Format: date-time */
+            disabledAt: string | null;
+            scheduleRevision: string;
             studentCount: number;
         };
         CohortSemesterItemDto: {

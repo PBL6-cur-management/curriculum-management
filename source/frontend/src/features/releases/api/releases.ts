@@ -108,10 +108,14 @@ export interface CohortProgramVersion {
   programName: string;
   versionId: string;
   versionNumber: string | null;
+  versionStatus: VersionRef['status'];
   decisionNumber: string | null;
   fromSemesterId: string;
   fromSemesterCode: string;
   fromAcademicYear: string;
+  fromSemesterStartDate: string | null;
+  disabledAt: string | null;
+  scheduleRevision: string;
   studentCount: number;
 }
 
