@@ -11,6 +11,7 @@ import { toIsoDay } from '../time/today.js';
 import { APPLIED_VERSION_ERRORS } from './applied-version.errors.js';
 import { lockCourses } from './release-locks.js';
 import { RELEASE_ERRORS } from './release.errors.js';
+import { isBeforeCohortIntake } from './semester-start.js';
 import { SyllabusPublisher } from './syllabus.publisher.js';
 
 export type ReleasedStatus = 'ACTIVE' | 'PENDING' | 'HISTORICAL';
@@ -23,6 +24,7 @@ export interface PromoteVersionInput {
   decisionNumber: string | null;
   signedDate: Date | null;
   effectiveSemesterId: string;
+  effectiveAcademicYear?: string;
   effectiveStart: Date;
   publisherId: string;
   now: Date;
@@ -34,6 +36,9 @@ export interface PromoteVersionInput {
   correctionOfId?: string;
   correctionReason?: string;
   cohortIds: readonly string[];
+  // When explicitly confirmed, soft-disables conflicting active assignments starting in the same semester
+  // (recording CohortVersionEvent audit rows) before inserting the new assignment.
+  replaceSameSemesterAssignments?: boolean;
   // A correction keeps the status of the version it corrects; every other release is Active once its semester has begun.
   statusOverride?: ReleasedStatus;
 }
@@ -58,19 +63,68 @@ export class VersionPublisher {
       throw new AppException(RELEASE_ERRORS.ALREADY_RELEASED);
     }
     if (input.cohortIds.length) {
-      const duplicate = await tx.cohortVersion.findFirst({
-        where: {
-          disabledAt: null,
-          cohortId: { in: [...input.cohortIds] },
-          programVersion: { programId: input.programId },
-          fromSemester: { startDate: input.effectiveStart },
-        },
-        select: { id: true },
-      });
-      if (duplicate)
-        throw new AppException(
-          APPLIED_VERSION_ERRORS.ASSIGNMENT_START_CONFLICT,
-        );
+      if (tx.cohort?.findMany) {
+        const cohorts = await tx.cohort.findMany({
+          where: { id: { in: [...input.cohortIds] } },
+          select: { id: true, intakeYear: true },
+        });
+        for (const cohort of cohorts) {
+          if (
+            isBeforeCohortIntake(
+              {
+                academicYear: input.effectiveAcademicYear,
+                startDate: input.effectiveStart,
+              },
+              cohort.intakeYear,
+            )
+          ) {
+            throw new AppException(APPLIED_VERSION_ERRORS.BEFORE_COHORT_INTAKE);
+          }
+        }
+      }
+      const conflicting = tx.cohortVersion.findMany
+        ? await tx.cohortVersion.findMany({
+            where: {
+              disabledAt: null,
+              cohortId: { in: [...input.cohortIds] },
+              programVersion: { programId: input.programId },
+              fromSemester: { startDate: input.effectiveStart },
+            },
+            select: {
+              id: true,
+              programVersionId: true,
+              fromSemesterId: true,
+            },
+          })
+        : [];
+      if (conflicting.length > 0) {
+        if (!input.replaceSameSemesterAssignments) {
+          throw new AppException(
+            APPLIED_VERSION_ERRORS.ASSIGNMENT_START_CONFLICT,
+          );
+        }
+        for (const old of conflicting) {
+          const updated = await tx.cohortVersion.update({
+            where: { id: old.id },
+            data: {
+              disabledAt: input.now,
+              statusRevision: { increment: 1 },
+            },
+            select: { statusRevision: true },
+          });
+          await tx.cohortVersionEvent.create({
+            data: {
+              assignmentId: old.id,
+              revision: updated.statusRevision,
+              actorId: input.publisherId,
+              action: 'DISABLE',
+              recordedAt: input.now,
+              programVersionId: old.programVersionId,
+              fromSemesterId: old.fromSemesterId,
+            },
+          });
+        }
+      }
     }
     await this.freezeRows(tx, source.id, input.now, input.preserveSnapshots);
     const status: ReleasedStatus =

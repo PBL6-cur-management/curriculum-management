@@ -82,6 +82,7 @@ export class ReleasesService {
         decisionNumber: dto.decisionNumber,
         signedDate: fromIsoDay(dto.signedDate),
         effectiveSemesterId: semester.id,
+        effectiveAcademicYear: semester.academicYear,
         effectiveStart: semester.startDate,
         publisherId: access.userId,
         now: new Date(),

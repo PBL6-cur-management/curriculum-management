@@ -169,6 +169,30 @@ export class FinalApprovalApplier {
         signedDate: fromIsoDay(context.dto.signedDate),
       },
     );
+    const requestedCohortIds = context.dto.cohortIds ?? [];
+    const activeProgramsByCohort = new Map<string, Set<string>>();
+    if (
+      requestedCohortIds.length > 0 &&
+      targets.length > 0 &&
+      tx.cohortVersion?.findMany
+    ) {
+      const existingLinks = await tx.cohortVersion.findMany({
+        where: {
+          cohortId: { in: [...requestedCohortIds] },
+          disabledAt: null,
+        },
+        select: {
+          cohortId: true,
+          programVersion: { select: { programId: true } },
+        },
+      });
+      for (const link of existingLinks) {
+        const set =
+          activeProgramsByCohort.get(link.cohortId) ?? new Set<string>();
+        set.add(link.programVersion.programId);
+        activeProgramsByCohort.set(link.cohortId, set);
+      }
+    }
     const released: ProgramVersion[] = [];
     for (const target of targets) {
       try {
@@ -194,6 +218,13 @@ export class FinalApprovalApplier {
           throw new AppException(RELEASE_ERRORS.ITEM_APPLY_FAILED);
         }
         await repointCourseLinks(tx, shell.id, courseId, revision.id);
+        const targetCohortIds = requestedCohortIds.filter((cohortId) => {
+          const enrolledPrograms = activeProgramsByCohort.get(cohortId);
+          // For a shared course, only update programs the selected cohort already follows
+          // (never auto-enroll an active cohort into legacy programs it never studied).
+          if (!enrolledPrograms || enrolledPrograms.size === 0) return true;
+          return enrolledPrograms.has(target.programId);
+        });
         released.push(
           await this.promote(
             tx,
@@ -202,6 +233,7 @@ export class FinalApprovalApplier {
             target,
             VERSION_BUMP.MINOR,
             context,
+            targetCohortIds,
           ),
         );
       } catch (error) {
@@ -235,6 +267,7 @@ export class FinalApprovalApplier {
     base: ProgramVersion,
     bump: VersionBump,
     context: ApplyContext,
+    cohortIdsOverride?: readonly string[],
   ): Promise<ProgramVersion> {
     const numbers = await tx.programVersion.findMany({
       where: { programId: base.programId, versionNumber: { not: null } },
@@ -251,6 +284,7 @@ export class FinalApprovalApplier {
       decisionNumber: context.dto.decisionNumber ?? null,
       signedDate: fromIsoDay(context.dto.signedDate),
       effectiveSemesterId: context.semester.id,
+      effectiveAcademicYear: context.semester.academicYear,
       effectiveStart: context.semester.startDate,
       publisherId: context.actorId,
       now: context.now,
@@ -260,7 +294,10 @@ export class FinalApprovalApplier {
       preserveSnapshots:
         workspaceKindFor(request.requestType, request.targetType) ===
         WORKSPACE_KIND.SYLLABUS,
-      cohortIds: context.dto.cohortIds ?? [],
+      cohortIds: cohortIdsOverride ?? context.dto.cohortIds ?? [],
+      replaceSameSemesterAssignments: Boolean(
+        context.dto.replaceSameSemesterAssignments,
+      ),
     });
     await syncActiveProgramMajor(tx, promoted, request.requestType);
     return promoted;

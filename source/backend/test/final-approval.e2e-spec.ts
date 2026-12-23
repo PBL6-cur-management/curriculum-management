@@ -1128,6 +1128,96 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
       expect(current.body.published.revisionNumber).toBe(2);
       expect(await effectiveNotices(memberA, created.id)).toHaveLength(1);
     });
+
+    it('enforces BEFORE_COHORT_INTAKE, smart-filters multi-program cohorts, and supports opt-in same-semester replacement', async () => {
+      const cohort = await createCohort(app, code('K-SMART-'));
+      const futureCohort = await createCohort(app, code('K-FUT-'), 2035);
+      const { course, programs } = await sharedCourse(cohort.id);
+      // Remove cohort from program[2] so cohort only actively follows programs[0] and programs[1].
+      await prisma.cohortVersion.deleteMany({
+        where: {
+          cohortId: cohort.id,
+          programVersion: { programId: programs[2].programId },
+        },
+      });
+      const existingLink = await prisma.cohortVersion.findFirstOrThrow({
+        where: {
+          cohortId: cohort.id,
+          programVersion: { programId: programs[0].programId },
+        },
+      });
+      const requestId = await revisionRequest(course.id);
+
+      // 1. Preview exposes enrolledProgramCohorts & assignedCohortIds matching active enrollment.
+      const shown = (await preview(admin, requestId).expect(200)).body;
+      expect(shown.assignedCohortIds).toContain(cohort.id);
+      expect(
+        shown.enrolledProgramCohorts.filter(
+          (row: { cohortId: string }) => row.cohortId === cohort.id,
+        ),
+      ).toHaveLength(2);
+
+      // 2. BEFORE_COHORT_INTAKE refuses assigning a future cohort (2035) to an earlier semester.
+      const refusedIntake = await finalApprove(
+        admin,
+        requestId,
+        existingLink.fromSemesterId,
+        { cohortIds: [futureCohort.id], allowPastSemester: true },
+      ).expect(409);
+      expect(refusedIntake.body.code).toBe('BEFORE_COHORT_INTAKE');
+
+      // 3. Same-semester conflict blocks by default when cohort already starts in that semester.
+      const refusedConflict = await finalApprove(
+        admin,
+        requestId,
+        existingLink.fromSemesterId,
+        { cohortIds: [cohort.id], allowPastSemester: true },
+      ).expect(409);
+      expect(refusedConflict.body.code).toBe('ASSIGNMENT_START_CONFLICT');
+
+      // 4. Opt-in replacement soft-disables old same-semester rows with audit events and ONLY updates
+      //    the 2 programs the cohort actively follows (skipping program[2] where cohort isn't enrolled).
+      const approved = (
+        await finalApprove(admin, requestId, existingLink.fromSemesterId, {
+          cohortIds: [cohort.id],
+          allowPastSemester: true,
+          replaceSameSemesterAssignments: true,
+        }).expect(200)
+      ).body;
+      expect(approved.release.versions).toHaveLength(3);
+
+      const oldAfter = await prisma.cohortVersion.findUniqueOrThrow({
+        where: { id: existingLink.id },
+      });
+      expect(oldAfter.disabledAt).not.toBeNull();
+      expect(oldAfter.statusRevision).toBe(1);
+      expect(
+        await prisma.cohortVersionEvent.count({
+          where: { assignmentId: existingLink.id, action: 'DISABLE' },
+        }),
+      ).toBe(1);
+
+      // Cohort now has 1 active assignment on program[0] (v1.1), 1 active on program[1] (v1.1),
+      // and STILL 0 assignments on program[2]!
+      const activeForCohort = await prisma.cohortVersion.findMany({
+        where: { cohortId: cohort.id, disabledAt: null },
+        include: {
+          programVersion: { select: { programId: true, versionNumber: true } },
+        },
+      });
+      expect(
+        activeForCohort.map((row) => [
+          row.programVersion.programId,
+          row.programVersion.versionNumber,
+        ]),
+      ).toEqual(
+        expect.arrayContaining([
+          [programs[0].programId, '1.1'],
+          [programs[1].programId, '1.1'],
+        ]),
+      );
+      expect(activeForCohort).toHaveLength(2);
+    });
   });
 
   describe('a course request applies its authored items together (US-075, EC)', () => {

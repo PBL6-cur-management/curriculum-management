@@ -31,3 +31,16 @@ export async function assertCohortsExist(
     throw new AppException(RELEASE_ERRORS.COHORT_NOT_FOUND);
   }
 }
+
+export function isBeforeCohortIntake(
+  semester: { academicYear?: string; startDate: Date },
+  intakeYear: number,
+): boolean {
+  const academicStartYear = semester.academicYear
+    ? Number(semester.academicYear.slice(0, 4))
+    : Number.NaN;
+  return (
+    (Number.isFinite(academicStartYear) && academicStartYear < intakeYear) ||
+    semester.startDate.getUTCFullYear() < intakeYear
+  );
+}

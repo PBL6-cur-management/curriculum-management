@@ -10,7 +10,8 @@ export const APPLIED_VERSION_ERRORS = {
   SNAPSHOT_INCOMPLETE: {
     status: HttpStatus.CONFLICT,
     code: 'VERSION_SNAPSHOT_INCOMPLETE',
-    message: 'Ảnh chụp phiên bản chưa đầy đủ; không thể so sánh an toàn.',
+    message:
+      'Dữ liệu đã lưu của phiên bản chưa đầy đủ nên chưa thể so sánh hoặc ban hành an toàn.',
   },
   PINNED_SYLLABUS_NOT_FOUND: {
     status: HttpStatus.NOT_FOUND,
@@ -39,7 +40,7 @@ export const APPLIED_VERSION_ERRORS = {
     status: HttpStatus.CONFLICT,
     code: 'ASSIGNMENT_START_CONFLICT',
     message:
-      'Khóa đã có phiên bản bắt đầu trong học kỳ này; hãy kiểm tra các dòng áp dụng.',
+      'Khóa tuyển sinh đã có phiên bản bắt đầu ngay trong học kỳ này. Hãy chọn học kỳ sau hoặc xác nhận thay thế phiên bản cũ.',
   },
   ASSIGNMENT_BEFORE_VERSION: {
     status: HttpStatus.CONFLICT,

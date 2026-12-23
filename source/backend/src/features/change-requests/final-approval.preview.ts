@@ -77,7 +77,7 @@ export class FinalApprovalPreviewReader {
       return {
         ...base,
         kind: 'PROGRAM_VERSION',
-        ...(await this.calendar(affected)),
+        ...(await this.calendar(affected, false)),
         affectedPrograms: affected,
         copyIssues: [],
         authoredLabels: [],
@@ -89,7 +89,7 @@ export class FinalApprovalPreviewReader {
       return {
         ...base,
         kind: 'SYLLABUS',
-        ...(await this.calendar(affected)),
+        ...(await this.calendar(affected, true)),
         ...scope,
         affectedPrograms: affected,
         copyIssues,
@@ -112,7 +112,10 @@ export class FinalApprovalPreviewReader {
     };
   }
 
-  private async calendar(affected: FinalApprovalProgramDto[]) {
+  private async calendar(
+    affected: FinalApprovalProgramDto[],
+    includeCohortLinks: boolean,
+  ) {
     if (!affected.length) return {};
     const codes = new Map(
       affected.map((row) => [row.programId, row.programCode]),
@@ -129,25 +132,58 @@ export class FinalApprovalPreviewReader {
       )
       .sort()
       .at(-1);
-    const assignments = await this.prisma.cohortVersion.findMany({
-      where: {
-        disabledAt: null,
-        programVersion: { programId: { in: [...codes.keys()] } },
-        fromSemester: { startDate: { not: null } },
-      },
-      select: {
-        cohortId: true,
-        programVersion: { select: { programId: true } },
-        fromSemester: { select: { startDate: true } },
-      },
-      orderBy: { id: 'asc' },
-    });
+    const [assignments, allAssignedCohorts] = await Promise.all([
+      this.prisma.cohortVersion.findMany({
+        where: {
+          disabledAt: null,
+          programVersion: { programId: { in: [...codes.keys()] } },
+          fromSemester: { startDate: { not: null } },
+        },
+        select: {
+          cohortId: true,
+          programVersion: { select: { programId: true } },
+          fromSemester: { select: { startDate: true } },
+        },
+        orderBy: { id: 'asc' },
+      }),
+      includeCohortLinks
+        ? this.prisma.cohortVersion.findMany({
+            where: { disabledAt: null },
+            distinct: ['cohortId'],
+            select: { cohortId: true },
+          })
+        : Promise.resolve([]),
+    ]);
     const assignmentStarts = assignments.map((row) => ({
-      cohortId: row.cohortId,
+      programId: row.programVersion.programId,
       programCode: codes.get(row.programVersion.programId)!,
+      cohortId: row.cohortId,
       startDate: toIsoDay(row.fromSemester.startDate!),
     }));
-    return { assignmentStarts, earliestStartDate };
+    if (!includeCohortLinks) {
+      return { assignmentStarts, earliestStartDate };
+    }
+    const enrolledSet = new Set<string>();
+    const enrolledProgramCohorts: { programId: string; cohortId: string }[] =
+      [];
+    for (const row of assignments) {
+      const key = `${row.programVersion.programId}:${row.cohortId}`;
+      if (enrolledSet.has(key)) continue;
+      enrolledSet.add(key);
+      enrolledProgramCohorts.push({
+        programId: row.programVersion.programId,
+        cohortId: row.cohortId,
+      });
+    }
+    const assignedCohortIds = [
+      ...new Set(allAssignedCohorts.map((row) => row.cohortId)),
+    ];
+    return {
+      assignmentStarts,
+      earliestStartDate,
+      enrolledProgramCohorts,
+      assignedCohortIds,
+    };
   }
 
   private async programCopy(

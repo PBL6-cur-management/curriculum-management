@@ -1,4 +1,5 @@
 import {
+  Alert,
   App,
   Button,
   DatePicker,
@@ -16,6 +17,10 @@ import { ApiError } from '../../../shared/api/client';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import { CohortSelect } from '../../../shared/releases/CohortSelect';
 import { SemesterSelect } from '../../../shared/releases/SemesterSelect';
+import {
+  useCohorts,
+  useSemesters,
+} from '../../../shared/releases/useReleaseOptions';
 import { ReleaseCheckPanel } from '../components/ReleaseCheckPanel';
 import {
   DECISION_NUMBER_MAX,
@@ -50,9 +55,30 @@ export function InitialReleasePage() {
   const navigate = useNavigate();
   const { message } = App.useApp();
   const [form] = Form.useForm<Values>();
+  const effectiveSemesterId = Form.useWatch('effectiveSemesterId', form);
+  const cohortIds = Form.useWatch('cohortIds', form);
+  const { data: semesters = [] } = useSemesters();
+  const { data: cohorts = [] } = useCohorts();
   const [confirming, setConfirming] = useState<Values | null>(null);
   const check = useReleaseCheck(programId, versionId);
   const release = useReleaseVersion(programId, versionId);
+
+  const selectedSemester = semesters.find((s) => s.id === effectiveSemesterId);
+  const academicStartYear = selectedSemester
+    ? Number(selectedSemester.academicYear.slice(0, 4))
+    : Number.NaN;
+  const beforeIntakeCohorts =
+    selectedSemester?.startDate && cohortIds?.length
+      ? cohorts
+          .filter(
+            (cohort) =>
+              cohortIds.includes(cohort.id) &&
+              ((Number.isFinite(academicStartYear) &&
+                academicStartYear < cohort.intakeYear) ||
+                selectedSemester.startDate! < `${cohort.intakeYear}-01-01`),
+          )
+          .map((cohort) => cohort.cohortCode)
+      : [];
 
   if (check.isPending) return <PageSkeleton />;
   if (check.error && !check.data) {
@@ -169,10 +195,19 @@ export function InitialReleasePage() {
         <Form.Item name="cohortIds" label="Khóa áp dụng">
           <CohortSelect />
         </Form.Item>
+        {beforeIntakeCohorts.length > 0 && (
+          <Alert
+            type="error"
+            showIcon
+            title="Học kỳ hiệu lực sớm hơn năm tuyển sinh của khóa"
+            description={`Khóa ${beforeIntakeCohorts.join(', ')} chưa nhập học ở học kỳ ${selectedSemester?.semesterCode ?? ''}. Hãy chọn học kỳ từ năm tuyển sinh của khóa trở đi hoặc bỏ chọn khóa này.`}
+            style={{ marginBottom: 16 }}
+          />
+        )}
         <Button
           type="primary"
           htmlType="submit"
-          disabled={!check.data}
+          disabled={!check.data || beforeIntakeCohorts.length > 0}
           loading={release.isPending}
         >
           Ban hành

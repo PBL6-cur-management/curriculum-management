@@ -5344,10 +5344,15 @@ export interface components {
             remark?: Record<string, never>;
         };
         FinalApprovalAssignmentDto: {
+            programId: string;
             programCode: string;
             cohortId: string;
             /** Format: date */
             startDate: string;
+        };
+        FinalApprovalCohortLinkDto: {
+            programId: string;
+            cohortId: string;
         };
         /** @enum {string} */
         FinalApprovalKind: "PROGRAM_VERSION" | "SYLLABUS" | "AUTHORED";
@@ -5374,6 +5379,10 @@ export interface components {
         FinalApprovalPreviewDto: {
             /** @description Các mốc gán khóa hiện dùng để kiểm tra trùng ngày bắt đầu. */
             assignmentStarts?: components["schemas"]["FinalApprovalAssignmentDto"][];
+            /** @description Các cặp (CTĐT, khóa) đang có lịch áp dụng để tự lọc khi duyệt đề xuất cấp học phần. */
+            enrolledProgramCohorts?: components["schemas"]["FinalApprovalCohortLinkDto"][];
+            /** @description Các khóa đã có ít nhất một CTĐT đang áp dụng trong hệ thống. */
+            assignedCohortIds?: string[];
             /**
              * Format: date
              * @description Ngày hiệu lực muộn nhất của các phiên bản nền.
@@ -5417,6 +5426,8 @@ export interface components {
             allowPastSemester?: boolean;
             /** @description Các khóa tuyển sinh áp dụng (nếu bỏ trống sẽ dùng khóa dự kiến của đề xuất). */
             cohortIds?: string[];
+            /** @description Thay thế (vô hiệu hóa mềm, vẫn khôi phục được) lịch áp dụng cũ của các khóa bị trùng trong cùng học kỳ hiệu lực. */
+            replaceSameSemesterAssignments?: boolean;
         };
         DecisionRemarkDto: {
             remark: string;

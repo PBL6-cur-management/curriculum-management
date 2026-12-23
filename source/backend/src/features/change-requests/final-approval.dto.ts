@@ -96,6 +96,14 @@ export class FinalApproveDto {
   @ArrayMaxSize(FINAL_APPROVAL_LIMITS.COHORTS_MAX)
   @IsString({ each: true })
   cohortIds?: string[];
+
+  @ApiPropertyOptional({
+    description:
+      'Thay thế (vô hiệu hóa mềm, vẫn khôi phục được) lịch áp dụng cũ của các khóa bị trùng trong cùng học kỳ hiệu lực.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  replaceSameSemesterAssignments?: boolean;
 }
 
 export class FinalApprovalProgramDto {
@@ -117,9 +125,15 @@ export class FinalApprovalProgramDto {
 }
 
 export class FinalApprovalAssignmentDto {
+  @ApiProperty() programId!: string;
   @ApiProperty() programCode!: string;
   @ApiProperty() cohortId!: string;
   @ApiProperty({ format: 'date' }) startDate!: string;
+}
+
+export class FinalApprovalCohortLinkDto {
+  @ApiProperty() programId!: string;
+  @ApiProperty() cohortId!: string;
 }
 
 export class FinalApprovalPreviewDto {
@@ -128,6 +142,17 @@ export class FinalApprovalPreviewDto {
     description: 'Các mốc gán khóa hiện dùng để kiểm tra trùng ngày bắt đầu.',
   })
   assignmentStarts?: FinalApprovalAssignmentDto[];
+  @ApiPropertyOptional({
+    type: [FinalApprovalCohortLinkDto],
+    description:
+      'Các cặp (CTĐT, khóa) đang có lịch áp dụng để tự lọc khi duyệt đề xuất cấp học phần.',
+  })
+  enrolledProgramCohorts?: FinalApprovalCohortLinkDto[];
+  @ApiPropertyOptional({
+    type: [String],
+    description: 'Các khóa đã có ít nhất một CTĐT đang áp dụng trong hệ thống.',
+  })
+  assignedCohortIds?: string[];
   @ApiPropertyOptional({
     format: 'date',
     description: 'Ngày hiệu lực muộn nhất của các phiên bản nền.',
