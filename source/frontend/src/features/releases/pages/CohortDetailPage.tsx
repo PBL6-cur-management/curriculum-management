@@ -440,6 +440,9 @@ export function CohortDetailPage() {
         <CohortVersionStatusModal
           programId={statusTarget.row.programId}
           assignment={toStatusAssignment(cohort, statusTarget.row)}
+          schedule={programVersions
+            .filter((row) => row.programId === statusTarget.row.programId)
+            .map((row) => toStatusAssignment(cohort, row))}
           expectedRevision={statusTarget.revision}
           stale={
             !latestTargetRow ||

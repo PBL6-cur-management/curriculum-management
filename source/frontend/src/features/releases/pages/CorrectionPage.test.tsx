@@ -25,7 +25,11 @@ function renderPage(
     entry: '/programs/p1/versions/v1/corrections/d1',
     element: <CorrectionPage />,
     permissions: ['version.correct'],
-    reads: { '/api/programs/p1/versions/d1': DRAFT },
+    reads: {
+      '/api/programs/p1/versions/d1': DRAFT,
+      '/api/programs/p1/versions/v1': versionDetail(),
+      '/api/programs/p1/versions': { versions: [versionDetail()] },
+    },
     writeResponse,
     extraRoutes: [
       {
@@ -82,6 +86,11 @@ describe('CorrectionPage (MH-49)', () => {
       screen.getByRole('button', { name: 'Ban hành đính chính' }),
     );
     const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('v1.1')).toBeInTheDocument();
+    expect(
+      within(dialog).getByText('Giữ nguyên lịch của bản cũ'),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText('Đang hiệu lực ngay')).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Ban hành' }));
 
     expect(await screen.findByText('Chi tiết phiên bản')).toBeInTheDocument();
@@ -94,6 +103,41 @@ describe('CorrectionPage (MH-49)', () => {
     ]);
   });
 
+  it('uses the highest minor in a historical branch and preserves the newer active version', async () => {
+    const original = versionDetail({ status: 'HISTORICAL' });
+    renderReleasePage({
+      path: '/programs/:programId/versions/:versionId/corrections/:correctionId',
+      entry: '/programs/p1/versions/v1/corrections/d1',
+      element: <CorrectionPage />,
+      reads: {
+        '/api/programs/p1/versions/d1': DRAFT,
+        '/api/programs/p1/versions/v1': original,
+        '/api/programs/p1/versions': {
+          versions: [
+            original,
+            versionDetail({ id: 'v2', versionNumber: '2.0' }),
+            versionDetail({
+              id: 'v3',
+              versionNumber: '1.9',
+              status: 'HISTORICAL',
+            }),
+          ],
+        },
+      },
+    });
+    fireEvent.change(await screen.findByLabelText('Lý do đính chính'), {
+      target: { value: 'Sửa tên học phần' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Ban hành đính chính' }),
+    );
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(await dialog.findByText('v1.10')).toBeInTheDocument();
+    expect(
+      dialog.getByText(/Phiên bản Mới nhất hiện có được giữ nguyên/),
+    ).toBeInTheDocument();
+    expect(dialog.getByText('K2026')).toBeInTheDocument();
+  });
   it('can change the scheduled semester while issuing a correction of a pending version', async () => {
     const { writes } = renderReleasePage({
       path: '/programs/:programId/versions/:versionId/corrections/:correctionId',

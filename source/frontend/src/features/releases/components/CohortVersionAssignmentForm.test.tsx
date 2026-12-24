@@ -80,7 +80,10 @@ function renderForm({ edit = false, stale = false, refused = false } = {}) {
   return { ...result, saved };
 }
 async function createConfirmation() {
-  await selectReleaseOption('Phiên bản ban hành', '2.0 · QĐ-100/2026');
+  await selectReleaseOption(
+    'Phiên bản ban hành',
+    '2.0 [Mới nhất] · QĐ-100/2026 · Hiệu lực từ HK 2026-2027-2',
+  );
   await selectReleaseOption('Từ học kỳ', '2026-2027-2 · 2027-01-18');
   fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục xác nhận' }));
   const title = await screen.findByText('Xác nhận gán phiên bản', {
@@ -107,7 +110,10 @@ describe('CohortVersionAssignmentForm', () => {
         '/api/semesters': [SEMESTER],
       },
     });
-    await selectReleaseOption('Phiên bản ban hành', '1.0 · QĐ-100/2026');
+    await selectReleaseOption(
+      'Phiên bản ban hành',
+      '1.0 [Mới nhất] · QĐ-100/2026 · Hiệu lực từ HK 2026-2027-2',
+    );
     await selectReleaseOption('Từ học kỳ', '2026-2027-2 · 2027-01-18');
     expect(
       await screen.findByText(/trước năm tuyển sinh của khóa K2028/),
@@ -140,7 +146,10 @@ describe('CohortVersionAssignmentForm', () => {
       reads: { '/api/cohorts': [COHORT], '/api/semesters': [SEMESTER] },
       writeResponse: () => json(cohortSchedule()),
     });
-    await selectReleaseOption('Phiên bản ban hành', '1.0 · QĐ-100/2026');
+    await selectReleaseOption(
+      'Phiên bản ban hành',
+      '1.0 [Mới nhất] · QĐ-100/2026 · Hiệu lực từ HK 2026-2027-2',
+    );
     expect(
       await screen.findByText(/Khóa K2026.*1.0.*Khôi phục/),
     ).toBeInTheDocument();
@@ -162,6 +171,97 @@ describe('CohortVersionAssignmentForm', () => {
         expectedRevision: 'a'.repeat(64),
       },
     });
+  });
+
+  it('requires both consents for restoring a historical version over an active start, then resets them on change', async () => {
+    const row = cohortSchedule().assignments[0];
+    const { writes } = renderReleasePage({
+      path: '/',
+      entry: '/',
+      element: (
+        <CohortVersionAssignmentForm
+          assignments={cohortSchedule({
+            assignments: [
+              { ...row, disabledAt: '2026-11-03T05:00:00Z' },
+              {
+                ...row,
+                id: 'a2',
+                version: {
+                  ...row.version,
+                  id: 'v2',
+                  versionNumber: '2.0',
+                  status: 'ACTIVE',
+                },
+              },
+            ],
+          })}
+          versions={[versionRef({ status: 'HISTORICAL' })]}
+          initialCohortId="k1"
+          onCancel={vi.fn()}
+          onSaved={vi.fn()}
+        />
+      ),
+      reads: {
+        '/api/cohorts': [COHORT],
+        '/api/semesters': [
+          SEMESTER,
+          {
+            ...SEMESTER,
+            id: 'next',
+            semesterCode: 'NEXT',
+            startDate: '2027-06-01',
+          },
+        ],
+      },
+      writeResponse: () => json(cohortSchedule()),
+    });
+    await selectReleaseOption(
+      'Phiên bản ban hành',
+      '1.0 [Lịch sử] · QĐ-100/2026 · Hiệu lực từ HK 2026-2027-2',
+    );
+    await selectReleaseOption('Từ học kỳ', '2026-2027-2 · 2027-01-18');
+    const submit = screen.getByRole('button', { name: 'Tiếp tục xác nhận' });
+    expect(
+      await screen.findByText(/phiên bản lịch sử.*K2026.*v2.0/),
+    ).toBeVisible();
+    const replace = () =>
+      screen.getByRole('checkbox', { name: /Thay thế các dòng/ });
+    const restore = () =>
+      screen.getByRole('checkbox', { name: /Khôi phục lại dòng/ });
+    fireEvent.click(replace());
+    expect(submit).toBeDisabled();
+    fireEvent.click(restore());
+    expect(submit).toBeEnabled();
+    await selectReleaseOption('Từ học kỳ', 'NEXT · 2027-06-01');
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('checkbox', { name: /Thay thế các dòng/ }),
+      ).toBeNull(),
+    );
+    expect(restore()).not.toBeChecked();
+    await selectReleaseOption('Từ học kỳ', '2026-2027-2 · 2027-01-18');
+    await waitFor(() => expect(replace()).not.toBeChecked());
+    fireEvent.click(restore());
+    fireEvent.click(replace());
+    fireEvent.click(submit);
+    const confirm = await screen.findByRole('button', {
+      name: 'Xác nhận gán phiên bản',
+    });
+    const dialog = within(confirm.closest<HTMLElement>('[role=dialog]')!);
+    expect(dialog.getByText(/Thay thế v2.0/)).toBeInTheDocument();
+    expect(dialog.getByText('Khôi phục & đổi kỳ')).toBeInTheDocument();
+    expect(writes).toEqual([]);
+    fireEvent.click(confirm);
+    await waitFor(() =>
+      expect(writes[0]?.body).toEqual({
+        cohortIds: ['k1'],
+        programVersionId: 'v1',
+        fromSemesterId: 's1',
+        expectedRevision: 'a'.repeat(64),
+        replaceSameSemester: true,
+        reactivateDisabled: true,
+      }),
+    );
   });
 
   it('blocks semester editing if the selected row has been disabled', async () => {
@@ -204,7 +304,9 @@ describe('CohortVersionAssignmentForm', () => {
     );
     expect(
       screen.getByLabelText('Phiên bản ban hành').closest('.ant-select'),
-    ).toHaveTextContent('2.0 · QĐ-100/2026');
+    ).toHaveTextContent(
+      '2.0 [Mới nhất] · QĐ-100/2026 · Hiệu lực từ HK 2026-2027-2',
+    );
     expect(screen.getAllByText('Mốc học kỳ bị trùng.').length).toBeGreaterThan(
       0,
     );
@@ -221,7 +323,9 @@ describe('CohortVersionAssignmentForm', () => {
       screen.getByText('Chọn học kỳ có ngày bắt đầu.'),
     ).toBeInTheDocument();
     const dialog = await createConfirmation();
-    expect(within(dialog).getByText(/Khóa: K2026/)).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('row', { name: /K2026.*Gán mới/ }),
+    ).toBeInTheDocument();
     expect(
       within(dialog).getByText(/Văn bản phê duyệt QĐ-100\/2026/),
     ).toBeInTheDocument();
@@ -275,6 +379,69 @@ describe('CohortVersionAssignmentForm', () => {
       body: { fromSemesterId: 's2', expectedRevision: 'a'.repeat(64) },
     });
   });
+  it('sends replacement consent on edit without changing the assigned pair', async () => {
+    const row = cohortSchedule().assignments[0];
+    const next = {
+      ...SEMESTER,
+      id: 'next',
+      semesterCode: 'NEXT',
+      startDate: '2027-06-01',
+    };
+    const { writes } = renderReleasePage({
+      path: '/',
+      entry: '/',
+      element: (
+        <CohortVersionAssignmentForm
+          assignments={cohortSchedule({
+            assignments: [
+              row,
+              {
+                ...row,
+                id: 'a2',
+                fromSemester: next,
+                version: {
+                  ...row.version,
+                  id: 'v2',
+                  versionNumber: '2.0',
+                  status: 'ACTIVE',
+                },
+              },
+            ],
+          })}
+          assignmentId={row.id}
+          versions={[]}
+          onCancel={vi.fn()}
+          onSaved={vi.fn()}
+        />
+      ),
+      reads: { '/api/cohorts': [COHORT], '/api/semesters': [SEMESTER, next] },
+      writeResponse: () => json(cohortSchedule()),
+    });
+    await selectReleaseOption('Từ học kỳ', 'NEXT · 2027-06-01');
+    const replace = await screen.findByRole('checkbox', {
+      name: /Thay thế các dòng/,
+    });
+    const submit = screen.getByRole('button', { name: 'Tiếp tục xác nhận' });
+    expect(submit).toBeDisabled();
+    fireEvent.click(replace);
+    fireEvent.click(submit);
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Xác nhận sửa học kỳ áp dụng',
+      }),
+    );
+    await waitFor(() =>
+      expect(writes[0]).toEqual({
+        method: 'PATCH',
+        url: '/api/programs/p1/cohort-versions/a1',
+        body: {
+          expectedRevision: 'a'.repeat(64),
+          fromSemesterId: 'next',
+          replaceSameSemester: true,
+        },
+      }),
+    );
+  });
   it('closes a confirmation if a background revision changes without submitting', async () => {
     const { writes } = renderForm();
     const dialog = await createConfirmation();
@@ -299,7 +466,9 @@ describe('CohortVersionAssignmentForm', () => {
     ).toBeDisabled();
     expect(
       screen.getByLabelText('Phiên bản ban hành').closest('.ant-select'),
-    ).toHaveTextContent('2.0 · QĐ-100/2026');
+    ).toHaveTextContent(
+      '2.0 [Mới nhất] · QĐ-100/2026 · Hiệu lực từ HK 2026-2027-2',
+    );
     expect(writes).toHaveLength(1);
     expect(saved).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Nạp lại dữ liệu' }));
@@ -313,9 +482,12 @@ describe('CohortVersionAssignmentForm', () => {
   it('excludes Draft and disables semesters without a start date', async () => {
     renderForm();
     fireEvent.mouseDown(screen.getByLabelText('Phiên bản ban hành'));
-    await screen.findByText('2.0 · QĐ-100/2026', {
-      selector: '.ant-select-item-option-content',
-    });
+    await screen.findByText(
+      '2.0 [Mới nhất] · QĐ-100/2026 · Hiệu lực từ HK 2026-2027-2',
+      {
+        selector: '.ant-select-item-option-content',
+      },
+    );
     expect(
       screen.queryByText('Nháp', {
         selector: '.ant-select-item-option-content',

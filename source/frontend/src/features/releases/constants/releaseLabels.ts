@@ -1,11 +1,7 @@
 export const SEMESTER_FORM_TITLE = 'Thêm học kỳ';
 export const COHORT_FORM_TITLE = 'Thêm khóa tuyển sinh';
 export const RELEASE_CONFIRM_TITLE = 'Ban hành phiên bản này?';
-export const RELEASE_CONFIRM_BODY =
-  'Sau khi ban hành, phiên bản, khung chương trình, đề cương và văn bản phê duyệt không sửa trực tiếp được nữa; mọi thay đổi sau đó đi qua đề xuất hoặc đính chính.';
 export const CORRECTION_CONFIRM_TITLE = 'Ban hành đính chính?';
-export const CORRECTION_CONFIRM_BODY =
-  'Bản đính chính thành phiên bản mới (số phụ tăng thêm 1); phiên bản bị đính chính chuyển sang Lịch sử.';
 export const VERSION_NUMBER_MESSAGE =
   'Số phiên bản có dạng Chính.Phụ, ví dụ 1.0.';
 // Mirrors VERSION_NUMBER_PATTERN in source/backend/src/shared/releases/version-number.ts.

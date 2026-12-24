@@ -5928,10 +5928,16 @@ export interface components {
             cohortIds: string[];
             programVersionId: string;
             fromSemesterId: string;
+            /** @description Vô hiệu hóa mềm dòng gán cũ trùng cùng học kỳ/ngày bắt đầu trước khi gán phiên bản mới. */
+            replaceSameSemester?: boolean;
+            /** @description Khôi phục và chuyển sang học kỳ mới nếu cặp (khóa, phiên bản) trước đó đang bị vô hiệu hóa. */
+            reactivateDisabled?: boolean;
             expectedRevision: string;
         };
         UpdateCohortVersionDto: {
             fromSemesterId: string;
+            /** @description Vô hiệu hóa mềm dòng gán cũ trùng cùng học kỳ/ngày bắt đầu trước khi chuyển sang học kỳ mới. */
+            replaceSameSemester?: boolean;
             expectedRevision: string;
         };
         SetCohortVersionStatusDto: {

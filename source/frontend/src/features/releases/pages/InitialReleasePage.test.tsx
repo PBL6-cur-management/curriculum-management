@@ -187,6 +187,11 @@ describe('InitialReleasePage (MH-45)', () => {
       expect(within(dialog).getByText('CT-CNTT')).toBeVisible(),
     );
     expect(within(dialog).getByText(SEMESTER.semesterCode)).toBeVisible();
+    expect(within(dialog).getByText('v1.0')).toBeVisible();
+    expect(within(dialog).getByText('Chưa gán khóa')).toBeVisible();
+    expect(
+      within(dialog).getByText(/Không thể xóa hoặc sửa trực tiếp/),
+    ).toBeVisible();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Hủy' }));
 
     // Nothing was sent after cancelling.

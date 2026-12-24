@@ -20,6 +20,7 @@ export function CohortSelect({
     <Select
       id={id}
       mode="multiple"
+      maxTagCount={4}
       value={value}
       onChange={onChange}
       loading={isPending}

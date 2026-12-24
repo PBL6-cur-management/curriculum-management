@@ -13,6 +13,7 @@ import { FrozenRowsTable } from '../components/FrozenRowsTable';
 import { VersionHeader } from '../components/VersionHeader';
 import { VersionStatusTag } from '../components/VersionStatusTag';
 import {
+  useCohortVersions,
   useOpenCorrection,
   useRescheduleVersion,
   useVersionDetail,
@@ -39,6 +40,10 @@ export function VersionDetailPage() {
   const canPublish = useCan(PERMISSIONS.versionPublish);
   const reschedule = useRescheduleVersion(programId, versionId);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const canReadSchedule = useCan(PERMISSIONS.versionAssignCohort);
+  const schedule = useCohortVersions(
+    editingId === versionId && canReadSchedule ? programId : '',
+  );
   if (isPending) return <PageSkeleton />;
   if (!version) {
     if (error instanceof ApiError && error.status === 403)
@@ -113,7 +118,15 @@ export function VersionDetailPage() {
         (version.canReschedule ?? canPublish) && (
           <RescheduleEffectiveSemesterModal
             current={version.effectiveSemester}
-            scope={version.programCode}
+            scope={`${version.programCode} · v${version.versionNumber}`}
+            linkedCohorts={schedule.data?.assignments
+              .filter(
+                (row) =>
+                  !row.disabledAt &&
+                  row.version.id === versionId &&
+                  row.fromSemester.id === version.effectiveSemester?.id,
+              )
+              .map((row) => row.cohort)}
             hasGradingChanges={version.hasGradingChanges}
             pending={reschedule.isPending}
             onSave={reschedule.mutateAsync}

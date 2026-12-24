@@ -27,6 +27,7 @@ import { formatDecisionNumber } from '../../../shared/releases/decisionNumber';
 export function VersionHistoryPage() {
   const { programId = '' } = useParams();
   const canCompare = useCan(PERMISSIONS.versionCompare);
+  const canPublish = useCan(PERMISSIONS.versionPublish);
   const navigate = useNavigate();
   const [selected, setSelected] = useState<string[]>([]);
   const { data, isPending, error } = useVersionHistory(programId);
@@ -163,6 +164,32 @@ export function VersionHistoryPage() {
               version.correctedBy
                 ? `Đã được đính chính bởi ${versionLabel(version.correctedBy)}`
                 : formatEmpty(null, 'Không'),
+          },
+          {
+            title: 'Thao tác',
+            key: 'actions',
+            render: (_: unknown, version) =>
+              version.status === 'DRAFT' ? (
+                <Link
+                  to={generatePath(ROUTES.curriculum, {
+                    programId,
+                    versionId: version.id,
+                  })}
+                >
+                  Soạn thảo
+                </Link>
+              ) : (
+                <Link
+                  to={generatePath(ROUTES.versionDetail, {
+                    programId,
+                    versionId: version.id,
+                  })}
+                >
+                  {version.status === 'PENDING' && canPublish
+                    ? 'Chi tiết / Đổi kỳ'
+                    : 'Xem chi tiết'}
+                </Link>
+              ),
           },
         ]}
       />

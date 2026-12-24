@@ -176,6 +176,20 @@ function setup() {
     ),
   };
 }
+function replacementSetup() {
+  const context = setup();
+  const { fact, later, version } = context;
+  version.status = 'HISTORICAL';
+  fact.version.status = 'HISTORICAL';
+  const occupied: CohortAssignmentFact = {
+    ...fact,
+    id: 'occupied',
+    version: { ...fact.version, id: 'v3', status: 'ACTIVE' },
+    fromSemester: later,
+  };
+  return { ...context, occupied };
+}
+
 describe('CohortVersionsService', () => {
   beforeEach(() => vi.resetAllMocks());
   it('locks the semester before the program and reads the latest committed schedule, with one batch insert', async () => {
@@ -394,6 +408,200 @@ describe('CohortVersionsService', () => {
     expect(tx.cohortVersion.createMany).not.toHaveBeenCalled();
     expect(tx.cohortVersion.update).not.toHaveBeenCalled();
   });
+  it('replaces every active same-date link with a historical version and audits each original semester', async () => {
+    const { service, tx, assignments, occupied, later } = replacementSetup();
+    assignments.push(
+      occupied,
+      {
+        ...occupied,
+        id: 'tie',
+        version: { ...occupied.version, id: 'v4' },
+        fromSemester: { ...later, id: 'same-date' },
+      },
+      { ...occupied, id: 'disabled', disabledAt: new Date() },
+      { ...occupied, id: 'other', cohort: { ...occupied.cohort, id: 'c3' } },
+    );
+    await service.assign('p', { ...dto, replaceSameSemester: true }, access());
+    const now = tx.cohortVersion.update.mock.calls[0][0].data.disabledAt;
+    expect(now).toBeInstanceOf(Date);
+    expect(tx.cohortVersion.update).toHaveBeenCalledTimes(2);
+    expect(tx.cohortVersionEvent.create).toHaveBeenCalledTimes(2);
+    for (const row of assignments.slice(0, 2)) {
+      expect(tx.cohortVersion.update).toHaveBeenCalledWith({
+        where: { id: row.id },
+        data: { disabledAt: now, statusRevision: { increment: 1 } },
+        select: { statusRevision: true },
+      });
+      expect(tx.cohortVersionEvent.create).toHaveBeenCalledWith({
+        data: {
+          assignmentId: row.id,
+          revision: 1,
+          actorId: 'user',
+          action: 'DISABLE',
+          recordedAt: now,
+          programVersionId: row.version.id,
+          fromSemesterId: row.fromSemester.id,
+        },
+      });
+    }
+    expect(tx.cohortVersion.createMany).toHaveBeenCalledExactlyOnceWith({
+      data: dto.cohortIds.map((cohortId) => ({
+        cohortId,
+        programVersionId: 'v2',
+        fromSemesterId: 's2',
+      })),
+    });
+  });
+
+  it('restores the disabled pair at the new start and inserts only the remaining cohort', async () => {
+    const { service, tx, assignments, fact } = replacementSetup();
+    assignments.push({ ...fact, disabledAt: new Date(), statusRevision: 3 });
+    tx.cohortVersion.update.mockResolvedValueOnce({ statusRevision: 4 });
+    await service.assign('p', { ...dto, reactivateDisabled: true }, access());
+    expect(tx.cohortVersion.update).toHaveBeenCalledExactlyOnceWith({
+      where: { id: fact.id },
+      data: {
+        disabledAt: null,
+        fromSemesterId: 's2',
+        statusRevision: { increment: 1 },
+      },
+      select: { statusRevision: true },
+    });
+    expect(tx.cohortVersionEvent.create).toHaveBeenCalledExactlyOnceWith({
+      data: {
+        assignmentId: fact.id,
+        revision: 4,
+        actorId: 'user',
+        action: 'RESTORE',
+        recordedAt: expect.any(Date),
+        programVersionId: 'v2',
+        fromSemesterId: 's2',
+      },
+    });
+    expect(tx.cohortVersion.createMany).toHaveBeenCalledExactlyOnceWith({
+      data: [{ cohortId: 'c2', programVersionId: 'v2', fromSemesterId: 's2' }],
+    });
+  });
+
+  it('requires both flags to restore onto an occupied semester and disables the occupant first', async () => {
+    const { service, tx, assignments, fact, occupied } = replacementSetup();
+    assignments.push({ ...fact, disabledAt: new Date() }, occupied);
+    tx.cohort.count.mockResolvedValue(1);
+    const input = { ...dto, cohortIds: ['c1'] };
+    await expect(
+      service.assign('p', { ...input, replaceSameSemester: true }, access()),
+    ).rejects.toMatchObject({ code: 'COHORT_ASSIGNMENT_DISABLED' });
+    await expect(
+      service.assign('p', { ...input, reactivateDisabled: true }, access()),
+    ).rejects.toMatchObject({ code: 'ASSIGNMENT_START_CONFLICT' });
+    expect(tx.cohortVersion.update).not.toHaveBeenCalled();
+    expect(tx.cohortVersionEvent.create).not.toHaveBeenCalled();
+    await service.assign(
+      'p',
+      { ...input, reactivateDisabled: true, replaceSameSemester: true },
+      access(),
+    );
+    const events = tx.cohortVersionEvent.create.mock.calls.map(([x]) => x.data);
+    expect(events).toMatchObject([
+      {
+        assignmentId: occupied.id,
+        action: 'DISABLE',
+        recordedAt: expect.any(Date),
+      },
+      {
+        assignmentId: fact.id,
+        action: 'RESTORE',
+        recordedAt: events[0].recordedAt,
+        fromSemesterId: 's2',
+      },
+    ]);
+    expect(tx.cohortVersion.createMany).not.toHaveBeenCalled();
+  });
+
+  it('rejects an active duplicate in a later cohort before writing any queued changes', async () => {
+    const { service, tx, assignments, fact, occupied } = replacementSetup();
+    assignments.push({ ...fact, disabledAt: new Date() }, occupied, {
+      ...fact,
+      id: 'duplicate',
+      cohort: { ...fact.cohort, id: 'c2' },
+    });
+    await expect(
+      service.assign(
+        'p',
+        { ...dto, replaceSameSemester: true, reactivateDisabled: true },
+        access(),
+      ),
+    ).rejects.toMatchObject({ code: 'COHORT_VERSION_EXISTS' });
+    expect(tx.cohortVersion.update).not.toHaveBeenCalled();
+    expect(tx.cohortVersionEvent.create).not.toHaveBeenCalled();
+    expect(tx.cohortVersion.createMany).not.toHaveBeenCalled();
+  });
+
+  it('disables and audits only the conflicting link before moving the requested assignment', async () => {
+    const { service, tx, assignments, fact, occupied } = replacementSetup();
+    assignments.push(fact, occupied);
+    const input = { fromSemesterId: 's2', expectedRevision: revision };
+    await expect(
+      service.update(
+        'p',
+        fact.id,
+        { ...input, replaceSameSemester: false },
+        access(),
+      ),
+    ).rejects.toMatchObject({ code: 'ASSIGNMENT_START_CONFLICT' });
+    await service.update(
+      'p',
+      fact.id,
+      { ...input, replaceSameSemester: true },
+      access(),
+    );
+    expect(tx.cohortVersion.update).toHaveBeenCalledTimes(2);
+    expect(tx.cohortVersion.update).toHaveBeenNthCalledWith(1, {
+      where: { id: occupied.id },
+      data: { disabledAt: expect.any(Date), statusRevision: { increment: 1 } },
+      select: { statusRevision: true },
+    });
+    expect(tx.cohortVersionEvent.create).toHaveBeenCalledExactlyOnceWith({
+      data: {
+        assignmentId: occupied.id,
+        revision: 1,
+        action: 'DISABLE',
+        actorId: 'user',
+        recordedAt: tx.cohortVersion.update.mock.calls[0][0].data.disabledAt,
+        programVersionId: occupied.version.id,
+        fromSemesterId: 's2',
+      },
+    });
+    expect(tx.cohortVersion.update).toHaveBeenNthCalledWith(2, {
+      where: { id: fact.id },
+      data: { fromSemesterId: 's2' },
+    });
+  });
+
+  it('keeps the selected row when explicitly replacing a legacy tie at its current semester', async () => {
+    const { service, tx, assignments, fact, occupied, later } =
+      replacementSetup();
+    assignments.push({ ...fact, fromSemester: later }, occupied);
+    const input = { fromSemesterId: later.id, expectedRevision: revision };
+    await service.update('p', fact.id, input, access());
+    expect(tx.cohortVersion.update).not.toHaveBeenCalled();
+    await service.update(
+      'p',
+      fact.id,
+      { ...input, replaceSameSemester: true },
+      access(),
+    );
+    expect(tx.cohortVersion.update).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ where: { id: occupied.id } }),
+    );
+    expect(tx.cohortVersionEvent.create).toHaveBeenCalledExactlyOnceWith({
+      data: expect.objectContaining({
+        assignmentId: occupied.id,
+        action: 'DISABLE',
+      }),
+    });
+  });
+
   it('patches only the owned link semester and preserves identity and createdAt', async () => {
     const { service, fact, assignments, tx } = setup();
     assignments.push(fact);

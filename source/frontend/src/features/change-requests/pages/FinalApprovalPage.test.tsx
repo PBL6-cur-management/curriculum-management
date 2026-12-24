@@ -80,6 +80,7 @@ const preview = (
 function renderPage(
   data: FinalApprovalPreview | null,
   writeResponse?: Parameters<typeof renderRequestPage>[0]['writeResponse'],
+  extraReads: Record<string, unknown> = {},
 ) {
   return renderRequestPage({
     path: '/change-requests/:requestId/final-approval',
@@ -97,6 +98,7 @@ function renderPage(
       }),
       '/api/semesters': [SEMESTER, STARTED_SEMESTER, ANOTHER_STARTED_SEMESTER],
       '/api/cohorts': [COHORT],
+      ...extraReads,
     },
     writeResponse,
     extraRoutes: [
@@ -425,7 +427,13 @@ describe('FinalApprovalPage', () => {
     expect(screen.queryByText(/IT74/)).not.toBeInTheDocument();
     fireEvent.click(details);
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getAllByRole('listitem')).toHaveLength(75);
+    expect(within(dialog).queryByText(/IT74/)).toBeNull();
+    fireEvent.change(
+      within(dialog).getByLabelText('Tìm nội dung cần kiểm tra', {
+        selector: 'input',
+      }),
+      { target: { value: 'IT74' } },
+    );
     expect(
       within(dialog).getByText('IT74: Chưa có đề cương'),
     ).toBeInTheDocument();
@@ -471,7 +479,7 @@ describe('FinalApprovalPage', () => {
         ],
       }),
     );
-    expect(await screen.findByText(/CT01 \(K25\)/)).toBeVisible();
+    expect(await screen.findByText('K25 · Trùng kỳ')).toBeVisible();
     const button = screen.getByRole('button', { name: 'Phê duyệt cuối' });
     expect(button).toBeDisabled();
 
@@ -487,7 +495,9 @@ describe('FinalApprovalPage', () => {
       document.querySelector('.ant-select-selection-item-remove')!,
     );
     await waitFor(() => expect(button).toBeEnabled());
-    expect(screen.getByText(/Chỉ ban hành phiên bản mới/)).toBeVisible();
+    expect(
+      screen.getByText(/Chỉ ban hành phiên bản, chưa gán khóa/),
+    ).toBeVisible();
     expect(writes).toEqual([]);
   });
 
@@ -545,7 +555,10 @@ describe('FinalApprovalPage', () => {
         enrolledProgramCohorts: [{ programId: 'p1', cohortId: COHORT.id }],
       }),
     );
-    expect(await screen.findByText('CT01 – K25')).toBeVisible();
+    expect(await screen.findByRole('row', { name: /CT01.*K25/ })).toBeVisible();
+    expect(
+      screen.getByRole('row', { name: /CT02.*Không gán khóa/ }),
+    ).toBeVisible();
   });
 
   it('binds replacement consent to the conflict IDs and skips unassigned cohorts', async () => {
@@ -580,7 +593,11 @@ describe('FinalApprovalPage', () => {
     const approve = screen.getByRole('button', { name: 'Phê duyệt cuối' });
     fireEvent.click(approve);
     const dialog = within(await screen.findByRole('dialog'));
-    await waitFor(() => expect(dialog.getByText('CT01 – K25')).toBeVisible());
+    await waitFor(() =>
+      expect(
+        dialog.getByRole('row', { name: /CT01.*K25.*Thay thế/ }),
+      ).toBeVisible(),
+    );
     expect(dialog.getByText(/Bỏ qua K-other/)).toBeVisible();
     act(() => {
       client.setQueryData(CHANGE_REQUEST_QUERY_KEYS.finalApproval('r1'), {
@@ -647,7 +664,9 @@ describe('FinalApprovalPage', () => {
 
     const dialog = await screen.findByRole('dialog');
     await waitFor(() =>
-      expect(within(dialog).getByText('CT02 – K25')).toBeVisible(),
+      expect(
+        within(dialog).getByRole('row', { name: /CT02.*K25/ }),
+      ).toBeVisible(),
     );
     fireEvent.click(
       within(dialog).getByRole('button', { name: 'Phê duyệt cuối' }),
@@ -658,6 +677,128 @@ describe('FinalApprovalPage', () => {
       effectiveSemesterId: 's1',
       cohortIds: ['k25'],
     });
+  });
+
+  it('shows only the links absent from the proposed syllabus and the true old assignment version', async () => {
+    renderPage(
+      preview({
+        affectedPrograms: [{ ...PROGRAM, droppedCloLinks: 1 }],
+        canAssignCohorts: true,
+        effectiveSemester: SEMESTER,
+        targetCohorts: [COHORT],
+        assignmentStarts: [
+          {
+            assignmentId: 'a',
+            programId: 'p1',
+            programCode: 'CT01',
+            cohortId: 'k25',
+            fromSemesterId: 's1',
+            startDate: SEMESTER.startDate,
+          },
+        ],
+      }),
+      undefined,
+      {
+        '/api/semesters/s1/detail': {
+          cohortAssignments: [{ id: 'a', versionNumber: '0.9' }],
+        },
+        '/api/change-requests/r1': {
+          workspace: { kind: 'SYLLABUS', courseId: 'c', copyId: 'new' },
+        },
+        '/api/courses/c/syllabus?requestId=r1': {
+          draft: { id: 'new', clos: [{ cloCode: 'CLO1' }] },
+        },
+        '/api/program-versions/v1/clo-plo-matrix': {
+          version: { id: 'v1' },
+          plos: [{ id: 'p', ploCode: 'PLO3' }],
+          rows: [
+            {
+              itemId: 'i',
+              course: { id: 'c', courseCode: 'IT001' },
+              clos: [
+                { id: 'a', cloCode: 'CLO1' },
+                { id: 'b', cloCode: 'CLO2' },
+              ],
+              links: [
+                { cloId: 'a', ploId: 'p' },
+                { cloId: 'b', ploId: 'p' },
+              ],
+            },
+          ],
+        },
+      },
+    );
+    expect(await screen.findByText(/v0.9 · HK 2026-2027-2/)).toBeVisible();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Xem liên kết sẽ mất của CT01' }),
+    );
+    await waitFor(() => expect(screen.getByText('CLO2 → PLO3')).toBeVisible());
+    expect(screen.queryByText('CLO1 → PLO3')).toBeNull();
+  });
+
+  it('reviews 30 programs and 90 pairs without filtering the confirmed scope', async () => {
+    const affectedPrograms = Array.from({ length: 30 }, (_, i) => ({
+      ...PROGRAM,
+      programId: 'p' + i,
+      programCode: 'DUT-' + (i + 1),
+      baseVersionNumber: '10.0',
+      nextVersionNumber: '10.1',
+      droppedCloLinks: 2,
+    }));
+    const targetCohorts = ['K24', 'K25', 'K26'].map((cohortCode) => ({
+      ...COHORT,
+      id: cohortCode,
+      cohortCode,
+    }));
+    const { writes } = renderPage(
+      preview({
+        effectiveSemester: SEMESTER,
+        canAssignCohorts: true,
+        affectedPrograms,
+        targetCohorts,
+        assignmentStarts: affectedPrograms.flatMap(
+          ({ programId, programCode }) =>
+            targetCohorts.map(({ id }) => ({
+              programId,
+              programCode,
+              cohortId: id,
+              assignmentId: programId + id,
+              fromSemesterId: 'old',
+              startDate: '2026-09-01',
+            })),
+        ),
+      }),
+    );
+    const label = 'Tìm theo mã CTĐT hoặc khóa áp dụng';
+    const table = within(await screen.findByRole('region', { name: label }));
+    expect(screen.getByText('30 CTĐT nâng phiên bản')).toBeVisible();
+    expect(screen.getByText('90 cặp CTĐT – Khóa áp dụng')).toBeVisible();
+    expect(table.getAllByText(/^DUT-/)).toHaveLength(6);
+    expect(
+      table.getByRole('row', { name: /DUT-1 .*10.0.*10.1.*K24.*K25.*K26/ }),
+    ).toHaveTextContent('Mất 2 liên kết CLO–PLO');
+    fireEvent.click(table.getByTitle('5'));
+    expect(table.getByText('DUT-30')).toBeVisible();
+    fireEvent.change(table.getByLabelText(label, { selector: 'input' }), {
+      target: { value: 'dut-14' },
+    });
+    expect(table.getAllByText(/^DUT-/)).toHaveLength(1);
+    expect(table.getByText('DUT-14')).toBeVisible();
+    const date = screen.getByLabelText('Ngày phê duyệt');
+    fireEvent.mouseDown(date);
+    fireEvent.change(date, { target: { value: '01/09/2026' } });
+    fireEvent.keyDown(date, { key: 'Enter' });
+    fireEvent.click(screen.getByRole('button', { name: 'Phê duyệt cuối' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getByText('90 cặp CTĐT – Khóa áp dụng')).toBeInTheDocument();
+    expect(dialog.getAllByText(/^DUT-/)).toHaveLength(6);
+    expect(
+      dialog.getByText(/Tổng cộng 60 liên kết CLO–PLO/),
+    ).toBeInTheDocument();
+    expect(
+      dialog.getByText(/Không thể xóa sau khi ban hành/),
+    ).toBeInTheDocument();
+    expect(writes).toEqual([]);
   });
 
   it("shows the server's reason and a way back when the preview cannot load", async () => {

@@ -1,5 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Alert, App, Checkbox, Modal, Typography } from 'antd';
+import {
+  Alert,
+  App,
+  Checkbox,
+  Descriptions,
+  Flex,
+  Modal,
+  Tag,
+  Typography,
+} from 'antd';
 import { useRef, useState } from 'react';
 import { ApiError } from '../../../shared/api/client';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
@@ -14,15 +23,17 @@ import {
   useUpdateCohortVersionStatus,
 } from '../hooks/useReleases';
 
+type StatusAssignment = Pick<
+  CohortVersionAssignment,
+  'id' | 'disabledAt' | 'supersededByVersion' | 'cohort'
+> & {
+  version: Pick<CohortVersionAssignment['version'], 'versionNumber'>;
+  fromSemester: Parameters<typeof semesterLabel>[0];
+};
 interface CohortVersionStatusModalProps {
   programId: string;
-  assignment: Pick<
-    CohortVersionAssignment,
-    'id' | 'disabledAt' | 'supersededByVersion' | 'cohort'
-  > & {
-    version: Pick<CohortVersionAssignment['version'], 'versionNumber'>;
-    fromSemester: Parameters<typeof semesterLabel>[0];
-  };
+  assignment: StatusAssignment;
+  schedule: StatusAssignment[];
   expectedRevision: string;
   stale: boolean;
   onClose: () => void;
@@ -31,6 +42,7 @@ interface CohortVersionStatusModalProps {
 export function CohortVersionStatusModal({
   programId,
   assignment,
+  schedule,
   expectedRevision,
   stale,
   onClose,
@@ -44,6 +56,26 @@ export function CohortVersionStatusModal({
   const disabling = !assignment.disabledAt;
   const latest = !disabling && assignment.supersededByVersion;
   const [useLatestCorrection, setUseLatestCorrection] = useState(true);
+  const previous = schedule
+    .filter(
+      (row) =>
+        !row.disabledAt &&
+        row.id !== assignment.id &&
+        row.cohort.id === assignment.cohort.id &&
+        row.fromSemester.startDate &&
+        assignment.fromSemester.startDate &&
+        row.fromSemester.startDate < assignment.fromSemester.startDate,
+    )
+    .sort((a, b) =>
+      b.fromSemester.startDate!.localeCompare(a.fromSemester.startDate!),
+    )[0];
+  const original = 'v' + assignment.version.versionNumber;
+  const target =
+    latest && useLatestCorrection
+      ? latest.versionNumber
+        ? 'v' + latest.versionNumber
+        : 'Bản đính chính mới nhất'
+      : original;
   const action = disabling ? 'vô hiệu hóa' : 'khôi phục';
   const error = update.error;
   const needsReload =
@@ -96,6 +128,7 @@ export function CohortVersionStatusModal({
   return (
     <Modal
       open
+      width={600}
       title={`Xác nhận ${action} dòng gán phiên bản`}
       okText={
         needsReload && !update.isPending
@@ -118,55 +151,140 @@ export function CohortVersionStatusModal({
       }}
       onOk={() => void confirm()}
     >
-      <Typography.Paragraph strong>
-        Khóa {assignment.cohort.cohortCode} · Phiên bản{' '}
-        {assignment.version.versionNumber}
-      </Typography.Paragraph>
-      <Typography.Paragraph>
-        Từ học kỳ {semesterLabel(assignment.fromSemester)}
-      </Typography.Paragraph>
-      <Typography.Paragraph>
-        {disabling
-          ? 'Tra cứu theo khóa sẽ bỏ qua dòng này. Kết quả có thể trở về phiên bản trước đó hoặc chưa có phiên bản áp dụng. Bạn có thể khôi phục ngay trên dòng này.'
-          : 'Dòng này sẽ được xét lại từ học kỳ đã ghi. Kết quả tra cứu các học kỳ liên quan có thể thay đổi.'}
-      </Typography.Paragraph>
-      <Typography.Paragraph>
-        Phiên bản đã ban hành và lịch sử thay đổi gán khóa được giữ nguyên.
-      </Typography.Paragraph>
-      {latest && (
+      <Flex vertical gap={12}>
+        <Descriptions
+          size="small"
+          column={1}
+          bordered
+          items={[
+            {
+              key: 'cohort',
+              label: 'Khóa',
+              children: <strong>{assignment.cohort.cohortCode}</strong>,
+            },
+            {
+              key: 'version',
+              label: 'Phiên bản',
+              children: (
+                <>
+                  <Tag>{original}</Tag>
+                  {target !== original && (
+                    <>
+                      {' '}
+                      →{' '}
+                      <Tag color="green">
+                        {target} · Bản đính chính mới nhất
+                      </Tag>
+                    </>
+                  )}
+                </>
+              ),
+            },
+            {
+              key: 'semester',
+              label: 'Từ học kỳ',
+              children: semesterLabel(assignment.fromSemester),
+            },
+            {
+              key: 'change',
+              label: 'Thay đổi trạng thái',
+              children: (
+                <Flex wrap gap={4}>
+                  <Tag>{disabling ? 'Trong lịch' : 'Đã vô hiệu hóa'}</Tag> →{' '}
+                  <Tag color={disabling ? 'red' : 'green'}>
+                    <strong>
+                      {disabling ? 'Đã vô hiệu hóa' : 'Trong lịch'}
+                    </strong>
+                  </Tag>
+                </Flex>
+              ),
+            },
+          ]}
+        />
         <Alert
-          type="warning"
           showIcon
-          title={`Phiên bản v${assignment.version.versionNumber} trước đây đã được đính chính thành phiên bản ${latest.versionNumber ? `v${latest.versionNumber}` : 'mới'}.`}
+          type={
+            disabling || (latest && !useLatestCorrection) ? 'warning' : 'info'
+          }
+          title={<strong>Tác động &amp; Rủi ro</strong>}
           description={
-            <Checkbox
-              checked={useLatestCorrection}
-              disabled={pending}
-              onChange={(event) => setUseLatestCorrection(event.target.checked)}
-            >
-              Tự động chuyển sang áp dụng bản đính chính mới nhất{' '}
-              {latest.versionNumber && `(v${latest.versionNumber})`}
-            </Checkbox>
+            <Flex vertical gap={4}>
+              {disabling ? (
+                <span>
+                  Tra cứu sẽ bỏ qua dòng này. Khóa tự động trở về phiên bản hợp
+                  lệ gần nhất trước đó hoặc <strong>Chưa gán</strong> nếu chưa
+                  có lịch trước. Từ HK {assignment.fromSemester.semesterCode}{' '}
+                  đến mốc tiếp theo, kết quả sẽ là{' '}
+                  <strong>
+                    {previous
+                      ? `v${previous.version.versionNumber} (từ HK ${previous.fromSemester.semesterCode})`
+                      : 'Chưa gán'}
+                  </strong>
+                  . Bạn có thể khôi phục ngay trên dòng này.
+                </span>
+              ) : (
+                <span>
+                  Lịch được xét lại từ học kỳ đã ghi.{' '}
+                  {latest ? (
+                    useLatestCorrection ? (
+                      <strong>
+                        Khóa sẽ dùng bản đính chính mới nhất {target}.
+                      </strong>
+                    ) : (
+                      <Typography.Text strong type="danger">
+                        Khôi phục bản cũ {original} dù đã có bản đính chính mới
+                        hơn.
+                      </Typography.Text>
+                    )
+                  ) : (
+                    <strong>Khóa sẽ áp dụng {target}.</strong>
+                  )}
+                </span>
+              )}
+              <span>
+                Phiên bản đã ban hành và lịch sử thay đổi gán khóa được giữ
+                nguyên.
+              </span>
+            </Flex>
           }
         />
-      )}
-      {needsReload && !update.isPending ? (
-        <Alert type="warning" showIcon title={ASSIGNMENT_REVISION_CHANGED} />
-      ) : error ? (
-        <Alert
-          type="error"
-          showIcon
-          title={errorMessage(
-            error,
-            `Không thể ${action} dòng gán. Vui lòng kiểm tra kết nối và thử lại.`,
-          )}
-          description={
-            conflict
-              ? 'Hủy thao tác và kiểm tra lại các mốc áp dụng của khóa.'
-              : undefined
-          }
-        />
-      ) : null}
+        {latest && (
+          <Alert
+            type="warning"
+            showIcon
+            title={`Phiên bản v${assignment.version.versionNumber} trước đây đã được đính chính thành phiên bản ${latest.versionNumber ? `v${latest.versionNumber}` : 'mới'}.`}
+            description={
+              <Checkbox
+                checked={useLatestCorrection}
+                disabled={pending}
+                onChange={(event) =>
+                  setUseLatestCorrection(event.target.checked)
+                }
+              >
+                Tự động chuyển sang áp dụng bản đính chính mới nhất{' '}
+                {latest.versionNumber && `(v${latest.versionNumber})`}
+              </Checkbox>
+            }
+          />
+        )}
+        {needsReload && !update.isPending ? (
+          <Alert type="warning" showIcon title={ASSIGNMENT_REVISION_CHANGED} />
+        ) : error ? (
+          <Alert
+            type="error"
+            showIcon
+            title={errorMessage(
+              error,
+              `Không thể ${action} dòng gán. Vui lòng kiểm tra kết nối và thử lại.`,
+            )}
+            description={
+              conflict
+                ? 'Hủy thao tác và kiểm tra lại các mốc áp dụng của khóa.'
+                : undefined
+            }
+          />
+        ) : null}
+      </Flex>
     </Modal>
   );
 }

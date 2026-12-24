@@ -39,6 +39,7 @@ describe('explicit semester-effective cohort versions with PostgreSQL transactio
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let admin: Agent;
+  let adminId: string;
   let otherAdmin: Agent;
   let fixture: ComparedVersionFixture;
   const denied: Agent[] = [];
@@ -53,10 +54,9 @@ describe('explicit semester-effective cohort versions with PostgreSQL transactio
     prisma = app.get(PrismaService);
     await seedAccessControl(prisma);
     await seedApprovalLevels(prisma);
-    admin = await loginAgent(
-      app,
-      await createAccount(app, 'cohortadmin', 'R1'),
-    );
+    const account = await createAccount(app, 'cohortadmin', 'R1');
+    adminId = account.id;
+    admin = await loginAgent(app, account);
     otherAdmin = await loginAgent(
       app,
       await createAccount(app, 'cohortadmin2', 'R1'),
@@ -378,6 +378,185 @@ describe('explicit semester-effective cohort versions with PostgreSQL transactio
           .expect(409)
       ).body.code,
     ).toBe('ASSIGNMENT_START_CONFLICT');
+  });
+
+  async function occupyMiddleSemester(cohortId: string) {
+    const result = await assign(
+      [cohortId],
+      fixture.intermediateVersionId,
+      fixture.middleSemesterId,
+    );
+    return result.assignments.find(
+      (row) =>
+        row.cohort.id === cohortId &&
+        row.version.id === fixture.intermediateVersionId,
+    )!;
+  }
+
+  async function expectDisabledOccupant(id: string) {
+    const row = await prisma.cohortVersion.findUniqueOrThrow({
+      where: { id },
+      include: { events: true },
+    });
+    expect(row.disabledAt).toBeInstanceOf(Date);
+    expect(row).toMatchObject({
+      statusRevision: 1,
+      programVersionId: fixture.intermediateVersionId,
+      fromSemesterId: fixture.middleSemesterId,
+      events: [
+        {
+          assignmentId: id,
+          action: 'DISABLE',
+          actorId: adminId,
+          recordedAt: row.disabledAt,
+          revision: 1,
+          programVersionId: fixture.intermediateVersionId,
+          fromSemesterId: fixture.middleSemesterId,
+        },
+      ],
+    });
+    return row.disabledAt;
+  }
+
+  async function expectMovedAssignment(cohortId: string, assignmentId: string) {
+    const first = await appliedVersion(
+      admin,
+      lookup(cohortId, fixture.firstSemesterId),
+    );
+    const middle = await appliedVersion(
+      admin,
+      lookup(cohortId, fixture.middleSemesterId),
+    );
+    expect(first.assignment).toBeNull();
+    expect(middle.assignment?.id).toBe(assignmentId);
+  }
+
+  it('POST replaces an occupied semester with a newly assigned historical version', async () => {
+    const target = await cohort();
+    const occupant = await occupyMiddleSemester(target.id);
+    const expectedRevision = (await schedule()).revision;
+    const result = await assignCohorts(admin, fixture.programId, {
+      cohortIds: [target.id],
+      programVersionId: fixture.beforeVersionId,
+      fromSemesterId: fixture.middleSemesterId,
+      expectedRevision,
+      replaceSameSemester: true,
+    });
+    expect(result.revision).not.toBe(expectedRevision);
+    await expectDisabledOccupant(occupant.id);
+    const { assignment } = await appliedVersion(
+      admin,
+      lookup(target.id, fixture.middleSemesterId),
+    );
+    expect(assignment?.id).not.toBe(occupant.id);
+    expect(assignment).toMatchObject({
+      version: { id: fixture.beforeVersionId, status: 'HISTORICAL' },
+      fromSemester: { id: fixture.middleSemesterId },
+      disabledAt: null,
+    });
+  });
+
+  it.each([false, true])(
+    'POST restores a disabled historical pair at a new start (occupied = %s)',
+    async (occupied) => {
+      const target = await cohort();
+      const initial = await assign([target.id]);
+      const original = initial.assignments.find(
+        (row) => row.cohort.id === target.id,
+      )!;
+      await admin
+        .patch(`${path()}/${original.id}/status`)
+        .set(CSRF)
+        .send({ disabled: true, expectedRevision: initial.revision })
+        .expect(200);
+      const occupant = occupied ? await occupyMiddleSemester(target.id) : null;
+      const input = {
+        cohortIds: [target.id],
+        programVersionId: fixture.beforeVersionId,
+        fromSemesterId: fixture.middleSemesterId,
+        expectedRevision: (await schedule()).revision,
+        reactivateDisabled: true,
+      };
+      if (occupant) {
+        const refused = await admin
+          .post(path())
+          .set(CSRF)
+          .send(input)
+          .expect(409);
+        expect(refused.body.code).toBe('ASSIGNMENT_START_CONFLICT');
+        expect((await schedule()).revision).toBe(input.expectedRevision);
+      }
+      const result = await assignCohorts(admin, fixture.programId, {
+        ...input,
+        replaceSameSemester: occupied,
+      });
+      expect(result.revision).not.toBe(input.expectedRevision);
+      const restored = await prisma.cohortVersion.findUniqueOrThrow({
+        where: { id: original.id },
+        include: { events: { orderBy: { revision: 'asc' } } },
+      });
+      expect(restored.createdAt.toISOString()).toBe(original.createdAt);
+      expect(restored).toMatchObject({
+        cohortId: target.id,
+        programVersionId: fixture.beforeVersionId,
+        fromSemesterId: fixture.middleSemesterId,
+        disabledAt: null,
+        statusRevision: 2,
+        events: [
+          {
+            action: 'DISABLE',
+            revision: 1,
+            fromSemesterId: fixture.firstSemesterId,
+          },
+          {
+            action: 'RESTORE',
+            revision: 2,
+            actorId: adminId,
+            recordedAt: expect.any(Date),
+            programVersionId: fixture.beforeVersionId,
+            fromSemesterId: fixture.middleSemesterId,
+          },
+        ],
+      });
+      if (occupant) {
+        expect(restored.events[1].recordedAt).toEqual(
+          await expectDisabledOccupant(occupant.id),
+        );
+      }
+      await expectMovedAssignment(target.id, original.id);
+    },
+  );
+
+  it('PATCH moves the original assignment and disables the occupant of the target semester', async () => {
+    const target = await cohort();
+    const initial = await assign([target.id]);
+    const original = initial.assignments.find(
+      (row) => row.cohort.id === target.id,
+    )!;
+    const occupant = await occupyMiddleSemester(target.id);
+    const expectedRevision = (await schedule()).revision;
+    await admin
+      .patch(`${path()}/${original.id}`)
+      .set(CSRF)
+      .send({
+        fromSemesterId: fixture.middleSemesterId,
+        expectedRevision,
+        replaceSameSemester: true,
+      })
+      .expect(200);
+    await expectDisabledOccupant(occupant.id);
+    expect(
+      await prisma.cohortVersion.findUniqueOrThrow({
+        where: { id: original.id },
+        include: { events: true },
+      }),
+    ).toMatchObject({
+      fromSemesterId: fixture.middleSemesterId,
+      disabledAt: null,
+      statusRevision: 0,
+      events: [],
+    });
+    await expectMovedAssignment(target.id, original.id);
   });
 
   it('requires explicit known evaluation dates and never falls back to currentVersion', async () => {

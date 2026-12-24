@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { COHORT, SEMESTER, cohortSchedule, versionRef } from '../testRender';
-import { cohortAssignmentIssue } from './cohortAssignmentIssue';
+import {
+  analyzeCohortAssignment,
+  cohortAssignmentIssue,
+} from './cohortAssignmentIssue';
 
 const existing = cohortSchedule().assignments[0];
 const disabled = { ...existing, disabledAt: '2026-11-03T05:00:00Z' };
@@ -71,5 +74,51 @@ describe('cohortAssignmentIssue', () => {
         version: versionRef({ id: 'v2', effectiveSemester: null }),
       }),
     ).toContain('chưa có ngày');
+  });
+});
+describe('analyzeCohortAssignment', () => {
+  it('handles concurrent restore and replacement and compares multi-digit minor versions numerically', () => {
+    const newer = {
+      ...existing,
+      id: 'new',
+      version: { ...existing.version, id: 'v3', versionNumber: '1.10' },
+    };
+    const result = analyzeCohortAssignment({
+      ...selection,
+      version: versionRef({ versionNumber: '1.9' }),
+      rows: [disabled, newer],
+    });
+    expect(result.blocker).toBeUndefined();
+    expect(result.disabledDuplicates).toEqual([disabled]);
+    expect(result.sameSemesterConflicts).toEqual([newer]);
+    expect(result.downgradeWarnings).toEqual([
+      { cohortCode: 'K2026', currentVersion: '1.10', targetVersion: '1.9' },
+    ]);
+  });
+  it('uses the last enabled assignment at the requested semester and excludes the edited row', () => {
+    const later = {
+      ...existing,
+      id: 'later',
+      fromSemester: { ...SEMESTER, id: 'later', startDate: '2028-01-01' },
+    };
+    const older = {
+      ...existing,
+      fromSemester: { ...SEMESTER, id: 'older', startDate: '2026-09-01' },
+    };
+    const result = analyzeCohortAssignment({
+      ...selection,
+      rows: [older, later],
+      version: versionRef({ id: 'v3', versionNumber: '0.8' }),
+    });
+    expect(result.sameSemesterConflicts).toEqual([]);
+    expect(result.downgradeWarnings[0]?.currentVersion).toBe('1.0');
+    expect(
+      analyzeCohortAssignment({ ...selection, assignmentId: existing.id })
+        .sameSemesterConflicts,
+    ).toEqual([]);
+    expect(
+      analyzeCohortAssignment({ ...selection, version: existing.version })
+        .blocker,
+    ).toContain('Sửa học kỳ áp dụng');
   });
 });

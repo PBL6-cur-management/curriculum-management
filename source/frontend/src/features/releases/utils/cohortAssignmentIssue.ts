@@ -10,47 +10,118 @@ interface AssignmentSelection {
   assignmentId?: string;
   cohorts?: Cohort[];
   cohortIds: string[];
-  version?: Pick<VersionRef, 'id' | 'versionNumber' | 'effectiveSemester'>;
+  version?: Pick<VersionRef, 'id' | 'versionNumber' | 'effectiveSemester'> &
+    Partial<Pick<VersionRef, 'status'>>;
   semester?: Semester;
 }
 
-export function cohortAssignmentIssue({
+export interface CohortAssignmentAnalysis {
+  blocker?: string;
+  sameSemesterConflicts: CohortVersionAssignment[];
+  disabledDuplicates: CohortVersionAssignment[];
+  downgradeWarnings: {
+    cohortCode: string;
+    currentVersion: string;
+    targetVersion: string;
+  }[];
+}
+
+export function appliedAt(
+  rows: CohortVersionAssignment[],
+  cohortId: string,
+  date: string,
+) {
+  return rows
+    .filter(
+      (row) =>
+        !row.disabledAt &&
+        row.cohort.id === cohortId &&
+        row.fromSemester.startDate &&
+        row.fromSemester.startDate <= date,
+    )
+    .sort((a, b) =>
+      b.fromSemester.startDate!.localeCompare(a.fromSemester.startDate!),
+    )[0];
+}
+
+export function analyzeCohortAssignment({
   rows,
   assignmentId,
   cohorts,
   cohortIds,
   version,
   semester,
-}: AssignmentSelection): string | undefined {
-  if (!version) return;
+}: AssignmentSelection): CohortAssignmentAnalysis {
+  const result: CohortAssignmentAnalysis = {
+    sameSemesterConflicts: [],
+    disabledDuplicates: [],
+    downgradeWarnings: [],
+  };
+  if (!version) return result;
   const selected = rows.filter(
     (row) => row.id !== assignmentId && cohortIds.includes(row.cohort.id),
   );
-  // The pair stays unique even while the row is excluded from the schedule.
-  const duplicate = selected.find(
-    (row) => row.version.id === version.id && row.disabledAt,
+  result.disabledDuplicates = selected.filter(
+    (row) => row.disabledAt && row.version.id === version.id,
   );
-  if (duplicate)
-    return `Khóa ${duplicate.cohort.cohortCode} đã có dòng gán phiên bản ${version.versionNumber} bị vô hiệu hóa. Hãy chọn “Khôi phục” trên dòng đó thay vì gán lại.`;
-  const active = selected.filter((row) => !row.disabledAt);
-  const existing = active.find((row) => row.version.id === version.id);
-  if (existing)
-    return `Khóa ${existing.cohort.cohortCode} đã được gán phiên bản ${version.versionNumber}. Hãy chọn “Sửa học kỳ áp dụng” trên dòng hiện có.`;
+  const existing = selected.find(
+    (row) => !row.disabledAt && row.version.id === version.id,
+  );
   const effective = version.effectiveSemester?.startDate;
-  if (!effective) return 'Phiên bản chưa có ngày bắt đầu học kỳ hiệu lực.';
-  if (!semester?.startDate) return;
+  const date = semester?.startDate;
   const tooEarly = cohorts?.filter(
     (cohort) =>
       cohortIds.includes(cohort.id) &&
-      isBeforeCohortIntake(semester.startDate, cohort.intakeYear),
+      isBeforeCohortIntake(date, cohort.intakeYear),
   );
-  if (tooEarly?.length)
-    return `Học kỳ bắt đầu trước năm tuyển sinh của khóa ${tooEarly.map((c) => c.cohortCode).join(', ')}. Hãy chọn học kỳ muộn hơn.`;
-  if (semester.startDate < effective)
-    return `Chọn học kỳ bắt đầu từ ngày ${effective} trở đi để phù hợp với ngày hiệu lực của phiên bản.`;
-  const conflict = active.find(
-    (row) => row.fromSemester.startDate === semester.startDate,
+  if (existing)
+    result.blocker = `Khóa ${existing.cohort.cohortCode} đã được gán phiên bản ${version.versionNumber}. Hãy chọn “Sửa học kỳ áp dụng” trên dòng hiện có.`;
+  else if (!effective)
+    result.blocker = 'Phiên bản chưa có ngày bắt đầu học kỳ hiệu lực.';
+  else if (tooEarly?.length)
+    result.blocker = `Học kỳ bắt đầu trước năm tuyển sinh của khóa ${tooEarly.map((c) => c.cohortCode).join(', ')}. Hãy chọn học kỳ muộn hơn.`;
+  else if (date && date < effective)
+    result.blocker = `Chọn học kỳ bắt đầu từ ngày ${effective} trở đi để phù hợp với ngày hiệu lực của phiên bản.`;
+  if (!date || !semester || result.blocker) return result;
+  result.sameSemesterConflicts = selected.filter(
+    (row) =>
+      !row.disabledAt &&
+      (row.fromSemester.id === semester.id ||
+        row.fromSemester.startDate === date),
   );
+  const target = version.versionNumber;
+  if (!target) return result;
+  for (const id of cohortIds) {
+    const previous = appliedAt(selected, id, date);
+    const current = previous?.version.versionNumber;
+    const code =
+      previous?.cohort.cohortCode ??
+      cohorts?.find((c) => c.id === id)?.cohortCode;
+    if (
+      code &&
+      (version.status === 'HISTORICAL' ||
+        (current && target.localeCompare(current, 'vi', { numeric: true }) < 0))
+    )
+      result.downgradeWarnings.push({
+        cohortCode: code,
+        currentVersion: current ?? '',
+        targetVersion: target,
+      });
+  }
+  return result;
+}
+
+// Legacy callers do not collect consent, so report resolvable conflicts as issues too.
+export function cohortAssignmentIssue(
+  selection: AssignmentSelection,
+): string | undefined {
+  const { blocker, disabledDuplicates, sameSemesterConflicts } =
+    analyzeCohortAssignment(selection);
+  if (blocker) return blocker;
+  const duplicate = disabledDuplicates[0];
+  if (duplicate)
+    return `Khóa ${duplicate.cohort.cohortCode} đã có dòng gán phiên bản ${duplicate.version.versionNumber} bị vô hiệu hóa. Hãy chọn “Khôi phục” trên dòng đó thay vì gán lại.`;
+  const conflict = sameSemesterConflicts[0];
   if (conflict)
-    return `Khóa ${conflict.cohort.cohortCode} đã áp dụng phiên bản ${conflict.version.versionNumber} từ ngày ${semester.startDate}. Hãy chọn học kỳ có ngày bắt đầu khác.`;
+    return `Khóa ${conflict.cohort.cohortCode} đã áp dụng phiên bản ${conflict.version.versionNumber} từ ngày ${selection.semester?.startDate}. Hãy chọn học kỳ có ngày bắt đầu khác.`;
 }

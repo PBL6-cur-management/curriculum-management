@@ -9,6 +9,7 @@ import {
   useDiscardCorrection,
   useIssueCorrection,
   useVersionDetail,
+  useVersionHistory,
 } from '../hooks/useReleases';
 import {
   BackLink,
@@ -24,11 +25,10 @@ export function CorrectionPage() {
   const { message } = App.useApp();
   const draft = useVersionDetail(programId, correctionId);
   const link = draft.data?.correctionOf;
-  const linkedStatus = link && 'status' in link ? link.status : undefined;
-  const original = useVersionDetail(
-    programId,
-    link && !linkedStatus ? versionId : '',
-  );
+  const original = useVersionDetail(programId, link ? versionId : '');
+  const history = useVersionHistory(link ? programId : '');
+  const source =
+    original.data ?? history.data?.versions.find((row) => row.id === versionId);
   const issue = useIssueCorrection(programId, versionId, correctionId);
   const discard = useDiscardCorrection(programId, versionId, correctionId);
   if (draft.isPending) return <PageSkeleton />;
@@ -93,9 +93,10 @@ export function CorrectionPage() {
       </Flex>
       <CorrectionIssueForm
         key={correctionId}
-        canChangeSemester={
-          (linkedStatus ?? original.data?.status) === 'PENDING'
-        }
+        programCode={draft.data.programCode}
+        baseNumber={link?.versionNumber ?? null}
+        original={source}
+        history={history.data?.versions}
         issuing={issue.isPending}
         discarding={discard.isPending}
         onIssue={(body) =>

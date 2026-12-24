@@ -15,10 +15,12 @@ import {
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
+import { ImpactTable } from '../../../shared/releases/ImpactTable';
 import { StatusTag } from '../../../shared/design-system/StatusTag';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import {
   isBeforeCohortIntake,
+  todayInVietnam,
   type Semester,
 } from '../../../shared/releases/semesters';
 import {
@@ -208,9 +210,84 @@ export function BulkAssignCohortProgramsModal({
       setAttemptedSubmit(true);
       return;
     }
+    const selected = new Set(selectedKeys);
     const confirmed = await modal.confirm({
+      width: 700,
       title: `Xác nhận áp dụng ${selectedKeys.length} CTĐT cho khóa ${selectedCohort?.cohortCode}?`,
-      content: `Từ học kỳ ${selectedSemester?.semesterCode}.${hiddenSelectedCount ? ` Có ${hiddenSelectedCount} CTĐT đang bị ẩn do bộ lọc.` : ''}`,
+      content: (
+        <Flex vertical gap={12}>
+          <Flex wrap gap={6}>
+            <Tag color="green">
+              <strong>{selectedKeys.length} CTĐT được áp dụng</strong>
+            </Tag>
+            <Tag color="blue">
+              <strong>Khóa {selectedCohort?.cohortCode}</strong>
+            </Tag>
+            <Tag color="blue">Từ học kỳ {selectedSemester?.semesterCode}</Tag>
+          </Flex>
+          {hiddenSelectedCount > 0 && (
+            <Alert
+              showIcon
+              type="warning"
+              title={
+                <Typography.Text strong type="danger">
+                  {hiddenSelectedCount} CTĐT đã chọn đang bị ẩn bởi bộ lọc tìm
+                  kiếm và vẫn sẽ được áp dụng.
+                </Typography.Text>
+              }
+            />
+          )}
+          <ImpactTable
+            label="Tìm CTĐT đã chọn"
+            height={200}
+            width={520}
+            rows={items.filter((row) => selected.has(row.activeVersionId))}
+            searchText={(row) =>
+              [row.programCode, row.programName, row.facultyName].join(' ')
+            }
+            rowKey="activeVersionId"
+            columns={[
+              {
+                title: 'CTĐT',
+                render: (_, row) => (
+                  <>
+                    <strong>{row.programCode}</strong> {row.programName}{' '}
+                    {!visibleIds.has(row.activeVersionId) && (
+                      <Tag color="orange">Đang ẩn</Tag>
+                    )}
+                  </>
+                ),
+              },
+              {
+                title: 'Trước → Sau',
+                width: '36%',
+                render: (_, row) => (
+                  <>
+                    {row.assignedVersionNumber
+                      ? 'v' + row.assignedVersionNumber
+                      : 'Chưa gán'}{' '}
+                    →{' '}
+                    <Tag color="green">
+                      {row.versionNumber
+                        ? 'v' + row.versionNumber
+                        : 'Chưa có số'}
+                    </Tag>
+                  </>
+                ),
+              },
+            ]}
+          />
+          {semStart && semStart <= todayInVietnam() && (
+            <Typography.Text type="danger" strong>
+              Học kỳ đã bắt đầu. Kết quả tra cứu của khóa có thể thay đổi ngay.
+            </Typography.Text>
+          )}
+          <span>
+            Nếu có CTĐT gán nhầm, có thể chọn <strong>Vô hiệu hóa (⊘)</strong>{' '}
+            ngay trên trang Chi tiết Khóa.
+          </span>
+        </Flex>
+      ),
       okText: 'Xác nhận áp dụng',
       cancelText: 'Kiểm tra lại',
     });
