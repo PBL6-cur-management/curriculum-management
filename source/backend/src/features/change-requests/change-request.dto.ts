@@ -158,6 +158,7 @@ export class CreateChangeRequestDto {
     description: 'Các khóa tuyển sinh dự kiến áp dụng của đề xuất',
   })
   @IsOptional()
+  @Transform(({ value }: { value: unknown }) => value ?? undefined)
   @IsArray()
   @ArrayUnique()
   @ArrayMaxSize(50)

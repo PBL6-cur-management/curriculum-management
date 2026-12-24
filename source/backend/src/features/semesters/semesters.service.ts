@@ -21,10 +21,19 @@ import { APPLIED_VERSION_ERRORS } from '../../shared/releases/applied-version.er
 import { assignmentRevision } from '../../shared/releases/cohort-version-schedule.js';
 import {
   lockPrograms,
+  lockCohorts,
   lockSemester,
   RELEASE_TRANSACTION,
 } from '../../shared/releases/release-locks.js';
-import { requireSemesterStart } from '../../shared/releases/semester-start.js';
+import { visibleWhere } from '../../shared/releases/request-visibility.js';
+import {
+  latestCorrections,
+  CORRECTED_BY,
+} from '../../shared/releases/corrected-version.js';
+import {
+  isBeforeCohortIntake,
+  requireSemesterStart,
+} from '../../shared/releases/semester-start.js';
 import {
   CohortDto,
   SemesterDto,
@@ -49,6 +58,7 @@ import {
   SemesterDetailDto,
   UpdateSemesterDto,
 } from './dto/semester.dto.js';
+import { assertCohortScheduleDates } from './cohort-schedule-check.js';
 import { assertSemesterStartChange } from './semester-start-check.js';
 import { SEMESTER_ERRORS } from './semesters.errors.js';
 
@@ -78,14 +88,17 @@ export class SemestersService {
     return rows.map(toSemesterDto);
   }
 
-  async getSemesterDetail(id: string): Promise<SemesterDetailDto> {
+  async getSemesterDetail(
+    id: string,
+    access: AccessContext,
+  ): Promise<SemesterDetailDto> {
     const row = await this.prisma.semester.findUnique({ where: { id } });
     if (!row) {
       throw new AppException(SEMESTER_ERRORS.SEMESTER_NOT_FOUND);
     }
 
     const hasStart = row.startDate !== null;
-    const academicStartYear = Number.parseInt(row.academicYear.slice(0, 4), 10);
+    const academicStartYear = row.startDate?.getUTCFullYear() ?? Number.NaN;
     const releasedWhere: Prisma.ProgramVersionWhereInput = {
       sourceRequestId: null,
       status: {
@@ -115,6 +128,7 @@ export class SemestersService {
         }
       : { fromSemesterId: id };
     const changeRequestWhere: Prisma.ChangeRequestWhereInput = {
+      ...visibleWhere(access),
       effectiveSemesterId: id,
     };
 
@@ -241,11 +255,9 @@ export class SemestersService {
       },
       counts: {
         releasedVersions: latestVersionByProgram.size,
-        cohortAssignments: latestAssignmentByKey.size,
+        cohortAssignments: new Set(cohortAssignmentRows.map((r) => r.cohortId))
+          .size,
         changeRequests: changeRequestsCount,
-        enrollmentsStarted: 0,
-        classSections: 0,
-        activeStudents: 0,
       },
       releasedVersions: activeVersions.map((version) => ({
         versionId: version.id,
@@ -379,6 +391,11 @@ export class SemestersService {
             dto.startDate ? fromIsoDay(dto.startDate) : null,
             today,
           );
+        } else if (
+          dto.academicYear !== undefined &&
+          dto.academicYear !== current.academicYear
+        ) {
+          await assertCohortScheduleDates(tx, id, current.startDate);
         }
         const updated = await tx.semester.update({
           where: { id },
@@ -405,8 +422,20 @@ export class SemestersService {
     }
   }
 
-  async getCohortDetail(id: string): Promise<CohortDetailDto> {
-    const row = await this.prisma.cohort.findUnique({ where: { id } });
+  async getCohortDetail(
+    id: string,
+    access: AccessContext,
+  ): Promise<CohortDetailDto> {
+    return this.prisma.$transaction((tx) => this.cohortDetail(tx, id, access), {
+      isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+    });
+  }
+  private async cohortDetail(
+    tx: Prisma.TransactionClient,
+    id: string,
+    access: AccessContext,
+  ): Promise<CohortDetailDto> {
+    const row = await tx.cohort.findUnique({ where: { id } });
     if (!row) {
       throw new AppException(SEMESTER_ERRORS.COHORT_NOT_FOUND);
     }
@@ -419,57 +448,64 @@ export class SemestersService {
       },
     );
 
-    const [cohortVersions, semesters, changeRequests] = await Promise.all([
-      this.prisma.cohortVersion.findMany({
-        where: { cohortId: id },
-        orderBy: [
-          { programVersion: { program: { programCode: 'asc' } } },
-          { fromSemester: { startDate: 'desc' } },
-          { createdAt: 'desc' },
-          { id: 'desc' },
-        ],
-        select: {
-          id: true,
-          disabledAt: true,
-          fromSemester: {
-            select: {
-              id: true,
-              semesterCode: true,
-              academicYear: true,
-              startDate: true,
+    const requestWhere = {
+      ...visibleWhere(access),
+      targetCohorts: { some: { cohortId: id } },
+    };
+    const [cohortVersions, semesters, changeRequests, changeRequestsCount] =
+      await Promise.all([
+        tx.cohortVersion.findMany({
+          where: { cohortId: id },
+          orderBy: [
+            { programVersion: { program: { programCode: 'asc' } } },
+            { fromSemester: { startDate: 'desc' } },
+            { createdAt: 'desc' },
+            { id: 'desc' },
+          ],
+          select: {
+            id: true,
+            disabledAt: true,
+            fromSemester: {
+              select: {
+                id: true,
+                semesterCode: true,
+                academicYear: true,
+                startDate: true,
+              },
+            },
+            programVersion: {
+              select: {
+                id: true,
+                programId: true,
+                programName: true,
+                versionNumber: true,
+                status: true,
+                decisionNumber: true,
+                correctedBy: CORRECTED_BY,
+                program: { select: { programCode: true } },
+              },
             },
           },
-          programVersion: {
-            select: {
-              id: true,
-              programId: true,
-              programName: true,
-              versionNumber: true,
-              status: true,
-              decisionNumber: true,
-              program: { select: { programCode: true } },
-            },
+        }),
+        tx.semester.findMany({
+          where: { academicYear: { in: spanYears } },
+          orderBy: [{ academicYear: 'desc' }, { termInYear: 'desc' }],
+        }),
+        tx.changeRequest.findMany({
+          where: requestWhere,
+          orderBy: { createdAt: 'desc' },
+          take: DETAIL_LIMITS.CHANGE_REQUESTS,
+          select: {
+            id: true,
+            requestCode: true,
+            title: true,
+            requestType: true,
+            status: true,
+            createdAt: true,
           },
-        },
-      }),
-      this.prisma.semester.findMany({
-        where: { academicYear: { in: spanYears } },
-        orderBy: [{ academicYear: 'desc' }, { termInYear: 'desc' }],
-      }),
-      this.prisma.changeRequest.findMany({
-        where: { targetCohorts: { some: { cohortId: id } } },
-        orderBy: { createdAt: 'desc' },
-        take: DETAIL_LIMITS.CHANGE_REQUESTS,
-        select: {
-          id: true,
-          requestCode: true,
-          title: true,
-          requestType: true,
-          status: true,
-          createdAt: true,
-        },
-      }),
-    ]);
+        }),
+        tx.changeRequest.count({ where: requestWhere }),
+      ]);
 
     const programIds = [
       ...new Set(cohortVersions.map((row) => row.programVersion.programId)),
@@ -477,7 +513,7 @@ export class SemestersService {
     const revisionByProgram = new Map<string, string>();
     if (programIds.length > 0) {
       const [allProgramLinks, allSemesters] = await Promise.all([
-        this.prisma.cohortVersion.findMany({
+        tx.cohortVersion.findMany({
           where: { programVersion: { programId: { in: programIds } } },
           select: {
             id: true,
@@ -490,7 +526,7 @@ export class SemestersService {
             programVersion: { select: { programId: true } },
           },
         }),
-        this.prisma.semester.findMany({
+        tx.semester.findMany({
           select: { id: true, startDate: true },
         }),
       ]);
@@ -532,12 +568,15 @@ export class SemestersService {
         .map((assignment) => assignment.programVersion.programId),
     );
 
+    const corrections = await latestCorrections(tx, cohortVersions);
     const programVersions = cohortVersions.map((assignment) => ({
       id: assignment.id,
       programId: assignment.programVersion.programId,
       programCode: assignment.programVersion.program.programCode,
       programName: assignment.programVersion.programName,
       versionId: assignment.programVersion.id,
+      supersededByVersion:
+        corrections.get(assignment.programVersion.id) ?? null,
       versionNumber: assignment.programVersion.versionNumber,
       versionStatus: assignment.programVersion.status,
       decisionNumber: assignment.programVersion.decisionNumber,
@@ -548,7 +587,6 @@ export class SemestersService {
       disabledAt: assignment.disabledAt?.toISOString() ?? null,
       scheduleRevision:
         revisionByProgram.get(assignment.programVersion.programId) ?? '',
-      studentCount: 0,
     }));
 
     return {
@@ -559,9 +597,8 @@ export class SemestersService {
       },
       counts: {
         programs: activeProgramIds.size,
-        students: 0,
         semesters: semesters.length,
-        changeRequests: changeRequests.length,
+        changeRequests: changeRequestsCount,
       },
       programVersions,
       semesters: semesters.map((semester) => ({
@@ -755,6 +792,17 @@ export class SemestersService {
   ): Promise<BulkAssignCohortProgramsResultDto> {
     assertSchoolWideDirect(access, PERMISSIONS.VERSION_ASSIGN_COHORT);
     return this.prisma.$transaction(async (tx) => {
+      // Serialize with both semester activation and manual schedule edits. Recheck
+      // eligibility after taking the program locks, since the preview can be stale.
+      await lockSemester(tx, dto.fromSemesterId);
+      const semester = await requireSemesterStart(tx, dto.fromSemesterId);
+      const candidates = await tx.programVersion.findMany({
+        where: { id: { in: dto.versionIds } },
+        select: { programId: true },
+      });
+      const programIds = candidates.map((row) => row.programId);
+      await lockPrograms(tx, programIds);
+      await lockCohorts(tx, [cohortId]);
       const cohort = await tx.cohort.findUnique({
         where: { id: cohortId },
         select: { id: true, cohortCode: true, intakeYear: true },
@@ -762,21 +810,8 @@ export class SemestersService {
       if (!cohort) {
         throw new AppException(SEMESTER_ERRORS.COHORT_NOT_FOUND);
       }
-      // Serialize with both semester activation and manual schedule edits. Recheck
-      // eligibility after taking the program locks, since the preview can be stale.
-      await lockSemester(tx, dto.fromSemesterId);
-      const semester = await requireSemesterStart(tx, dto.fromSemesterId);
-      if (
-        Number(semester.academicYear.slice(0, 4)) < cohort.intakeYear ||
-        semester.startDate.getUTCFullYear() < cohort.intakeYear
-      )
+      if (isBeforeCohortIntake(semester, cohort.intakeYear))
         throw new AppException(SEMESTER_ERRORS.BEFORE_COHORT_INTAKE);
-      const candidates = await tx.programVersion.findMany({
-        where: { id: { in: dto.versionIds } },
-        select: { programId: true },
-      });
-      const programIds = candidates.map((row) => row.programId);
-      await lockPrograms(tx, programIds);
       const versions = await tx.programVersion.findMany({
         where: {
           id: { in: dto.versionIds },
@@ -862,9 +897,27 @@ export class SemestersService {
         ...(dto.cohortCode ? { cohortCode: dto.cohortCode } : {}),
         ...(dto.intakeYear !== undefined ? { intakeYear: dto.intakeYear } : {}),
       };
-      return toCohortDto(
-        await this.prisma.cohort.update({ where: { id }, data }),
-      );
+      return await this.prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM "Cohort" WHERE id = ${id} FOR UPDATE`;
+        if (dto.intakeYear != null) {
+          const links = await tx.cohortVersion.findMany({
+            where: { cohortId: id },
+            select: { fromSemester: { select: { startDate: true } } },
+          });
+          for (const { fromSemester } of links)
+            if (
+              fromSemester.startDate &&
+              isBeforeCohortIntake(
+                { startDate: fromSemester.startDate },
+                dto.intakeYear,
+              )
+            )
+              throw new AppException(
+                APPLIED_VERSION_ERRORS.BEFORE_COHORT_INTAKE,
+              );
+        }
+        return toCohortDto(await tx.cohort.update({ where: { id }, data }));
+      });
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -896,6 +949,17 @@ export class SemestersService {
     });
     for (const version of due)
       await this.activator.activate(tx, version.id, today);
+    const syllabi = await tx.syllabus.findMany({
+      where: {
+        status: 'PENDING',
+        effectiveSemesterId: semesterId,
+        effectiveSemester: { startDate: { lte: today } },
+      },
+      select: { id: true },
+      orderBy: { revisionNumber: 'asc' },
+    });
+    for (const row of syllabi)
+      await this.activator.activateSyllabus(tx, row.id, today);
   }
 }
 

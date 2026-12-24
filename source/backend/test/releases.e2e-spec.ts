@@ -452,7 +452,7 @@ describe('semesters, cohorts and the first release (F-15)', () => {
         .expect(200);
       expect(check.body).toMatchObject({
         versionId,
-        canRelease: true,
+        canRelease: false,
         consistencyIssues: [
           {
             code: 'MISSING_SYLLABUS',
@@ -473,7 +473,19 @@ describe('semesters, cohorts and the first release (F-15)', () => {
         ],
       });
 
-      await expectAdvisoryRelease(frame, semester.id, [readyId, null]);
+      const blocked = await admin
+        .post(`/api/programs/${programId}/versions/${versionId}/release`)
+        .set(CSRF)
+        .send({
+          decisionNumber: 'QD-BLOCKED',
+          signedDate: '2026-10-01',
+          effectiveSemesterId: semester.id,
+          cohortIds: [],
+        })
+        .expect(409);
+      expect(['CONSISTENCY_FAILED', 'SYLLABUS_INCOMPLETE']).toContain(
+        blocked.body.code,
+      );
     });
 
     it('names every incomplete syllabus and publishes all three drafts unchanged (DC-03)', async () => {
@@ -493,7 +505,7 @@ describe('semesters, cohorts and the first release (F-15)', () => {
       ).body;
       expect(check).toMatchObject({
         versionId,
-        canRelease: true,
+        canRelease: false,
         consistencyIssues: creditAndSemesterWarnings,
       });
       expect(check.syllabusIssues).toEqual([
@@ -515,11 +527,25 @@ describe('semesters, cohorts and the first release (F-15)', () => {
         },
       ]);
 
-      await expectAdvisoryRelease(frame, semester.id, [
-        readyId,
-        empty.id,
-        half.id,
-      ]);
+      const blocked = await admin
+        .post(`/api/programs/${programId}/versions/${versionId}/release`)
+        .set(CSRF)
+        .send({
+          decisionNumber: 'QD-INC',
+          signedDate: '2026-10-01',
+          effectiveSemesterId: semester.id,
+          cohortIds: [],
+        })
+        .expect(409);
+      expect(blocked.body.code).toBe('SYLLABUS_INCOMPLETE');
+      expect(
+        (await prisma.syllabus.findUniqueOrThrow({ where: { id: empty.id } }))
+          .status,
+      ).toBe('DRAFT');
+      expect(
+        (await prisma.syllabus.findUniqueOrThrow({ where: { id: half.id } }))
+          .status,
+      ).toBe('DRAFT');
     });
 
     it('reports an unreachable elective minimum as an Error and freezes the group on release', async () => {
@@ -535,7 +561,7 @@ describe('semesters, cohorts and the first release (F-15)', () => {
         .expect(200);
       expect(check.body).toMatchObject({
         versionId,
-        canRelease: true,
+        canRelease: false,
         consistencyIssues: [
           {
             code: 'GROUP_MINIMUM_UNREACHABLE',
@@ -548,15 +574,22 @@ describe('semesters, cohorts and the first release (F-15)', () => {
         syllabusIssues: [],
       });
 
-      await expectAdvisoryRelease(frame, semester.id, [readyId]);
-      expect((await readCurriculum(admin, versionId)).electiveGroups).toEqual([
-        group.body,
-      ]);
-      const frozen = await admin
+      const blocked = await admin
+        .post(`/api/programs/${programId}/versions/${versionId}/release`)
+        .set(CSRF)
+        .send({
+          decisionNumber: 'QD-GRP',
+          signedDate: '2026-10-01',
+          effectiveSemesterId: semester.id,
+          cohortIds: [],
+        })
+        .expect(409);
+      expect(blocked.body.code).toBe('CONSISTENCY_FAILED');
+      await admin
         .delete(`/api/elective-groups/${group.body.id}`)
         .set(CSRF)
-        .expect(409);
-      expect(frozen.body.code).toBe('VERSION_NOT_EDITABLE');
+        .expect(204);
+      await expectAdvisoryRelease(frame, semester.id, [readyId]);
     });
 
     it('refuses a missing start date, unknown semester or cohort, R3, and a second release', async () => {

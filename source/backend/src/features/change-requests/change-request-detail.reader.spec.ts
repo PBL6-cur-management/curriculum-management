@@ -59,6 +59,7 @@ function setup(patch: object = {}) {
     ...patch,
   };
   const prisma = {
+    changeItem: { count: vi.fn().mockResolvedValue(0) },
     changeRequest: { findFirst: vi.fn().mockResolvedValue(row) },
     approvalDelegation: { findMany: vi.fn().mockResolvedValue([]) },
     approvalStep: {

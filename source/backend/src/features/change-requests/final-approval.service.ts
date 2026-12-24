@@ -1,3 +1,5 @@
+import { reschedule } from '../../shared/releases/reschedule.js';
+import { VersionActivator } from '../../shared/releases/version.activator.js';
 import { Injectable, Logger } from '@nestjs/common';
 import {
   ApprovalAction,
@@ -5,6 +7,7 @@ import {
   ChangeRequestType,
   ProgramVersionStatus,
   type ChangeRequest,
+  type Prisma,
 } from '../../generated/prisma/client.js';
 import type { AccessContext } from '../../shared/authz/access-context.js';
 import { ApprovalRecorder } from '../../shared/change-requests/approval-recorder.js';
@@ -23,6 +26,7 @@ import { PrismaService } from '../../shared/prisma/prisma.service.js';
 import {
   lockCourses,
   lockSemester,
+  lockSemesters,
   RELEASE_TRANSACTION,
 } from '../../shared/releases/release-locks.js';
 import { RELEASE_ERRORS } from '../../shared/releases/release.errors.js';
@@ -36,9 +40,13 @@ import { FinalApprovalApplier } from './final-approval.applier.js';
 import type {
   FinalApprovalPreviewDto,
   FinalApproveDto,
+  RescheduleChangeRequestDto,
 } from './final-approval.dto.js';
 import { FinalApprovalPreviewReader } from './final-approval.preview.js';
 import { blocksSelfApproval } from '../../shared/change-requests/self-approval.js';
+import { assertSchoolWideDirect } from '../../shared/authz/edit-path.js';
+import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
+import { gradingRequest } from './grading-changes.js';
 import { findVisibleRequest } from './request-visibility.js';
 
 const NOT_FINAL_TYPES: readonly ChangeRequestType[] = [
@@ -59,6 +67,7 @@ export class FinalApprovalService {
     private readonly notifier: RequestNotifier,
     private readonly previews: FinalApprovalPreviewReader,
     private readonly details: ChangeRequestDetailReader,
+    private readonly activator: VersionActivator,
   ) {}
 
   async preview(
@@ -70,6 +79,34 @@ export class FinalApprovalService {
     return this.previews.read(request);
   }
 
+  async reschedule(
+    id: string,
+    dto: RescheduleChangeRequestDto,
+    access: AccessContext,
+  ) {
+    assertSchoolWideDirect(access, PERMISSIONS.VERSION_PUBLISH);
+    const request = await findVisibleRequest(this.prisma, id, access);
+    if (request.status !== 'APPROVED')
+      throw new AppException(RELEASE_ERRORS.NOT_PENDING);
+    const previous = await this.prisma.$transaction(
+      (tx) =>
+        reschedule(tx, { requestId: id }, dto, access.userId, this.activator),
+      RELEASE_TRANSACTION,
+    );
+    this.logger.log(
+      JSON.stringify({
+        event: 'change_request.rescheduled',
+        actorId: access.userId,
+        previous,
+        effectiveSemesterId: dto.effectiveSemesterId,
+        reason: dto.reason,
+        moveCohorts: dto.moveCohorts ?? true,
+        allowPastSemester: dto.allowPastSemester === true,
+      }),
+    );
+    return this.details.read(id, access);
+  }
+
   async approve(
     id: string,
     dto: FinalApproveDto,
@@ -79,7 +116,21 @@ export class FinalApprovalService {
     await this.prisma.$transaction(async (tx) => {
       const selectedSemester =
         dto.effectiveSemesterId ?? visible.effectiveSemesterId;
-      if (selectedSemester) await lockSemester(tx, selectedSemester);
+      if (selectedSemester && dto.replaceSameSemesterAssignments) {
+        // A same-day replacement can reference another semester in the audit event.
+        const selected = await requireSemesterStart(tx, selectedSemester);
+        const sameDay = await tx.semester.findMany({
+          where: { startDate: selected.startDate },
+          select: { id: true },
+        });
+        await lockSemesters(tx, [
+          selectedSemester,
+          ...sameDay.map((s) => s.id),
+        ]);
+        const fresh = await requireSemesterStart(tx, selectedSemester);
+        if (fresh.startDate.getTime() !== selected.startDate.getTime())
+          throw new AppException(RELEASE_ERRORS.APPROVAL_PREVIEW_CHANGED);
+      } else if (selectedSemester) await lockSemester(tx, selectedSemester);
       await this.recorder.claim(tx, visible);
       const request = await tx.changeRequest.findUniqueOrThrow({
         where: { id },
@@ -95,7 +146,8 @@ export class FinalApprovalService {
       }
       const semester = await requireSemesterStart(tx, effectiveSemesterId);
       const today = todayDate();
-      const pastUsed = this.assertSemesterAllowed(
+      const pastUsed = await this.assertSemesterAllowed(
+        tx,
         request,
         dto,
         semester.startDate,
@@ -105,18 +157,17 @@ export class FinalApprovalService {
         request.requestType === ChangeRequestType.COURSE_RELATION
           ? []
           : dto.cohortIds;
-      if (cohortIds === undefined && tx.changeRequestCohort) {
+      if (cohortIds == null && tx.changeRequestCohort) {
         const proposed = await tx.changeRequestCohort.findMany({
           where: { changeRequestId: id },
           select: { cohortId: true },
         });
         cohortIds = proposed.map((row) => row.cohortId);
       }
-      const effectiveDto: FinalApproveDto = {
-        ...dto,
+      const effectiveDto: FinalApproveDto = Object.assign({}, dto, {
         effectiveSemesterId: semester.id,
         cohortIds: cohortIds ?? [],
-      };
+      });
       await lockRequisiteGraph(tx);
       const workspaceKind = workspaceKindFor(
         request.requestType,
@@ -160,9 +211,14 @@ export class FinalApprovalService {
         },
       });
       // Effective at once when no created version still waits for its semester (and always for catalog-only requests).
-      const waiting = released.some(
-        (version) => version.status === ProgramVersionStatus.PENDING,
-      );
+      const waiting =
+        released.some(
+          (version) => version.status === ProgramVersionStatus.PENDING,
+        ) ||
+        (workspaceKind === WORKSPACE_KIND.SYLLABUS &&
+          (await tx.syllabus.count({
+            where: { originRequestId: id, status: 'PENDING' },
+          })) > 0);
       await this.recorder.close(
         tx,
         id,
@@ -186,17 +242,18 @@ export class FinalApprovalService {
 
   // Grading-formula changes can never apply retroactively to a started semester (BR-16, F15-05).
   // Other request types may release into a started/past semester when explicitly confirmed via allowPastSemester.
-  private assertSemesterAllowed(
-    request: Pick<ChangeRequest, 'requestType'>,
+  private async assertSemesterAllowed(
+    tx: Prisma.TransactionClient,
+    request: Pick<ChangeRequest, 'requestType' | 'id'>,
     dto: FinalApproveDto,
     startDate: Date,
     today: Date,
-  ): boolean {
+  ): Promise<boolean> {
     if (startDate > today) return false;
-    if (request.requestType === ChangeRequestType.GRADING_FORMULA) {
+    if (await gradingRequest(tx, request)) {
       throw new AppException(RELEASE_ERRORS.SEMESTER_ALREADY_STARTED);
     }
-    if (dto.allowPastSemester) return true;
+    if (dto.allowPastSemester === true) return true;
     throw new AppException(RELEASE_ERRORS.SEMESTER_ALREADY_STARTED);
   }
 

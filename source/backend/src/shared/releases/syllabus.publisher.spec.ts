@@ -30,6 +30,7 @@ describe('SyllabusPublisher', () => {
     findUnique: ReturnType<typeof vi.fn>;
     findUniqueOrThrow: ReturnType<typeof vi.fn>;
     aggregate: ReturnType<typeof vi.fn>;
+    updateMany: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
   };
   let tx: Prisma.TransactionClient;
@@ -46,6 +47,7 @@ describe('SyllabusPublisher', () => {
         Promise.resolve(rows[where.id]),
       ),
       aggregate: vi.fn().mockResolvedValue({ _max: { revisionNumber: 2 } }),
+      updateMany: vi.fn(() => calls.push('base:HISTORICAL')),
       update: vi.fn(
         (args: { where: { id: string }; data: { status?: string } }) => {
           calls.push(`${args.where.id}:${args.data.status}`);
@@ -80,7 +82,7 @@ describe('SyllabusPublisher', () => {
       rows['draft'] = { id: 'draft', courseId: 'c1', ...COMPLETE };
       syllabus.findFirst
         .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce({ id: 'draft', courseId: 'c1' });
+        .mockResolvedValueOnce(rows['draft']);
 
       expect(await publisher.publishDraftForFirstPin(tx, 'c1', NOW)).toBe(
         'draft',
@@ -91,8 +93,19 @@ describe('SyllabusPublisher', () => {
       });
     });
 
-    it('returns null when a course has no revision at all (non-blocking)', async () => {
-      expect(await publisher.publishDraftForFirstPin(tx, 'c1', NOW)).toBeNull();
+    it('refuses an incomplete draft without changing its status', async () => {
+      syllabus.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ ...COMPLETE, objectives: null });
+      await expect(
+        publisher.publishDraftForFirstPin(tx, 'c1', NOW),
+      ).rejects.toMatchObject({ code: 'SYLLABUS_INCOMPLETE' });
+      expect(syllabus.update).not.toHaveBeenCalled();
+    });
+    it('blocks first release without a syllabus', async () => {
+      await expect(
+        publisher.publishDraftForFirstPin(tx, 'c1', NOW),
+      ).rejects.toMatchObject({ code: 'SYLLABUS_INCOMPLETE' });
       expect(syllabus.update).not.toHaveBeenCalled();
     });
   });
@@ -108,10 +121,33 @@ describe('SyllabusPublisher', () => {
 
     beforeEach(() => {
       rows['copy'] = copy;
-      rows['base'] = { id: 'base', status: 'PUBLISHED' };
+      rows['base'] = { id: 'base', courseId: 'c1', status: 'PUBLISHED' };
       syllabus.findUnique.mockResolvedValue({ sourceRequestId: 'r1' });
     });
 
+    it.each(['PENDING', 'PUBLISHED'])(
+      'chains a future revision from %s without retiring it',
+      async (status) => {
+        rows['base'] = { id: 'base', courseId: 'c1', status };
+        const { revision } = await publisher.publishFromRequest(
+          tx,
+          'copy',
+          'r1',
+          NOW,
+          { effectiveSemesterId: 'next' },
+          new Date('2027-01-01'),
+          NOW,
+        );
+        expect(revision).toMatchObject({
+          previousVersionId: 'base',
+          status: 'PENDING',
+          effectiveSemesterId: 'next',
+          revisionNumber: 3,
+          publishedAt: NOW,
+        });
+        expect(syllabus.updateMany).not.toHaveBeenCalled();
+      },
+    );
     it('moves the published revision to Historical before the copy becomes Published', async () => {
       const result = await publisher.publishFromRequest(tx, 'copy', 'r1', NOW);
 

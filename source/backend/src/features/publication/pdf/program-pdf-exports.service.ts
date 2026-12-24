@@ -1,3 +1,5 @@
+import { once } from 'node:events';
+import { ReadStream } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable, Logger } from '@nestjs/common';
@@ -7,6 +9,12 @@ import {
   ProgramVersionStatus,
 } from '../../../generated/prisma/client.js';
 import type { AccessContext } from '../../../shared/authz/access-context.js';
+import {
+  programScopeWhere,
+  resolveRoleResourceScope,
+} from '../../../shared/authz/role-resource-scope.js';
+import { groupRequiredCredits } from '../../../shared/curriculum/program-credits.js';
+import { FILE_ERRORS } from '../../../shared/files/file.errors.js';
 import { PERMISSIONS } from '../../../shared/authz/permission-codes.js';
 import { toWireDecimal } from '../../../shared/decimal/decimal.js';
 import { AppException } from '../../../shared/exception/app.exception.js';
@@ -55,6 +63,10 @@ const DEGREE_LABELS: Record<string, string> = {
 };
 const SAFE_NAME = /[^A-Za-z0-9._-]+/g;
 
+function queueUnavailable(): never {
+  throw new AppException(PUBLICATION_ERRORS.PDF_QUEUE_UNAVAILABLE);
+}
+
 export const pdfPath = (exportId: string) => `${PDF_FILE_DIR}/${exportId}.pdf`;
 
 export function snapshotOf(
@@ -79,12 +91,47 @@ export function snapshotOf(
     cohorts.length > 0
       ? `${baseStatus} (Khóa áp dụng: ${cohorts.join(', ')})`
       : baseStatus;
-  const bySemester = new Map<number, PublicationVersion['curriculumItems']>();
-  for (const item of version.curriculumItems)
-    bySemester.set(item.plannedSemester, [
-      ...(bySemester.get(item.plannedSemester) ?? []),
-      item,
-    ]);
+  const tracks = version.tracks ?? [];
+  const trackLabels = new Map(
+    tracks.map((track) => [
+      track.id,
+      `${track.trackCode} – ${track.trackName}`,
+    ]),
+  );
+  const semesters: ProgramPdfSnapshot['semesters'] = [];
+  for (const trackId of [null, ...trackLabels.keys()]) {
+    const bySemester = new Map<number, PublicationVersion['curriculumItems']>();
+    for (const item of version.curriculumItems) {
+      if ((item.trackId ?? null) !== trackId) continue;
+      const rows = bySemester.get(item.plannedSemester) ?? [];
+      rows.push(item);
+      bySemester.set(item.plannedSemester, rows);
+    }
+    for (const [semester, items] of [...bySemester].sort(([a], [b]) => a - b)) {
+      const sum = (elective: boolean) =>
+        toWireDecimal(
+          items
+            .filter((item) => item.isElective === elective)
+            .reduce(
+              (total, item) => total.plus(itemCredits(item)),
+              new Prisma.Decimal(0),
+            ),
+        );
+      semesters.push({
+        semester,
+        track: trackId ? trackLabels.get(trackId)! : null,
+        credits: sum(false),
+        electiveOffered: sum(true),
+        items: items.map((item) => ({
+          courseCode: item.course.courseCode,
+          courseName: itemName(item),
+          credits: toWireDecimal(itemCredits(item)),
+          elective: item.isElective,
+          groupCode: item.electiveGroup?.groupCode ?? null,
+        })),
+      });
+    }
+  }
   return {
     draft: version.status === ProgramVersionStatus.DRAFT,
     programCode: version.program.programCode,
@@ -101,25 +148,19 @@ export function snapshotOf(
     totalCredits: toWireDecimal(version.totalCredits),
     compulsoryCredits: toWireDecimal(version.compulsoryCredits),
     electiveCredits: toWireDecimal(version.electiveCredits),
-    semesters: [...bySemester.entries()]
-      .sort(([a], [b]) => a - b)
-      .map(([semester, items]) => ({
-        semester,
-        credits: toWireDecimal(
-          items.reduce(
-            (total, item) => total.plus(itemCredits(item)),
-            new Prisma.Decimal(0),
-          ),
-        ),
-        items: items.map((item) => ({
-          courseCode: item.course.courseCode,
-          courseName: itemName(item),
-          credits: toWireDecimal(itemCredits(item)),
-          elective: item.isElective,
-          groupCode: item.electiveGroup?.groupCode ?? null,
-        })),
-      })),
+    semesters,
     electiveGroups: version.electiveGroups.map((group) => ({
+      track: group.trackId ? trackLabels.get(group.trackId)! : null,
+      requiredCredits: toWireDecimal(
+        groupRequiredCredits(
+          group,
+          version.curriculumItems
+            .filter(
+              (item) => item.isElective && item.electiveGroupId === group.id,
+            )
+            .map(itemCredits),
+        ),
+      ),
       groupCode: group.groupCode,
       groupName: group.groupName,
       minCredits: group.minCredits ? toWireDecimal(group.minCredits) : null,
@@ -192,9 +233,7 @@ export class ProgramPdfExportsService {
         removeOnComplete: { age: (PDF_TTL_MS / 1000) * 2 },
         removeOnFail: { age: (PDF_TTL_MS / 1000) * 2 },
       })
-      .catch(() => {
-        throw new AppException(PUBLICATION_ERRORS.PDF_QUEUE_UNAVAILABLE);
-      });
+      .catch(queueUnavailable);
     return this.describe(job, 'QUEUED');
   }
 
@@ -210,7 +249,14 @@ export class ProgramPdfExportsService {
     const job = await this.ownJob(access, exportId);
     // Recheck the program scope: a grant removed since the request ends the download too.
     const program = await this.prisma.program.findUnique({
-      where: { id: job.data.programId },
+      where: {
+        id: job.data.programId,
+        AND: [
+          programScopeWhere(
+            await resolveRoleResourceScope(this.prisma, access),
+          ),
+        ],
+      },
       select: { id: true, facultyId: true },
     });
     if (
@@ -220,19 +266,31 @@ export class ProgramPdfExportsService {
       throw new AppException(PUBLICATION_ERRORS.PDF_EXPORT_NOT_FOUND);
     const state = await this.stateOf(job);
     if (state === 'EXPIRED') {
-      await this.files.remove(pdfPath(exportId));
+      await this.files
+        .remove(pdfPath(exportId))
+        .catch((error: unknown) =>
+          this.logger.warn(`PDF cleanup failed: ${String(error)}`),
+        );
       throw new AppException(PUBLICATION_ERRORS.PDF_EXPORT_EXPIRED);
     }
     if (state !== 'READY')
       throw new AppException(PUBLICATION_ERRORS.PDF_NOT_READY);
-    const opened = await this.files.open(pdfPath(exportId)).catch(() => {
-      throw new AppException(PUBLICATION_ERRORS.PDF_EXPORT_EXPIRED);
-    });
-    return { ...opened, fileName: job.data.fileName };
+    try {
+      const opened = await this.files.open(pdfPath(exportId));
+      // createReadStream opens asynchronously. Handle open errors before sending headers.
+      if (opened.stream instanceof ReadStream && opened.stream.pending)
+        await once(opened.stream, 'open');
+      return { ...opened, fileName: job.data.fileName };
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException)?.code;
+      if (code === 'ENOENT' || code === FILE_ERRORS.FILE_MISSING.code)
+        throw new AppException(PUBLICATION_ERRORS.PDF_FILE_MISSING);
+      throw new AppException(PUBLICATION_ERRORS.PDF_READ_UNAVAILABLE);
+    }
   }
 
   private async ownJob(access: AccessContext, exportId: string) {
-    const job = await this.queue.getJob(exportId);
+    const job = await this.queue.getJob(exportId).catch(queueUnavailable);
     // Somebody else's export reads the same as an unknown one.
     if (!job || job.data.ownerId !== access.userId)
       throw new AppException(PUBLICATION_ERRORS.PDF_EXPORT_NOT_FOUND);
@@ -240,13 +298,14 @@ export class ProgramPdfExportsService {
   }
 
   private async stateOf(job: Job<PdfJobData>): Promise<PdfExportState> {
-    const state = await job.getState();
+    const state = await job.getState().catch(queueUnavailable);
     if (state === 'active') return 'RUNNING';
     if (state === 'failed') return 'FAILED';
-    if (state === 'completed')
-      return (job.finishedOn ?? 0) + PDF_TTL_MS < Date.now()
-        ? 'EXPIRED'
-        : 'READY';
+    if (state === 'completed') {
+      // The job can finish between getJob and getState. Refresh on the next poll.
+      if (job.finishedOn == null) return 'RUNNING';
+      return job.finishedOn + PDF_TTL_MS <= Date.now() ? 'EXPIRED' : 'READY';
+    }
     return 'QUEUED';
   }
 

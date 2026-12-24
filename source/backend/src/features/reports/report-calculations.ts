@@ -1,4 +1,5 @@
 import { Prisma } from '../../generated/prisma/client.js';
+import { groupRequiredCredits } from '../../shared/curriculum/program-credits.js';
 import { toWireDecimal } from '../../shared/decimal/decimal.js';
 import type {
   ComparisonCourseDto,
@@ -52,26 +53,32 @@ function course(
   return {
     courseCode: item.courseCode,
     courseName: item.courseName,
+    trackCode: item.trackCode,
     left: which === 'left' ? side(item) : null,
     right: which === 'right' ? side(item) : null,
     differences: [],
   };
 }
 
-// Deterministic: same course id = shared; otherwise an unmatched pair in one equivalence group = equivalent.
+// Track IDs change across versions. Compare the stable code within each version.
+const courseKey = (item: ReportItem) =>
+  `${item.courseId}:${item.trackCode ?? ''}`;
+const equivalenceKey = (item: ReportItem) =>
+  item.equivalenceGroupId &&
+  `${item.equivalenceGroupId}:${item.trackCode ?? ''}`;
 // Within a group, pairs follow course code order on each side; the rest stay exclusive.
 export function compareVersions(
   left: ReportVersion,
   right: ReportVersion,
 ): ProgramComparisonDto {
   const rightByCourse = new Map(
-    right.items.map((item) => [item.courseId, item]),
+    right.items.map((item) => [courseKey(item), item]),
   );
-  const leftCourses = new Set(left.items.map((item) => item.courseId));
+  const leftCourses = new Set(left.items.map(courseKey));
   const shared: ComparisonCourseDto[] = [];
   const leftRest: ReportItem[] = [];
   for (const item of left.items) {
-    const other = rightByCourse.get(item.courseId);
+    const other = rightByCourse.get(courseKey(item));
     if (!other) {
       leftRest.push(item);
       continue;
@@ -85,13 +92,14 @@ export function compareVersions(
     shared.push({
       courseCode: item.courseCode,
       courseName: item.courseName,
+      trackCode: item.trackCode,
       left: side(item),
       right: side(other),
       differences,
     });
   }
   const rightRest = right.items.filter(
-    (item) => !leftCourses.has(item.courseId),
+    (item) => !leftCourses.has(courseKey(item)),
   );
   const byCode = (a: ReportItem, b: ReportItem) =>
     a.courseCode.localeCompare(b.courseCode);
@@ -99,16 +107,14 @@ export function compareVersions(
   const pairedLeft = new Set<string>();
   const pairedRight = new Set<string>();
   const groups = new Set(
-    leftRest.flatMap((item) =>
-      item.equivalenceGroupId ? [item.equivalenceGroupId] : [],
-    ),
+    leftRest.map(equivalenceKey).filter((key) => key !== null),
   );
   for (const group of [...groups].sort()) {
     const lefts = leftRest
-      .filter((item) => item.equivalenceGroupId === group)
+      .filter((item) => equivalenceKey(item) === group)
       .sort(byCode);
     const rights = rightRest
-      .filter((item) => item.equivalenceGroupId === group)
+      .filter((item) => equivalenceKey(item) === group)
       .sort(byCode);
     for (
       let index = 0;
@@ -196,7 +202,35 @@ export function creditDistribution(
   const electiveOffered = sum(
     version.items.filter((item) => item.isElective).map((item) => item.credits),
   );
-  const minimums = version.electiveGroups.map((group) => group.minCredits);
+  const requiredByTrack = new Map<string | null, Prisma.Decimal>();
+  const add = (trackId: string | null, credits: Prisma.Decimal) => {
+    const key = trackId ?? null;
+    requiredByTrack.set(key, (requiredByTrack.get(key) ?? ZERO).plus(credits));
+  };
+  for (const item of version.items)
+    if (!item.isElective) add(item.trackId, item.credits);
+  let requiredIsPartial = false;
+  for (const group of version.electiveGroups) {
+    const members = version.items
+      .filter(
+        (item) => item.isElective && item.electiveGroupCode === group.groupCode,
+      )
+      .map((item) => item.credits);
+    if (
+      members.length < (group.minCourses ?? 0) ||
+      sum(members).lt(group.minCredits ?? ZERO)
+    )
+      requiredIsPartial = true;
+    add(
+      group.trackId,
+      groupRequiredCredits({ ...group, id: group.groupCode }, members),
+    );
+  }
+  const common = requiredByTrack.get(null) ?? ZERO;
+  requiredByTrack.delete(null);
+  const required = common.plus(
+    Prisma.Decimal.max(ZERO, ...requiredByTrack.values()),
+  );
   const typeOrder = Object.keys(COURSE_TYPE_LABELS);
   return {
     version: versionRef(version),
@@ -204,15 +238,11 @@ export function creditDistribution(
       allRows: toWireDecimal(compulsory.plus(electiveOffered)),
       compulsory: toWireDecimal(compulsory),
       electiveOffered: toWireDecimal(electiveOffered),
-      required: toWireDecimal(
-        compulsory.plus(
-          sum(minimums.flatMap((value) => (value ? [value] : []))),
-        ),
-      ),
+      required: toWireDecimal(required),
       declaredTotal: toWireDecimal(version.totalCredits),
       declaredCompulsory: toWireDecimal(version.compulsoryCredits),
       declaredElective: toWireDecimal(version.electiveCredits),
-      requiredIsPartial: minimums.some((value) => value === null),
+      requiredIsPartial,
     },
     byBlock: buckets(
       version.items,

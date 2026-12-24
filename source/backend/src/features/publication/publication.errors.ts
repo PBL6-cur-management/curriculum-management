@@ -26,9 +26,19 @@ export const PUBLICATION_ERRORS = {
     code: 'PDF_EXPORT_EXPIRED',
     message: 'File PDF đã hết hạn, hãy xuất lại.',
   },
+  PDF_FILE_MISSING: {
+    status: HttpStatus.NOT_FOUND,
+    code: 'PDF_FILE_MISSING',
+    message: 'Không tìm thấy tệp PDF đã tạo. Hãy xuất lại.',
+  },
+  PDF_READ_UNAVAILABLE: {
+    status: HttpStatus.SERVICE_UNAVAILABLE,
+    code: 'PDF_READ_UNAVAILABLE',
+    message: 'Tạm thời không thể đọc tệp PDF. Hãy thử lại sau.',
+  },
   PDF_QUEUE_UNAVAILABLE: {
     status: HttpStatus.SERVICE_UNAVAILABLE,
     code: 'PDF_QUEUE_UNAVAILABLE',
-    message: 'Chưa thể nhận yêu cầu xuất PDF, hãy thử lại sau.',
+    message: 'Dịch vụ xuất PDF tạm thời không khả dụng. Hãy thử lại sau.',
   },
 } as const;

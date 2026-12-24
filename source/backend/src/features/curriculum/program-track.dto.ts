@@ -47,7 +47,6 @@ export class ProgramTrackDto extends ProgramTrackRefDto {
   @ApiProperty({ nullable: true, type: String })
   electiveCredits!: string | null;
   @ApiProperty() itemCount!: number;
-  @ApiProperty() studentCount!: number;
 }
 
 export class CreateProgramTrackDto {
@@ -64,20 +63,31 @@ export class CreateProgramTrackDto {
   @Length(1, TRACK_LIMITS.CODE_MAX)
   trackCode?: string | null;
 
-  @ApiProperty({ maxLength: TRACK_LIMITS.NAME_MAX, example: 'Công nghệ phần mềm' })
+  @ApiProperty({
+    maxLength: TRACK_LIMITS.NAME_MAX,
+    example: 'Công nghệ phần mềm',
+  })
   @Transform(trimString)
   @IsString()
   @Length(1, TRACK_LIMITS.NAME_MAX)
   trackName!: string;
 
-  @ApiPropertyOptional({ maxLength: TRACK_LIMITS.NAME_MAX, nullable: true, type: String })
+  @ApiPropertyOptional({
+    maxLength: TRACK_LIMITS.NAME_MAX,
+    nullable: true,
+    type: String,
+  })
   @Transform(emptyToNull)
   @IsOptional()
   @IsString()
   @MaxLength(TRACK_LIMITS.NAME_MAX)
   englishName?: string | null;
 
-  @ApiPropertyOptional({ maxLength: TRACK_LIMITS.DESC_MAX, nullable: true, type: String })
+  @ApiPropertyOptional({
+    maxLength: TRACK_LIMITS.DESC_MAX,
+    nullable: true,
+    type: String,
+  })
   @Transform(emptyToNull)
   @IsOptional()
   @IsString()
@@ -131,10 +141,8 @@ export function toProgramTrackDto(row: TrackRow): ProgramTrackDto {
     electiveCredits:
       row.electiveCredits === null ? null : toWireDecimal(row.electiveCredits),
     itemCount: row._count.curriculumItems,
-    studentCount: 0,
   };
 }
-
 
 export enum BulkAssignTrackMode {
   MOVE = 'MOVE',
@@ -154,7 +162,8 @@ export class BulkAssignTrackItemsDto {
 
   @ApiProperty({
     type: [String],
-    description: 'Danh sách ID ProgramTrack đích; mảng rỗng = đưa về Khung chung',
+    description:
+      'Danh sách ID ProgramTrack đích; mảng rỗng = đưa về Khung chung',
   })
   @IsArray()
   @ArrayMaxSize(20)

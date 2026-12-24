@@ -66,6 +66,8 @@ export class VersionRowDto {
 }
 
 export class VersionDetailDto extends VersionRefDto {
+  @ApiProperty() canReschedule!: boolean;
+  @ApiProperty() hasGradingChanges!: boolean;
   @ApiProperty() programId!: string;
   @ApiProperty() programCode!: string;
   @ApiProperty() programName!: string;

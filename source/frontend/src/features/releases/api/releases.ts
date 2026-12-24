@@ -1,4 +1,9 @@
-import { getJson, sendJson, withQuery } from '../../../shared/api/client';
+import type { RescheduleInput } from '../../../shared/releases/semesters';
+import {
+  getJson,
+  sendJson,
+  withQuery,
+} from '../../../shared/api/client';
 import type { components, operations } from '../../../shared/api/schema';
 import type { ChangeRequestStatus } from '../../../shared/change-requests/requestStatus';
 
@@ -23,8 +28,13 @@ export type CohortVersionAssignment = Schemas['CohortVersionAssignmentDto'];
 export type AppliedCohortVersion = Schemas['AppliedCohortVersionDto'];
 export type AssignCohortVersionsInput = Schemas['AssignCohortVersionsDto'];
 export type UpdateCohortVersionInput = Schemas['UpdateCohortVersionDto'];
-export type UpdateCohortVersionStatusInput =
-  Schemas['SetCohortVersionStatusDto'];
+// Stable UI contract while older OpenAPI documents still name this SetCohortVersionStatusDto.
+export interface UpdateCohortVersionStatusInput {
+  status: 'ACTIVE' | 'DISABLED';
+  expectedRevision: string;
+  reason?: string;
+  useLatestCorrection?: boolean;
+}
 export type AssignmentProgramPage = Schemas['ProgramPageDto'];
 export type AssignmentProgramQuery = NonNullable<
   operations['ProgramsController_list']['parameters']['query']
@@ -43,9 +53,6 @@ export interface SemesterDetailCounts {
   releasedVersions: number;
   cohortAssignments: number;
   changeRequests: number;
-  enrollmentsStarted: number;
-  classSections?: number;
-  activeStudents?: number;
 }
 
 export interface SemesterReleasedVersion {
@@ -96,7 +103,6 @@ export interface CohortDetailSummary {
 
 export interface CohortDetailCounts {
   programs: number;
-  students: number;
   semesters: number;
   changeRequests: number;
 }
@@ -116,7 +122,7 @@ export interface CohortProgramVersion {
   fromSemesterStartDate: string | null;
   disabledAt: string | null;
   scheduleRevision: string;
-  studentCount: number;
+  supersededByVersion?: CohortVersionAssignment['supersededByVersion'];
 }
 
 export interface CohortSemesterItem {
@@ -206,16 +212,20 @@ export const updateCohortVersion = (
     `${programPath(programId)}/cohort-versions/${encodeURIComponent(assignmentId)}`,
     body,
   );
-export const updateCohortVersionStatus = (
+export async function updateCohortVersionStatus(
   programId: string,
   assignmentId: string,
   body: UpdateCohortVersionStatusInput,
-) =>
-  sendJson<CohortVersionList>(
-    'PATCH',
-    `${programPath(programId)}/cohort-versions/${encodeURIComponent(assignmentId)}/status`,
-    body,
-  );
+) {
+  const path = `${programPath(programId)}/cohort-versions/${encodeURIComponent(assignmentId)}/status`;
+  return sendJson<CohortVersionList>('PATCH', path, {
+    disabled: body.status === 'DISABLED',
+    expectedRevision: body.expectedRevision,
+    ...(body.useLatestCorrection !== undefined
+      ? { useLatestCorrection: body.useLatestCorrection }
+      : {}),
+  });
+}
 export const fetchAppliedCohortVersion = (
   programId: string,
   cohortId: string,
@@ -290,6 +300,17 @@ export const fetchVersionHistory = (programId: string) =>
   getJson<VersionList>(`${programPath(programId)}/versions`);
 export const fetchVersionDetail = (programId: string, versionId: string) =>
   getJson<VersionDetail>(versionPath(programId, versionId));
+
+export const rescheduleVersion = (
+  programId: string,
+  versionId: string,
+  body: RescheduleInput,
+) =>
+  sendJson<VersionDetail>(
+    'PATCH',
+    `${versionPath(programId, versionId)}/effective-semester`,
+    body,
+  );
 
 export const openCorrection = (programId: string, versionId: string) =>
   sendJson<VersionDetail>(

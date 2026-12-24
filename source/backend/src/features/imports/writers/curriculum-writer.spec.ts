@@ -9,6 +9,8 @@ function row(
 ): CurriculumPlanRow {
   return {
     courseId,
+    trackId: null,
+    isCore: false,
     existingItemId,
     plannedSemester: 2,
     sortOrder: 1,

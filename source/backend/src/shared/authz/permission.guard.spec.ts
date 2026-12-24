@@ -1,6 +1,8 @@
+import { Controller, Post } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccessContext } from './access-context.js';
+import { ALLOW_DELEGATE_KEY } from './allow-delegate.decorator.js';
 import { ANY_AUTHENTICATED_KEY } from './any-authenticated.decorator.js';
 import { EXCLUDE_PUBLIC_DEMO_KEY } from './exclude-public-demo.decorator.js';
 import { IS_PUBLIC_KEY } from '../auth/public.decorator.js';
@@ -37,6 +39,88 @@ describe('PermissionGuard', () => {
     );
   });
 
+  it('binds the course id only for a director creating a course request', async () => {
+    @Controller('change-requests')
+    class Requests {
+      @Post()
+      create(this: void) {}
+    }
+    const actor = new AccessContext(
+      'director',
+      [
+        {
+          roleCode: 'R3',
+          permissions: new Map([
+            [PERMISSIONS.CHANGE_REQUEST_CREATE, {}],
+            [PERMISSIONS.CHANGE_REQUEST_VIEW, {}],
+          ]),
+        } as never,
+      ],
+      'R3',
+    );
+    const forCourseProposal = vi.fn().mockResolvedValue(actor);
+    const reflector = new Reflector();
+    vi.spyOn(reflector, 'getAllAndOverride').mockImplementation((key) =>
+      key === REQUIRED_PERMISSIONS_KEY
+        ? [PERMISSIONS.CHANGE_REQUEST_VIEW]
+        : undefined,
+    );
+    const localGuard = new PermissionGuard(reflector, {
+      loadAccess: vi.fn().mockResolvedValue(actor),
+      forCourseProposal,
+    } as unknown as ScopeService);
+    const { context } = executionContext({
+      user: { id: 'director' },
+      body: { targetType: 'COURSE', targetId: 'c1' },
+      method: 'POST',
+    });
+    await localGuard.canActivate({
+      ...context,
+      getClass: () => Requests,
+      getHandler: () => Requests.prototype.create,
+    } as never);
+    expect(forCourseProposal).toHaveBeenCalledWith(actor, { courseId: 'c1' });
+  });
+
+  it('prevents demo approval of an existing organization request', async () => {
+    metadata[ALLOW_DELEGATE_KEY] = true;
+    metadata[REQUIRED_PERMISSIONS_KEY] = [PERMISSIONS.CHANGE_REQUEST_VIEW];
+    loadAccess.mockResolvedValue(
+      new AccessContext(
+        'demo',
+        [
+          {
+            roleCode: 'R1',
+            permissions: new Map([[PERMISSIONS.CHANGE_REQUEST_VIEW, {}]]),
+          } as never,
+        ],
+        'R1',
+        [],
+        true,
+      ),
+    );
+    const findFirst = vi.fn().mockResolvedValue({ id: 'cr' });
+    const demoGuard = new PermissionGuard(
+      {
+        getAllAndOverride: (key: string) => metadata[key],
+      } as unknown as Reflector,
+      { loadAccess } as unknown as ScopeService,
+      { changeRequest: { findFirst } } as never,
+    );
+    const { context } = executionContext({
+      user: { id: 'demo' },
+      method: 'POST',
+      params: { id: 'cr' },
+    });
+    await expect(demoGuard.canActivate(context as never)).rejects.toMatchObject(
+      { code: 'PERMISSION_DENIED' },
+    );
+    expect(findFirst).toHaveBeenCalledWith({
+      where: { id: 'cr', requestType: 'ORGANIZATION' },
+      select: { id: true },
+    });
+  });
+
   it('allows public routes without loading access', async () => {
     metadata[IS_PUBLIC_KEY] = true;
     const { context } = executionContext({});
@@ -68,6 +152,35 @@ describe('PermissionGuard', () => {
 
     await expect(guard.canActivate(context as never)).resolves.toBe(true);
     expect(request.access).toBe(access);
+  });
+
+  it('rejects a read-only active role before resolving a delegated decision', async () => {
+    metadata[ALLOW_DELEGATE_KEY] = true;
+    metadata[REQUIRED_PERMISSIONS_KEY] = [PERMISSIONS.CHANGE_REQUEST_VIEW];
+    loadAccess.mockResolvedValue(
+      new AccessContext(
+        'student',
+        [
+          {
+            roleCode: 'R6',
+            permissions: new Map([
+              [
+                PERMISSIONS.CHANGE_REQUEST_VIEW,
+                { mode: 'DIRECT', scope: 'ALL' },
+              ],
+            ]),
+          } as never,
+        ],
+        'R6',
+      ),
+    );
+    const { context } = executionContext({
+      user: { id: 'student' },
+      method: 'POST',
+    });
+    await expect(guard.canActivate(context as never)).rejects.toMatchObject({
+      code: 'PERMISSION_DENIED',
+    });
   });
 
   it('denies when required codes are not held', async () => {

@@ -38,6 +38,7 @@ it.each([true, false])(
     history.mockReturnValue({
       data: {
         revisions: [
+          { id: 'v3', revisionNumber: 3, status: 'PENDING', isActive: true },
           {
             id: 'v2',
             revisionNumber: 2,
@@ -73,6 +74,12 @@ it.each([true, false])(
           canViewRequests={allowed}
         />
       </MemoryRouter>,
+    );
+    expect(screen.getByText('Lần 3').closest('tr')).toHaveTextContent(
+      'Chờ hiệu lực',
+    );
+    expect(screen.getByText('Lần 3').closest('tr')).not.toHaveTextContent(
+      'Đang hiệu lực',
     );
     expect(screen.getByText('Lần 2').closest('tr')).toHaveTextContent(
       'Đang hiệu lực',

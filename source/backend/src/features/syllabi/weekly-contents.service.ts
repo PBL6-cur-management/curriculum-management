@@ -5,12 +5,7 @@ import { AppException } from '../../shared/exception/app.exception.js';
 import { COMMON_ERRORS } from '../../shared/exception/error-codes.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
 import { sanitizeRichText } from '../../shared/rich-text/sanitize-rich-text.js';
-import {
-  assertDraftWrite,
-  SYLLABUS_ACCESS_SELECT,
-  touchSyllabus,
-  type SyllabusAccessRow,
-} from './syllabus-access.js';
+import { lockDraftForWrite, touchSyllabus } from './syllabus-access.js';
 import {
   SYLLABUS_ERRORS,
   SYLLABUS_FIELD,
@@ -38,14 +33,10 @@ export class WeeklyContentsService {
     dto: CreateWeeklyContentDto,
     access: AccessContext,
   ): Promise<WeeklyContentDto> {
-    await assertDraftWrite(
-      this.prisma,
-      access,
-      await this.findRevision(syllabusId),
-    );
-    const content = requiredRichText(dto.content);
-    const cloIds = dto.cloIds ?? [];
     return this.prisma.$transaction(async (tx) => {
+      await lockDraftForWrite(tx, syllabusId, access);
+      const content = requiredRichText(dto.content);
+      const cloIds = dto.cloIds ?? [];
       const count = await tx.weeklyContent.count({ where: { syllabusId } });
       if (count >= SYLLABUS_LIMITS.WEEKLY_ROWS_MAX) {
         throw new AppException(SYLLABUS_ERRORS.WEEKLY_ROWS_LIMIT);
@@ -78,10 +69,10 @@ export class WeeklyContentsService {
     access: AccessContext,
   ): Promise<WeeklyContentDto> {
     const row = await this.findRow(weeklyContentId);
-    await assertDraftWrite(this.prisma, access, row.syllabus);
     return this.prisma.$transaction(async (tx) => {
-      // undefined = not sent: the links stay as they are.
-      if (dto.cloIds !== undefined) {
+      await lockDraftForWrite(tx, row.syllabusId, access);
+      // Only an explicit array replaces links. An empty array clears them.
+      if (dto.cloIds != null) {
         await assertClosInSyllabus(tx, row.syllabusId, dto.cloIds);
         await tx.weeklyContentCLO.deleteMany({ where: { weeklyContentId } });
         await tx.weeklyContentCLO.createMany({
@@ -112,8 +103,8 @@ export class WeeklyContentsService {
   // Following rows close the gap: the remaining rows are renumbered 1..n in their current order.
   async remove(weeklyContentId: string, access: AccessContext): Promise<void> {
     const row = await this.findRow(weeklyContentId);
-    await assertDraftWrite(this.prisma, access, row.syllabus);
     await this.prisma.$transaction(async (tx) => {
+      await lockDraftForWrite(tx, row.syllabusId, access);
       await tx.weeklyContent.delete({ where: { id: weeklyContentId } });
       const rest = await tx.weeklyContent.findMany({
         where: { syllabusId: row.syllabusId },
@@ -136,12 +127,8 @@ export class WeeklyContentsService {
     dto: ReorderWeeklyContentsDto,
     access: AccessContext,
   ): Promise<WeeklyContentDto[]> {
-    await assertDraftWrite(
-      this.prisma,
-      access,
-      await this.findRevision(syllabusId),
-    );
     return this.prisma.$transaction(async (tx) => {
+      await lockDraftForWrite(tx, syllabusId, access);
       const rows = await tx.weeklyContent.findMany({
         where: { syllabusId },
         select: { id: true },
@@ -169,19 +156,11 @@ export class WeeklyContentsService {
     });
   }
 
-  private findRevision(syllabusId: string): Promise<SyllabusAccessRow | null> {
-    return this.prisma.syllabus.findUnique({
-      where: { id: syllabusId },
-      select: SYLLABUS_ACCESS_SELECT,
-    });
-  }
-
   private async findRow(weeklyContentId: string) {
     const row = await this.prisma.weeklyContent.findUnique({
       where: { id: weeklyContentId },
       select: {
         syllabusId: true,
-        syllabus: { select: SYLLABUS_ACCESS_SELECT },
       },
     });
     if (!row) {

@@ -6,6 +6,8 @@ import {
   ProgramVersionStatus,
 } from '../../generated/prisma/client.js';
 import type { AccessContext } from '../../shared/authz/access-context.js';
+import { gradingRequest } from './grading-changes.js';
+import { isSchoolWideDirect } from '../../shared/authz/edit-path.js';
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
 import { ApprovalRecorder } from '../../shared/change-requests/approval-recorder.js';
 import { levelOfStatus } from '../../shared/change-requests/approval-rules.js';
@@ -128,6 +130,10 @@ export class ChangeRequestDetailReader {
       (step) => step.submissionRound === row.submissionRound,
     );
     return Object.assign(toSummaryDto(row), {
+      canReschedule:
+        row.status === 'APPROVED' &&
+        isSchoolWideDirect(access, PERMISSIONS.VERSION_PUBLISH),
+      hasGradingChanges: await gradingRequest(this.prisma, row),
       reason: row.reason,
       basisDocumentNumber: row.basisDocumentNumber,
       workspace: await this.workspace(row),

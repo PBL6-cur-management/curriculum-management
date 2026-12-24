@@ -182,7 +182,10 @@ describe('VersionPublisher.promote', () => {
         disabledAt: null,
         cohortId: { in: ['k'] },
         programVersion: { programId: 'p1' },
-        fromSemester: { startDate: input.effectiveStart },
+        OR: [
+          { fromSemesterId: input.effectiveSemesterId },
+          { fromSemester: { startDate: input.effectiveStart } },
+        ],
       },
       select: {
         id: true,

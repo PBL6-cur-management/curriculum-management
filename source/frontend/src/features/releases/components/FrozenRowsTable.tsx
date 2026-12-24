@@ -1,4 +1,4 @@
-import { Table, Typography } from 'antd';
+import { Table, Tag, Typography } from 'antd';
 import { generatePath, Link } from 'react-router';
 import { ROUTES } from '../../../routes';
 import { VERSION_ID_PARAM } from '../../../shared/releases/versionParams';
@@ -32,8 +32,12 @@ export function FrozenRowsTable({ rows, versionId }: FrozenRowsTableProps) {
               <Link
                 to={`${generatePath(ROUTES.syllabus, { courseId: row.courseId })}?${new URLSearchParams({ [VERSION_ID_PARAM]: versionId })}`}
               >
-                Bản {row.syllabus.revisionNumber} (
-                {PIN_STATUS_LABELS[row.syllabus.status]})
+                Bản {row.syllabus.revisionNumber}{' '}
+                {row.syllabus.status === 'PENDING' ? (
+                  <Tag color="gold">{PIN_STATUS_LABELS.PENDING}</Tag>
+                ) : (
+                  `(${PIN_STATUS_LABELS[row.syllabus.status]})`
+                )}
               </Link>
             ) : (
               <Typography.Text type="secondary">Chưa có</Typography.Text>

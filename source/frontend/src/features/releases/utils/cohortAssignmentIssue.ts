@@ -1,9 +1,14 @@
-import type { Semester } from '../../../shared/releases/semesters';
+import {
+  isBeforeCohortIntake,
+  type Cohort,
+  type Semester,
+} from '../../../shared/releases/semesters';
 import type { CohortVersionAssignment, VersionRef } from '../api/releases';
 
 interface AssignmentSelection {
   rows: CohortVersionAssignment[];
   assignmentId?: string;
+  cohorts?: Cohort[];
   cohortIds: string[];
   version?: Pick<VersionRef, 'id' | 'versionNumber' | 'effectiveSemester'>;
   semester?: Semester;
@@ -12,6 +17,7 @@ interface AssignmentSelection {
 export function cohortAssignmentIssue({
   rows,
   assignmentId,
+  cohorts,
   cohortIds,
   version,
   semester,
@@ -33,6 +39,13 @@ export function cohortAssignmentIssue({
   const effective = version.effectiveSemester?.startDate;
   if (!effective) return 'Phiên bản chưa có ngày bắt đầu học kỳ hiệu lực.';
   if (!semester?.startDate) return;
+  const tooEarly = cohorts?.filter(
+    (cohort) =>
+      cohortIds.includes(cohort.id) &&
+      isBeforeCohortIntake(semester.startDate, cohort.intakeYear),
+  );
+  if (tooEarly?.length)
+    return `Học kỳ bắt đầu trước năm tuyển sinh của khóa ${tooEarly.map((c) => c.cohortCode).join(', ')}. Hãy chọn học kỳ muộn hơn.`;
   if (semester.startDate < effective)
     return `Chọn học kỳ bắt đầu từ ngày ${effective} trở đi để phù hợp với ngày hiệu lực của phiên bản.`;
   const conflict = active.find(

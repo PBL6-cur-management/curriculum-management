@@ -149,6 +149,11 @@ export class CourseSyllabusDto {
   @ApiProperty({ type: [CourseUsageDto] }) programsUsing!: CourseUsageDto[];
   @ApiProperty({ type: SyllabusDto, nullable: true })
   published!: SyllabusDto | null;
+  @ApiProperty({
+    type: [SyllabusDto],
+    description: 'Đã duyệt, chờ đến học kỳ có hiệu lực',
+  })
+  pendingRevisions!: SyllabusDto[];
   @ApiProperty({ type: SyllabusDto, nullable: true })
   draft!: SyllabusDto | null;
   @ApiProperty() canCreate!: boolean;

@@ -19,7 +19,6 @@ import {
 } from '../../shared/authz/permission-codes.js';
 import { canEditCopy } from '../../shared/change-requests/request-draft.js';
 import type { Env } from '../../shared/config/env.validation.js';
-import { courseTarget } from '../../shared/courses/course-target.js';
 import { CourseUsageReader } from '../../shared/courses/course-usage.reader.js';
 import { rowCourse } from '../../shared/curriculum/row-course.js';
 import { AppException } from '../../shared/exception/app.exception.js';
@@ -37,8 +36,11 @@ import { mapUniqueViolation } from '../../shared/prisma/unique-violation.js';
 import { sanitizeRichText } from '../../shared/rich-text/sanitize-rich-text.js';
 import {
   assertCourseVisible,
-  assertDraftWrite,
-  SYLLABUS_ACCESS_SELECT,
+  assertCourseAssignment,
+  assertCopyReadable,
+  assignedToCourse,
+  syllabusTarget,
+  lockDraftForWrite,
   SYLLABUS_COURSE_SELECT,
   seesDrafts,
   syllabusEditState,
@@ -70,7 +72,8 @@ export function canAttachTo(
   course: SyllabusCourseRow,
 ): boolean {
   return (
-    access.modeFor(PERMISSIONS.SYLLABUS_EDIT, courseTarget(course)) !== null
+    assignedToCourse(access, course) &&
+    access.modeFor(PERMISSIONS.SYLLABUS_EDIT, syllabusTarget(course)) !== null
   );
 }
 
@@ -99,51 +102,67 @@ export class SyllabiService {
     const revisions = await this.prisma.syllabus.findMany({
       where: {
         courseId,
-        status: { in: [SyllabusStatus.PUBLISHED, SyllabusStatus.DRAFT] },
+        status: {
+          in: [
+            SyllabusStatus.PUBLISHED,
+            SyllabusStatus.PENDING,
+            SyllabusStatus.DRAFT,
+          ],
+        },
         sourceRequestId: null,
       },
       include: SYLLABUS_INCLUDE,
+      orderBy: [
+        { effectiveSemester: { startDate: 'asc' } },
+        { revisionNumber: 'desc' },
+      ],
     });
     const copy = requestId
       ? await this.findCopy(courseId, requestId, access)
       : null;
     const isForeign = course.ownerFaculty.unitCode !== HOME_FACULTY_CODE;
+    const assigned = assignedToCourse(access, course);
     const copyEditable = (permission: PermissionCode) =>
+      assigned &&
       copy !== null &&
       copy.sourceRequest !== null &&
       canEditCopy(
         access,
         permission,
-        courseTarget(course),
+        syllabusTarget(course),
         copy.sourceRequest,
         isForeign,
       );
     const state = await syllabusEditState(this.prisma, course);
-    const editPath = copy
-      ? copyEditable(PERMISSIONS.SYLLABUS_EDIT)
-        ? EDIT_PATH.DIRECT
-        : EDIT_PATH.VIA_REQUEST
-      : editPathFor(
-          access,
-          PERMISSIONS.SYLLABUS_EDIT,
-          courseTarget(course),
-          state,
-        );
-    const gradingEditPath = copy
-      ? copyEditable(PERMISSIONS.GRADING_FORMULA_EDIT)
-        ? EDIT_PATH.DIRECT
-        : access.modeFor(
-              PERMISSIONS.GRADING_FORMULA_EDIT,
-              courseTarget(course),
-            ) !== null
-          ? EDIT_PATH.VIA_REQUEST
-          : null
-      : editPathFor(
-          access,
-          PERMISSIONS.GRADING_FORMULA_EDIT,
-          courseTarget(course),
-          state,
-        );
+    const editPath = !assigned
+      ? null
+      : copy
+        ? copyEditable(PERMISSIONS.SYLLABUS_EDIT)
+          ? EDIT_PATH.DIRECT
+          : EDIT_PATH.VIA_REQUEST
+        : editPathFor(
+            access,
+            PERMISSIONS.SYLLABUS_EDIT,
+            syllabusTarget(course),
+            state,
+          );
+    const gradingEditPath = !assigned
+      ? null
+      : copy
+        ? copyEditable(PERMISSIONS.GRADING_FORMULA_EDIT)
+          ? EDIT_PATH.DIRECT
+          : access.modeFor(
+                PERMISSIONS.GRADING_FORMULA_EDIT,
+                syllabusTarget(course),
+              ) !== null
+            ? EDIT_PATH.VIA_REQUEST
+            : null
+        : editPathFor(
+            access,
+            PERMISSIONS.GRADING_FORMULA_EDIT,
+            syllabusTarget(course),
+            state,
+          );
     const published =
       revisions.find((row) => row.status === SyllabusStatus.PUBLISHED) ?? null;
     const draft = copy
@@ -157,6 +176,9 @@ export class SyllabiService {
     return {
       course: toSyllabusCourseDto(course),
       programsUsing: await this.usage.programsUsing(courseId),
+      pendingRevisions: revisions
+        .filter((row) => row.status === SyllabusStatus.PENDING)
+        .map((row) => toSyllabusDto(row, () => false)),
       published: published && toSyllabusDto(published, () => false),
       draft: draft && toSyllabusDto(draft, canDeleteFrom),
       canCreate:
@@ -166,11 +188,12 @@ export class SyllabiService {
         editPath === EDIT_PATH.DIRECT,
       canEditClos: copy
         ? copyEditable(PERMISSIONS.CLO_EDIT)
-        : draft !== null &&
+        : assigned &&
+          draft !== null &&
           editPathFor(
             access,
             PERMISSIONS.CLO_EDIT,
-            courseTarget(course),
+            syllabusTarget(course),
             state,
           ) === EDIT_PATH.DIRECT,
       editPath,
@@ -258,7 +281,7 @@ export class SyllabiService {
       revision &&
       items.every((item) => revisions.get(item.id)?.id === revision.id)
         ? await this.prisma.syllabus.findUniqueOrThrow({
-            where: { id: revision.id },
+            where: { id: revision.id, AND: [{ sourceRequestId: null }] },
             include: SYLLABUS_INCLUDE,
           })
         : null;
@@ -306,7 +329,14 @@ export class SyllabiService {
         versionLabel: version.versionNumber,
         plannedSemester: entry.plannedSemester,
       })),
-      published: row && toSyllabusDto(row, () => false),
+      published:
+        row && row.status !== SyllabusStatus.PENDING
+          ? toSyllabusDto(row, () => false)
+          : null,
+      pendingRevisions:
+        row?.status === SyllabusStatus.PENDING
+          ? [toSyllabusDto(row, () => false)]
+          : [],
       draft: null,
       canCreate: false,
       canEditClos: false,
@@ -316,6 +346,7 @@ export class SyllabiService {
       attachmentRules: this.attachmentRules(),
       canAttachToPublished:
         row !== null &&
+        row.status !== SyllabusStatus.PENDING &&
         row.status !== SyllabusStatus.DRAFT &&
         canAttachTo(access, course),
       version: {
@@ -399,10 +430,11 @@ export class SyllabiService {
       select: SYLLABUS_COURSE_SELECT,
     });
     assertCourseVisible(course, access);
+    assertCourseAssignment(access, course);
     assertDirectEdit(
       access,
       PERMISSIONS.SYLLABUS_EDIT,
-      courseTarget(course),
+      syllabusTarget(course),
       await syllabusEditState(this.prisma, course),
     );
     if (course.status === CourseStatus.CANCELLED) {
@@ -460,12 +492,7 @@ export class SyllabiService {
           : (dto.approvalSigners as unknown as Prisma.InputJsonValue);
     }
     const updated = await this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "Syllabus" WHERE "id" = ${syllabusId} FOR UPDATE`;
-      const row = await tx.syllabus.findUnique({
-        where: { id: syllabusId },
-        select: SYLLABUS_ACCESS_SELECT,
-      });
-      await assertDraftWrite(tx, access, row);
+      await lockDraftForWrite(tx, syllabusId, access);
       return tx.syllabus.update({
         where: { id: syllabusId },
         data,
@@ -478,7 +505,7 @@ export class SyllabiService {
     );
   }
 
-  // The copy of one request on this course, visible like any Draft (D18).
+  // A working copy requires access to the request itself.
   private async findCopy(
     courseId: string,
     requestId: string,
@@ -493,6 +520,7 @@ export class SyllabiService {
     if (!copy) {
       throw new AppException(SYLLABUS_ERRORS.SYLLABUS_NOT_FOUND);
     }
+    await assertCopyReadable(this.prisma, access, copy);
     return copy;
   }
 

@@ -64,6 +64,44 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('SyllabusPage', () => {
   it.each([false, true])(
+    'shows the pending-only revision and its original request (embedded=%s)',
+    async (embedded) => {
+      const pending = syllabus({
+        id: 'pending',
+        status: 'PENDING',
+        revisionNumber: 3,
+        effectiveSemester: {
+          id: 's2',
+          semesterCode: '2710',
+          academicYear: '2027-2028',
+          termInYear: 1,
+          startDate: '2027-09-01',
+          startDateEstimated: false,
+        },
+      });
+      renderPage(
+        courseSyllabus({
+          draft: null,
+          published: null,
+          pendingRevisions: [pending],
+        }),
+        (url) =>
+          url.endsWith('/history')
+            ? json([{ id: pending.id, originRequestId: 'r2' }])
+            : undefined,
+        { embedded },
+      );
+      expect(
+        await screen.findByText(/Lần 3.*chờ có hiệu lực từ học kỳ 2710/),
+      ).toBeVisible();
+      expect(
+        await screen.findByRole('link', { name: 'Xem đề xuất gốc' }),
+      ).toHaveAttribute('href', '/change-requests/r2');
+      expect(screen.queryByText('Học phần chưa có đề cương')).toBeNull();
+    },
+  );
+
+  it.each([false, true])(
     'renders all 20 sections in order with the selected program matrix (embedded=%s)',
     async (embedded) => {
       const data = courseSyllabus();

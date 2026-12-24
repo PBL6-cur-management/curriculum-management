@@ -27,6 +27,11 @@ export const DELEGATION_ERRORS = {
     code: 'DELEGATION_NOT_FOUND',
     message: 'Không tìm thấy ủy quyền.',
   },
+  RECIPIENT_INELIGIBLE: {
+    status: HttpStatus.CONFLICT,
+    code: 'DELEGATION_RECIPIENT_INELIGIBLE',
+    message: 'Người nhận ủy quyền phải có vai trò R1 đến R5 còn hiệu lực.',
+  },
   ACCOUNT_INACTIVE: {
     status: HttpStatus.CONFLICT,
     code: 'DELEGATION_ACCOUNT_INACTIVE',

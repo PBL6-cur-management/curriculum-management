@@ -1,3 +1,4 @@
+import { isBeforeCohortIntake } from '../../../shared/releases/semesters';
 import {
   Alert,
   App,
@@ -10,6 +11,7 @@ import {
   Result,
   Typography,
 } from 'antd';
+import { useProgram } from '../../programs/hooks/usePrograms';
 import { useState } from 'react';
 import { generatePath, Link, useNavigate, useParams } from 'react-router';
 import { ROUTES } from '../../../routes';
@@ -52,6 +54,22 @@ const DEFAULT_VERSION_NUMBER = '1.0';
 // button asks again; the server repeats every check and a conflict refreshes the preflight.
 export function InitialReleasePage() {
   const { programId = '', versionId = '' } = useParams();
+  return (
+    <InitialReleaseForm
+      key={`${programId}:${versionId}`}
+      programId={programId}
+      versionId={versionId}
+    />
+  );
+}
+
+interface InitialReleaseFormProps {
+  programId: string;
+  versionId: string;
+}
+
+function InitialReleaseForm({ programId, versionId }: InitialReleaseFormProps) {
+  const program = useProgram(programId);
   const navigate = useNavigate();
   const { message } = App.useApp();
   const [form] = Form.useForm<Values>();
@@ -63,22 +81,16 @@ export function InitialReleasePage() {
   const check = useReleaseCheck(programId, versionId);
   const release = useReleaseVersion(programId, versionId);
 
-  const selectedSemester = semesters.find((s) => s.id === effectiveSemesterId);
-  const academicStartYear = selectedSemester
-    ? Number(selectedSemester.academicYear.slice(0, 4))
-    : Number.NaN;
-  const beforeIntakeCohorts =
-    selectedSemester?.startDate && cohortIds?.length
-      ? cohorts
-          .filter(
-            (cohort) =>
-              cohortIds.includes(cohort.id) &&
-              ((Number.isFinite(academicStartYear) &&
-                academicStartYear < cohort.intakeYear) ||
-                selectedSemester.startDate! < `${cohort.intakeYear}-01-01`),
-          )
-          .map((cohort) => cohort.cohortCode)
-      : [];
+  const selectedSemester = semesters.find(
+    (s) => s.id === (confirming?.effectiveSemesterId ?? effectiveSemesterId),
+  );
+  const beforeIntakeCohorts = cohorts
+    .filter(
+      (cohort) =>
+        (confirming?.cohortIds ?? cohortIds)?.includes(cohort.id) &&
+        isBeforeCohortIntake(selectedSemester?.startDate, cohort.intakeYear),
+    )
+    .map((cohort) => cohort.cohortCode);
 
   if (check.isPending) return <PageSkeleton />;
   if (check.error && !check.data) {
@@ -101,7 +113,13 @@ export function InitialReleasePage() {
     );
   }
 
+  const blocked =
+    !check.data?.canRelease ||
+    check.isError ||
+    check.isFetching ||
+    beforeIntakeCohorts.length > 0;
   async function submit(values: Values) {
+    if (blocked || release.isPending) return;
     try {
       const released = await release.mutateAsync({
         versionNumber: values.versionNumber,
@@ -148,7 +166,7 @@ export function InitialReleasePage() {
           versionNumber: DEFAULT_VERSION_NUMBER,
           cohortIds: [],
         }}
-        onFinish={setConfirming}
+        onFinish={(values) => !blocked && setConfirming(values)}
       >
         <Form.Item
           name="versionNumber"
@@ -207,7 +225,7 @@ export function InitialReleasePage() {
         <Button
           type="primary"
           htmlType="submit"
-          disabled={!check.data || beforeIntakeCohorts.length > 0}
+          disabled={blocked}
           loading={release.isPending}
         >
           Ban hành
@@ -218,13 +236,43 @@ export function InitialReleasePage() {
         title={RELEASE_CONFIRM_TITLE}
         okText="Ban hành"
         cancelText="Hủy"
+        okButtonProps={{ disabled: blocked }}
         confirmLoading={release.isPending}
         onOk={() => confirming && void submit(confirming)}
         onCancel={() => setConfirming(null)}
       >
+        {program.isError && (
+          <Alert
+            type="warning"
+            showIcon
+            title="Không tải được mã CTĐT. Hãy kiểm tra lại chương trình trước khi ban hành."
+            action={
+              <Button
+                loading={program.isFetching}
+                onClick={() => void program.refetch()}
+              >
+                Thử lại
+              </Button>
+            }
+          />
+        )}
         <Typography.Paragraph>{RELEASE_CONFIRM_BODY}</Typography.Paragraph>
         {confirming && (
           <Typography.Paragraph>
+            CTĐT <strong>{program.data?.programCode ?? programId}</strong>
+            <br />
+            Học kỳ hiệu lực <strong>{selectedSemester?.semesterCode}</strong>
+            <br />
+            Khóa áp dụng{' '}
+            <strong>
+              {confirming.cohortIds
+                ?.map(
+                  (id) =>
+                    cohorts.find((row) => row.id === id)?.cohortCode ?? id,
+                )
+                .join(', ') || 'Chưa gán khóa'}
+            </strong>
+            <br />
             Phiên bản <strong>{confirming.versionNumber}</strong>, văn bản phê
             duyệt <strong>{confirming.decisionNumber}</strong>.
           </Typography.Paragraph>

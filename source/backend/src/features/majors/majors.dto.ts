@@ -58,7 +58,6 @@ export class MajorDto extends MajorRefDto {
   status!: MajorStatus;
   @ApiProperty() programCount!: number;
   @ApiProperty() activeProgramCount!: number;
-  @ApiProperty() studentCount!: number;
   @ApiProperty() createdAt!: string;
   @ApiProperty() updatedAt!: string;
 }
@@ -215,12 +214,11 @@ export type MajorRow = Prisma.MajorGetPayload<{
 
 export interface MajorStats {
   activeProgramCount: number;
-  studentCount: number;
 }
 
 export function toMajorDto(
   row: MajorRow,
-  stats: MajorStats = { activeProgramCount: 0, studentCount: 0 },
+  stats: MajorStats = { activeProgramCount: 0 },
 ): MajorDto {
   return {
     id: row.id,
@@ -232,7 +230,6 @@ export function toMajorDto(
     status: row.status,
     programCount: row._count.programs,
     activeProgramCount: stats.activeProgramCount,
-    studentCount: stats.studentCount,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -244,7 +241,6 @@ export class MajorOverviewStatsDto {
   @ApiProperty() draftPrograms!: number;
   @ApiProperty() inactivePrograms!: number;
   @ApiProperty() releasedVersions!: number;
-  @ApiProperty() totalStudents!: number;
   @ApiProperty() totalCourses!: number;
   @ApiProperty() publishedSyllabi!: number;
   @ApiProperty() totalPlos!: number;
@@ -284,7 +280,6 @@ export class MajorOverviewProgramDto {
   @ApiProperty() trackCount!: number;
   @ApiProperty() ploCount!: number;
   @ApiProperty() courseCount!: number;
-  @ApiProperty() studentCount!: number;
   @ApiProperty({ type: [String] }) cohorts!: string[];
 }
 
@@ -323,7 +318,6 @@ export class MajorOverviewCohortBreakdownDto {
   @ApiProperty() programName!: string;
   @ApiProperty() cohortId!: string;
   @ApiProperty() cohortCode!: string;
-  @ApiProperty() studentCount!: number;
 }
 
 export class MajorOverviewDto {

@@ -3,6 +3,7 @@ import type { CourseRelation, RelatedCourse } from '../api/courseRelations';
 import {
   layoutCourseRelations,
   relationBranches,
+  rowMatchesQuery,
   toRelationRow,
 } from './courseRelationLayout';
 
@@ -100,6 +101,46 @@ describe('catalog course graph', () => {
       caption: 'Tương đương · 2.5 TC',
     });
   });
+
+  it.each([390, 960])(
+    'paginates all 140 relations within the canvas budget at %i px',
+    (width) => {
+      const rows = Array.from({ length: 140 }, (_, i) =>
+        row(String(i), 'PRIOR', true),
+      );
+      const branches = relationBranches(focus, rows);
+      const ids = new Set<string>();
+      const first = layoutCourseRelations(focus, branches, width, 1);
+      for (
+        let page = 1;
+        page <= Math.ceil(rows.length / first.pageSize);
+        page++
+      ) {
+        const layout = layoutCourseRelations(focus, branches, width, page);
+        expect(layout.height).toBeLessThan(5000);
+        expect(layout.height * 3).toBeLessThan(16384);
+        layout.edges.forEach((edge) => ids.add(edge.id));
+      }
+      expect(ids.size).toBe(140);
+    },
+  );
+
+  it.each(['Cần đạt', '5/10', 'Tiên quyết', 'hoc phan B'])(
+    'shares table matching for %s',
+    (query) => {
+      const target = row('b', 'PREREQUISITE', true);
+      target.relation.minScore = '5';
+      const rows = [target, row('c', 'PRIOR', true)];
+      expect(rows.filter((item) => rowMatchesQuery(item, query))).toEqual([
+        target,
+      ]);
+      expect(
+        relationBranches(focus, rows, query).incoming.map(
+          (item) => item.course.id,
+        ),
+      ).toEqual(['b']);
+    },
+  );
 
   it.each([270, 680, 1200])(
     'lays out all branches in a single view within %i px without overlapping nodes',

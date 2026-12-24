@@ -12,6 +12,7 @@ import type {
   FinalApprovalProgram,
 } from '../api/changeRequests';
 import { COURSE_CHANGE_NOTICE } from '../constants/courseChangeNotice';
+import { CHANGE_REQUEST_QUERY_KEYS } from '../hooks/useChangeRequests';
 import { renderRequestPage } from '../testRender';
 import { FinalApprovalPage } from './FinalApprovalPage';
 
@@ -70,6 +71,7 @@ const preview = (
   authoredLabels: [],
   canAssignCohorts: false,
   canAllowPastSemester: false,
+  hasGradingChanges: false,
   effectiveSemester: null,
   targetCohorts: [],
   ...patch,
@@ -459,6 +461,8 @@ describe('FinalApprovalPage', () => {
         effectiveSemester: SEMESTER,
         assignmentStarts: [
           {
+            assignmentId: 'a1',
+            fromSemesterId: SEMESTER.id,
             programId: PROGRAM.programId,
             cohortId: COHORT.id,
             programCode: 'CT01',
@@ -492,6 +496,7 @@ describe('FinalApprovalPage', () => {
       preview({
         canAssignCohorts: true,
         affectedPrograms: [PROGRAM],
+        kind: 'PROGRAM_VERSION',
         targetCohorts: [{ id: 'k27', cohortCode: 'K2027', intakeYear: 2027 }],
         effectiveSemester: STARTED_SEMESTER,
         canAllowPastSemester: true,
@@ -518,21 +523,110 @@ describe('FinalApprovalPage', () => {
         ],
         targetCohorts: [COHORT],
         effectiveSemester: SEMESTER,
+        assignmentStarts: [
+          {
+            assignmentId: 'p1-old',
+            fromSemesterId: 's0',
+            programId: 'p1',
+            programCode: 'CT01',
+            cohortId: COHORT.id,
+            startDate: '2026-09-01',
+          },
+          {
+            assignmentId: 'p2-later',
+            fromSemesterId: 's2',
+            programId: 'p2',
+            programCode: 'CT02',
+            cohortId: COHORT.id,
+            startDate: '2027-09-01',
+          },
+        ],
         assignedCohortIds: [COHORT.id],
         enrolledProgramCohorts: [{ programId: 'p1', cohortId: COHORT.id }],
       }),
     );
-    expect(
-      await screen.findByText(
-        /Áp dụng cho 1\/2 CTĐT mà các khóa đã chọn đang theo học/,
-      ),
-    ).toBeVisible();
+    expect(await screen.findByText('CT01 – K25')).toBeVisible();
+  });
+
+  it('binds replacement consent to the conflict IDs and skips unassigned cohorts', async () => {
+    const data = preview({
+      canAssignCohorts: true,
+      affectedPrograms: [PROGRAM],
+      effectiveSemester: SEMESTER,
+      targetCohorts: [
+        COHORT,
+        { ...COHORT, id: 'skipped', cohortCode: 'K-other' },
+      ],
+      assignmentStarts: [
+        {
+          assignmentId: 'a1',
+          fromSemesterId: SEMESTER.id,
+          programId: 'p1',
+          cohortId: COHORT.id,
+          programCode: 'CT01',
+          startDate: SEMESTER.startDate,
+        },
+      ],
+    });
+    const { writes, client } = renderPage(data);
+    const replace = await screen.findByRole('checkbox', {
+      name: /Thay thế phiên bản cũ/,
+    });
+    fireEvent.click(replace);
+    const date = screen.getByLabelText('Ngày phê duyệt');
+    fireEvent.mouseDown(date);
+    fireEvent.change(date, { target: { value: '01/09/2026' } });
+    fireEvent.keyDown(date, { key: 'Enter' });
+    const approve = screen.getByRole('button', { name: 'Phê duyệt cuối' });
+    fireEvent.click(approve);
+    const dialog = within(await screen.findByRole('dialog'));
+    await waitFor(() => expect(dialog.getByText('CT01 – K25')).toBeVisible());
+    expect(dialog.getByText(/Bỏ qua K-other/)).toBeVisible();
+    act(() => {
+      client.setQueryData(CHANGE_REQUEST_QUERY_KEYS.finalApproval('r1'), {
+        ...data,
+        assignmentStarts: data.assignmentStarts!.map((row) => ({
+          ...row,
+          assignmentId: 'a2',
+        })),
+      });
+    });
+    await waitFor(() =>
+      expect(
+        dialog.getByRole('button', { name: 'Phê duyệt cuối' }),
+      ).toBeDisabled(),
+    );
+    fireEvent.click(dialog.getByRole('button', { name: 'Hủy' }));
+    expect(replace).not.toBeChecked();
+    expect(writes).toEqual([]);
+    fireEvent.click(replace);
+    fireEvent.click(approve);
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Phê duyệt cuối',
+      }),
+    );
+    await waitFor(() =>
+      expect(writes[0]?.body).toMatchObject({
+        cohortIds: ['k25'],
+        replaceSameSemesterAssignments: true,
+        expectedReplacedAssignmentIds: ['a2'],
+      }),
+    );
   });
 
   it('prefills effectiveSemesterId and cohortIds from the request proposal', async () => {
     const { writes } = renderPage(
       preview({
         canAssignCohorts: true,
+        assignmentStarts: ['p1', 'p2'].map((programId) => ({
+          programId,
+          assignmentId: programId + '-old',
+          fromSemesterId: 's0',
+          programCode: programId,
+          cohortId: COHORT.id,
+          startDate: '2026-09-01',
+        })),
         impactRevision: 'a'.repeat(64),
         affectedPrograms: [
           PROGRAM,
@@ -553,9 +647,7 @@ describe('FinalApprovalPage', () => {
 
     const dialog = await screen.findByRole('dialog');
     await waitFor(() =>
-      expect(
-        within(dialog).getByText('Áp dụng cho 2 CTĐT × 1 khóa (2 mục).'),
-      ).toBeVisible(),
+      expect(within(dialog).getByText('CT02 – K25')).toBeVisible(),
     );
     fireEvent.click(
       within(dialog).getByRole('button', { name: 'Phê duyệt cuối' }),

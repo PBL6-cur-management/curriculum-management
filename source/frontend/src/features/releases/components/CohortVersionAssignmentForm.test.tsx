@@ -89,6 +89,35 @@ async function createConfirmation() {
   return title.closest<HTMLElement>('[role=dialog]')!;
 }
 describe('CohortVersionAssignmentForm', () => {
+  it('blocks assignment before the selected cohort intake year', async () => {
+    const { writes } = renderReleasePage({
+      path: '/',
+      entry: '/',
+      element: (
+        <CohortVersionAssignmentForm
+          assignments={cohortSchedule({ assignments: [] })}
+          versions={[versionRef()]}
+          initialCohortId="k1"
+          onCancel={vi.fn()}
+          onSaved={vi.fn()}
+        />
+      ),
+      reads: {
+        '/api/cohorts': [{ ...COHORT, cohortCode: 'K2028', intakeYear: 2028 }],
+        '/api/semesters': [SEMESTER],
+      },
+    });
+    await selectReleaseOption('Phiên bản ban hành', '1.0 · QĐ-100/2026');
+    await selectReleaseOption('Từ học kỳ', '2026-2027-2 · 2027-01-18');
+    expect(
+      await screen.findByText(/trước năm tuyển sinh của khóa K2028/),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Tiếp tục xác nhận' }),
+    ).toBeDisabled();
+    expect(writes).toEqual([]);
+  });
+
   it('guides a duplicate to restore but allows a different version on a disabled start date', async () => {
     const row = cohortSchedule().assignments[0];
     const { writes } = renderReleasePage({

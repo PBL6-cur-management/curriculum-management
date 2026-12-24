@@ -196,21 +196,6 @@ export function MajorsPage() {
       },
     },
     {
-      title: 'Sinh viên',
-      key: 'studentCount',
-      width: 100,
-      align: 'right',
-      className: 'tabular',
-      render: (_, row) => {
-        const count = row.studentCount ?? 0;
-        return count > 0 ? (
-          <Typography.Text>{count.toLocaleString('vi-VN')}</Typography.Text>
-        ) : (
-          <Typography.Text type="secondary">0</Typography.Text>
-        );
-      },
-    },
-    {
       title: 'Trạng thái',
       dataIndex: 'status',
       key: 'status',

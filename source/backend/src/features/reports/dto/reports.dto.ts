@@ -54,6 +54,7 @@ export class ComparisonSideDto {
 }
 
 export class ComparisonCourseDto {
+  @ApiProperty({ type: String, nullable: true }) trackCode!: string | null;
   @ApiProperty() courseCode!: string;
   @ApiProperty() courseName!: string;
   @ApiProperty({ type: ComparisonSideDto, nullable: true })
@@ -119,14 +120,17 @@ export class CreditTotalsDto {
   @ApiProperty() compulsory!: string;
   @ApiProperty({ description: 'Tín chỉ tự chọn được mở, không phải yêu cầu' })
   electiveOffered!: string;
-  @ApiProperty({ description: 'Bắt buộc + tối thiểu các nhóm tự chọn' })
+  @ApiProperty({
+    description:
+      'Khung chung và định hướng có yêu cầu cao nhất, gồm bắt buộc và tối thiểu tự chọn',
+  })
   required!: string;
   @ApiProperty({ description: 'Tổng tín chỉ công bố của phiên bản' })
   declaredTotal!: string;
   @ApiProperty() declaredCompulsory!: string;
   @ApiProperty() declaredElective!: string;
   @ApiProperty({
-    description: 'Có nhóm tự chọn chưa khai báo tối thiểu tín chỉ',
+    description: 'Có nhóm không đủ học phần hoặc tín chỉ để đạt mức tối thiểu',
   })
   requiredIsPartial!: boolean;
 }

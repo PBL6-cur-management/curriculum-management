@@ -17,7 +17,10 @@ import {
 import type { TableColumnsType } from 'antd';
 import { StatusTag } from '../../../shared/design-system/StatusTag';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
-import type { Semester } from '../../../shared/releases/semesters';
+import {
+  isBeforeCohortIntake,
+  type Semester,
+} from '../../../shared/releases/semesters';
 import {
   useCohorts,
   useSemesters,
@@ -55,7 +58,7 @@ export function BulkAssignCohortProgramsModal({
   lockCohort = false,
   onClose,
 }: BulkAssignCohortProgramsModalProps) {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const cohorts = useCohorts();
   const semesters = useSemesters();
   const [selectedCohortId, setSelectedCohortId] = useState<string>(
@@ -100,11 +103,7 @@ export function BulkAssignCohortProgramsModal({
   const effectiveSemesterId = selectedSemester?.id;
   const semStart = selectedSemester?.startDate;
   const beforeIntake =
-    selectedCohort &&
-    selectedSemester?.startDate &&
-    (Number(selectedSemester.academicYear.slice(0, 4)) <
-      selectedCohort.intakeYear ||
-      selectedSemester.startDate < `${selectedCohort.intakeYear}-01-01`);
+    selectedCohort && isBeforeCohortIntake(semStart, selectedCohort.intakeYear);
 
   const preview = useCohortActivePrograms(
     effectiveCohortId,
@@ -209,6 +208,13 @@ export function BulkAssignCohortProgramsModal({
       setAttemptedSubmit(true);
       return;
     }
+    const confirmed = await modal.confirm({
+      title: `Xác nhận áp dụng ${selectedKeys.length} CTĐT cho khóa ${selectedCohort?.cohortCode}?`,
+      content: `Từ học kỳ ${selectedSemester?.semesterCode}.${hiddenSelectedCount ? ` Có ${hiddenSelectedCount} CTĐT đang bị ẩn do bộ lọc.` : ''}`,
+      okText: 'Xác nhận áp dụng',
+      cancelText: 'Kiểm tra lại',
+    });
+    if (!confirmed) return;
     try {
       const result = await bulkAssign.mutateAsync({
         cohortId: effectiveCohortId,
@@ -221,6 +227,12 @@ export function BulkAssignCohortProgramsModal({
         result.skipped > 0
           ? ` (bỏ qua ${result.skipped.toLocaleString('vi-VN')})`
           : '';
+      if (result.assigned === 0) {
+        void message.warning(
+          `Không áp dụng thêm CTĐT nào. Đã bỏ qua ${result.skipped} CTĐT. Hãy kiểm tra lại lịch áp dụng.`,
+        );
+        return;
+      }
       void message.success(
         `Đã áp dụng ${result.assigned.toLocaleString('vi-VN')} CTĐT hiện hành cho khóa ${selectedCohort?.cohortCode ?? ''}${skippedText}.`,
       );

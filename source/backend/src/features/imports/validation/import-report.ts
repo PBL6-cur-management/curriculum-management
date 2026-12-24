@@ -12,6 +12,7 @@ export interface ImportIssue {
   message: string;
 }
 export interface ImportReport {
+  removedItemIds?: string[];
   formatErrors: FormatError[];
   issues: ImportIssue[];
 }

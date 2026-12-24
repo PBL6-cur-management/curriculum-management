@@ -43,6 +43,7 @@ export const ISSUE_SEVERITY_LABELS = {
 // The state of the syllabus revision a version pins, as that version's readers see it.
 export const PIN_STATUS_LABELS = {
   DRAFT: 'Nháp',
+  PENDING: 'Chờ hiệu lực',
   PUBLISHED: 'đang ban hành',
   HISTORICAL: 'đã thay bằng bản mới',
 } as const;

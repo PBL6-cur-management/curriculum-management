@@ -207,6 +207,8 @@ export class RequestReleaseDto {
 }
 
 export class ChangeRequestDetailDto extends ChangeRequestSummaryDto {
+  @ApiProperty({ required: false }) canReschedule?: boolean;
+  @ApiProperty({ required: false }) hasGradingChanges?: boolean;
   @ApiProperty() reason!: string;
   @ApiProperty({ nullable: true, type: String })
   basisDocumentNumber!: string | null;

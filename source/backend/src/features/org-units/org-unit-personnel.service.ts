@@ -1,3 +1,7 @@
+import type { AccessContext } from '../../shared/authz/access-context.js';
+import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
+import { COMMON_ERRORS } from '../../shared/exception/error-codes.js';
+import { preserveAcademicOffice } from '../../shared/authz/academic-office-pool.js';
 import { Injectable, Logger } from '@nestjs/common';
 import {
   OrgUnitType,
@@ -42,7 +46,17 @@ export class OrgUnitPersonnelService {
     private readonly passwords: PasswordService,
   ) {}
 
-  async getPersonnel(unitId: string): Promise<OrgUnitPersonnelDto> {
+  async getPersonnel(
+    unitId: string,
+    access: AccessContext,
+  ): Promise<OrgUnitPersonnelDto> {
+    if (
+      access.isOnlyRole('R6') ||
+      access.modeFor(PERMISSIONS.ORG_UNIT_MANAGE, { orgUnitIds: [unitId] }) !==
+        'DIRECT'
+    ) {
+      throw new AppException(COMMON_ERRORS.PERMISSION_DENIED);
+    }
     const unit = await this.requireUnit(unitId);
     const leaderRoleCode = leaderRoleCodeForUnit(unit);
     const today = todayDate();
@@ -242,22 +256,24 @@ export class OrgUnitPersonnelService {
     if (!member) {
       throw new AppException(ORG_UNIT_ERRORS.MEMBER_NOT_FOUND);
     }
-    const updated = await this.prisma.user.update({
-      where: { id: userId },
-      data: {
-        ...(dto.fullName !== undefined ? { fullName: dto.fullName } : {}),
-        ...(dto.email !== undefined ? { email: dto.email } : {}),
-        ...(dto.status !== undefined ? { status: dto.status } : {}),
-      },
-      select: {
-        id: true,
-        userCode: true,
-        fullName: true,
-        username: true,
-        email: true,
-        status: true,
-      },
-    });
+    const updated = await preserveAcademicOffice(this.prisma, (tx) =>
+      tx.user.update({
+        where: { id: userId },
+        data: {
+          ...(dto.fullName !== undefined ? { fullName: dto.fullName } : {}),
+          ...(dto.email !== undefined ? { email: dto.email } : {}),
+          ...(dto.status !== undefined ? { status: dto.status } : {}),
+        },
+        select: {
+          id: true,
+          userCode: true,
+          fullName: true,
+          username: true,
+          email: true,
+          status: true,
+        },
+      }),
+    );
     return { ...updated, isLeader: false, leaderAssignmentId: null };
   }
 
@@ -320,7 +336,11 @@ export class OrgUnitPersonnelService {
         email: true,
       },
     });
-    if (!member || member.orgUnitId !== unitId || member.status !== UserStatus.ACTIVE) {
+    if (
+      !member ||
+      member.orgUnitId !== unitId ||
+      member.status !== UserStatus.ACTIVE
+    ) {
       throw new AppException(ORG_UNIT_ERRORS.MEMBER_NOT_IN_UNIT);
     }
 
@@ -422,11 +442,13 @@ export class OrgUnitPersonnelService {
           : null
         : dto.validTo;
     const period = parsePeriod(nextFrom, nextTo);
-    const updated = await this.prisma.roleAssignment.update({
-      where: { id: existing.id },
-      data: period,
-      select: { id: true, validFrom: true, validTo: true },
-    });
+    const updated = await preserveAcademicOffice(this.prisma, (tx) =>
+      tx.roleAssignment.update({
+        where: { id: existing.id },
+        data: period,
+        select: { id: true, validFrom: true, validTo: true },
+      }),
+    );
     return {
       assignmentId: updated.id,
       userId: existing.user.id,
@@ -459,10 +481,12 @@ export class OrgUnitPersonnelService {
     if (!existing) {
       throw new AppException(ORG_UNIT_ERRORS.LEADER_NOT_FOUND);
     }
-    await this.prisma.roleAssignment.update({
-      where: { id: existing.id },
-      data: { revokedAt: new Date(), revokedById: actorId },
-    });
+    await preserveAcademicOffice(this.prisma, (tx) =>
+      tx.roleAssignment.update({
+        where: { id: existing.id },
+        data: { revokedAt: new Date(), revokedById: actorId },
+      }),
+    );
     this.logger.log(
       `Revoked leader assignment ${assignmentId} in unit ${unitId} by ${actorId}`,
     );

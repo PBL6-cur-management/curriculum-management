@@ -70,6 +70,7 @@ export class SubmissionService {
   // A dry run of submit: the same checks and the same routing, reported instead of thrown (US-057 AC7).
   async preview(id: string, access: AccessContext): Promise<SubmitPreviewDto> {
     const request = await this.requests.findOwnDraft(id, access);
+    await this.requests.assertTargetWrite(this.prisma, request, access);
     const issues: BlockingIssueDto[] = [];
     const { items } = await this.items.current(this.prisma, request);
     if (items.length === 0) issues.push(issue(SUBMISSION_ERRORS.NO_CHANGES));
@@ -124,6 +125,7 @@ export class SubmissionService {
       if (count === 0) {
         throw new AppException(REQUEST_DRAFT_ERRORS.NOT_DRAFT);
       }
+      await this.requests.assertTargetWrite(tx, request, access);
       const copyId = await programCopyId(tx, request);
       if (copyId) {
         // F-08: a framework with errors cannot be submitted; the lock keeps a catalog edge from landing between check and write.

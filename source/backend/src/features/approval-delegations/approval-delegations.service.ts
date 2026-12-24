@@ -8,7 +8,11 @@ import {
 } from '../../generated/prisma/client.js';
 import type { AccessContext } from '../../shared/authz/access-context.js';
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
-import { isAcademicOfficeHolder } from '../../shared/change-requests/academic-office.js';
+import {
+  canActAsDelegate,
+  eligibleDelegateWhere,
+} from '../../shared/authz/delegate-eligibility.js';
+import { isSchoolWideDirect } from '../../shared/authz/edit-path.js';
 import { activeFacultyLeadershipRoleWhere } from '../../shared/change-requests/faculty-leadership.js';
 import {
   APPROVAL_LEVEL,
@@ -69,15 +73,17 @@ export class ApprovalDelegationsService {
 
   async access(access: AccessContext): Promise<DelegationAccessDto> {
     const today = todayDate();
-    const [isOffice, held, incoming] = await Promise.all([
-      isAcademicOfficeHolder(this.prisma, access.userId, today),
+    const isOffice = this.isManagerOfOthers(access);
+    const [held, incoming] = await Promise.all([
       this.heldLevels(access.userId, today),
-      usableGrants(this.prisma, access.userId, today),
+      canActAsDelegate(access)
+        ? usableGrants(this.prisma, access.userId, today)
+        : Promise.resolve([]),
     ]);
     const mayManage = access.has(PERMISSIONS.DELEGATION_MANAGE);
     return {
       canManage: mayManage && (isOffice || held.length > 0),
-      canManageOthers: mayManage && isOffice,
+      canManageOthers: isOffice,
       hasIncomingDelegation: incoming.length > 0,
     };
   }
@@ -88,7 +94,7 @@ export class ApprovalDelegationsService {
     query: DelegationQueryDto,
   ): Promise<Page<DelegationDto>> {
     const today = todayDate();
-    const isOffice = await this.isManagerOfOthers(access, today);
+    const isOffice = this.isManagerOfOthers(access);
     const mine: Prisma.ApprovalDelegationWhereInput =
       query.direction === 'OUTGOING'
         ? { delegatorId: access.userId }
@@ -114,8 +120,24 @@ export class ApprovalDelegationsService {
       }),
       this.prisma.approvalDelegation.count({ where }),
     ]);
+    const eligible = await this.prisma.user.findMany({
+      where: {
+        ...eligibleDelegateWhere(today),
+        id: { in: rows.map((row) => row.delegateId) },
+      },
+      select: { id: true },
+    });
+    const recipients = new Set(eligible.map((user) => user.id));
     return toPage(
-      rows.map((row) => this.toDto(row, access, isOffice, today)),
+      rows.map((row) =>
+        this.toDto(
+          row,
+          access,
+          isOffice,
+          today,
+          recipients.has(row.delegateId),
+        ),
+      ),
       total,
       query,
     );
@@ -126,7 +148,7 @@ export class ApprovalDelegationsService {
     dto: CreateDelegationDto,
   ): Promise<DelegationDto> {
     const today = todayDate();
-    const isOffice = await this.isManagerOfOthers(access, today);
+    const isOffice = this.isManagerOfOthers(access);
     const delegatorId = dto.delegatorId ?? access.userId;
     if (delegatorId !== access.userId && !isOffice) {
       throw new AppException(DELEGATION_ERRORS.OUT_OF_SCOPE);
@@ -159,6 +181,12 @@ export class ApprovalDelegationsService {
       throw new AppException(DELEGATION_ERRORS.SCOPE_UNAVAILABLE);
     }
     const row = await this.prisma.$transaction(async (tx) => {
+      const recipient = await tx.user.findFirst({
+        where: { id: dto.delegateId, ...eligibleDelegateWhere(today) },
+        select: { id: true },
+      });
+      if (!recipient)
+        throw new AppException(DELEGATION_ERRORS.RECIPIENT_INELIGIBLE);
       const created = await tx.approvalDelegation.create({
         data: {
           delegatorId,
@@ -195,7 +223,7 @@ export class ApprovalDelegationsService {
     reason: string | undefined,
   ): Promise<DelegationDto> {
     const today = todayDate();
-    const isOffice = await this.isManagerOfOthers(access, today);
+    const isOffice = this.isManagerOfOthers(access);
     const row = await this.prisma.approvalDelegation.findUnique({
       where: { id },
       include: DELEGATION_INCLUDE,
@@ -229,16 +257,15 @@ export class ApprovalDelegationsService {
     return this.toDto(updated, access, isOffice, today);
   }
 
-  // Any active account other than the caller may receive a grant (UQ-01); it gains no role.
+  // The picker and creation use the same eligibility test.
   recipients(
     access: AccessContext,
     q: string | undefined,
   ): Promise<DelegationUserOptionDto[]> {
     return this.prisma.user.findMany({
       where: {
-        status: UserStatus.ACTIVE,
         id: { not: access.userId },
-        ...searchWhere(q),
+        AND: [eligibleDelegateWhere(todayDate()), searchWhere(q)],
       },
       select: USER_OPTION_SELECT,
       orderBy: [{ fullName: 'asc' }, { id: 'asc' }],
@@ -252,7 +279,7 @@ export class ApprovalDelegationsService {
     q: string | undefined,
   ): Promise<DelegationUserOptionDto[]> {
     const today = todayDate();
-    if (!(await this.isManagerOfOthers(access, today))) {
+    if (!this.isManagerOfOthers(access)) {
       throw new AppException(DELEGATION_ERRORS.OUT_OF_SCOPE);
     }
     return this.prisma.user.findMany({
@@ -288,10 +315,7 @@ export class ApprovalDelegationsService {
   ): Promise<DelegationLevelDto[]> {
     const today = todayDate();
     const target = delegatorId ?? access.userId;
-    if (
-      target !== access.userId &&
-      !(await this.isManagerOfOthers(access, today))
-    ) {
+    if (target !== access.userId && !this.isManagerOfOthers(access)) {
       throw new AppException(DELEGATION_ERRORS.OUT_OF_SCOPE);
     }
     return (await this.heldLevels(target, today)).map(levelDto);
@@ -335,13 +359,12 @@ export class ApprovalDelegationsService {
     });
   }
 
-  private async isManagerOfOthers(
-    access: AccessContext,
-    today: Date,
-  ): Promise<boolean> {
+  private isManagerOfOthers(access: AccessContext): boolean {
     return (
       access.has(PERMISSIONS.DELEGATION_MANAGE) &&
-      isAcademicOfficeHolder(this.prisma, access.userId, today)
+      (access.activeRoleCode
+        ? access.activeRoleCode === 'R1'
+        : isSchoolWideDirect(access, PERMISSIONS.DELEGATION_MANAGE))
     );
   }
 
@@ -350,6 +373,7 @@ export class ApprovalDelegationsService {
     access: AccessContext,
     isOffice: boolean,
     today: Date,
+    eligible = true,
   ): DelegationDto {
     const status = derivedStatus(row, today);
     return {
@@ -361,6 +385,7 @@ export class ApprovalDelegationsService {
       validTo: toIsoDay(row.validTo),
       status,
       isEffectiveNow:
+        eligible &&
         status === ApprovalDelegationStatus.ACTIVE &&
         row.validFrom <= today &&
         row.delegator.status === UserStatus.ACTIVE &&

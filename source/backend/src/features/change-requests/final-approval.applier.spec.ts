@@ -201,6 +201,25 @@ describe('FinalApprovalApplier', () => {
       expect(released).toHaveLength(1);
     });
 
+    it.each(
+      [[], [{ id: 'other' }], [{ id: 'one' }, { id: 'more' }]].map(
+        (conflicts) => ({ conflicts }),
+      ),
+    )('rejects changed replacement sets %j', async ({ conflicts }) => {
+      tx.cohortVersion = { findMany: vi.fn().mockResolvedValue(conflicts) };
+      db.cohort.count.mockResolvedValue(1);
+      await expect(
+        run(requestOf({}), {
+          dto: {
+            ...context.dto,
+            cohortIds: ['k'],
+            replaceSameSemesterAssignments: true,
+            expectedReplacedAssignmentIds: ['one'],
+          },
+        }),
+      ).rejects.toMatchObject({ code: 'APPROVAL_PREVIEW_CHANGED' });
+      expect(publisher.promote).not.toHaveBeenCalled();
+    });
     it('takes a minor number for program info', async () => {
       await run(requestOf({ requestType: ChangeRequestType.PROGRAM_INFO }));
 
@@ -220,9 +239,9 @@ describe('FinalApprovalApplier', () => {
       expect(publisher.promote).not.toHaveBeenCalled();
     });
 
-    it('promotes without blocking on advisory consistency checks', async () => {
+    it('checks consistency in the promotion transaction', async () => {
       const released = await run(requestOf({}));
-      expect(consistency.assertPasses).not.toHaveBeenCalled();
+      expect(consistency.assertPasses).toHaveBeenCalledWith('copy', tx);
       expect(released).toHaveLength(1);
     });
 
@@ -289,6 +308,8 @@ describe('FinalApprovalApplier', () => {
           effectiveSemesterId: 'sem',
           documentNumber: 'QD',
         }),
+        semester.startDate,
+        context.today,
       );
       expect(released).toHaveLength(3);
       expect(db.programVersion.create).toHaveBeenCalledWith({
@@ -322,6 +343,8 @@ describe('FinalApprovalApplier', () => {
         'r1',
         NOW,
         expect.objectContaining({ documentNumber: null }),
+        semester.startDate,
+        context.today,
       );
     });
 
@@ -353,7 +376,7 @@ describe('FinalApprovalApplier', () => {
       expect(syllabi.publishFromRequest).not.toHaveBeenCalled();
     });
 
-    it('applies cohorts to each affected program version when fanning out across multiple programs', async () => {
+    it('does not enroll a cohort with no active assignments', async () => {
       const withCohort = { dto: { ...context.dto, cohortIds: ['k1'] } };
       db.cohort.count.mockResolvedValue(1);
       db.programVersion.findMany.mockImplementation(
@@ -364,11 +387,12 @@ describe('FinalApprovalApplier', () => {
               : [{ versionNumber: '1.0' }],
           ),
       );
+      tx.cohortVersion = { findMany: vi.fn().mockResolvedValue([]) };
       const released = await run(syllabusRequest, withCohort);
       expect(released).toHaveLength(2);
       expect(publisher.promote).toHaveBeenCalledTimes(2);
-      expect(publisher.promote.mock.calls[0][1].cohortIds).toEqual(['k1']);
-      expect(publisher.promote.mock.calls[1][1].cohortIds).toEqual(['k1']);
+      expect(publisher.promote.mock.calls[0][1].cohortIds).toEqual([]);
+      expect(publisher.promote.mock.calls[1][1].cohortIds).toEqual([]);
     });
 
     it('only assigns an already-enrolled cohort to affected programs it actively follows', async () => {

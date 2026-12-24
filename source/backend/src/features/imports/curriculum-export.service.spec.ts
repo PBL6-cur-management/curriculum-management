@@ -1,3 +1,5 @@
+import { writeCurriculum } from './writers/curriculum-writer.js';
+import { loadCurriculumContext } from './validation/curriculum-context.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProgramVersionStatus, Prisma } from '../../generated/prisma/client.js';
 import { AccessContext } from '../../shared/authz/access-context.js';
@@ -109,7 +111,7 @@ describe('CurriculumExportService', () => {
       minTransferScore: '2.5',
       priorCourses: 'B – Tên B',
       corequisites: 'C – Tên C',
-      prerequisites: 'D – Tên D',
+      prerequisites: 'D (không ngưỡng) – Tên D',
       note: 'Ghi chú',
     });
     expect(findMany.mock.calls[0][0].orderBy).toEqual([
@@ -149,6 +151,7 @@ describe('CurriculumExportService', () => {
             },
           ]),
         ),
+        tracks: [],
         existingItems: new Map(),
         groups: [],
         catalogEdges: [],
@@ -195,6 +198,115 @@ describe('CurriculumExportService', () => {
       courseName: 'Tên đã ban hành',
       credits: '3',
     });
+  });
+  it('round-trips the same course across tracks with independent prerequisites and mappings', async () => {
+    const tracks = [
+      { id: 'a', trackCode: 'AI' },
+      { id: 'b', trackCode: 'SE' },
+    ];
+    const groups = [
+      {
+        id: 'group',
+        trackId: 'b',
+        groupCode: 'E',
+        minCredits: null,
+        minCourses: 1,
+      },
+    ];
+    findMany.mockResolvedValue(
+      tracks.map((track, i) => ({
+        ...item(),
+        track,
+        isCore: i === 0,
+        isElective: i === 1,
+        electiveGroup: i === 1 ? groups[0] : null,
+        requisites: [
+          {
+            relationType: 'PREREQUISITE',
+            minScore: i === 0 ? new Prisma.Decimal('5.25') : null,
+            sourceCourse: { courseCode: 'CS-01', courseName: 'Toán, tin; SQL' },
+          },
+        ],
+      })),
+    );
+    const parsed = await readSheet(
+      (await service.export('v', access())).content,
+      CURRICULUM_SHEET,
+    );
+    const courses = ['A', 'CS-01'].map((code) => ({
+      id: code,
+      courseCode: code,
+      courseName: 'Tên ' + code,
+      credits: new Prisma.Decimal('2.5'),
+      status: 'ACTIVE',
+    }));
+    const createMany = vi.fn();
+    const update = vi.fn();
+    const tx = {
+      programVersion: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ ...version(), tracks }),
+      },
+      course: { findMany: vi.fn().mockResolvedValue(courses) },
+      electiveGroup: { findMany: vi.fn().mockResolvedValue(groups) },
+      courseRelation: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            sourceCourseId: 'CS-01',
+            targetCourseId: 'A',
+            relationType: 'PREREQUISITE',
+            minScore: new Prisma.Decimal(4),
+          },
+        ]),
+      },
+      curriculumItem: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: 'keep',
+            course: courses[0],
+            courseId: 'A',
+            trackId: 'a',
+            requisites: [],
+          },
+        ]),
+        update,
+        createManyAndReturn: vi
+          .fn()
+          .mockResolvedValue([{ id: 'added', courseId: 'A', trackId: 'b' }]),
+      },
+      curriculumRequisite: { deleteMany: vi.fn(), createMany },
+    } as unknown as Prisma.TransactionClient;
+    const context = await loadCurriculumContext(tx, 'v', ['A', 'CS-01']);
+    const result = validateCurriculumRows(parsed, context);
+    expect(result.errorRows).toBe(0);
+    expect(result.plan.removedItemIds).toEqual([]);
+    expect(result.plan.rows).toMatchObject([
+      { existingItemId: 'keep', trackId: 'a', isCore: true },
+      {
+        existingItemId: null,
+        trackId: 'b',
+        isCore: false,
+        electiveGroupId: 'group',
+      },
+    ]);
+    await writeCurriculum(tx, 'v', result.plan);
+    expect(update.mock.calls[0][0]).toMatchObject({
+      where: { id: 'keep' },
+      data: { isCore: true, trackId: 'a' },
+    });
+    expect(createMany.mock.calls[0][0].data).toEqual([
+      {
+        itemId: 'keep',
+        sourceCourseId: 'CS-01',
+        relationType: 'PREREQUISITE',
+        minScore: new Prisma.Decimal('5.25'),
+      },
+      {
+        itemId: 'added',
+        sourceCourseId: 'CS-01',
+        relationType: 'PREREQUISITE',
+        minScore: null,
+      },
+    ]);
   });
   it('refuses a missing version and checks scope before reading items', async () => {
     await expect(

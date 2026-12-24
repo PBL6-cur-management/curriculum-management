@@ -172,7 +172,7 @@
           },
           {
             "name": "program",
-            "required": false,
+            "required": true,
             "in": "query",
             "description": "Mã chương trình (chọn theo phiên bản).",
             "schema": {
@@ -181,10 +181,19 @@
           },
           {
             "name": "programVersion",
-            "required": false,
+            "required": true,
             "in": "query",
             "schema": {
               "example": "1.0",
+              "type": "string"
+            }
+          },
+          {
+            "name": "trackCode",
+            "required": false,
+            "in": "query",
+            "description": "Mã định hướng của học phần. Nếu bỏ trống, ưu tiên khung chung.",
+            "schema": {
               "type": "string"
             }
           }
@@ -695,6 +704,10 @@
       "DdutCurriculumItemDto": {
         "type": "object",
         "properties": {
+          "trackCode": {
+            "type": "string",
+            "nullable": true
+          },
           "course": {
             "$ref": "#/components/schemas/DdutCourseRefDto"
           },
@@ -744,6 +757,7 @@
           }
         },
         "required": [
+          "trackCode",
           "course",
           "credits",
           "sortOrder",

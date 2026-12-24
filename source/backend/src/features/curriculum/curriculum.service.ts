@@ -128,38 +128,63 @@ export class CurriculumService {
     if (moveTo !== undefined) {
       assertSemesterInRange(item.version, moveTo);
     }
-    await this.prisma.$transaction(async (tx) => {
-      await lockDraftVersion(tx, item.versionId);
-      await assertTrackInVersion(tx, dto.trackId ?? null, item.versionId);
-      const current =
-        dto.trackId === undefined
-          ? null
-          : await tx.curriculumItem.findUniqueOrThrow({
-              where: { id: itemId },
-              select: { trackId: true },
-            });
-      const trackChanged = current !== null && dto.trackId !== current.trackId;
-      await tx.curriculumItem.update({
-        where: { id: itemId },
-        data: {
-          plannedSemester: dto.plannedSemester,
-          trackId: dto.trackId,
-          ...(trackChanged && { electiveGroupId: null }),
-          blockSymbol: dto.blockSymbol,
-          isElective: dto.isElective,
-          htDa: dto.htDa,
-          tqDa: dto.tqDa,
-          minStudiedScore: dto.minStudiedScore,
-          minTransferScore: dto.minTransferScore,
-          note: dto.note,
-          // A row moved to another semester lands last there (one rule, no position argument).
-          sortOrder:
-            moveTo === undefined
-              ? undefined
-              : await nextSortOrder(tx, item.versionId, moveTo),
-        },
+    await this.prisma
+      .$transaction(async (tx) => {
+        await lockDraftVersion(tx, item.versionId);
+        await assertTrackInVersion(tx, dto.trackId ?? null, item.versionId);
+        const current =
+          dto.trackId === undefined
+            ? null
+            : await tx.curriculumItem.findUniqueOrThrow({
+                where: { id: itemId },
+                select: { trackId: true },
+              });
+        const trackChanged =
+          current !== null && dto.trackId !== current.trackId;
+        if (
+          trackChanged &&
+          (await tx.curriculumItem.findFirst({
+            where: {
+              versionId: item.versionId,
+              trackId: dto.trackId,
+              courseId: item.courseId,
+              id: { not: itemId },
+            },
+            select: { id: true },
+          }))
+        ) {
+          throw new AppException(
+            CURRICULUM_ERRORS.COURSE_ALREADY_IN_CURRICULUM,
+          );
+        }
+        await tx.curriculumItem.update({
+          where: { id: itemId },
+          data: {
+            plannedSemester: dto.plannedSemester,
+            trackId: dto.trackId,
+            ...(trackChanged && { electiveGroupId: null }),
+            blockSymbol: dto.blockSymbol,
+            isElective: dto.isElective,
+            htDa: dto.htDa,
+            tqDa: dto.tqDa,
+            minStudiedScore: dto.minStudiedScore,
+            minTransferScore: dto.minTransferScore,
+            note: dto.note,
+            // A row moved to another semester lands last there (one rule, no position argument).
+            sortOrder:
+              moveTo === undefined
+                ? undefined
+                : await nextSortOrder(tx, item.versionId, moveTo),
+          },
+        });
+      })
+      .catch((error: unknown) => {
+        throw mapUniqueViolation(
+          error,
+          CURRICULUM_ERRORS.COURSE_ALREADY_IN_CURRICULUM,
+          'trackId',
+        );
       });
-    });
     this.logger.log(`Curriculum item ${itemId} updated by ${access.userId}`);
     return this.reader.itemDto(itemId, access);
   }

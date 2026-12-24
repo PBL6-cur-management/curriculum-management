@@ -121,6 +121,20 @@ describe('resolveRoleResourceScope', () => {
     });
   });
 
+  it.each(['R6', 'unknown', 'R2'])(
+    'fails closed for %s without an assigned resource',
+    async (role) => {
+      const access = new AccessContext(
+        'u',
+        [makeAssignment(role, { all: true })],
+        role,
+      );
+      expect(await resolveRoleResourceScope(makePrisma(), access)).toEqual({
+        kind: 'EMPTY',
+      });
+    },
+  );
+
   it('scopes R2 strictly to assigned UNIT orgUnitIds', async () => {
     const prisma = makePrisma();
     const r2 = new AccessContext(

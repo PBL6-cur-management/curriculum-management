@@ -124,7 +124,7 @@ export function SemesterForm({ semester, onClose }: SemesterFormProps) {
           type="info"
           showIcon
           style={{ marginBottom: 12 }}
-          title="Học kỳ liên kết trực tiếp với lịch ban hành phiên bản, gán khóa và dữ liệu học tập — chỉ được phép cập nhật ngày bắt đầu (nếu chưa có phiên bản hiệu lực / sinh viên theo học)."
+          title="Chỉ có thể sửa ngày bắt đầu. Hãy kiểm tra lịch hiệu lực của các phiên bản CTĐT và lịch áp dụng cho từng khóa trước khi lưu."
         />
       )}
       <Form<Values>

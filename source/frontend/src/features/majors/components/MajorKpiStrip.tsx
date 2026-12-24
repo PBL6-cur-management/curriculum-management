@@ -16,7 +16,7 @@ export function MajorKpiStrip({ stats }: MajorKpiStripProps) {
 
   return (
     <Row gutter={[12, 12]}>
-      <Col xs={24} sm={12} md={8} flex="1 1 190px">
+      <Col xs={24} sm={12} lg={6} flex="1 1 190px">
         <Card size="small" style={{ height: '100%' }}>
           <Flex vertical gap={2}>
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
@@ -32,7 +32,7 @@ export function MajorKpiStrip({ stats }: MajorKpiStripProps) {
         </Card>
       </Col>
 
-      <Col xs={24} sm={12} md={8} flex="1 1 190px">
+      <Col xs={24} sm={12} lg={6} flex="1 1 190px">
         <Card size="small" style={{ height: '100%' }}>
           <Flex vertical gap={2}>
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
@@ -48,23 +48,7 @@ export function MajorKpiStrip({ stats }: MajorKpiStripProps) {
         </Card>
       </Col>
 
-      <Col xs={24} sm={12} md={8} flex="1 1 190px">
-        <Card size="small" style={{ height: '100%' }}>
-          <Flex vertical gap={2}>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              Sinh viên theo học
-            </Typography.Text>
-            <Typography.Title level={4} style={{ margin: 0 }}>
-              {stats.totalStudents.toLocaleString('vi-VN')}
-            </Typography.Title>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              Tổng sinh viên các CTĐT thuộc ngành
-            </Typography.Text>
-          </Flex>
-        </Card>
-      </Col>
-
-      <Col xs={24} sm={12} md={8} flex="1 1 190px">
+      <Col xs={24} sm={12} lg={6} flex="1 1 190px">
         <Card size="small" style={{ height: '100%' }}>
           <Flex vertical gap={2}>
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
@@ -80,7 +64,7 @@ export function MajorKpiStrip({ stats }: MajorKpiStripProps) {
         </Card>
       </Col>
 
-      <Col xs={24} sm={12} md={8} flex="1 1 190px">
+      <Col xs={24} sm={12} lg={6} flex="1 1 190px">
         <Card size="small" style={{ height: '100%' }}>
           <Flex vertical gap={2}>
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>

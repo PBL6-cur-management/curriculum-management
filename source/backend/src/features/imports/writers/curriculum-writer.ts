@@ -1,4 +1,5 @@
 import type { Prisma } from '../../../generated/prisma/client.js';
+import { itemKey } from '../sheets/curriculum.sheet.js';
 import type {
   CurriculumPlan,
   CurriculumPlanRow,
@@ -9,6 +10,8 @@ function itemData(
 ): Omit<Prisma.CurriculumItemCreateManyInput, 'versionId'> {
   return {
     courseId: row.courseId,
+    trackId: row.trackId,
+    isCore: row.isCore,
     plannedSemester: row.plannedSemester,
     sortOrder: row.sortOrder,
     blockSymbol: row.blockSymbol,
@@ -37,15 +40,15 @@ export async function writeCurriculum(
         where: { id: row.existingItemId, versionId },
         data: itemData(row),
       });
-      ids.set(row.courseId, row.existingItemId);
+      ids.set(itemKey(row), row.existingItemId);
     }
   const newRows = plan.rows.filter((row) => !row.existingItemId);
   if (newRows.length) {
     const created = await tx.curriculumItem.createManyAndReturn({
       data: newRows.map((row) => ({ ...itemData(row), versionId })),
-      select: { id: true, courseId: true },
+      select: { id: true, courseId: true, trackId: true },
     });
-    for (const row of created) ids.set(row.courseId, row.id);
+    for (const row of created) ids.set(itemKey(row), row.id);
   }
   if (!ids.size) return;
   await tx.curriculumRequisite.deleteMany({
@@ -54,7 +57,7 @@ export async function writeCurriculum(
   const requisites = plan.rows.flatMap((row) =>
     row.requisites.map((requisite) => ({
       ...requisite,
-      itemId: ids.get(row.courseId)!,
+      itemId: ids.get(itemKey(row))!,
     })),
   );
   if (requisites.length)

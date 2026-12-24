@@ -14,6 +14,7 @@ import { RELEASE_ERRORS } from '../../shared/releases/release.errors.js';
 import { toSemesterDto } from '../../shared/releases/semester.dto.js';
 import type { IssuedVersionDto } from './dto/version-comparison.dto.js';
 import {
+  VERSION_COMPARE_FIELDS,
   RELEASED_SNAPSHOT_ENTITY,
   RELEASED_VERSION_INFO_FIELDS,
 } from './version-comparison.constants.js';
@@ -107,9 +108,15 @@ export async function readReleasedVersionSnapshot(
   >();
   for (const field of RELEASED_VERSION_INFO_FIELDS) {
     entries.push(
-      entry('VERSION_INFO', field, VERSION_INFO_LABELS[field], version.id, {
-        value: scalar(version[field]),
-      }),
+      entry(
+        'VERSION_INFO',
+        field,
+        VERSION_INFO_LABELS[field] ?? VERSION_COMPARE_FIELDS[field],
+        version.id,
+        {
+          value: scalar(version[field]),
+        },
+      ),
     );
   }
   for (const track of version.tracks ?? []) {

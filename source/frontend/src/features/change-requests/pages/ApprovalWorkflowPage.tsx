@@ -14,15 +14,7 @@ import {
   ThunderboltOutlined,
   UnorderedListOutlined,
 } from '@ant-design/icons';
-import {
-  Button,
-  Card,
-  Divider,
-  Flex,
-  Segmented,
-  Tag,
-  Typography,
-} from 'antd';
+import { Button, Card, Divider, Flex, Segmented, Tag, Typography } from 'antd';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ROUTES } from '../../../routes';
@@ -115,7 +107,8 @@ const COURSE_STEPS: readonly WorkflowStepNode[] = [
     id: 'course-l2',
     levelLabel: 'Cấp 2 · Song song',
     title: 'Giám đốc CTĐT (Song song)',
-    shortSubtitle: 'Khi học phần yêu cầu Cấp 2, mọi CTĐT đang dùng học phần cùng duyệt',
+    shortSubtitle:
+      'Khi học phần yêu cầu Cấp 2, mọi CTĐT đang dùng học phần cùng duyệt',
     role: 'Giám đốc Chương trình đào tạo (R3)',
     icon: <ApartmentOutlined />,
     accent: 'info',
@@ -285,8 +278,8 @@ const PROGRAM_STEPS: readonly WorkflowStepNode[] = [
       { label: 'Gán cho Khóa tuyển sinh', color: 'processing' },
     ],
     businessNotes: [
-      'Phiên bản trước đó tự động chuyển sang trạng thái Lịch sử (HISTORICAL) để phục vụ tra cứu và xét tốt nghiệp.',
-      'Sinh viên các khóa cũ tiếp tục học theo phiên bản đã gán cho khóa mình.',
+      'Khi phiên bản mới có hiệu lực, phiên bản trước được lưu trong lịch sử để tra cứu.',
+      'Các khóa cũ giữ nguyên phiên bản đã gán cho đến khi có lịch áp dụng mới.',
     ],
   },
 ];
@@ -706,8 +699,11 @@ export function ApprovalWorkflowPage() {
                   <li key={note}>{note}</li>
                 ))}
               </ul>
-              {(selectedStep.id === 'course-l2' || selectedStep.id === 'special-director-exempt') && (
-                <Link to={ROUTES.knowledgeBlocks}>Cấu hình Cấp 2 theo khối kiến thức</Link>
+              {(selectedStep.id === 'course-l2' ||
+                selectedStep.id === 'special-director-exempt') && (
+                <Link to={ROUTES.knowledgeBlocks}>
+                  Cấu hình Cấp 2 theo khối kiến thức
+                </Link>
               )}
             </div>
 

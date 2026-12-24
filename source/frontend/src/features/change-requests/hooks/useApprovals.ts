@@ -1,3 +1,4 @@
+import type { RescheduleInput } from '../../../shared/releases/semesters';
 import {
   keepPreviousData,
   useMutation,
@@ -13,6 +14,7 @@ import {
   createComment,
   fetchFinalApproval,
   finalApproveChangeRequest,
+  rescheduleChangeRequest,
   type FinalApproveInput,
   getApprovalHistory,
   getApprovalQueue,
@@ -65,19 +67,28 @@ export function useAttachApprovalDecision(id: string) {
 }
 
 // Approving releases versions and may publish a revision: everything that shows them is read again.
+const RELEASE_ROOTS = [
+  ['programs'],
+  ['releases'],
+  ['syllabi'],
+  ['consistency'],
+  CURRICULUM_QUERY_ROOT,
+  OUTCOME_QUERY_ROOT,
+  COURSE_QUERY_ROOT,
+  PUBLICATION_QUERY_ROOT,
+];
+
+export function useRescheduleChangeRequest(id: string) {
+  return useRequestMutation(
+    (body: RescheduleInput) => rescheduleChangeRequest(id, body),
+    RELEASE_ROOTS,
+  );
+}
+
 export function useFinalApprove(id: string) {
   return useRequestMutation(
     (body: FinalApproveInput) => finalApproveChangeRequest(id, body),
-    [
-      ['programs'],
-      ['releases'],
-      ['syllabi'],
-      ['consistency'],
-      CURRICULUM_QUERY_ROOT,
-      OUTCOME_QUERY_ROOT,
-      COURSE_QUERY_ROOT,
-      PUBLICATION_QUERY_ROOT,
-    ],
+    RELEASE_ROOTS,
   );
 }
 

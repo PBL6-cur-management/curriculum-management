@@ -1176,6 +1176,28 @@ export const PERMISSION_TABLE: PermissionCase[] = [
     deniedRole: 'R3',
   },
   {
+    permission: PERMISSIONS.VERSION_PUBLISH,
+    method: 'patch',
+    path: `/api/programs/${PLACEHOLDER_ID}/versions/${PLACEHOLDER_ID}/effective-semester`,
+    body: {
+      effectiveSemesterId: PLACEHOLDER_ID,
+      reason: 'Điều chỉnh học kỳ hiệu lực',
+    },
+    allowedRole: 'R1',
+    deniedRole: 'R3',
+  },
+  {
+    permission: PERMISSIONS.VERSION_PUBLISH,
+    method: 'patch',
+    path: `/api/change-requests/${PLACEHOLDER_ID}/effective-semester`,
+    body: {
+      effectiveSemesterId: PLACEHOLDER_ID,
+      reason: 'Điều chỉnh học kỳ hiệu lực',
+    },
+    allowedRole: 'R1',
+    deniedRole: 'R3',
+  },
+  {
     permission: PERMISSIONS.VERSION_VIEW_HISTORY,
     method: 'get',
     path: `/api/programs/${PLACEHOLDER_ID}/versions`,

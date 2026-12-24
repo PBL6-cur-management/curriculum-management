@@ -91,6 +91,7 @@ describe('WeeklyContentsService', () => {
       deleteMany: ReturnType<typeof vi.fn>;
       createMany: ReturnType<typeof vi.fn>;
     };
+    $queryRaw: ReturnType<typeof vi.fn>;
     $transaction: ReturnType<typeof vi.fn>;
   };
   let service: WeeklyContentsService;
@@ -117,12 +118,19 @@ describe('WeeklyContentsService', () => {
       },
       cLO: { count: vi.fn().mockResolvedValue(0) },
       weeklyContentCLO: { deleteMany: vi.fn(), createMany: vi.fn() },
+      $queryRaw: vi.fn(),
       $transaction: vi.fn(),
     };
     prisma.$transaction.mockImplementation((run: (tx: unknown) => unknown) =>
       run(prisma),
     );
     service = new WeeklyContentsService(prisma as unknown as PrismaService);
+  });
+
+  it('keeps existing CLO links for null input', async () => {
+    await service.update('w1', { cloIds: null }, R3);
+    expect(prisma.weeklyContentCLO.deleteMany).not.toHaveBeenCalled();
+    expect(prisma.weeklyContentCLO.createMany).not.toHaveBeenCalled();
   });
 
   it('appends a row after the existing ones and sanitizes both texts', async () => {

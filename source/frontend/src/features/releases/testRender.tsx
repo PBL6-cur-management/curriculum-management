@@ -227,6 +227,8 @@ export function versionDetail(
     correctionReason: null,
     isCorrectionDraft: false,
     openCorrection: null,
+    canReschedule: false,
+    hasGradingChanges: false,
     canCorrect: false,
     rows: [
       {

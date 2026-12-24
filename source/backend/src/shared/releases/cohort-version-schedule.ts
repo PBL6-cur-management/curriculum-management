@@ -1,3 +1,4 @@
+import { CORRECTED_BY, latestCorrections } from './corrected-version.js';
 import { createHash } from 'node:crypto';
 import type {
   Prisma,
@@ -21,7 +22,9 @@ import {
 const LINK_INCLUDE = {
   cohort: true,
   fromSemester: true,
-  programVersion: { include: { effectiveSemester: true } },
+  programVersion: {
+    include: { effectiveSemester: true, correctedBy: CORRECTED_BY },
+  },
 } as const satisfies Prisma.CohortVersionInclude;
 type LinkRow = Prisma.CohortVersionGetPayload<{ include: typeof LINK_INCLUDE }>;
 
@@ -54,7 +57,10 @@ export function issuedVersionFact(
   };
 }
 
-function normalizeAssignment(row: LinkRow): CohortAssignmentFact {
+function normalizeAssignment(
+  row: LinkRow,
+  corrections: Awaited<ReturnType<typeof latestCorrections>>,
+): CohortAssignmentFact {
   let version: IssuedVersionFact;
   try {
     version = issuedVersionFact(row.programVersion);
@@ -68,8 +74,9 @@ function normalizeAssignment(row: LinkRow): CohortAssignmentFact {
   }
   const fromSemester = startedSemester(row.fromSemester);
   if (
+    !row.disabledAt &&
     fromSemester.startDate.getTime() <
-    version.effectiveSemester.startDate.getTime()
+      version.effectiveSemester.startDate.getTime()
   )
     throw new AppException(APPLIED_VERSION_ERRORS.INVALID_COHORT_ASSIGNMENT);
   return {
@@ -80,6 +87,8 @@ function normalizeAssignment(row: LinkRow): CohortAssignmentFact {
       intakeYear: row.cohort.intakeYear,
     },
     version,
+    statusRevision: row.statusRevision,
+    supersededByVersion: corrections.get(row.programVersion.id) ?? null,
     fromSemester,
     createdAt: row.createdAt,
     disabledAt: row.disabledAt,
@@ -138,9 +147,10 @@ export async function readCohortResolutions(
     },
     include: LINK_INCLUDE,
   });
+  const corrections = await latestCorrections(tx, links);
   const byCohort = new Map<string, CohortAssignmentFact[]>();
   for (const row of links) {
-    const fact = normalizeAssignment(row);
+    const fact = normalizeAssignment(row, corrections);
     const rows = byCohort.get(fact.cohort.id) ?? [];
     rows.push(fact);
     byCohort.set(fact.cohort.id, rows);
@@ -205,9 +215,10 @@ export async function readProgramCohortSchedule(
   const semesters = await tx.semester.findMany({
     select: { id: true, startDate: true },
   });
+  const corrections = await latestCorrections(tx, links);
   return {
     assignments: links
-      .map(normalizeAssignment)
+      .map((row) => normalizeAssignment(row, corrections))
       .sort(compareAssignmentsNewestFirst),
     revision: assignmentRevision({
       programId,

@@ -128,7 +128,10 @@ describe('ChangeRequestsService', () => {
   const tx = {
     $queryRaw: vi.fn().mockResolvedValue([{ value: 7n }]),
     roleAssignment: { findFirst: vi.fn().mockResolvedValue(null) },
+    courseLecturer: { findUnique: vi.fn() },
+    semester: { findUnique: vi.fn() },
     changeRequest: {
+      findUnique: vi.fn().mockResolvedValue(OWN_DRAFT),
       create: vi.fn(),
       updateMany: vi.fn(),
       delete: vi.fn(),
@@ -460,8 +463,12 @@ describe('ChangeRequestsService', () => {
         { origin: RequestOrigin.UNIVERSITY, basisDocumentNumber: '12/QĐ' },
         MEMBER,
       );
-      expect(prisma.changeRequest.updateMany).toHaveBeenCalledWith({
-        where: { id: 'cr1', status: ChangeRequestStatus.DRAFT },
+      expect(tx.changeRequest.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 'cr1',
+          status: ChangeRequestStatus.DRAFT,
+          submissionRound: 0,
+        },
         data: expect.objectContaining({
           origin: RequestOrigin.UNIVERSITY,
           basisDocumentNumber: '12/QĐ',
@@ -470,7 +477,7 @@ describe('ChangeRequestsService', () => {
     });
 
     it('loses cleanly to a submit that raced it', async () => {
-      prisma.changeRequest.updateMany.mockResolvedValue({ count: 0 });
+      tx.changeRequest.updateMany.mockResolvedValue({ count: 0 });
       await expect(
         service.update('cr1', { title: 'Mới' }, MEMBER),
       ).rejects.toMatchObject({ code: 'REQUEST_NOT_DRAFT' });
@@ -522,6 +529,30 @@ describe('ChangeRequestsService', () => {
   });
 
   describe('rebase', () => {
+    it.each([
+      { status: 'PENDING_GROUP', submissionRound: 1 },
+      { status: 'DRAFT', submissionRound: 1 },
+    ])('rejects a changed draft under lock %j', async (current) => {
+      tx.changeRequest.findUnique.mockResolvedValueOnce(current);
+      await expect(service.rebase('cr1', MEMBER)).rejects.toMatchObject({
+        code: 'REQUEST_NOT_DRAFT',
+      });
+      expect(copies.rebase).not.toHaveBeenCalled();
+    });
+    it('refuses a lecturer removed from the course', async () => {
+      tx.courseLecturer.findUnique.mockResolvedValueOnce(null);
+      await expect(service.rebase('cr1', R5)).rejects.toMatchObject({
+        code: 'PERMISSION_DENIED',
+      });
+      expect(copies.rebase).not.toHaveBeenCalled();
+    });
+    it('ignores null cohorts and rejects a missing semester before writing', async () => {
+      await service.update('cr1', { cohortIds: null } as never, MEMBER);
+      expect(tx.changeRequestCohort.deleteMany).not.toHaveBeenCalled();
+      await expect(
+        service.update('cr1', { effectiveSemesterId: 'gone' }, MEMBER),
+      ).rejects.toMatchObject({ code: 'SEMESTER_NOT_FOUND' });
+    });
     it('refuses types without a working copy and rebases the others', async () => {
       prisma.changeRequest.findFirst.mockResolvedValue({
         ...OWN_DRAFT,

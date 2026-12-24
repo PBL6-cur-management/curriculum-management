@@ -4,6 +4,8 @@ import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import { createPdfExport, downloadPdfExport } from '../api/publication';
 import { usePdfExport } from '../hooks/usePublication';
 
+const PDF_TIMEOUT_MS = 120_000;
+
 interface PdfExportButtonProps {
   programId: string;
   versionId: string;
@@ -23,7 +25,30 @@ export function PdfExportButton({
   const state = status.data?.state;
 
   useEffect(() => {
-    if (!exportId || !status.data || handled.current === exportId) return;
+    if (!exportId) return;
+    const timer = window.setTimeout(() => {
+      if (handled.current === exportId) return;
+      handled.current = exportId;
+      setExportId(null);
+      void message.error('Đã chờ tạo PDF quá 2 phút. Vui lòng thử lại.');
+    }, PDF_TIMEOUT_MS);
+    return () => window.clearTimeout(timer);
+  }, [exportId, message]);
+
+  useEffect(() => {
+    if (!exportId || handled.current === exportId) return;
+    if (status.isError) {
+      handled.current = exportId;
+      void message.error(
+        errorMessage(
+          status.error,
+          'Không kiểm tra được tiến độ tạo PDF. Vui lòng thử lại.',
+        ),
+      );
+      queueMicrotask(() => setExportId(null));
+      return;
+    }
+    if (!status.data) return;
     if (state === 'READY') {
       handled.current = exportId;
       downloadPdfExport(exportId, status.data.fileName)
@@ -37,12 +62,13 @@ export function PdfExportButton({
       message.error(status.data.failure ?? 'Không tạo được file PDF.');
       queueMicrotask(() => setExportId(null));
     }
-  }, [exportId, state, status.data, message]);
+  }, [exportId, state, status.data, status.isError, status.error, message]);
 
   const start = async () => {
     setStarting(true);
     try {
       const created = await createPdfExport(programId, versionId);
+      handled.current = null;
       setExportId(created.id);
       if (created.draft)
         message.info('Phiên bản Nháp: file PDF sẽ có dấu "BẢN NHÁP".');

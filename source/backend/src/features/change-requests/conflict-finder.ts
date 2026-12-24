@@ -5,6 +5,7 @@ import { OPEN_REQUEST_STATUSES } from '../../shared/change-requests/request-kind
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
 import { toConflictDto } from './change-request.mapper.js';
 import type { ConflictDto } from './change-request-response.dto.js';
+import { visibleWhere } from './request-visibility.js';
 import { pickTargetKey, type targetKey } from './request-target.resolver.js';
 
 @Injectable()
@@ -21,6 +22,7 @@ export class ConflictFinder {
     const rows = await this.prisma.changeRequest.findMany({
       where: {
         ...pickTargetKey(key),
+        AND: [visibleWhere(access)],
         ...(excludeId && { id: { not: excludeId } }),
         OR: [
           { status: { in: [...OPEN_REQUEST_STATUSES] } },

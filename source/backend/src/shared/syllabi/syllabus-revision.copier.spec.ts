@@ -1,10 +1,12 @@
+import { Readable } from 'node:stream';
 import { describe, expect, it, vi } from 'vitest';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { copySyllabusRevision } from './syllabus-revision.copier.js';
 
-function setup() {
+function setup(attachments: { filePath: string }[] = []) {
   const syllabus = {
     findUniqueOrThrow: vi.fn().mockResolvedValue({
+      attachments,
       id: 'base',
       courseId: 'c1',
       courseDescription: '<p>Mô tả</p><script>alert(1)</script>',
@@ -91,7 +93,9 @@ function setup() {
   const assessmentCLOMapping = {
     createMany: vi.fn().mockResolvedValue({ count: 2 }),
   };
+  const createAttachments = vi.fn();
   const tx = {
+    syllabusAttachment: { createMany: createAttachments },
     syllabus,
     cLO,
     weeklyContent,
@@ -100,6 +104,7 @@ function setup() {
     assessmentCLOMapping,
   } as unknown as Prisma.TransactionClient;
   return {
+    createAttachments,
     tx,
     syllabus,
     cLO,
@@ -111,6 +116,26 @@ function setup() {
 }
 
 describe('copySyllabusRevision', () => {
+  it('aborts the batch and removes the first file when the second cannot be read', async () => {
+    const { tx, createAttachments } = setup([
+      { filePath: 'one.pdf' },
+      { filePath: 'two.pdf' },
+    ]);
+    const files = {
+      open: vi
+        .fn()
+        .mockResolvedValueOnce({ stream: Readable.from(['pdf']) })
+        .mockRejectedValueOnce(new Error('missing')),
+      write: vi.fn(),
+      remove: vi.fn(),
+    };
+    await expect(
+      copySyllabusRevision(tx, 'base', { sourceRequestId: 'cr1' }, files),
+    ).rejects.toMatchObject({ code: 'SYLLABUS_ATTACHMENT_COPY_FAILED' });
+    expect(createAttachments).not.toHaveBeenCalled();
+    expect(files.remove).toHaveBeenCalledWith(files.write.mock.calls[0][0]);
+  });
+
   it('creates an unnumbered Draft that points at its request and base, with sanitized text', async () => {
     const { tx, syllabus } = setup();
     await expect(

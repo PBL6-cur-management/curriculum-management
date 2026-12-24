@@ -18,7 +18,11 @@ describe('typed comparison and assignment adapters', () => {
       Promise.resolve(json(cohortSchedule())),
     );
     vi.stubGlobal('fetch', fetch);
-    const body = { disabled: false, expectedRevision: 'b'.repeat(64) };
+    const body = {
+      status: 'ACTIVE' as const,
+      expectedRevision: 'b'.repeat(64),
+      useLatestCorrection: true,
+    };
     expect(await updateCohortVersionStatus('p/x', 'a/x', body)).toEqual(
       cohortSchedule(),
     );
@@ -26,13 +30,18 @@ describe('typed comparison and assignment adapters', () => {
       '/api/programs/p%2Fx/cohort-versions/a%2Fx/status',
       expect.objectContaining({
         method: 'PATCH',
-        body: JSON.stringify(body),
+        body: JSON.stringify({
+          disabled: false,
+          expectedRevision: 'b'.repeat(64),
+          useLatestCorrection: true,
+        }),
         headers: expect.objectContaining({
           'X-Requested-With': 'XMLHttpRequest',
         }),
       }),
     );
   });
+
   it('encodes all six route contexts and uses the shared CSRF client', async () => {
     const fetch = vi.fn<typeof globalThis.fetch>(() =>
       Promise.resolve(json(cohortSchedule())),

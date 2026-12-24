@@ -93,8 +93,8 @@ export class SemesterDetailCountsDto {
   @ApiProperty()
   changeRequests!: number;
 
-  @ApiProperty()
-  enrollmentsStarted!: number;
+  @ApiPropertyOptional()
+  enrollmentsStarted?: number;
 
   @ApiPropertyOptional()
   classSections?: number;

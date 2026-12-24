@@ -8,18 +8,26 @@ import { DdutCourseRefDto, DdutMetaDto } from './ddut-course.dto.js';
 export * from './ddut-course.dto.js';
 
 export class DdutSyllabusQueryDto {
-  @ApiPropertyOptional({
+  @ApiProperty({
     description: 'Mã chương trình (chọn theo phiên bản).',
+  })
+  @IsString()
+  @MaxLength(INTEGRATION.CODE_MAX)
+  program!: string;
+
+  @ApiProperty({ example: '1.0' })
+  @Matches(VERSION_NUMBER_PATTERN)
+  programVersion!: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Mã định hướng của học phần. Nếu bỏ trống, ưu tiên khung chung.',
   })
   @IsOptional()
   @IsString()
+  @Matches(/\S/)
   @MaxLength(INTEGRATION.CODE_MAX)
-  program?: string;
-
-  @ApiPropertyOptional({ example: '1.0' })
-  @IsOptional()
-  @Matches(VERSION_NUMBER_PATTERN)
-  programVersion?: string;
+  trackCode?: string;
 }
 
 export class DdutRequisiteDto {
@@ -30,22 +38,20 @@ export class DdutRequisiteDto {
 }
 
 export class DdutCurriculumItemDto {
+  @ApiProperty({ type: String, nullable: true }) trackCode!: string | null;
   @ApiProperty({ type: DdutCourseRefDto }) course!: DdutCourseRefDto;
   @ApiProperty() credits!: string;
   @ApiProperty() sortOrder!: number;
   @ApiProperty({ type: String, nullable: true }) blockSymbol!: string | null;
   @ApiProperty() isElective!: boolean;
   @ApiProperty({ type: String, nullable: true }) electiveGroupCode!:
-    | string
-    | null;
+    string | null;
   @ApiProperty() htDa!: boolean;
   @ApiProperty() tqDa!: boolean;
   @ApiProperty({ type: String, nullable: true }) minStudiedScore!:
-    | string
-    | null;
+    string | null;
   @ApiProperty({ type: String, nullable: true }) minTransferScore!:
-    | string
-    | null;
+    string | null;
   @ApiProperty({ type: String, nullable: true }) note!: string | null;
   @ApiProperty() hasSyllabus!: boolean;
   @ApiProperty({ type: [DdutRequisiteDto] }) requisites!: DdutRequisiteDto[];
@@ -68,8 +74,7 @@ export class DdutPloDto {
   @ApiProperty() ploCode!: string;
   @ApiProperty() description!: string;
   @ApiProperty({ type: String, nullable: true }) competencyGroup!:
-    | string
-    | null;
+    string | null;
   @ApiProperty() sortOrder!: number;
 }
 
@@ -89,8 +94,7 @@ export class DdutProgramVersionDto {
   @ApiProperty() electiveCredits!: string;
   @ApiProperty({ format: 'date-time' }) publishedAt!: string;
   @ApiProperty({ type: String, nullable: true }) effectiveSemesterCode!:
-    | string
-    | null;
+    string | null;
   @ApiProperty({ type: [DdutPlannedSemesterDto] })
   semesters!: DdutPlannedSemesterDto[];
   @ApiProperty({ type: [DdutElectiveGroupDto] })
@@ -134,15 +138,12 @@ export class DdutSyllabusContentDto {
   @ApiProperty() revisionNumber!: number;
   @ApiProperty({ type: String, nullable: true }) publishedAt!: string | null;
   @ApiProperty({ type: String, nullable: true }) courseDescription!:
-    | string
-    | null;
+    string | null;
   @ApiProperty({ type: String, nullable: true }) objectives!: string | null;
   @ApiProperty({ type: String, nullable: true }) teachingMethods!:
-    | string
-    | null;
+    string | null;
   @ApiProperty({ type: String, nullable: true }) assessmentMethods!:
-    | string
-    | null;
+    string | null;
   @ApiProperty({ type: String, nullable: true }) references!: string | null;
   @ApiProperty({ type: [DdutCloDto] }) clos!: DdutCloDto[];
   @ApiProperty({ type: [DdutWeekDto] }) weeks!: DdutWeekDto[];

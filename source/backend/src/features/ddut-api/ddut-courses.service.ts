@@ -64,6 +64,7 @@ export class DdutCoursesService {
           syllabi: {
             where: {
               status: SyllabusStatus.PUBLISHED,
+              sourceRequestId: null,
               revisionNumber: { not: null },
             },
             orderBy: { revisionNumber: 'desc' },
@@ -121,6 +122,7 @@ export class DdutCoursesService {
         syllabi: {
           where: {
             status: SyllabusStatus.PUBLISHED,
+            sourceRequestId: null,
             revisionNumber: { not: null },
           },
           orderBy: { revisionNumber: 'desc' },
@@ -165,7 +167,10 @@ export class DdutCoursesService {
           },
         },
         relationsAsTarget: {
-          orderBy: [{ relationType: 'asc' }, { sourceCourse: { courseCode: 'asc' } }],
+          orderBy: [
+            { relationType: 'asc' },
+            { sourceCourse: { courseCode: 'asc' } },
+          ],
           select: {
             relationType: true,
             minScore: true,
@@ -226,7 +231,8 @@ export class DdutCoursesService {
             effectiveSemesterCode:
               published.effectiveSemester?.semesterCode ?? null,
             documentNumber: published.documentNumber,
-            signedDate: published.signedDate?.toISOString().slice(0, 10) ?? null,
+            signedDate:
+              published.signedDate?.toISOString().slice(0, 10) ?? null,
             courseDescription: published.courseDescription,
             englishDescription: published.englishDescription,
             objectives: published.objectives,

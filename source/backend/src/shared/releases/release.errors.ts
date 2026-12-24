@@ -29,6 +29,11 @@ export const RELEASE_ERRORS = {
     code: 'PROGRAM_VERSION_NOT_FOUND',
     message: 'Không tìm thấy phiên bản chương trình.',
   },
+  NOT_PENDING: {
+    status: HttpStatus.CONFLICT,
+    code: 'RELEASE_NOT_PENDING',
+    message: 'Chỉ được đổi học kỳ của bản đang chờ hiệu lực.',
+  },
   VERSION_NOT_CORRECTABLE: {
     status: HttpStatus.CONFLICT,
     code: 'VERSION_NOT_CORRECTABLE',

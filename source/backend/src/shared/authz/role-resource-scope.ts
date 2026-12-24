@@ -30,9 +30,11 @@ export async function resolveRoleResourceScope(
   access: AccessContext,
 ): Promise<RoleResourceScope> {
   const role = access.activeRoleCode;
-  if (!role || role === 'R1' || !SCOPED_ROLES.has(role)) {
+  if (!role || role === 'R1') {
     return { kind: 'ALL' };
   }
+
+  if (!SCOPED_ROLES.has(role)) return { kind: 'EMPTY' };
 
   if (role === 'R2') {
     const unitIds = [
@@ -53,9 +55,6 @@ export async function resolveRoleResourceScope(
       if (actor?.orgUnit?.unitType === OrgUnitType.FACULTY) {
         return { kind: 'FACULTY', facultyIds: [actor.orgUnit.id] };
       }
-    }
-    if (access.assignments.some((a) => a.scope.all)) {
-      return { kind: 'ALL' };
     }
     return { kind: 'EMPTY' };
   }

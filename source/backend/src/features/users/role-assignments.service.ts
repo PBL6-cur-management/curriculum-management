@@ -1,3 +1,4 @@
+import { preserveAcademicOffice } from '../../shared/authz/academic-office-pool.js';
 import { Injectable, Logger } from '@nestjs/common';
 import { ScopeSource, ScopeType } from '../../generated/prisma/client.js';
 import { AppException } from '../../shared/exception/app.exception.js';
@@ -116,11 +117,13 @@ export class RoleAssignmentsService {
     if (existing.revokedAt) {
       throw new AppException(USER_ERRORS.ASSIGNMENT_ALREADY_REVOKED);
     }
-    const row = await this.prisma.roleAssignment.update({
-      where: { id: assignmentId },
-      data: { revokedAt: new Date(), revokedById: actorId },
-      select: ROLE_ASSIGNMENT_SELECT,
-    });
+    const row = await preserveAcademicOffice(this.prisma, (tx) =>
+      tx.roleAssignment.update({
+        where: { id: assignmentId },
+        data: { revokedAt: new Date(), revokedById: actorId },
+        select: ROLE_ASSIGNMENT_SELECT,
+      }),
+    );
     this.logger.log(
       `Role assignment ${assignmentId} of ${userId} revoked by ${actorId}`,
     );

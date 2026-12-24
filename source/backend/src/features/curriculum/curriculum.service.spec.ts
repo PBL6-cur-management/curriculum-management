@@ -321,6 +321,45 @@ describe('CurriculumService', () => {
       },
     );
 
+    it.each(['t2', null])(
+      'refuses a duplicate course on track %s',
+      async (trackId) => {
+        curriculumItem.findFirst.mockResolvedValue({ id: 'i2' });
+        await expect(
+          service.updateItem('i1', { trackId }, R1),
+        ).rejects.toMatchObject({
+          code: 'COURSE_ALREADY_IN_CURRICULUM',
+          status: 409,
+        });
+        expect(curriculumItem.findFirst).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: {
+              versionId: 'v1',
+              courseId: 'c1',
+              trackId,
+              id: { not: 'i1' },
+            },
+          }),
+        );
+        expect(curriculumItem.update).not.toHaveBeenCalled();
+      },
+    );
+
+    it('maps a concurrent duplicate on track change to conflict', async () => {
+      curriculumItem.update.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('dup', {
+          code: 'P2002',
+          clientVersion: 'test',
+        }),
+      );
+      await expect(
+        service.updateItem('i1', { trackId: 't2' }, R1),
+      ).rejects.toMatchObject({
+        code: 'COURSE_ALREADY_IN_CURRICULUM',
+        status: 409,
+      });
+    });
+
     it('keeps the group when the track is unchanged or omitted', async () => {
       reader.findItem.mockResolvedValue({ ...ITEM, electiveGroupId: 'g1' });
       await service.updateItem('i1', { trackId: 't1' }, R1);

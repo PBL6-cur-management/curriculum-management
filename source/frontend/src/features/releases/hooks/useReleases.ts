@@ -1,3 +1,4 @@
+import type { RescheduleInput } from '../../../shared/releases/semesters';
 import {
   hashKey,
   useMutation,
@@ -37,6 +38,7 @@ import {
   issueCorrection,
   openCorrection,
   releaseVersion,
+  rescheduleVersion,
   updateCohort,
   updateSemester,
   type CohortInput,
@@ -294,6 +296,16 @@ export function useReleaseVersion(programId: string, versionId: string) {
     mutationFn: (body: ReleaseVersionInput) =>
       releaseVersion(programId, versionId, body),
     onSuccess: invalidate,
+  });
+}
+
+export function useRescheduleVersion(programId: string, versionId: string) {
+  const invalidate = useInvalidateReleased();
+  return useMutation({
+    mutationFn: (body: RescheduleInput) =>
+      rescheduleVersion(programId, versionId, body),
+    onSuccess: invalidate,
+    retry: false,
   });
 }
 

@@ -802,6 +802,7 @@ model CurriculumRequisite {
 
 enum SyllabusStatus {
   DRAFT
+  PENDING
   PUBLISHED
   HISTORICAL
 }

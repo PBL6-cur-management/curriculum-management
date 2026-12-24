@@ -126,7 +126,10 @@ describe('DdutApiService & DdutCoursesService (natural codes, CUID-free)', () =>
         courseType: CourseType.THEORY,
         status: CourseStatus.ACTIVE,
         updatedAt: new Date('2026-11-01T00:00:00.000Z'),
-        ownerFaculty: { unitCode: 'CNTT', unitName: 'Khoa Công nghệ Thông tin' },
+        ownerFaculty: {
+          unitCode: 'CNTT',
+          unitName: 'Khoa Công nghệ Thông tin',
+        },
         ownerGroup: { groupCode: 'CNPM', groupName: 'Công nghệ phần mềm' },
         syllabi: [{ revisionNumber: 3 }],
       },
@@ -233,6 +236,9 @@ describe('DdutApiService & DdutCoursesService (natural codes, CUID-free)', () =>
     });
 
     const detail = await service.courseDetail('IT2020');
+    expect(courseFindFirst.mock.calls[0][0].select.syllabi.where.status).toBe(
+      SyllabusStatus.PUBLISHED,
+    );
     expect(detail.courseCode).toBe('IT2020');
     expect(detail.equivalenceGroupCode).toBe('EQ-DS');
     expect(detail.latestPublishedSyllabus?.revisionNumber).toBe(2);
@@ -299,6 +305,38 @@ describe('DdutApiService & DdutCoursesService (natural codes, CUID-free)', () =>
       expect(keys.has(forbidden)).toBe(false);
     }
     expect(JSON.stringify(syllabusRes)).not.toContain('cuid_');
+  });
+
+  it('matches a track deterministically and uses historical row facts', async () => {
+    curriculumItemFindFirst.mockResolvedValueOnce({
+      courseNameSnapshot: 'Tên cũ',
+      creditsSnapshot: new Prisma.Decimal(2),
+      syllabus: {
+        id: 'pin',
+        status: SyllabusStatus.HISTORICAL,
+        revisionNumber: 2,
+      },
+    });
+    const response = await service.syllabus(' it1010 ', {
+      program: 'CNTT',
+      programVersion: '1.0',
+      trackCode: 'AI',
+    });
+    expect(curriculumItemFindFirst.mock.calls[0][0]).toMatchObject({
+      where: {
+        track: { trackCode: 'AI' },
+        course: { courseCode: { equals: 'it1010', mode: 'insensitive' } },
+      },
+      orderBy: [
+        { trackId: { sort: 'asc', nulls: 'first' } },
+        { sortOrder: 'asc' },
+        { id: 'asc' },
+      ],
+    });
+    expect(response.syllabus).toMatchObject({
+      courseName: 'Tên cũ',
+      credits: '2',
+    });
   });
 
   it('requires program and programVersion query params for syllabus lookup', async () => {

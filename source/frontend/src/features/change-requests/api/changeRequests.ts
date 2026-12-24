@@ -1,3 +1,4 @@
+import type { RescheduleInput } from '../../../shared/releases/semesters';
 import {
   downloadFile,
   getJson,
@@ -10,10 +11,16 @@ import type { components, operations } from '../../../shared/api/schema';
 type Schemas = components['schemas'];
 
 export type ChangeRequestSummary = Schemas['ChangeRequestSummaryDto'];
-export type RequestRelease = Omit<Schemas['RequestReleaseDto'], 'decisionNumber'> & {
+export type RequestRelease = Omit<
+  Schemas['RequestReleaseDto'],
+  'decisionNumber'
+> & {
   decisionNumber: string | null;
 };
-export type ChangeRequestDetail = Omit<Schemas['ChangeRequestDetailDto'], 'release'> & {
+export type ChangeRequestDetail = Omit<
+  Schemas['ChangeRequestDetailDto'],
+  'release'
+> & {
   release: RequestRelease | null;
 };
 export type ChangeRequestPage = Schemas['ChangeRequestPageDto'];
@@ -136,6 +143,12 @@ export const approveChangeRequest = (id: string, remark?: string) =>
 // MH-43: the decision number and the semester turn a level-3 data request into released versions (F-15).
 export const fetchFinalApproval = (id: string) =>
   getJson<FinalApprovalPreview>(`${requestPath(id)}/final-approval`);
+export const rescheduleChangeRequest = (id: string, body: RescheduleInput) =>
+  sendJson<ChangeRequestDetail>(
+    'PATCH',
+    `${requestPath(id)}/effective-semester`,
+    body,
+  );
 export const finalApproveChangeRequest = (
   id: string,
   body: FinalApproveInput,

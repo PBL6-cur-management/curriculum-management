@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { COURSE_CHANGE_NOTICE } from '../constants/courseChangeNotice';
 import { ACTIONS, detail } from '../testFixtures';
@@ -20,6 +20,57 @@ function renderDetail(request: ReturnType<typeof detail>) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('ChangeRequestDetailPage', () => {
+  it('moves the approved request as a whole and shows its returned semester', async () => {
+    const request = detail({ status: 'APPROVED', canReschedule: true });
+    const term = {
+      id: 'future',
+      semesterCode: '4010',
+      startDate: '2040-09-01',
+    };
+    const { writes } = renderRequestPage({
+      path: '/change-requests/:requestId',
+      entry: '/change-requests/r1',
+      element: <ChangeRequestDetailPage />,
+      reads: {
+        '/api/change-requests/r1': request,
+        '/api/change-requests/r1/diff': { live: false, sections: [] },
+        '/api/semesters': [term],
+      },
+      writeResponse: () =>
+        Response.json({ ...request, effectiveSemester: term }),
+    });
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Đổi học kỳ hiệu lực/ }),
+    );
+    fireEvent.mouseDown(screen.getByLabelText('Học kỳ hiệu lực mới'));
+    fireEvent.click(await screen.findByText('4010 · 2040-09-01 · Sắp tới'));
+    fireEvent.change(screen.getByLabelText('Lý do đổi học kỳ'), {
+      target: { value: 'Dời lịch' },
+    });
+    fireEvent.click(screen.getByRole('checkbox', { name: /Chuyển luôn/ }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Lưu thay đổi' }),
+      ).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+    await waitFor(() => expect(writes).toHaveLength(1));
+    await screen.findByText('Đã đổi học kỳ hiệu lực sang 4010.');
+    expect(writes).toEqual([
+      {
+        method: 'PATCH',
+        url: '/api/change-requests/r1/effective-semester',
+        body: {
+          effectiveSemesterId: 'future',
+          reason: 'Dời lịch',
+          allowPastSemester: false,
+          moveCohorts: false,
+        },
+      },
+    ]);
+    expect(await screen.findByText('4010 · 2040-09-01')).toBeVisible();
+  });
+
   it('returns to the list from a missing request', async () => {
     renderRequestPage({
       path: '/change-requests/:requestId',

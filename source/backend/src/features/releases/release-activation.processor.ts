@@ -74,6 +74,32 @@ export class ReleaseActivationProcessor
         );
       }
     }
+    const syllabi = await this.prisma.syllabus.findMany({
+      where: {
+        status: 'PENDING',
+        effectiveSemester: { startDate: { lte: today } },
+      },
+      orderBy: [
+        { effectiveSemester: { startDate: 'asc' } },
+        { revisionNumber: 'asc' },
+      ],
+      select: { id: true },
+    });
+    for (const row of syllabi) {
+      try {
+        if (
+          await this.prisma.$transaction((tx) =>
+            this.activator.activateSyllabus(tx, row.id, today),
+          )
+        )
+          processed++;
+      } catch (error) {
+        failed.push(row.id);
+        this.logger.error(
+          `release.activation_failed syllabus=${row.id} errorType=${safeError(error).errorType}`,
+        );
+      }
+    }
     if (failed.length > 0) {
       throw new Error(`Activation failed for ${failed.join(', ')}`);
     }

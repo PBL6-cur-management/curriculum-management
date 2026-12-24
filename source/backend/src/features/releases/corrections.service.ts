@@ -15,10 +15,18 @@ import { VersionContentCopier } from '../../shared/programs/version-content.copi
 import { versionCopyFields } from '../../shared/programs/version-fields.js';
 import {
   lockPrograms,
-  lockSemester,
+  lockSemesters,
+  lockRequest,
   RELEASE_TRANSACTION,
 } from '../../shared/releases/release-locks.js';
 import { RELEASE_ERRORS } from '../../shared/releases/release.errors.js';
+import {
+  assertRescheduleDate,
+  assertVersionOrder,
+  syncRequestSchedule,
+} from '../../shared/releases/reschedule.js';
+import { moveAssignments } from '../../shared/releases/assignment-move.js';
+import { assertNoSyllabusIssues } from '../../shared/releases/syllabus-release-issues.js';
 import { requireSemesterStart } from '../../shared/releases/semester-start.js';
 import {
   syncActiveProgramMajor,
@@ -98,24 +106,67 @@ export class CorrectionsService {
     assertSchoolWideDirect(access, PERMISSIONS.VERSION_CORRECT);
     const releasedId = await this.prisma.$transaction(async (tx) => {
       // Activation and semester edits take these locks before the program.
-      // Read only immutable references here and check the status under lock.
+      // Recheck the effective semester after waiting for locks.
       const references = await tx.programVersion.findUnique({
         where: { id: versionId, programId },
         select: { effectiveSemesterId: true, originRequestId: true },
       });
-      if (references?.effectiveSemesterId)
-        await lockSemester(tx, references.effectiveSemesterId);
+      const assignments =
+        (dto.moveCohorts ?? true)
+          ? await tx.cohortVersion.findMany({
+              where: { programVersionId: versionId, disabledAt: null },
+              select: { fromSemesterId: true },
+            })
+          : [];
+      const syllabi = references?.originRequestId
+        ? await tx.syllabus.findMany({
+            where: {
+              originRequestId: references.originRequestId,
+              status: 'PENDING',
+            },
+            select: { effectiveSemesterId: true },
+          })
+        : [];
+      const siblings =
+        syllabi.length && references?.originRequestId
+          ? await tx.programVersion.findMany({
+              where: {
+                originRequestId: references.originRequestId,
+                status: 'PENDING',
+              },
+              select: { effectiveSemesterId: true },
+            })
+          : [];
+      const locked = new Set(
+        [
+          references?.effectiveSemesterId,
+          dto.effectiveSemesterId,
+          ...assignments.map((row) => row.fromSemesterId),
+          ...[...syllabi, ...siblings].map((row) => row.effectiveSemesterId),
+        ].filter((id): id is string => !!id),
+      );
+      await lockSemesters(tx, [...locked]);
       if (references?.originRequestId)
-        await tx.$queryRaw`SELECT "id" FROM "ChangeRequest" WHERE "id" = ${references.originRequestId} FOR UPDATE`;
+        await lockRequest(tx, references.originRequestId);
       await lockRequisiteGraph(tx);
       await lockPrograms(tx, [programId]);
       const original = await correctableVersion(tx, programId, versionId);
+      if (
+        !references ||
+        original.effectiveSemesterId !== references.effectiveSemesterId
+      )
+        throw new AppException(RELEASE_ERRORS.VERSION_NOT_CORRECTABLE);
+      if (dto.effectiveSemesterId && original.status !== 'PENDING')
+        throw new AppException(RELEASE_ERRORS.NOT_PENDING);
+      await tx.$queryRaw`SELECT id FROM "ProgramVersion" WHERE id = ${correctionId} FOR UPDATE`;
       const draft = await correctionDraft(
         tx,
         programId,
         original.id,
         correctionId,
       );
+      await this.consistency.assertPasses(draft.id, tx);
+      await assertNoSyllabusIssues(tx, draft.id);
       const numbers = await tx.programVersion.findMany({
         where: { programId, versionNumber: { not: null } },
         select: { versionNumber: true },
@@ -127,8 +178,21 @@ export class CorrectionsService {
       );
       const semester = await requireSemesterStart(
         tx,
-        original.effectiveSemesterId!,
+        dto.effectiveSemesterId ?? original.effectiveSemesterId!,
       );
+      if (
+        dto.effectiveSemesterId &&
+        dto.effectiveSemesterId !== original.effectiveSemesterId
+      ) {
+        await assertRescheduleDate(
+          tx,
+          semester,
+          todayDate(),
+          original.originRequestId,
+          dto.allowPastSemester === true,
+        );
+        await assertVersionOrder(tx, versionId, semester);
+      }
       const isHistorical = original.status === ProgramVersionStatus.HISTORICAL;
       let targetStatus: ReleasedStatus = original.status as ReleasedStatus;
       if (isHistorical) {
@@ -171,10 +235,29 @@ export class CorrectionsService {
         await syncActiveProgramMajor(tx, released, undefined);
       }
       if (dto.moveCohorts ?? true) {
-        await tx.cohortVersion.updateMany({
-          where: { programVersionId: original.id, disabledAt: null },
-          data: { programVersionId: released.id },
-        });
+        await moveAssignments(
+          tx,
+          original,
+          semester,
+          access.userId,
+          released.id,
+          locked,
+        );
+      }
+      if (
+        dto.effectiveSemesterId &&
+        original.originRequestId &&
+        semester.id !== original.effectiveSemesterId
+      ) {
+        await syncRequestSchedule(
+          tx,
+          original.originRequestId,
+          semester,
+          todayDate(),
+          false,
+          syllabi.length > 0,
+          locked,
+        );
       }
       // A correction of a Pending version whose semester has begun since is activated now, not tomorrow.
       if (released.status === ProgramVersionStatus.PENDING) {

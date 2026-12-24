@@ -60,6 +60,35 @@ async function openStatusDialog(action: 'Vô hiệu hóa' | 'Khôi phục') {
 }
 
 describe('CohortVersionAssignmentsPage status changes', () => {
+  it.each([true, false])(
+    'restores a superseded row with useLatestCorrection=%s',
+    async (useLatestCorrection) => {
+      const schedule = {
+        ...disabledSchedule,
+        assignments: [
+          {
+            ...disabledSchedule.assignments[0],
+            supersededByVersion: { id: 'v2', versionNumber: '1.1' },
+          },
+        ],
+      };
+      const { writes } = renderStatusPage(schedule, () =>
+        json(cohortSchedule()),
+      );
+      const { dialog, confirm } = await openStatusDialog('Khôi phục');
+      const option = dialog.getByRole('checkbox', { name: /Tự động chuyển/ });
+      expect(option).toBeChecked();
+      if (!useLatestCorrection) fireEvent.click(option);
+      fireEvent.click(confirm);
+      await waitFor(() =>
+        expect(writes[0].body).toEqual({
+          disabled: false,
+          expectedRevision: schedule.revision,
+          useLatestCorrection,
+        }),
+      );
+    },
+  );
   it('refreshes the selected semester after disabling and never presents a disabled row as applied', async () => {
     const { responses, reads } = renderStatusPage(cohortSchedule(), () =>
       json(disabledSchedule),

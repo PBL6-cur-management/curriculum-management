@@ -153,6 +153,24 @@ describe('ChangeRequestStatisticsService role scope', () => {
     programId: 'outside-program',
   };
 
+  const requested = {
+    OR: [
+      { programId: 'outside-program' },
+      {
+        programId: null,
+        course: {
+          curriculumItems: {
+            some: {
+              version: {
+                sourceRequestId: null,
+                programId: { in: ['outside-program'] },
+              },
+            },
+          },
+        },
+      },
+    ],
+  };
   it('intersects R2 faculty, permission, requested program and date filters', async () => {
     const findMany = vi.fn().mockResolvedValue([]);
     const service = new ChangeRequestStatisticsService({
@@ -165,13 +183,26 @@ describe('ChangeRequestStatisticsService role scope', () => {
       expect.objectContaining({
         where: {
           createdAt: {
-            gte: new Date('2026-01-01'),
-            lt: new Date('2026-12-02'),
+            gte: new Date('2025-12-31T17:00:00Z'),
+            lt: new Date('2026-12-01T17:00:00Z'),
           },
-          programId: 'outside-program',
           OR: [
             { programId: { in: ['p1'] } },
             { subjectGroupId: { in: ['g1'] } },
+            { course: { ownerGroupId: { in: ['g1'] } } },
+            { course: { ownerFacultyId: { in: ['DUT-106'] } } },
+            {
+              course: {
+                curriculumItems: {
+                  some: {
+                    version: {
+                      sourceRequestId: null,
+                      programId: { in: ['p1'] },
+                    },
+                  },
+                },
+              },
+            },
             { program: { facultyId: { in: ['DUT-106'] } } },
             { subjectGroup: { facultyId: { in: ['DUT-106'] } } },
           ],
@@ -183,6 +214,7 @@ describe('ChangeRequestStatisticsService role scope', () => {
                 { subjectGroup: { facultyId: { in: ['DUT-106'] } } },
               ],
             },
+            requested,
           ],
         },
       }),
@@ -204,8 +236,8 @@ describe('ChangeRequestStatisticsService role scope', () => {
         .where as Prisma.ChangeRequestWhereInput;
       expect(where.AND).toEqual([
         expect.objectContaining({ OR: expect.arrayContaining([{ program }]) }),
+        requested,
       ]);
-      expect(where.programId).toBe('outside-program');
       expect(where.OR).toBeUndefined();
     },
   );
@@ -221,7 +253,7 @@ describe('ChangeRequestStatisticsService role scope', () => {
         total: 0,
         scoped: false,
       });
-      expect(findMany.mock.calls[0][0].where.AND).toBeUndefined();
+      expect(findMany.mock.calls[0][0].where.AND).toEqual([requested]);
     },
   );
 });

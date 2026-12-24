@@ -28,6 +28,25 @@ export async function lockSemester(
   await tx.$queryRaw`SELECT "id" FROM "Semester" WHERE "id" = ${semesterId} FOR UPDATE`;
 }
 
+export async function lockSemesters(
+  tx: Prisma.TransactionClient,
+  ids: (string | null | undefined)[],
+) {
+  for (const id of [...new Set(ids.filter((id): id is string => !!id))].sort())
+    await lockSemester(tx, id);
+}
+export async function lockCohorts(
+  tx: Prisma.TransactionClient,
+  cohortIds: readonly string[],
+) {
+  const ids = [...new Set(cohortIds)].sort();
+  if (ids.length)
+    await tx.$queryRaw`SELECT "id" FROM "Cohort" WHERE "id" IN (${Prisma.join(ids)}) ORDER BY "id" FOR SHARE`;
+}
+export async function lockRequest(tx: Prisma.TransactionClient, id: string) {
+  await tx.$queryRaw`SELECT "id" FROM "ChangeRequest" WHERE "id" = ${id} FOR UPDATE`;
+}
+
 // A release rewrites every row of a version; the default 5 s interactive-transaction limit is too tight for a large frame.
 export const RELEASE_TRANSACTION = {
   timeout: 30_000,

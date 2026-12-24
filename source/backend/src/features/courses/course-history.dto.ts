@@ -10,7 +10,8 @@ export class CourseHistoryRevisionDto {
   @ApiProperty({ type: Number, nullable: true }) revisionNumber!: number | null;
   @ApiProperty({ enum: SyllabusStatus, enumName: 'SyllabusStatus' })
   status!: SyllabusStatus;
-  @ApiProperty() isActive!: boolean;
+  @ApiProperty({ description: 'Chỉ bản PUBLISHED đang có hiệu lực' })
+  isActive!: boolean;
   @ApiProperty({ type: String, nullable: true })
   effectiveSemesterCode!: string | null;
   @ApiProperty({ type: String, nullable: true })

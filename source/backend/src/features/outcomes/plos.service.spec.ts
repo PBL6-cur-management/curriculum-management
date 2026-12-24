@@ -102,6 +102,7 @@ describe('PlosService', () => {
       count: ReturnType<typeof vi.fn>;
       groupBy: ReturnType<typeof vi.fn>;
     };
+    $queryRaw: ReturnType<typeof vi.fn>;
     $transaction: ReturnType<typeof vi.fn>;
   };
   let service: PlosService;
@@ -129,6 +130,7 @@ describe('PlosService', () => {
         count: vi.fn().mockResolvedValue(0),
         groupBy: vi.fn().mockResolvedValue([]),
       },
+      $queryRaw: vi.fn(),
       $transaction: vi.fn(),
     };
     prisma.$transaction.mockImplementation((run: (tx: unknown) => unknown) =>
@@ -185,6 +187,42 @@ describe('PlosService', () => {
   it('refuses a holder of outcome.view only', async () => {
     await expect(service.create('v1', input, R4)).rejects.toMatchObject({
       code: 'PERMISSION_DENIED',
+    });
+  });
+
+  it.each(['update', 'remove'] as const)(
+    'rechecks the locked version before %s',
+    async (method) => {
+      prisma.programVersion.findUnique.mockResolvedValue({
+        ...VERSION,
+        status: 'PENDING',
+      });
+      const result =
+        method === 'update'
+          ? service.update('p1', input, R3)
+          : service.remove('p1', R3);
+      await expect(result).rejects.toMatchObject({
+        code: 'VERSION_NOT_EDITABLE',
+      });
+      expect(prisma.$queryRaw.mock.calls[1][0].join('?')).toContain(
+        'FROM "ProgramVersion" WHERE "id" = ? FOR UPDATE',
+      );
+      expect(prisma.$queryRaw.mock.invocationCallOrder[1]).toBeLessThan(
+        prisma.programVersion.findUnique.mock.invocationCallOrder[0],
+      );
+      expect(prisma.pLO.update).not.toHaveBeenCalled();
+      expect(prisma.pLO.delete).not.toHaveBeenCalled();
+    },
+  );
+
+  it('applies program resource scope even with an all-school outcome view grant', async () => {
+    prisma.programVersion.findUnique.mockResolvedValue(null);
+    await expect(
+      service.list('v2', new AccessContext('user', R3.assignments, 'R3')),
+    ).rejects.toMatchObject({ code: 'PROGRAM_VERSION_NOT_FOUND' });
+    expect(prisma.programVersion.findUnique.mock.calls[0][0].where).toEqual({
+      id: 'v2',
+      program: { id: { in: ['pA'] } },
     });
   });
 

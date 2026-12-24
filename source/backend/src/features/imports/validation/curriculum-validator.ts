@@ -25,8 +25,8 @@ import { CURRICULUM_LIMITS } from '../../../shared/curriculum/curriculum-limits.
 import {
   CURRICULUM_SHEET,
   REQUISITE_COLUMNS,
-  REQUISITE_CODE_TOKEN,
-  REQUISITE_ENTRY_SEPARATOR,
+  itemKey,
+  parseRequisites,
   SHEET_TRUE_VALUES,
   type CurriculumColumnKey,
   type ProgramHeaderKey,
@@ -40,6 +40,8 @@ import { IssueCollector, type ValidationResult } from './import-report.js';
 export interface CurriculumPlanRow {
   courseId: string;
   existingItemId: string | null;
+  trackId: string | null;
+  isCore: boolean;
   plannedSemester: number;
   sortOrder: number;
   blockSymbol: string | null;
@@ -101,6 +103,7 @@ export function validateCurriculumRows(
     header: Partial<Record<ProgramHeaderKey, string>>;
     rows: readonly SheetRow<CurriculumColumnKey>[];
     unknownColumns?: readonly string[];
+    missingColumns?: readonly CurriculumColumnKey[];
   },
   context: CurriculumContext,
 ): ValidationResult<CurriculumPlan> {
@@ -116,6 +119,21 @@ export function validateCurriculumRows(
   compareHeader(parsed.header, context, issues);
   const plan: CurriculumPlan = { rows: [], removedItemIds: [] };
   const firstRows = new Map<string, number>();
+  const tracks = new Map(
+    context.tracks.map((track) => [track.trackCode, track.id]),
+  );
+  const groups = new Map(
+    context.groups.map((group) => [group.groupCode, group]),
+  );
+  const legacyTracks = new Map<string, string | null | undefined>();
+  if (parsed.missingColumns?.includes('trackCode')) {
+    for (const item of context.existingItems.values()) {
+      legacyTracks.set(
+        item.courseId,
+        legacyTracks.has(item.courseId) ? undefined : item.trackId,
+      );
+    }
+  }
   const semesterOrders = new Map<number, number>();
   const candidates: {
     rowNumber: number;
@@ -158,7 +176,31 @@ export function validateCurriculumRows(
       );
       continue;
     }
-    const first = firstRows.get(course.id);
+    const trackCode = cells.trackCode.trim();
+    if (trackCode && !tracks.has(trackCode)) {
+      error(
+        'trackCode',
+        IMPORT_ISSUE.VALUE_INVALID,
+        `Không tìm thấy định hướng ${trackCode} trong phiên bản này.`,
+      );
+      continue;
+    }
+    if (
+      legacyTracks.has(course.id) &&
+      legacyTracks.get(course.id) === undefined
+    ) {
+      error(
+        'trackCode',
+        IMPORT_ISSUE.VALUE_INVALID,
+        `Học phần ${courseCode} có nhiều định hướng. Vui lòng bổ sung cột Mã định hướng.`,
+      );
+      continue;
+    }
+    const trackId =
+      tracks.get(trackCode) ?? legacyTracks.get(course.id) ?? null;
+    const key = itemKey({ trackId, courseId: course.id });
+    const existing = context.existingItems.get(key);
+    const first = firstRows.get(key);
     if (first !== undefined) {
       error(
         'courseCode',
@@ -167,7 +209,7 @@ export function validateCurriculumRows(
       );
       continue;
     }
-    firstRows.set(course.id, rowNumber);
+    firstRows.set(key, rowNumber);
     if (!isCourseAddable(course.status))
       error(
         'courseCode',
@@ -188,7 +230,7 @@ export function validateCurriculumRows(
         IMPORT_ISSUE.SEMESTER_OUT_OF_RANGE,
         `Học kỳ phải từ 1 đến ${context.version.semesterCount}.`,
       );
-    const flag = (key: 'isElective' | 'htDa' | 'tqDa') => {
+    const flag = (key: 'isElective' | 'isCore' | 'htDa' | 'tqDa') => {
       const value = normalizeLabel(cells[key]);
       if (value && !SHEET_TRUE_VALUES.includes(value))
         error(
@@ -199,6 +241,7 @@ export function validateCurriculumRows(
       return SHEET_TRUE_VALUES.includes(value);
     };
     const score = (key: 'minStudiedScore' | 'minTransferScore') => {
+      if (parsed.missingColumns?.includes(key)) return existing?.[key] ?? null;
       const value = cells[key].trim();
       if (!value) return null;
       if (!SCORE10_PATTERN.test(value)) {
@@ -245,11 +288,22 @@ export function validateCurriculumRows(
         );
     }
     const isElective = flag('isElective');
-    const existing = context.existingItems.get(course.id);
+    const groupCode = cells.electiveGroupCode.trim();
+    const group = groups.get(groupCode);
+    if (groupCode && (!isElective || !group || group.trackId !== trackId))
+      error(
+        'electiveGroupCode',
+        IMPORT_ISSUE.VALUE_INVALID,
+        `Nhóm ${groupCode} phải thuộc cùng định hướng và chỉ nhận học phần tự chọn.`,
+      );
     const electiveGroupId = isElective
-      ? (existing?.electiveGroupId ?? null)
+      ? (group?.id ??
+        (parsed.missingColumns?.includes('electiveGroupCode')
+          ? existing?.electiveGroupId
+          : null) ??
+        null)
       : null;
-    if (!isElective && existing?.electiveGroupId)
+    if (existing?.electiveGroupId && !electiveGroupId)
       issues.add(
         rowNumber,
         WARNING_SEVERITY.HIGH,
@@ -262,6 +316,10 @@ export function validateCurriculumRows(
     const row: CurriculumPlanRow = {
       courseId: course.id,
       existingItemId: existing?.id ?? null,
+      trackId,
+      isCore: parsed.missingColumns?.includes('isCore')
+        ? (existing?.isCore ?? false)
+        : flag('isCore'),
       plannedSemester,
       sortOrder,
       blockSymbol: cells.blockSymbol.trim() || null,
@@ -276,10 +334,10 @@ export function validateCurriculumRows(
     };
     for (const column of REQUISITE_COLUMNS) {
       const seen = new Set<string>();
-      for (const entry of cells[column.key]
-        .split(REQUISITE_ENTRY_SEPARATOR)
-        .filter((value) => value.trim())) {
-        const code = REQUISITE_CODE_TOKEN.exec(entry)?.[1]?.toUpperCase() ?? '';
+      for (const { code, threshold } of parseRequisites(
+        cells[column.key],
+        context.coursesByCode,
+      )) {
         const source = context.coursesByCode.get(code);
         if (!source) {
           error(
@@ -314,14 +372,38 @@ export function validateCurriculumRows(
           continue;
         }
         seen.add(source.id);
+        let minScore: Prisma.Decimal | null = null;
+        if (threshold != null) {
+          if (
+            column.relationType !== CourseRelationType.PREREQUISITE ||
+            !SCORE10_PATTERN.test(threshold)
+          ) {
+            error(
+              column.key,
+              IMPORT_ISSUE.VALUE_INVALID,
+              'Chỉ HP tiên quyết được đặt ngưỡng điểm từ 0 đến 10.',
+            );
+            continue;
+          }
+          minScore = new Prisma.Decimal(threshold);
+        } else if (
+          threshold === undefined &&
+          column.relationType === CourseRelationType.PREREQUISITE
+        ) {
+          const previous = existing?.requisites.find(
+            (req) =>
+              req.relationType === column.relationType &&
+              req.sourceCourseId === source.id,
+          );
+          minScore = previous
+            ? previous.minScore
+            : (context.catalogMinScores.get(`${source.id}>${course.id}`) ??
+              null);
+        }
         row.requisites.push({
           sourceCourseId: source.id,
           relationType: column.relationType,
-          minScore:
-            column.relationType === CourseRelationType.PREREQUISITE
-              ? (context.catalogMinScores.get(`${source.id}>${course.id}`) ??
-                null)
-              : null,
+          minScore,
         });
       }
     }
@@ -330,6 +412,7 @@ export function validateCurriculumRows(
       row,
       warning: {
         id: String(rowNumber),
+        trackId,
         courseId: course.id,
         courseCode,
         credits: course.credits,
@@ -344,24 +427,50 @@ export function validateCurriculumRows(
       },
     });
   }
-  const fileEdges = candidates.flatMap(({ row }) =>
-    row.requisites
-      .filter((requisite) =>
-        CYCLE_CHECKED_TYPES.includes(requisite.relationType),
-      )
-      .map((requisite) => ({
-        sourceCourseId: requisite.sourceCourseId,
-        targetCourseId: row.courseId,
-      })),
-  );
-  for (const path of curriculumCycles(context.catalogEdges, fileEdges)) {
-    issues.add(
-      firstRows.get(path[0]) ?? null,
-      WARNING_SEVERITY.ERROR,
-      CURRICULUM_WARNING.REQUISITE_CYCLE,
-      `Vòng lặp điều kiện: ${path.map((id) => coursesById.get(id)?.courseCode ?? id).join(' → ')}`,
-      'HP cần học trước / Cần HP tiên quyết',
+  const paths = context.tracks.length
+    ? context.tracks
+    : [{ id: null, trackCode: '' }];
+  for (const track of paths) {
+    const route = candidates.filter(
+      ({ row }) => !row.trackId || row.trackId === track.id,
     );
+    const fileEdges = route.flatMap(({ row }) =>
+      row.requisites
+        .filter((requisite) =>
+          CYCLE_CHECKED_TYPES.includes(requisite.relationType),
+        )
+        .map((requisite) => ({
+          sourceCourseId: requisite.sourceCourseId,
+          targetCourseId: row.courseId,
+        })),
+    );
+    for (const path of curriculumCycles(context.catalogEdges, fileEdges)) {
+      issues.add(
+        route.find(({ row }) => row.courseId === path[0])?.rowNumber ?? null,
+        WARNING_SEVERITY.ERROR,
+        CURRICULUM_WARNING.REQUISITE_CYCLE,
+        `${track.trackCode ? track.trackCode + ' – ' : ''}Vòng lặp điều kiện: ${path.map((id) => coursesById.get(id)?.courseCode ?? id).join(' → ')}`,
+        'HP cần học trước / Cần HP tiên quyết',
+      );
+    }
+    const credits = programCredits(
+      route.map(({ warning }) => warning),
+      context.groups.filter(
+        (group) => !group.trackId || group.trackId === track.id,
+      ),
+    );
+    if (
+      !credits.compulsory.equals(context.version.compulsoryCredits) ||
+      !credits.elective.equals(context.version.electiveCredits) ||
+      !credits.total.equals(context.version.totalCredits)
+    ) {
+      issues.add(
+        null,
+        WARNING_SEVERITY.HIGH,
+        IMPORT_ISSUE.CREDIT_MISMATCH,
+        `${track.trackCode ? track.trackCode + ' – ' : ''}Tín chỉ tính từ khung: ${credits.total.toString()} (bắt buộc ${credits.compulsory.toString()}, tự chọn ${credits.elective.toString()}); khác tín chỉ khai báo.`,
+      );
+    }
   }
   const warningItems = candidates.map((candidate) => candidate.warning);
   for (const warning of curriculumWarnings({
@@ -384,26 +493,13 @@ export function validateCurriculumRows(
       column,
     );
   }
-  const credits = programCredits(warningItems, context.groups);
-  if (
-    !credits.compulsory.equals(context.version.compulsoryCredits) ||
-    !credits.elective.equals(context.version.electiveCredits) ||
-    !credits.total.equals(context.version.totalCredits)
-  ) {
-    issues.add(
-      null,
-      WARNING_SEVERITY.HIGH,
-      IMPORT_ISSUE.CREDIT_MISMATCH,
-      `Tín chỉ tính từ khung: ${credits.total.toString()} (bắt buộc ${credits.compulsory.toString()}, tự chọn ${credits.elective.toString()}); khác tín chỉ khai báo.`,
-    );
-  }
-  for (const [courseId, existing] of context.existingItems) {
-    if (firstRows.has(courseId)) continue;
+  for (const [key, existing] of context.existingItems) {
+    if (firstRows.has(key)) continue;
     issues.add(
       null,
       WARNING_SEVERITY.HIGH,
       IMPORT_ISSUE.ROW_REMOVED,
-      `Học phần ${existing.courseCode} (học kỳ ${existing.plannedSemester}) sẽ bị xóa khỏi khung.`,
+      `Học phần ${existing.courseCode}${existing.trackId ? ` (định hướng ${context.tracks.find((track) => track.id === existing.trackId)?.trackCode})` : ''} (học kỳ ${existing.plannedSemester}) sẽ bị xóa khỏi khung.`,
     );
     plan.removedItemIds.push(existing.id);
   }

@@ -11,8 +11,7 @@ import {
 } from './outcome-coverage.dto.js';
 import {
   assertMatrixReader,
-  assertVersionFound,
-  OUTCOME_VERSION_SELECT,
+  findVisibleOutcomeVersion,
   type OutcomeVersionRow,
 } from './outcome-access.js';
 import { toOutcomeVersionDto } from './outcome-version.dto.js';
@@ -29,11 +28,11 @@ export class OutcomeCoverageService {
     versionId: string,
     access: AccessContext,
   ): Promise<OutcomeCoverageDto> {
-    const version = await this.prisma.programVersion.findUnique({
-      where: { id: versionId },
-      select: OUTCOME_VERSION_SELECT,
-    });
-    assertVersionFound(version);
+    const version = await findVisibleOutcomeVersion(
+      this.prisma,
+      versionId,
+      access,
+    );
     access.assertCan(PERMISSIONS.OUTCOME_VIEW, programTarget(version.program));
     assertMatrixReader(access);
     const gaps = await this.gaps.forVersion(versionId);

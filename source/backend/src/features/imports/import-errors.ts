@@ -66,6 +66,8 @@ export const IMPORT_ERRORS = {
 export const IMPORT_ABORT_MESSAGE = {
   JOB_FAILED: 'Xử lý tệp gặp sự cố; hãy nhập lại.',
   STALE: 'Lần nhập bị gián đoạn quá lâu; hãy nhập lại.',
+  UNPREVIEWED_DELETE:
+    'Khung đã thay đổi. Có học phần sẽ bị xóa ngoài danh sách đã xem khi chạy thử. Hãy nhập lại để kiểm tra.',
   CHANGED_SINCE_DRY_RUN:
     'Dữ liệu đã thay đổi kể từ lần chạy thử và tệp nay có LỖI; xem báo cáo mới.',
   ACCESS_REVOKED:

@@ -152,3 +152,55 @@ export function FinalApprovalPreview({ preview }: FinalApprovalPreviewProps) {
     </Flex>
   );
 }
+
+export interface AssignmentPair {
+  programId: string;
+  programCode: string;
+  cohortId: string;
+  cohortCode: string;
+}
+
+interface AssignmentSummaryProps {
+  pairs: AssignmentPair[];
+  skipped: string[];
+  semesterCode?: string;
+  replacing: boolean;
+}
+
+export const RESTORE_INSTRUCTIONS =
+  'Để khôi phục lịch cũ, trước tiên hãy vô hiệu hóa dòng mới ở cùng học kỳ, sau đó khôi phục dòng cũ.';
+
+export function AssignmentSummary({
+  pairs,
+  skipped,
+  semesterCode,
+  replacing,
+}: AssignmentSummaryProps) {
+  return (
+    <div aria-live="polite">
+      <Typography.Paragraph strong>
+        {!pairs.length
+          ? 'Chỉ ban hành phiên bản mới, chưa gán khóa tuyển sinh.'
+          : `Học kỳ ${semesterCode ?? 'chưa chọn'} · ${pairs.length} cặp CTĐT – khóa sẽ áp dụng`}
+      </Typography.Paragraph>
+      {pairs.length > 0 && (
+        <ul style={{ maxHeight: 200, overflowY: 'auto' }}>
+          {pairs.map((pair) => (
+            <li key={`${pair.programId}:${pair.cohortId}`}>
+              {pair.programCode} – {pair.cohortCode}
+            </li>
+          ))}
+        </ul>
+      )}
+      {skipped.length > 0 && (
+        <Typography.Paragraph type="warning">
+          Bỏ qua {skipped.join(', ')} vì chưa có lịch áp dụng cho CTĐT nào bị
+          ảnh hưởng tính đến học kỳ này.
+        </Typography.Paragraph>
+      )}
+      {replacing && (
+        <Typography.Paragraph>{RESTORE_INSTRUCTIONS}</Typography.Paragraph>
+      )}
+    </div>
+  );
+}

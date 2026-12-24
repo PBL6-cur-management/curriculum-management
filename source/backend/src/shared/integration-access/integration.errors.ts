@@ -12,22 +12,6 @@ export const INTEGRATION_ERRORS = {
     code: 'API_RATE_LIMITED',
     message: 'Vượt giới hạn số lần gọi trong một phút. Thử lại sau.',
   },
-  STUDENT_NOT_FOUND: {
-    status: HttpStatus.NOT_FOUND,
-    code: 'API_STUDENT_NOT_FOUND',
-    message: 'Không tìm thấy sinh viên.',
-  },
-  SEMESTER_NOT_FOUND: {
-    status: HttpStatus.NOT_FOUND,
-    code: 'API_SEMESTER_NOT_FOUND',
-    message: 'Không tìm thấy học kỳ.',
-  },
-  NO_CONTEXT: {
-    status: HttpStatus.CONFLICT,
-    code: 'API_NO_ACADEMIC_CONTEXT',
-    message:
-      'Sinh viên chưa có ngành chính hoặc chưa xác định được phiên bản chương trình áp dụng trong học kỳ này.',
-  },
   PROGRAM_NOT_FOUND: {
     status: HttpStatus.NOT_FOUND,
     code: 'API_PROGRAM_VERSION_NOT_FOUND',
@@ -51,7 +35,8 @@ export const INTEGRATION_ERRORS = {
   SELECTOR_REQUIRED: {
     status: HttpStatus.BAD_REQUEST,
     code: 'API_SYLLABUS_SELECTOR_REQUIRED',
-    message: 'Cần chỉ rõ mã chương trình (program) và phiên bản (programVersion).',
+    message:
+      'Cần chỉ rõ mã chương trình (program) và phiên bản (programVersion).',
   },
   CLIENT_NOT_FOUND: {
     status: HttpStatus.NOT_FOUND,

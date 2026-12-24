@@ -10,6 +10,7 @@ import {
   CYCLE_CHECKED_TYPES,
   type RequisiteEdge,
 } from '../../../shared/courses/requisite-graph.js';
+import { itemKey } from '../sheets/curriculum.sheet.js';
 import type { WarningGroup } from '../../../shared/curriculum/curriculum-warnings.js';
 
 export type CurriculumCourseRow = Pick<
@@ -18,8 +19,22 @@ export type CurriculumCourseRow = Pick<
 >;
 export type ExistingItemRow = Pick<
   CurriculumItem,
-  'id' | 'plannedSemester' | 'electiveGroupId'
-> & { courseCode: string };
+  | 'id'
+  | 'plannedSemester'
+  | 'electiveGroupId'
+  | 'courseId'
+  | 'trackId'
+  | 'isCore'
+  | 'minStudiedScore'
+  | 'minTransferScore'
+> & {
+  courseCode: string;
+  requisites: {
+    sourceCourseId: string;
+    relationType: CourseRelationType;
+    minScore: Prisma.Decimal | null;
+  }[];
+};
 export interface CurriculumContext {
   version: Pick<
     ProgramVersion,
@@ -32,7 +47,8 @@ export interface CurriculumContext {
   program: { programCode: string; programName: string; majorCode: string };
   coursesByCode: Map<string, CurriculumCourseRow>;
   existingItems: Map<string, ExistingItemRow>;
-  groups: WarningGroup[];
+  tracks: { id: string; trackCode: string }[];
+  groups: (WarningGroup & { trackId: string | null })[];
   catalogEdges: RequisiteEdge[];
   catalogMinScores: Map<string, Prisma.Decimal>;
 }
@@ -45,7 +61,10 @@ export async function loadCurriculumContext(
   const [version, courses, existing, groups, relations] = await Promise.all([
     client.programVersion.findUniqueOrThrow({
       where: { id: versionId },
-      include: { program: { select: { programCode: true } } },
+      include: {
+        program: { select: { programCode: true } },
+        tracks: { select: { id: true, trackCode: true } },
+      },
     }),
     client.course.findMany({
       where: {
@@ -76,6 +95,13 @@ export async function loadCurriculumContext(
       select: {
         id: true,
         courseId: true,
+        trackId: true,
+        isCore: true,
+        minStudiedScore: true,
+        minTransferScore: true,
+        requisites: {
+          select: { sourceCourseId: true, relationType: true, minScore: true },
+        },
         plannedSemester: true,
         electiveGroupId: true,
         course: { select: { courseCode: true } },
@@ -83,7 +109,13 @@ export async function loadCurriculumContext(
     }),
     client.electiveGroup.findMany({
       where: { versionId },
-      select: { id: true, groupCode: true, minCredits: true, minCourses: true },
+      select: {
+        id: true,
+        trackId: true,
+        groupCode: true,
+        minCredits: true,
+        minCourses: true,
+      },
     }),
     client.courseRelation.findMany({
       where: {
@@ -110,16 +142,12 @@ export async function loadCurriculumContext(
       courses.map((course) => [course.courseCode, course]),
     ),
     existingItems: new Map(
-      existing.map((item) => [
-        item.courseId,
-        {
-          id: item.id,
-          plannedSemester: item.plannedSemester,
-          electiveGroupId: item.electiveGroupId,
-          courseCode: item.course.courseCode,
-        },
+      existing.map(({ course, ...item }) => [
+        itemKey(item),
+        { ...item, courseCode: course.courseCode },
       ]),
     ),
+    tracks: version.tracks,
     groups,
     catalogEdges: relations.map(({ sourceCourseId, targetCourseId }) => ({
       sourceCourseId,

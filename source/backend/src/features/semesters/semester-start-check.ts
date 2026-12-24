@@ -1,6 +1,10 @@
 import { Prisma, ProgramVersionStatus } from '../../generated/prisma/client.js';
 import { AppException } from '../../shared/exception/app.exception.js';
-import { lockPrograms } from '../../shared/releases/release-locks.js';
+import { gradingRequest } from '../../shared/releases/grading-changes.js';
+import {
+  lockPrograms,
+  lockCourses,
+} from '../../shared/releases/release-locks.js';
 import { RELEASE_ERRORS } from '../../shared/releases/release.errors.js';
 import { toIsoDay } from '../../shared/time/today.js';
 import { assertCohortScheduleDates } from './cohort-schedule-check.js';
@@ -37,7 +41,11 @@ export async function assertSemesterStartChange(
       row.effectiveSemesterId === semesterId &&
       row.status === ProgramVersionStatus.PENDING,
   );
-  if (pending.length && !start) {
+  const syllabi = await tx.syllabus.findMany({
+    where: { effectiveSemesterId: semesterId, status: 'PENDING' },
+    select: { courseId: true, originRequestId: true },
+  });
+  if ((pending.length || syllabi.length) && !start) {
     throw new AppException({
       ...SEMESTER_ERRORS.SEMESTER_IN_USE,
       message:
@@ -50,13 +58,20 @@ export async function assertSemesterStartChange(
   if (start && start <= today) {
     const requests = [
       ...new Set(
-        pending.flatMap((row) =>
+        [...pending, ...syllabi].flatMap((row) =>
           row.originRequestId ? [row.originRequestId] : [],
         ),
       ),
     ];
     if (requests.length) {
       await tx.$queryRaw`SELECT "id" FROM "ChangeRequest" WHERE "id" IN (${Prisma.join(requests)}) ORDER BY "id" FOR UPDATE`;
+      const origins = await tx.changeRequest.findMany({
+        where: { id: { in: requests } },
+        select: { id: true, requestType: true },
+      });
+      for (const origin of origins)
+        if (await gradingRequest(tx, origin))
+          throw new AppException(RELEASE_ERRORS.SEMESTER_ALREADY_STARTED);
     }
   }
   await lockPrograms(
@@ -67,12 +82,41 @@ export async function assertSemesterStartChange(
   const standing = await tx.programVersion.count({
     where: {
       effectiveSemesterId: semesterId,
-      status: {
-        in: [ProgramVersionStatus.ACTIVE, ProgramVersionStatus.HISTORICAL],
-      },
+      OR: [
+        { status: 'ACTIVE' },
+        {
+          status: 'HISTORICAL',
+          NOT: {
+            effectiveSemester: { startDate: { gt: today } },
+            correctedBy: { status: { not: 'DRAFT' } },
+          },
+        },
+      ],
     },
   });
   if (standing) throw new AppException(SEMESTER_ERRORS.SEMESTER_IN_USE);
+  await lockCourses(
+    tx,
+    syllabi.map((row) => row.courseId),
+  );
+  if (start && syllabi.length) {
+    const semester = {
+      select: { effectiveSemester: { select: { startDate: true, id: true } } },
+    } as const;
+    const revisions = await tx.syllabus.findMany({
+      where: { effectiveSemesterId: semesterId, status: 'PENDING' },
+      select: { previousVersion: semester, nextVersion: semester },
+    });
+    for (const revision of revisions) {
+      const prev = revision.previousVersion?.effectiveSemester;
+      const next = revision.nextVersion?.effectiveSemester;
+      if (
+        (prev?.startDate && prev.id !== semesterId && prev.startDate > start) ||
+        (next?.startDate && next.id !== semesterId && next.startDate < start)
+      )
+        throw new AppException(RELEASE_ERRORS.EFFECTIVE_BEFORE_BASE);
+    }
+  }
   if (start && pending.length) await assertPendingOrder(tx, semesterId, start);
   await assertCohortScheduleDates(tx, semesterId, start);
 }

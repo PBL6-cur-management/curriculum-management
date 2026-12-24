@@ -61,21 +61,18 @@ export function renderRequestPage(options: RenderOptions) {
     ],
     { initialEntries: [options.entry] },
   );
+  const client = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false },
+      mutations: { retry: false },
+    },
+  });
   render(
-    <QueryClientProvider
-      client={
-        new QueryClient({
-          defaultOptions: {
-            queries: { retry: false },
-            mutations: { retry: false },
-          },
-        })
-      }
-    >
+    <QueryClientProvider client={client}>
       <App>
         <RouterProvider router={router} />
       </App>
     </QueryClientProvider>,
   );
-  return { writes, reads, router };
+  return { writes, reads, router, client };
 }

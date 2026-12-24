@@ -5,6 +5,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  Patch,
   Post,
 } from '@nestjs/common';
 import {
@@ -25,6 +26,7 @@ import { ChangeRequestDetailDto } from './change-request-response.dto.js';
 import {
   FinalApprovalPreviewDto,
   FinalApproveDto,
+  RescheduleChangeRequestDto,
 } from './final-approval.dto.js';
 import { FinalApprovalService } from './final-approval.service.js';
 import { CommentDto, CreateCommentDto } from './comment.dto.js';
@@ -68,6 +70,17 @@ export class ApprovalController {
     @CurrentAccess() access: AccessContext,
   ) {
     return this.finalApprovals.preview(id, access);
+  }
+
+  @Patch(':id/effective-semester')
+  @RequirePermission(PERMISSIONS.VERSION_PUBLISH)
+  @ApiOkResponse({ type: ChangeRequestDetailDto })
+  reschedule(
+    @Param('id') id: string,
+    @Body() dto: RescheduleChangeRequestDto,
+    @CurrentAccess() access: AccessContext,
+  ) {
+    return this.finalApprovals.reschedule(id, dto, access);
   }
 
   @Post(':id/final-approve')

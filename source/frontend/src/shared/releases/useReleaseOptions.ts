@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { fetchCohorts, fetchSemesters, releaseOptionKeys } from './semesters';
 
-export const useSemesters = () =>
+export const useSemesters = (enabled = true) =>
   useQuery({
     queryKey: releaseOptionKeys.semesters,
+    enabled,
     queryFn: fetchSemesters,
   });
 

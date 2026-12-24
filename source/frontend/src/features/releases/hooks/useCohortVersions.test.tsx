@@ -58,7 +58,7 @@ describe('cohort version query boundaries', () => {
     await act(async () => {
       await result.current.mutateAsync({
         assignmentId: 'a1',
-        body: { disabled: true, expectedRevision: before.revision },
+        body: { status: 'DISABLED', expectedRevision: before.revision },
       });
     });
     expect(client.getQueryData(schedule)).toEqual(after);

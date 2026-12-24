@@ -1,6 +1,12 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { json, renderReleasePage, versionDetail } from '../testRender';
+import {
+  json,
+  renderReleasePage,
+  versionDetail,
+  selectReleaseOption,
+  SEMESTER,
+} from '../testRender';
 import { CorrectionPage } from './CorrectionPage';
 
 const DRAFT = versionDetail({
@@ -86,6 +92,53 @@ describe('CorrectionPage (MH-49)', () => {
         body: { reason: 'Sai mã học phần IT001', moveCohorts: false },
       },
     ]);
+  });
+
+  it('can change the scheduled semester while issuing a correction of a pending version', async () => {
+    const { writes } = renderReleasePage({
+      path: '/programs/:programId/versions/:versionId/corrections/:correctionId',
+      entry: '/programs/p1/versions/v1/corrections/d1',
+      element: <CorrectionPage />,
+      reads: {
+        '/api/programs/p1/versions/d1': DRAFT,
+        '/api/programs/p1/versions/v1': versionDetail({ status: 'PENDING' }),
+        '/api/semesters': [
+          {
+            ...SEMESTER,
+            id: 's2',
+            semesterCode: '4010',
+            startDate: '2040-09-01',
+          },
+        ],
+      },
+      writeResponse: () => json(versionDetail()),
+      extraRoutes: [
+        {
+          path: '/programs/:programId/versions/:versionId',
+          element: <p>Chi tiết phiên bản</p>,
+        },
+      ],
+    });
+    await screen.findByLabelText('Đổi học kỳ hiệu lực (nếu cần)');
+    await selectReleaseOption(
+      'Đổi học kỳ hiệu lực (nếu cần)',
+      '4010 · 2040-09-01 · Sắp tới',
+    );
+    fireEvent.change(screen.getByLabelText('Lý do đính chính'), {
+      target: { value: 'Sửa lịch' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Ban hành đính chính' }),
+    );
+    const dialog = within(await screen.findByRole('dialog'));
+    fireEvent.click(dialog.getByRole('button', { name: 'Ban hành' }));
+    await waitFor(() =>
+      expect(writes[0]?.body).toEqual({
+        effectiveSemesterId: 's2',
+        moveCohorts: true,
+        reason: 'Sửa lịch',
+      }),
+    );
   });
 
   it('discards the Draft and goes back to the version', async () => {

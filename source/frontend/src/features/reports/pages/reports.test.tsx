@@ -149,6 +149,7 @@ describe('ProgramComparisonPage (MH-60)', () => {
       },
       shared: [
         {
+          trackCode: null,
           courseCode: 'HP1',
           courseName: 'Lập trình',
           left: {

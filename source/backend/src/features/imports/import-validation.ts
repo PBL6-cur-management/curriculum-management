@@ -8,8 +8,7 @@ import {
 import {
   CURRICULUM_SHEET,
   REQUISITE_COLUMNS,
-  REQUISITE_ENTRY_SEPARATOR,
-  REQUISITE_CODE_TOKEN,
+  parseRequisites,
   type CurriculumColumnKey,
   type ProgramHeaderKey,
 } from './sheets/curriculum.sheet.js';
@@ -83,12 +82,8 @@ export async function validateImport(
   if (!versionId) throw new Error('Curriculum batch has no version');
   for (const row of parsed.sheet.rows)
     for (const column of REQUISITE_COLUMNS)
-      for (const entry of row.cells[column.key].split(
-        REQUISITE_ENTRY_SEPARATOR,
-      )) {
-        const code = REQUISITE_CODE_TOKEN.exec(entry)?.[1];
-        if (code) codes.add(code.toUpperCase());
-      }
+      for (const { code } of parseRequisites(row.cells[column.key]))
+        codes.add(code);
   const context = await loadCurriculumContext(client, versionId, [...codes]);
   return {
     importType: parsed.importType,

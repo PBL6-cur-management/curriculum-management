@@ -71,6 +71,7 @@ describe('import validation orchestration', () => {
           },
         ]),
       ),
+      tracks: [],
       existingItems: new Map(),
       groups: [],
       catalogEdges: [],

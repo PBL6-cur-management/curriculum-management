@@ -218,9 +218,8 @@ describe('semester start changes for pending releases', () => {
     expect((await patch(later.id, isoDay(29)).expect(409)).body.code).toBe(
       'EFFECTIVE_BEFORE_BASE',
     );
-    expect((await patch(earlier.id, isoDay(31)).expect(409)).body.code).toBe(
-      'SEMESTER_IN_USE',
-    );
+    // Because base was corrected before it ever took effect, moving earlier's future start date is allowed.
+    await patch(earlier.id, isoDay(31)).expect(200);
   });
 
   it('serializes individually valid edits that together would invert the dependency', async () => {

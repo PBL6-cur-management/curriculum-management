@@ -218,6 +218,49 @@ describe('ImportsProcessor', () => {
       },
     });
   });
+  it.each([
+    { ids: ['old'], allowed: true },
+    { ids: ['old', 'new'], allowed: false },
+    { ids: ['replacement'], allowed: false },
+  ])(
+    'checks previewed deletions before writing $ids',
+    async ({ ids, allowed }) => {
+      const curriculum = {
+        ...batch(),
+        importType: ImportType.CURRICULUM,
+        versionId: 'version',
+      };
+      findUnique.mockResolvedValue(curriculum);
+      const result = (removedItemIds: string[]) => ({
+        importType: ImportType.CURRICULUM as typeof ImportType.CURRICULUM,
+        totalRows: 1,
+        errorRows: 0,
+        report: { issues: [], formatErrors: [] },
+        plan: { rows: [], removedItemIds },
+      });
+      vi.mocked(validateImport).mockResolvedValue(result(['old']));
+      await processor.process(job(IMPORT_JOB.VALIDATE));
+      const { errorReport } = updateMany.mock.calls[0][0].data;
+      expect(errorReport.removedItemIds).toEqual(['old']);
+      findUnique.mockResolvedValue({
+        ...curriculum,
+        status: ImportBatchStatus.COMMITTING,
+        errorReport,
+      });
+      vi.mocked(validateImport).mockResolvedValue(result(ids));
+      await processor.process(job(IMPORT_JOB.COMMIT));
+      if (allowed) expect(writeCurriculum).toHaveBeenCalledOnce();
+      else {
+        expect(writeCurriculum).not.toHaveBeenCalled();
+        expect(updateMany.mock.calls[1][0].data).toMatchObject({
+          status: ImportBatchStatus.ABORTED,
+          errorReport: {
+            issues: [{ code: 'UNPREVIEWED_DELETE', severity: 'ERROR' }],
+          },
+        });
+      }
+    },
+  );
   it('refuses a program released after dry-run and a missing target version', async () => {
     findUnique.mockResolvedValue({
       ...batch(ImportBatchStatus.COMMITTING),

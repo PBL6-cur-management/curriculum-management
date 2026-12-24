@@ -1,7 +1,8 @@
 // Public demo only: creates or refreshes the account `demo` that lecturers use on the demo link.
 //   DATABASE_URL=... pnpm db:demo-account        (DEMO_USERNAME / DEMO_PASSWORD override "demo"/"demo")
 // Deliberately outside the password policy (a short, public password) and holding R1–R5 over the whole
-// faculty, with canSelfApprove so one visitor can walk a request through every approval level.
+// faculty, with canSelfApprove so one visitor can walk an academic request through every approval level.
+// ScopeService strips organizational requests and direct assignments for every canSelfApprove account.
 // Never run it against a database real users depend on.
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -75,7 +76,7 @@ try {
     }
   }
   console.log(
-    `Tài khoản demo "${username}": vai trò ${DEMO_ROLES.join(', ')} toàn Khoa, được tự duyệt.`,
+    `Tài khoản demo "${username}": vai trò ${DEMO_ROLES.join(', ')} toàn Khoa, chỉ tự duyệt đề xuất học thuật.`,
   );
 } finally {
   await prisma.$disconnect();

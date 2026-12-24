@@ -21,7 +21,6 @@ const SAMPLE_OVERVIEW: MajorOverview = {
     status: 'ACTIVE',
     programCount: 2,
     activeProgramCount: 1,
-    studentCount: 1250,
     createdAt: '2026-10-01T00:00:00.000Z',
     updatedAt: '2026-10-01T00:00:00.000Z',
   },
@@ -31,7 +30,6 @@ const SAMPLE_OVERVIEW: MajorOverview = {
     draftPrograms: 1,
     inactivePrograms: 0,
     releasedVersions: 3,
-    totalStudents: 1250,
     totalCourses: 42,
     publishedSyllabi: 38,
     totalPlos: 12,
@@ -57,7 +55,6 @@ const SAMPLE_OVERVIEW: MajorOverview = {
       trackCount: 3,
       ploCount: 12,
       courseCount: 40,
-      studentCount: 900,
       cohorts: ['22', '23'],
     },
     {
@@ -77,7 +74,6 @@ const SAMPLE_OVERVIEW: MajorOverview = {
       trackCount: 0,
       ploCount: 0,
       courseCount: 0,
-      studentCount: 350,
       cohorts: [],
     },
   ],
@@ -124,7 +120,6 @@ const SAMPLE_OVERVIEW: MajorOverview = {
       programName: 'Kỹ sư CNTT Chất lượng cao',
       cohortId: 'ch22',
       cohortCode: '22',
-      studentCount: 450,
     },
   ],
 };
@@ -219,7 +214,7 @@ describe('MajorDetailPage', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('7480201')).toBeInTheDocument();
     expect(screen.getByText('1 đang đào tạo')).toBeInTheDocument();
-    expect(screen.getByText('1.250')).toBeInTheDocument();
+    expect(screen.queryByText(/Sinh viên/)).not.toBeInTheDocument();
     expect(screen.getByText('42 HP')).toBeInTheDocument();
     expect(screen.getByText('12 PLO · 4 nhóm CM')).toBeInTheDocument();
 
@@ -326,5 +321,3 @@ describe('MajorDetailPage', () => {
     });
   });
 });
-
-

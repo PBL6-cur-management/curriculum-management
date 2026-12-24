@@ -14,6 +14,7 @@ export interface ParsedSheet<K extends string, H extends string> {
   header: Partial<Record<H, string>>;
   rows: SheetRow<K>[];
   unknownColumns: string[];
+  missingColumns?: K[];
   formatErrors: FormatError[];
 }
 export const FORMAT_MESSAGE = {
@@ -103,6 +104,9 @@ export async function readSheet<K extends string, H extends string>(
     if (!labels.has(normalizeLabel(column.label)))
       fail(FORMAT_MESSAGE.MISSING_COLUMN(column.label), column.label);
   if (parsed.formatErrors.length) return parsed;
+  parsed.missingColumns = spec.columns
+    .filter((column) => !labels.has(normalizeLabel(column.label)))
+    .map((column) => column.key);
   const known = new Set(
     spec.columns.map((column) => normalizeLabel(column.label)),
   );

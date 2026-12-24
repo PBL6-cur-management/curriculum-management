@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  SEMESTER,
   json,
   renderReleasePage,
   versionDetail,
@@ -20,7 +21,25 @@ function renderPage(
     entry: '/programs/p1/versions/v1',
     element: <VersionDetailPage />,
     permissions,
-    reads: { [URL]: detail },
+    reads: {
+      [URL]: detail,
+      '/api/semesters': [
+        SEMESTER,
+        {
+          ...SEMESTER,
+          id: 'past',
+          semesterCode: '2010',
+          startDate: '2020-09-01',
+        },
+        {
+          ...SEMESTER,
+          id: 'future',
+          semesterCode: '4010',
+          startDate: '2040-09-01',
+        },
+        { ...SEMESTER, id: 'empty', semesterCode: 'NO-DATE', startDate: null },
+      ],
+    },
     writeResponse,
     extraRoutes: [
       {
@@ -31,9 +50,76 @@ function renderPage(
   });
 }
 
+async function selectSemester(option: string) {
+  fireEvent.mouseDown(await screen.findByLabelText('Học kỳ hiệu lực mới'));
+  fireEvent.click(
+    await screen.findByText(option, {
+      selector: '.ant-select-item-option-content',
+    }),
+  );
+}
 afterEach(() => vi.unstubAllGlobals());
 
 describe('VersionDetailPage (MH-47)', () => {
+  it('requires emergency consent and a nonblank reason before activating a pending version', async () => {
+    const { writes, reads } = renderPage(
+      versionDetail({ status: 'PENDING', canReschedule: true }),
+      [],
+      () => json(versionDetail()),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Đổi học kỳ hiệu lực' }),
+    );
+    await selectSemester('2010 · 2020-09-01 · Đã bắt đầu');
+    const apply = await screen.findByRole('button', { name: 'Áp dụng ngay' });
+    expect(apply).toBeDisabled();
+    expect(screen.getByRole('checkbox', { name: /Chuyển luôn/ })).toBeChecked();
+    fireEvent.click(screen.getByRole('checkbox', { name: /Áp dụng khẩn cấp/ }));
+    fireEvent.click(apply);
+    await screen.findByText('Nhập lý do đổi học kỳ.');
+    expect(writes).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText('Lý do đổi học kỳ'), {
+      target: { value: ' Cập nhật lịch ' },
+    });
+    fireEvent.click(apply);
+    await screen.findByText('Đã đổi học kỳ và áp dụng ngay.');
+    expect(writes).toEqual([
+      {
+        method: 'PATCH',
+        url: URL + '/effective-semester',
+        body: {
+          reason: 'Cập nhật lịch',
+          allowPastSemester: true,
+          moveCohorts: true,
+          effectiveSemesterId: 'past',
+        },
+      },
+    ]);
+    expect(reads.filter((url) => url === URL)).toHaveLength(2);
+  });
+
+  it('blocks started semesters when grading changes, but permits a future semester', async () => {
+    const { writes } = renderPage(
+      versionDetail({
+        status: 'PENDING',
+        canReschedule: true,
+        hasGradingChanges: true,
+      }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Đổi học kỳ hiệu lực' }),
+    );
+    await selectSemester('2010 · 2020-09-01 · Đã bắt đầu');
+    await waitFor(() => expect(screen.getByText(/BR-16/)).toBeVisible());
+    expect(screen.getByRole('button', { name: 'Lưu thay đổi' })).toBeDisabled();
+    expect(
+      screen.queryByRole('checkbox', { name: /Áp dụng khẩn cấp/ }),
+    ).toBeNull();
+    await selectSemester('4010 · 2040-09-01 · Sắp tới');
+    expect(screen.getByRole('button', { name: 'Lưu thay đổi' })).toBeEnabled();
+    expect(writes).toEqual([]);
+  });
+
   it('opens elective groups in the same historical version context without inline editing', async () => {
     renderPage(versionDetail({ status: 'HISTORICAL' }));
     expect(

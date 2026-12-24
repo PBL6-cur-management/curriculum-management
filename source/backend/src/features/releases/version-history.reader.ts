@@ -4,6 +4,8 @@ import {
   type Prisma,
 } from '../../generated/prisma/client.js';
 import type { AccessContext } from '../../shared/authz/access-context.js';
+import { gradingRequest } from '../../shared/releases/grading-changes.js';
+import { isSchoolWideDirect } from '../../shared/authz/edit-path.js';
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
 import { toWireDecimal } from '../../shared/decimal/decimal.js';
 import { USER_REF_SELECT } from '../../shared/dtos/ref.dto.js';
@@ -43,6 +45,7 @@ const REF_INCLUDE = {
 
 const DETAIL_INCLUDE = {
   ...REF_INCLUDE,
+  originRequest: { select: { id: true, requestCode: true, requestType: true } },
   publishedBy: { select: USER_REF_SELECT },
   previousVersion: { select: { id: true, versionNumber: true } },
   correctionOf: { select: { id: true, versionNumber: true } },
@@ -116,7 +119,7 @@ export class VersionHistoryReader {
     return this.toDetail(row, program, access);
   }
 
-  private async scopedProgram(programId: string, access: AccessContext) {
+  async scopedProgram(programId: string, access: AccessContext) {
     const program = await this.prisma.program.findUnique({
       where: { id: programId },
       select: { id: true, programCode: true, facultyId: true },
@@ -190,6 +193,12 @@ export class VersionHistoryReader {
             }
           : null,
       // A Draft correction already open can be continued; an issued one ends the right to correct this version.
+      canReschedule:
+        row.status === 'PENDING' &&
+        isSchoolWideDirect(access, PERMISSIONS.VERSION_PUBLISH),
+      hasGradingChanges: row.originRequest
+        ? await gradingRequest(this.prisma, row.originRequest)
+        : false,
       canCorrect: corrector && released && !issuedCorrection,
       rows,
     });
@@ -212,7 +221,9 @@ export function toVersionRef(row: RefRow): VersionRefDto {
       ? toSemesterDto(row.effectiveSemester)
       : null,
     cohorts: row.cohortVersions.map((link) => toCohortDto(link.cohort)),
-    originRequest: row.originRequest,
+    originRequest: row.originRequest
+      ? { id: row.originRequest.id, requestCode: row.originRequest.requestCode }
+      : null,
     correctedBy: issued
       ? { id: issued.id, versionNumber: issued.versionNumber }
       : null,

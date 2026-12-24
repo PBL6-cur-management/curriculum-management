@@ -1,3 +1,8 @@
+import { toIsoDay } from '../time/today.js';
+import {
+  PUBLISHABLE_SYLLABUS_SELECT,
+  syllabusPublishIssues,
+} from './syllabus-release-issues.js';
 import { Injectable } from '@nestjs/common';
 import {
   SyllabusStatus,
@@ -18,17 +23,15 @@ export interface PublishSyllabusMetadata {
   signedDate?: Date | null;
 }
 
-// The only writer of Draft -> Published for a syllabus (DC-03). A published revision moves to Historical first:
-// the partial unique index allows one Published revision per course.
+// A future revision leaves the published one intact. The partial index allows one published revision per course.
 @Injectable()
 export class SyllabusPublisher {
   // A program's first release pins each row. The course's Published revision is reused; else its Draft is published now.
-  // Courses without any syllabus return null so release stays advisory and never blocks on missing syllabi.
   async publishDraftForFirstPin(
     tx: Prisma.TransactionClient,
     courseId: string,
     now: Date,
-  ): Promise<string | null> {
+  ): Promise<string> {
     const published = await tx.syllabus.findFirst({
       where: { courseId, status: SyllabusStatus.PUBLISHED },
       select: { id: true },
@@ -36,11 +39,14 @@ export class SyllabusPublisher {
     if (published) {
       return published.id;
     }
+    // Plain draft writers lock the syllabus row. Validate the committed contents after they finish.
+    await tx.$queryRaw`SELECT "id" FROM "Syllabus" WHERE "courseId" = ${courseId} AND "status" = 'DRAFT' AND "sourceRequestId" IS NULL FOR UPDATE`;
     const draft = await tx.syllabus.findFirst({
       where: { courseId, status: SyllabusStatus.DRAFT, sourceRequestId: null },
+      select: PUBLISHABLE_SYLLABUS_SELECT,
     });
-    if (!draft) {
-      return null;
+    if (!draft || syllabusPublishIssues(draft).length) {
+      throw new AppException(RELEASE_ERRORS.SYLLABUS_INCOMPLETE);
     }
     await tx.syllabus.update({
       where: { id: draft.id },
@@ -49,32 +55,56 @@ export class SyllabusPublisher {
     return draft.id;
   }
 
-  // A request's working copy becomes the next numbered revision; the revision it was written against goes Historical.
   async publishFromRequest(
     tx: Prisma.TransactionClient,
     copyId: string,
     requestId: string,
     now: Date,
     metadata?: PublishSyllabusMetadata,
+    effectiveStart?: Date,
+    today?: Date,
   ): Promise<PublishedRevision> {
-    const copy = await tx.syllabus.findUniqueOrThrow({ where: { id: copyId } });
+    const copy = await tx.syllabus.findUniqueOrThrow({
+      where: { id: copyId },
+      select: {
+        ...PUBLISHABLE_SYLLABUS_SELECT,
+        sourceRequestId: true,
+        baseRevisionId: true,
+      },
+    });
     if (copy.sourceRequestId !== requestId || !copy.baseRevisionId) {
       throw new AppException(RELEASE_ERRORS.ITEM_APPLY_FAILED);
     }
+    if (syllabusPublishIssues(copy).length)
+      throw new AppException(RELEASE_ERRORS.SYLLABUS_INCOMPLETE);
     const previous = await tx.syllabus.findUniqueOrThrow({
       where: { id: copy.baseRevisionId },
+      include: { effectiveSemester: { select: { startDate: true } } },
     });
-    if (previous.status !== SyllabusStatus.PUBLISHED) {
+    if (
+      previous.courseId !== copy.courseId ||
+      (previous.status !== SyllabusStatus.PUBLISHED &&
+        previous.status !== SyllabusStatus.PENDING)
+    ) {
       throw new AppException(RELEASE_ERRORS.ITEM_APPLY_FAILED);
     }
+    if (
+      effectiveStart &&
+      previous.effectiveSemester?.startDate &&
+      previous.effectiveSemester.startDate > effectiveStart
+    )
+      throw new AppException(RELEASE_ERRORS.EFFECTIVE_BEFORE_BASE);
+    const pending =
+      effectiveStart && today && toIsoDay(effectiveStart) > toIsoDay(today);
     const highest = await tx.syllabus.aggregate({
       where: { courseId: copy.courseId },
       _max: { revisionNumber: true },
     });
-    await tx.syllabus.update({
-      where: { id: previous.id },
-      data: { status: SyllabusStatus.HISTORICAL },
-    });
+    if (!pending)
+      await tx.syllabus.updateMany({
+        where: { courseId: copy.courseId, status: SyllabusStatus.PUBLISHED },
+        data: { status: SyllabusStatus.HISTORICAL },
+      });
     const revision = await tx.syllabus.update({
       where: { id: copy.id },
       data: {
@@ -83,7 +113,7 @@ export class SyllabusPublisher {
         baseRevisionId: null,
         revisionNumber: (highest._max.revisionNumber ?? 0) + 1,
         previousVersionId: previous.id,
-        status: SyllabusStatus.PUBLISHED,
+        status: pending ? SyllabusStatus.PENDING : SyllabusStatus.PUBLISHED,
         publishedAt: now,
         ...(metadata?.effectiveSemesterId !== undefined && {
           effectiveSemesterId: metadata.effectiveSemesterId,

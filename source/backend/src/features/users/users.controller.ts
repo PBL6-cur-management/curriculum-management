@@ -1,5 +1,8 @@
 import {
   Body,
+  UseGuards,
+  type CanActivate,
+  type ExecutionContext,
   Controller,
   Get,
   HttpCode,
@@ -15,6 +18,9 @@ import {
   ApiOkResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import type { AccessContext } from '../../shared/authz/access-context.js';
+import { CurrentAccess } from '../../shared/authz/current-access.decorator.js';
+import { assertSchoolWideDirect } from '../../shared/authz/edit-path.js';
 import { CurrentUser } from '../../shared/auth/current-user.decorator.js';
 import type { AuthenticatedUser } from '../../shared/auth/authenticated-user.js';
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
@@ -33,7 +39,19 @@ import { RoleAssignmentsService } from './role-assignments.service.js';
 import { CreateRoleAssignmentDto } from './create-role-assignment.dto.js';
 import { RoleAssignmentDto } from './role-assignment.dto.js';
 
+// All routes here expose account details or manage credentials and assignments.
+class UserManagementGuard implements CanActivate {
+  canActivate(context: ExecutionContext): boolean {
+    const { access } = context
+      .switchToHttp()
+      .getRequest<{ access: AccessContext }>();
+    assertSchoolWideDirect(access, PERMISSIONS.USER_MANAGE);
+    return true;
+  }
+}
+
 @ApiTags('users')
+@UseGuards(UserManagementGuard)
 @ApiCookieAuth()
 @RequirePermission(PERMISSIONS.USER_MANAGE)
 @Controller('users')
@@ -98,9 +116,9 @@ export class UsersController {
   @ApiOkResponse({ type: TemporaryPasswordDto })
   resetPassword(
     @Param('userId') userId: string,
-    @CurrentUser() actor: AuthenticatedUser,
+    @CurrentAccess() access: AccessContext,
   ): Promise<TemporaryPasswordDto> {
-    return this.users.resetPassword(userId, actor.id);
+    return this.users.resetPassword(userId, access);
   }
 
   @Get(':userId/role-assignments')

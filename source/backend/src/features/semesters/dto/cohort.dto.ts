@@ -1,3 +1,4 @@
+import { SupersedingVersionDto } from '../../../shared/releases/corrected-version.js';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
@@ -59,12 +60,14 @@ export class CohortDetailSummaryDto {
 
 export class CohortDetailCountsDto {
   @ApiProperty() programs!: number;
-  @ApiProperty() students!: number;
+  @ApiPropertyOptional() students?: number;
   @ApiProperty() semesters!: number;
   @ApiProperty() changeRequests!: number;
 }
 
 export class CohortProgramVersionDto {
+  @ApiPropertyOptional({ type: SupersedingVersionDto, nullable: true })
+  supersededByVersion?: SupersedingVersionDto | null;
   @ApiProperty() id!: string;
   @ApiProperty() programId!: string;
   @ApiProperty() programCode!: string;
@@ -82,7 +85,7 @@ export class CohortProgramVersionDto {
   @ApiProperty({ format: 'date-time', type: String, nullable: true })
   disabledAt!: string | null;
   @ApiProperty() scheduleRevision!: string;
-  @ApiProperty() studentCount!: number;
+  @ApiPropertyOptional() studentCount?: number;
 }
 
 export class CohortSemesterItemDto {
