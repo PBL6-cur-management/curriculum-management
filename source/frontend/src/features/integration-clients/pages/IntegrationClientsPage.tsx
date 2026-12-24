@@ -274,7 +274,7 @@ export function IntegrationClientsPage() {
       header={
         <PageHeader
           title="Bên tích hợp dDUT"
-          subtitle="Khóa API cho máy chủ của dDUT đọc chương trình, tiến độ và điều kiện của sinh viên. Chỉ đọc, giới hạn theo phút, mọi lần gọi được ghi nhận."
+          subtitle="Khóa API cho phép dDUT tra cứu CTĐT, học phần và đề cương. Hệ thống giới hạn số lượt gọi mỗi phút và ghi nhận từng lượt truy cập."
           actions={
             <Space wrap>
               <Button

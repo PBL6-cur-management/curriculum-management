@@ -104,7 +104,7 @@ describe('MajorsService', () => {
     expect(page.items[0]?.majorCode).toBe('7480201');
     expect(page.items[0]?.programCount).toBe(4);
     expect(page.items[0]?.activeProgramCount).toBe(2);
-    expect(page.items[0]?.studentCount).toBe(0);
+    expect(page.items[0]).not.toHaveProperty('studentCount');
     expect(program.groupBy).toHaveBeenCalledTimes(1);
   });
 
@@ -124,7 +124,7 @@ describe('MajorsService', () => {
   it('detail includes stats and 404s unknown major', async () => {
     const d = await service.detail('m1');
     expect(d.activeProgramCount).toBe(2);
-    expect(d.studentCount).toBe(0);
+    expect(d).not.toHaveProperty('studentCount');
     major.findUnique.mockResolvedValueOnce(null);
     await expect(service.detail('x')).rejects.toMatchObject({
       code: 'MAJOR_NOT_FOUND',
@@ -298,7 +298,6 @@ describe('MajorsService', () => {
         hasReleasedVersion: true,
         releasedVersionCount: 2,
         courseCount: 2,
-        studentCount: 0,
         ploCount: 5,
         trackCount: 1,
         totalCredits: 150,
@@ -307,7 +306,6 @@ describe('MajorsService', () => {
       expect(o.programs[1]).toMatchObject({
         hasReleasedVersion: false,
         courseCount: 2,
-        studentCount: 0,
       });
       expect(o.programs[2]).toMatchObject({
         programName: 'P3',
@@ -324,13 +322,12 @@ describe('MajorsService', () => {
         draftPrograms: 1,
         inactivePrograms: 1,
         releasedVersions: 2,
-        totalStudents: 0,
         totalCourses: 3,
         publishedSyllabi: 1,
         totalPlos: 10,
         subjectGroupCount: 1,
       });
-      expect(o.major.studentCount).toBe(0);
+      expect(o.major).not.toHaveProperty('studentCount');
       expect(o.major.activeProgramCount).toBe(2);
     });
 

@@ -691,8 +691,8 @@ describe('grade formula and assessment-CLO mapping (F-12)', () => {
         orderBy: { revisionNumber: 'asc' },
       });
       expect(revisions.map((r) => [r.revisionNumber, r.status])).toEqual([
-        [1, 'HISTORICAL'],
-        [2, 'PUBLISHED'],
+        [1, 'PUBLISHED'],
+        [2, 'PENDING'],
       ]);
       expect(revisions[1]!.failingScore?.toString()).toBe('4');
       const oldWeights = await storedComponents(firstRevision);
@@ -908,38 +908,33 @@ describe('grade formula and assessment-CLO mapping (F-12)', () => {
         }),
       ]);
 
-      expect(released.status).toBe(201);
-      expect(released.body.rows).toMatchObject([
-        {
-          courseId: course.id,
-          syllabus: { id: syllabusId, status: 'PUBLISHED' },
-        },
-      ]);
-      const pinned = await admin
-        .get(`/api/courses/${course.id}/syllabus?versionId=${versionId}`)
-        .expect(200);
-      const published = pinned.body.published as DraftBody;
-      expect(published.id).toBe(syllabusId);
-      // A first release reports missing coverage as advisory. A clear can only commit on the Draft.
-      if (cleared.status === 200) {
-        expect(published.gradingFormula.components[0].mappings).toEqual([]);
-        expect(published.gradingFormula.warnings).toMatchObject(
-          draft.clos.map(({ id, cloCode }) => ({
-            code: 'ASSESSMENT_CLO_UNCOVERED',
-            cloId: id,
-            cloCode,
-          })),
-        );
-      } else {
+      // Under EC-44, if clearing mappings committed first, initial release is refused (SYLLABUS_INCOMPLETE);
+      // if initial release committed first, it succeeded (201) and clearing mappings was refused (409).
+      if (released.status === 201) {
         expect(cleared.status).toBe(409);
         expect(cleared.body.code).toBe('CHANGE_REQUEST_REQUIRED');
+        expect(released.body.rows).toMatchObject([
+          {
+            courseId: course.id,
+            syllabus: { id: syllabusId, status: 'PUBLISHED' },
+          },
+        ]);
+        const pinned = await admin
+          .get(`/api/courses/${course.id}/syllabus?versionId=${versionId}`)
+          .expect(200);
+        const published = pinned.body.published as DraftBody;
+        expect(published.id).toBe(syllabusId);
         expect(published.gradingFormula).toEqual(draft.gradingFormula);
+        const frozen = await putMappings(admin2, syllabusId, {
+          expectedUpdatedAt: published.updatedAt,
+          mappings: [],
+        }).expect(409);
+        expect(frozen.body.code).toBe('CHANGE_REQUEST_REQUIRED');
+      } else {
+        expect(released.status).toBe(409);
+        expect(released.body.code).toBe('SYLLABUS_INCOMPLETE');
+        expect(cleared.status).toBe(200);
       }
-      const frozen = await putMappings(admin2, syllabusId, {
-        expectedUpdatedAt: published.updatedAt,
-        mappings: [],
-      }).expect(409);
-      expect(frozen.body.code).toBe('CHANGE_REQUEST_REQUIRED');
     });
 
     it('never submits a copy that lost a CLO mapping while the submit ran', async () => {

@@ -573,9 +573,9 @@ describe('course catalog', () => {
       ownerFacultyId: homeId,
     }));
     await prisma.course.createMany({ data });
-    await student.get('/api/courses?q=10&pageSize=20').expect(200);
+    await admin.get('/api/courses?q=10&pageSize=20').expect(200);
     const started = performance.now();
-    const res = await student.get('/api/courses?q=10&pageSize=20').expect(200);
+    const res = await admin.get('/api/courses?q=10&pageSize=20').expect(200);
     const elapsed = performance.now() - started;
     expect(res.body.total).toBeGreaterThan(0);
     expect(res.body.items).toHaveLength(20);

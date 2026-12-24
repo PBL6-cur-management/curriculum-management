@@ -152,6 +152,30 @@ describe('OutcomeCoverageService', () => {
     expect(result.coursesWithoutPlo[0]).not.toHaveProperty('ownerGroupId');
   });
 
+  it('applies lecturer course scope before computing coverage', async () => {
+    const findUnique = vi.fn().mockResolvedValue(null);
+    const forVersion = vi.fn();
+    const scoped = new OutcomeCoverageService(
+      { programVersion: { findUnique } } as never,
+      { forVersion } as never,
+    );
+    await expect(
+      scoped.read(
+        'other',
+        new AccessContext('teacher', R4_G1.assignments, 'R5'),
+      ),
+    ).rejects.toMatchObject({ code: 'PROGRAM_VERSION_NOT_FOUND' });
+    expect(
+      findUnique.mock.calls[0][0].where.program.versions.some,
+    ).toMatchObject({
+      sourceRequestId: null,
+      curriculumItems: {
+        some: { course: { lecturers: { some: { lecturerId: 'teacher' } } } },
+      },
+    });
+    expect(forVersion).not.toHaveBeenCalled();
+  });
+
   it('refuses a student', async () => {
     await expect(service.read('v1', R6)).rejects.toMatchObject({
       code: 'PERMISSION_DENIED',

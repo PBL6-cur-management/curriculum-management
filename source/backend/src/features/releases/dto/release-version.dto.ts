@@ -1,3 +1,4 @@
+import { RescheduleDto } from '../../../shared/releases/reschedule.dto.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
@@ -35,6 +36,13 @@ export class ReleaseVersionDto extends ReleaseDecisionDto {
 }
 
 export class IssueCorrectionDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  effectiveSemesterId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() allowPastSemester?: boolean;
+
   @ApiProperty()
   @Transform(trimString)
   @IsString()
@@ -47,3 +55,5 @@ export class IssueCorrectionDto {
   @IsBoolean()
   moveCohorts?: boolean;
 }
+
+export class RescheduleVersionDto extends RescheduleDto {}

@@ -62,7 +62,7 @@ describe('equivalence groups', () => {
   }
 
   async function equivalentsOf(courseId: string) {
-    const detail = await student.get(`/api/courses/${courseId}`).expect(200);
+    const detail = await admin.get(`/api/courses/${courseId}`).expect(200);
     return detail.body.equivalenceGroup;
   }
 

@@ -1,5 +1,5 @@
 import { PlusOutlined, ThunderboltOutlined } from '@ant-design/icons';
-import { Button, Card, Flex, Result, Space, Table, Tooltip } from 'antd';
+import { Alert, Button, Card, Flex, Result, Space, Table, Tooltip } from 'antd';
 import { useState } from 'react';
 import { generatePath, Link } from 'react-router';
 import { ROUTES } from '../../../routes';
@@ -64,75 +64,91 @@ export function SemestersPage() {
           </Button>
         }
       >
-        <Table<Semester>
-          rowKey="id"
-          size="small"
-          loading={semesters.isPending}
-          dataSource={semesters.data ?? []}
-          pagination={{
-            defaultPageSize: 10,
-            showSizeChanger: true,
-            pageSizeOptions: [10, 20, 50],
-            showTotal: (total) => `${total.toLocaleString('vi-VN')} học kỳ`,
-          }}
-          columns={[
-            {
-              title: 'Mã học kỳ',
-              dataIndex: 'semesterCode',
-              render: (_: unknown, semester) => (
-                <Tooltip title="Xem chi tiết học kỳ">
-                  <Link
-                    to={generatePath(ROUTES.semesterDetail, {
-                      semesterId: semester.id,
-                    })}
-                    style={{ fontWeight: 600 }}
-                  >
-                    {semester.semesterCode}
-                  </Link>
-                </Tooltip>
-              ),
-            },
-            { title: 'Năm học', dataIndex: 'academicYear' },
-            { title: 'Học kỳ trong năm', dataIndex: 'termInYear' },
-            {
-              title: 'Ngày bắt đầu',
-              dataIndex: 'startDate',
-              render: (_: unknown, semester) => (
-                <SemesterStartDate
-                  startDate={semester.startDate}
-                  estimated={semester.startDateEstimated}
-                />
-              ),
-            },
-            {
-              title: '',
-              key: 'actions',
-              render: (_: unknown, semester) => (
-                <Space size={4}>
-                  <Link
-                    to={generatePath(ROUTES.semesterDetail, {
-                      semesterId: semester.id,
-                    })}
-                  >
+        {semesters.isError ? (
+          <Alert
+            type="error"
+            showIcon
+            title="Không tải được danh sách học kỳ."
+            action={
+              <Button
+                loading={semesters.isFetching}
+                onClick={() => void semesters.refetch()}
+              >
+                Thử lại
+              </Button>
+            }
+          />
+        ) : (
+          <Table<Semester>
+            rowKey="id"
+            size="small"
+            loading={semesters.isPending}
+            dataSource={semesters.data ?? []}
+            pagination={{
+              defaultPageSize: 10,
+              showSizeChanger: true,
+              pageSizeOptions: [10, 20, 50],
+              showTotal: (total) => `${total.toLocaleString('vi-VN')} học kỳ`,
+            }}
+            columns={[
+              {
+                title: 'Mã học kỳ',
+                dataIndex: 'semesterCode',
+                render: (_: unknown, semester) => (
+                  <Tooltip title="Xem chi tiết học kỳ">
+                    <Link
+                      to={generatePath(ROUTES.semesterDetail, {
+                        semesterId: semester.id,
+                      })}
+                      style={{ fontWeight: 600 }}
+                    >
+                      {semester.semesterCode}
+                    </Link>
+                  </Tooltip>
+                ),
+              },
+              { title: 'Năm học', dataIndex: 'academicYear' },
+              { title: 'Học kỳ trong năm', dataIndex: 'termInYear' },
+              {
+                title: 'Ngày bắt đầu',
+                dataIndex: 'startDate',
+                render: (_: unknown, semester) => (
+                  <SemesterStartDate
+                    startDate={semester.startDate}
+                    estimated={semester.startDateEstimated}
+                  />
+                ),
+              },
+              {
+                title: '',
+                key: 'actions',
+                render: (_: unknown, semester) => (
+                  <Space size={4}>
+                    <Link
+                      to={generatePath(ROUTES.semesterDetail, {
+                        semesterId: semester.id,
+                      })}
+                    >
+                      <Button
+                        type="link"
+                        aria-label={`Xem chi tiết học kỳ ${semester.semesterCode}`}
+                      >
+                        Xem chi tiết
+                      </Button>
+                    </Link>
                     <Button
                       type="link"
-                      aria-label={`Xem chi tiết học kỳ ${semester.semesterCode}`}
+                      aria-label={`Sửa học kỳ ${semester.semesterCode}`}
+                      onClick={() => setSemesterDialog({ semester })}
                     >
-                      Xem chi tiết
+                      Sửa
                     </Button>
-                  </Link>
-                  <Button
-                    type="link"
-                    aria-label={`Sửa học kỳ ${semester.semesterCode}`}
-                    onClick={() => setSemesterDialog({ semester })}
-                  >
-                    Sửa
-                  </Button>
-                </Space>
-              ),
-            },
-          ]}
-        />
+                  </Space>
+                ),
+              },
+            ]}
+          />
+        )}
       </Card>
       <Card
         title="Khóa tuyển sinh"
@@ -146,65 +162,81 @@ export function SemestersPage() {
           </Button>
         }
       >
-        <Table<Cohort>
-          rowKey="id"
-          size="small"
-          loading={cohorts.isPending}
-          dataSource={cohorts.data ?? []}
-          pagination={{
-            defaultPageSize: 10,
-            showSizeChanger: true,
-            pageSizeOptions: [10, 20, 50],
-            showTotal: (total) =>
-              `${total.toLocaleString('vi-VN')} khóa tuyển sinh`,
-          }}
-          columns={[
-            {
-              title: 'Mã khóa',
-              dataIndex: 'cohortCode',
-              render: (_: unknown, cohort) => (
-                <Tooltip title="Xem chi tiết khóa tuyển sinh">
-                  <Link
-                    to={generatePath(ROUTES.cohortDetail, {
-                      cohortId: cohort.id,
-                    })}
-                    style={{ fontWeight: 600 }}
-                  >
-                    {cohort.cohortCode}
-                  </Link>
-                </Tooltip>
-              ),
-            },
-            { title: 'Năm tuyển sinh', dataIndex: 'intakeYear' },
-            {
-              title: '',
-              key: 'actions',
-              render: (_: unknown, cohort) => (
-                <Space size={4}>
-                  <Link
-                    to={generatePath(ROUTES.cohortDetail, {
-                      cohortId: cohort.id,
-                    })}
-                  >
+        {cohorts.isError ? (
+          <Alert
+            type="error"
+            showIcon
+            title="Không tải được danh sách khóa tuyển sinh."
+            action={
+              <Button
+                loading={cohorts.isFetching}
+                onClick={() => void cohorts.refetch()}
+              >
+                Thử lại
+              </Button>
+            }
+          />
+        ) : (
+          <Table<Cohort>
+            rowKey="id"
+            size="small"
+            loading={cohorts.isPending}
+            dataSource={cohorts.data ?? []}
+            pagination={{
+              defaultPageSize: 10,
+              showSizeChanger: true,
+              pageSizeOptions: [10, 20, 50],
+              showTotal: (total) =>
+                `${total.toLocaleString('vi-VN')} khóa tuyển sinh`,
+            }}
+            columns={[
+              {
+                title: 'Mã khóa',
+                dataIndex: 'cohortCode',
+                render: (_: unknown, cohort) => (
+                  <Tooltip title="Xem chi tiết khóa tuyển sinh">
+                    <Link
+                      to={generatePath(ROUTES.cohortDetail, {
+                        cohortId: cohort.id,
+                      })}
+                      style={{ fontWeight: 600 }}
+                    >
+                      {cohort.cohortCode}
+                    </Link>
+                  </Tooltip>
+                ),
+              },
+              { title: 'Năm tuyển sinh', dataIndex: 'intakeYear' },
+              {
+                title: '',
+                key: 'actions',
+                render: (_: unknown, cohort) => (
+                  <Space size={4}>
+                    <Link
+                      to={generatePath(ROUTES.cohortDetail, {
+                        cohortId: cohort.id,
+                      })}
+                    >
+                      <Button
+                        type="link"
+                        aria-label={`Xem chi tiết khóa ${cohort.cohortCode}`}
+                      >
+                        Xem chi tiết
+                      </Button>
+                    </Link>
                     <Button
                       type="link"
-                      aria-label={`Xem chi tiết khóa ${cohort.cohortCode}`}
+                      aria-label={`Sửa khóa ${cohort.cohortCode}`}
+                      onClick={() => setCohortDialog({ cohort })}
                     >
-                      Xem chi tiết
+                      Sửa
                     </Button>
-                  </Link>
-                  <Button
-                    type="link"
-                    aria-label={`Sửa khóa ${cohort.cohortCode}`}
-                    onClick={() => setCohortDialog({ cohort })}
-                  >
-                    Sửa
-                  </Button>
-                </Space>
-              ),
-            },
-          ]}
-        />
+                  </Space>
+                ),
+              },
+            ]}
+          />
+        )}
       </Card>
       {semesterDialog && (
         <SemesterForm

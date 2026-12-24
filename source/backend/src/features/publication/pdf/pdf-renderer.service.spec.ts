@@ -18,7 +18,11 @@ function fakeBrowser() {
     pdf: vi.fn().mockResolvedValue(new Uint8Array([1])),
     close: vi.fn().mockResolvedValue(undefined),
   };
-  return { newPage: vi.fn().mockResolvedValue(page), close: vi.fn() };
+  return {
+    once: vi.fn(),
+    newPage: vi.fn().mockResolvedValue(page),
+    close: vi.fn(),
+  };
 }
 
 function serviceWith(env: Partial<Env>) {
@@ -32,6 +36,22 @@ describe('PdfRendererService', () => {
   beforeEach(() => {
     launch.mockReset();
     launch.mockResolvedValue(fakeBrowser());
+  });
+
+  it('relaunches after a browser crash', async () => {
+    const first = fakeBrowser();
+    launch.mockResolvedValueOnce(first);
+    const service = serviceWith({});
+    await service.render('a');
+    await service.render('b');
+    expect(launch).toHaveBeenCalledOnce();
+    expect(first.once).toHaveBeenCalledWith(
+      'disconnected',
+      expect.any(Function),
+    );
+    first.once.mock.calls[0][1]();
+    await service.render('c');
+    expect(launch).toHaveBeenCalledTimes(2);
   });
 
   it('keeps the Chrome sandbox by default', async () => {

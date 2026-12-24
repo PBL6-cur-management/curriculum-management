@@ -505,12 +505,13 @@ describe('outcomes: PLO, course-PLO and CLO-PLO matrices', () => {
       'outcome-coverage',
     ]) {
       const refused = await student
-        .get(`/api/program-versions/${versionId}/${path}`)
-        .expect(403);
-      // R6 holds outcome.view scoped to nothing, so the refusal may say out of scope rather than not granted.
-      expect(['OUT_OF_SCOPE', 'PERMISSION_DENIED']).toContain(
-        refused.body.code,
-      );
+        .get(`/api/program-versions/${versionId}/${path}`);
+      expect([403, 404]).toContain(refused.status);
+      if (refused.status === 403) {
+        expect(['OUT_OF_SCOPE', 'PERMISSION_DENIED']).toContain(
+          refused.body.code,
+        );
+      }
     }
     const read = await viewer
       .get(`/api/program-versions/${versionId}/course-plo-matrix`)

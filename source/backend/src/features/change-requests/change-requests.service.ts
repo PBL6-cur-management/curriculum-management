@@ -21,6 +21,10 @@ import { FileStorageService } from '../../shared/files/file-storage.service.js';
 import { HOME_FACULTY_CODE } from '../../shared/org-units/home-faculty.js';
 import { toPage, toSkipTake, type Page } from '../../shared/pagination/page.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
+import {
+  lockRequest,
+  lockSemester,
+} from '../../shared/releases/release-locks.js';
 import { RELEASE_ERRORS } from '../../shared/releases/release.errors.js';
 import { assertCohortsExist } from '../../shared/releases/semester-start.js';
 import { waitingBefore } from '../../shared/time/days-since.js';
@@ -124,26 +128,11 @@ export class ChangeRequestsService {
     }
     const target = await this.targets.resolve(dto.targetType, dto.targetId);
     const key = targetKey(target);
-    if (access.activeRoleCode === 'R5' && key.courseId !== null) {
-      const assignment = await this.prisma.courseLecturer.findUnique({
-        where: {
-          courseId_lecturerId: {
-            courseId: key.courseId,
-            lecturerId: access.userId,
-          },
-        },
-      });
-      if (!assignment) {
-        throw new AppException({
-          ...COMMON_ERRORS.PERMISSION_DENIED,
-          message:
-            'Bạn chỉ được tạo đề xuất cho học phần mình tham gia giảng dạy.',
-        });
-      }
-    }
+    await assertLecturer(this.prisma, access, key);
     assertCanCreate(access, dto.requestType, dto.targetType, target);
     const today = todayDate();
     const id = await this.prisma.$transaction(async (tx) => {
+      await checkSemester(tx, dto.effectiveSemesterId);
       if (dto.cohortIds && dto.cohortIds.length > 0) {
         await assertCohortsExist(tx, dto.cohortIds);
       }
@@ -206,7 +195,7 @@ export class ChangeRequestsService {
       throw new AppException(RELEASE_ERRORS.COHORTS_NOT_ALLOWED);
     }
     // Clear cohort choices left on older drafts when they are edited.
-    const cohortIds = isCourseRelation ? [] : dto.cohortIds;
+    const cohortIds = isCourseRelation ? [] : (dto.cohortIds ?? undefined);
     const origin = dto.origin ?? row.origin;
     const basis =
       dto.basisDocumentNumber !== undefined
@@ -224,39 +213,30 @@ export class ChangeRequestsService {
         effectiveSemesterId: dto.effectiveSemesterId ?? null,
       }),
     };
-    if (cohortIds !== undefined) {
-      await this.prisma.$transaction(async (tx) => {
-        if (cohortIds.length > 0) {
-          await assertCohortsExist(tx, cohortIds);
-        }
-        const { count } = await tx.changeRequest.updateMany({
-          where: { id, status: ChangeRequestStatus.DRAFT },
-          data: updateData,
-        });
-        if (count === 0) {
-          throw new AppException(REQUEST_DRAFT_ERRORS.NOT_DRAFT);
-        }
-        await tx.changeRequestCohort.deleteMany({
-          where: { changeRequestId: id },
-        });
-        if (cohortIds.length > 0) {
-          await tx.changeRequestCohort.createMany({
-            data: cohortIds.map((cohortId) => ({
-              changeRequestId: id,
-              cohortId,
-            })),
-          });
-        }
-      });
-    } else {
-      const { count } = await this.prisma.changeRequest.updateMany({
-        where: { id, status: ChangeRequestStatus.DRAFT },
+    await this.prisma.$transaction(async (tx) => {
+      await checkSemester(tx, dto.effectiveSemesterId);
+      if (cohortIds?.length) await assertCohortsExist(tx, cohortIds);
+      const { count } = await tx.changeRequest.updateMany({
+        where: {
+          id,
+          status: ChangeRequestStatus.DRAFT,
+          submissionRound: row.submissionRound,
+        },
         data: updateData,
       });
-      if (count === 0) {
-        throw new AppException(REQUEST_DRAFT_ERRORS.NOT_DRAFT);
-      }
-    }
+      if (!count) throw new AppException(REQUEST_DRAFT_ERRORS.NOT_DRAFT);
+      if (!cohortIds) return;
+      await tx.changeRequestCohort.deleteMany({
+        where: { changeRequestId: id },
+      });
+      if (cohortIds.length)
+        await tx.changeRequestCohort.createMany({
+          data: cohortIds.map((cohortId) => ({
+            changeRequestId: id,
+            cohortId,
+          })),
+        });
+    });
     return this.details.read(id, access);
   }
 
@@ -302,9 +282,34 @@ export class ChangeRequestsService {
     if (!workspaceKindFor(row.requestType, row.targetType)) {
       throw new AppException(CHANGE_REQUEST_ERRORS.NOT_WORKSPACE_TYPE);
     }
-    await this.prisma.$transaction((tx) => this.copies.rebase(tx, row));
+    await this.prisma.$transaction(async (tx) => {
+      await lockRequest(tx, id);
+      const current = await tx.changeRequest.findUnique({
+        where: { id },
+        select: { status: true, submissionRound: true },
+      });
+      if (
+        current?.status !== 'DRAFT' ||
+        current.submissionRound !== row.submissionRound
+      )
+        throw new AppException(REQUEST_DRAFT_ERRORS.NOT_DRAFT);
+      await this.assertTargetWrite(tx, row, access);
+      await this.copies.rebase(tx, row);
+    });
     this.logger.log(`Change request ${id} rebased by ${access.userId}`);
     return this.details.read(id, access);
+  }
+
+  async assertTargetWrite(
+    db: Prisma.TransactionClient,
+    row: RequestCore,
+    access: AccessContext,
+  ) {
+    const id = row.courseId ?? row.programId ?? row.subjectGroupId;
+    if (!id) throw new AppException(CHANGE_REQUEST_ERRORS.TARGET_NOT_FOUND);
+    const target = await this.targets.resolve(row.targetType, id, db);
+    await assertLecturer(db, access, row);
+    assertCanCreate(access, row.requestType, row.targetType, target);
   }
 
   async conflictsFor(
@@ -377,4 +382,35 @@ async function nextRequestCode(tx: Prisma.TransactionClient): Promise<string> {
   >`SELECT nextval('change_request_code_seq') AS value`;
   const year = new Date().getFullYear();
   return `${REQUEST_CODE.PREFIX}-${year}-${String(value).padStart(REQUEST_CODE.DIGITS, '0')}`;
+}
+
+async function assertLecturer(
+  db: Prisma.TransactionClient,
+  access: AccessContext,
+  key: { courseId: string | null },
+) {
+  if (access.activeRoleCode === 'R5' && key.courseId !== null) {
+    const assignment = await db.courseLecturer.findUnique({
+      where: {
+        courseId_lecturerId: {
+          courseId: key.courseId,
+          lecturerId: access.userId,
+        },
+      },
+    });
+    if (!assignment) {
+      throw new AppException({
+        ...COMMON_ERRORS.PERMISSION_DENIED,
+        message:
+          'Bạn chỉ được tạo đề xuất cho học phần mình tham gia giảng dạy.',
+      });
+    }
+  }
+}
+
+async function checkSemester(tx: Prisma.TransactionClient, id?: string | null) {
+  if (id == null) return;
+  await lockSemester(tx, id);
+  if (!(await tx.semester.findUnique({ where: { id }, select: { id: true } })))
+    throw new AppException(RELEASE_ERRORS.SEMESTER_NOT_FOUND);
 }

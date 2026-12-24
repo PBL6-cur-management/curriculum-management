@@ -1,3 +1,5 @@
+import { readSheet } from '../sheets/sheet-reader.js';
+import { writeSheet } from '../sheets/sheet-writer.js';
 import { describe, expect, it, vi } from 'vitest';
 import {
   CourseRelationType,
@@ -45,6 +47,7 @@ function context(): CurriculumContext {
     coursesByCode: new Map(
       ['A', 'B', '3190111', '3190121'].map((code) => [code, course(code)]),
     ),
+    tracks: [],
     existingItems: new Map(),
     groups: [],
     catalogEdges: [],
@@ -59,6 +62,9 @@ function row(
     rowNumber,
     cells: {
       sequence: '',
+      trackCode: '',
+      isCore: '',
+      electiveGroupCode: '',
       blockSymbol: '',
       courseCode: 'A',
       courseName: 'Tên A',
@@ -83,6 +89,60 @@ function validate(rows: SheetRow<CurriculumColumnKey>[], loaded = context()) {
 }
 
 describe('curriculum validator', () => {
+  it('preserves legacy fields and custom thresholds when optional headers are absent', async () => {
+    const loaded = context();
+    loaded.tracks.push({ id: 't', trackCode: 'AI' });
+    loaded.existingItems.set('t:A', {
+      id: 'keep',
+      courseId: 'A',
+      courseCode: 'A',
+      plannedSemester: 1,
+      trackId: 't',
+      isCore: true,
+      electiveGroupId: null,
+      minStudiedScore: new Prisma.Decimal(1),
+      minTransferScore: new Prisma.Decimal(2),
+      requisites: [
+        {
+          relationType: 'PREREQUISITE',
+          sourceCourseId: 'B',
+          minScore: new Prisma.Decimal(6),
+        },
+      ],
+    });
+    const legacy = {
+      ...CURRICULUM_SHEET,
+      columns: CURRICULUM_SHEET.columns.filter((column) => column.required),
+    };
+    const parsed = await readSheet(
+      await writeSheet(legacy, {}, [
+        {
+          courseCode: 'A',
+          plannedSemester: '2',
+          prerequisites: 'B – Tên, học phần; có dấu; SQL',
+        },
+      ]),
+      CURRICULUM_SHEET,
+    );
+    expect(parsed.formatErrors).toEqual([]);
+    const result = validateCurriculumRows(parsed, loaded);
+    expect(result.errorRows).toBe(0);
+    expect(result.plan.rows[0]).toMatchObject({
+      existingItemId: 'keep',
+      trackId: 't',
+      isCore: true,
+      minStudiedScore: new Prisma.Decimal(1),
+      minTransferScore: new Prisma.Decimal(2),
+      requisites: [{ sourceCourseId: 'B', minScore: new Prisma.Decimal(6) }],
+    });
+  });
+  it.each([
+    { trackCode: 'missing' },
+    { electiveGroupCode: 'missing', isElective: 'x' },
+    { prerequisites: 'B (>= 11)' },
+  ])('rejects invalid optional data %j', (patch) => {
+    expect(validate([row(15, patch)]).errorRows).toBe(1);
+  });
   it('reports unknown columns without blocking the curriculum', () => {
     const result = validateCurriculumRows(
       { header: {}, rows: [row()], unknownColumns: ['Riêng'] },
@@ -207,12 +267,24 @@ describe('curriculum validator', () => {
   it('reports removed rows, preserves kept ids and drops the group when compulsory', () => {
     const loaded = context();
     loaded.existingItems.set('A', {
+      courseId: 'A',
+      trackId: null,
+      isCore: false,
+      minStudiedScore: null,
+      minTransferScore: null,
+      requisites: [],
       id: 'keep',
       plannedSemester: 1,
       electiveGroupId: 'group',
       courseCode: 'A',
     });
     loaded.existingItems.set('B', {
+      courseId: 'B',
+      trackId: null,
+      isCore: false,
+      minStudiedScore: null,
+      minTransferScore: null,
+      requisites: [],
       id: 'remove',
       plannedSemester: 3,
       electiveGroupId: null,
@@ -311,12 +383,19 @@ describe('curriculum validator', () => {
   it('keeps elective membership, validates groups, assigns file order per semester and parses scores', () => {
     const loaded = context();
     loaded.existingItems.set('A', {
+      courseId: 'A',
+      trackId: null,
+      isCore: false,
+      minStudiedScore: null,
+      minTransferScore: null,
+      requisites: [],
       id: 'keep',
       plannedSemester: 1,
       electiveGroupId: 'group',
       courseCode: 'A',
     });
     loaded.groups.push({
+      trackId: null,
       id: 'group',
       groupCode: 'TC',
       minCredits: new Prisma.Decimal(3),
@@ -325,6 +404,7 @@ describe('curriculum validator', () => {
     const result = validate(
       [
         row(15, {
+          electiveGroupCode: 'TC',
           isElective: 'x',
           minStudiedScore: '2.5',
           minTransferScore: '4.00',
@@ -342,7 +422,10 @@ describe('curriculum validator', () => {
       minTransferScore: new Prisma.Decimal(4),
     });
     loaded.groups[0].minCredits = new Prisma.Decimal(9);
-    const unreachable = validate([row(15, { isElective: 'x' })], loaded);
+    const unreachable = validate(
+      [row(15, { isElective: 'x', electiveGroupCode: 'TC' })],
+      loaded,
+    );
     expect(unreachable.errorRows).toBe(1);
     expect(unreachable.report.issues).toContainEqual(
       expect.objectContaining({

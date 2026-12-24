@@ -1,7 +1,7 @@
+import { newestReleasedSyllabus } from '../../shared/releases/released-syllabus.js';
 import { Injectable, Optional } from '@nestjs/common';
 import {
   ProgramVersionStatus,
-  SyllabusStatus,
   type ChangeRequestType,
   type ChangeTargetType,
   type Prisma,
@@ -97,10 +97,7 @@ export class WorkingCopyService {
     requestId: string,
     courseId: string,
   ): Promise<void> {
-    const base = await tx.syllabus.findFirst({
-      where: { courseId, status: SyllabusStatus.PUBLISHED },
-      select: { id: true },
-    });
+    const base = await newestReleasedSyllabus(tx, courseId);
     if (!base) {
       throw new AppException(CHANGE_REQUEST_ERRORS.TARGET_NOT_RELEASED);
     }

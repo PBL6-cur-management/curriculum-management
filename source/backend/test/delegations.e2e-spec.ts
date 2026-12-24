@@ -92,7 +92,7 @@ describe('Delegation, email and reminders (F-25)', () => {
       await addMembership(app, { groupId: group, userId: coordId, memberRole });
     }
     coord = await loginAgent(app, coordAccount);
-    const deputyAccount = await createAccount(app, 'dldeputy');
+    const deputyAccount = await createAccount(app, 'dldeputy', 'R5');
     deputyId = deputyAccount.id;
     deputy = await loginAgent(app, deputyAccount);
     directorId = (await createAccount(app, 'dldirector')).id;
@@ -279,8 +279,9 @@ describe('Delegation, email and reminders (F-25)', () => {
         validTo: new Date(todayDate().getTime() - MS_PER_DAY),
       },
     });
-    // With no usable grant and no role of their own, the deputy is back to an outsider.
-    await deputy.get('/api/approval-queue').expect(403);
+    // With no usable grant, the R5 deputy no longer sees any delegated items and cannot approve.
+    const emptyQueue = await deputy.get('/api/approval-queue').expect(200);
+    expect(emptyQueue.body).toEqual([]);
     await decide(deputy, submitted.id, 'approve').expect(403);
 
     const result = await app.get(ApprovalMaintenanceService).run();

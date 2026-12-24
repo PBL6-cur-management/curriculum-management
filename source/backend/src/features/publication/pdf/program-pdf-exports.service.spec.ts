@@ -89,6 +89,96 @@ describe('ProgramPdfExportsService & snapshotOf', () => {
     ).toBe('Mới nhất (Khóa áp dụng: K2025)');
   });
 
+  it('separates common and track offerings and calculates each group minimum once', () => {
+    const version = makeVersion();
+    version.tracks = ['a', 'b'].map((id) => ({
+      id,
+      trackCode: id,
+      trackName: id,
+    }));
+    version.curriculumItems = [null, 'a', 'a', 'a', 'b'].map(
+      (trackId, index) => ({
+        trackId,
+        plannedSemester: index === 3 ? 2 : 1,
+        isElective: index === 2 || index === 3,
+        electiveGroupId: index === 2 || index === 3 ? 'g' : null,
+        course: {
+          courseCode: 'HP',
+          courseName: 'Tên',
+          credits: new Prisma.Decimal(3),
+        },
+      }),
+    ) as PublicationVersion['curriculumItems'];
+    version.electiveGroups = [
+      {
+        id: 'g',
+        trackId: 'a',
+        groupCode: 'E',
+        groupName: 'Nhóm',
+        minCourses: 2,
+        minCredits: new Prisma.Decimal(3),
+      },
+    ] as PublicationVersion['electiveGroups'];
+    const snap = snapshotOf(version, 'MASTER', new Date());
+    expect(snap.semesters).toMatchObject([
+      { track: null, semester: 1, credits: '3', electiveOffered: '0' },
+      { track: 'a – a', semester: 1, credits: '3', electiveOffered: '3' },
+      { track: 'a – a', semester: 2, credits: '0', electiveOffered: '3' },
+      { track: 'b – b', semester: 1, credits: '3', electiveOffered: '0' },
+    ]);
+    expect(snap.electiveGroups).toMatchObject([
+      { track: 'a – a', requiredCredits: '6' },
+    ]);
+    expect(programPdfHtml(snap)).toContain('Định hướng a – a');
+  });
+  it.each(['getJob', 'getState'])(
+    'returns a controlled queue error when %s fails',
+    async (operation) => {
+      const fail = vi.fn().mockRejectedValue(new Error('Redis'));
+      const getJob =
+        operation === 'getJob'
+          ? fail
+          : vi
+              .fn()
+              .mockResolvedValue({ data: { ownerId: 'u' }, getState: fail });
+      const service = new ProgramPdfExportsService(
+        { getJob } as never,
+        {} as never,
+        {} as never,
+        {} as never,
+      );
+      await expect(
+        service.status({ userId: 'u' } as AccessContext, 'id'),
+      ).rejects.toMatchObject({ code: 'PDF_QUEUE_UNAVAILABLE', status: 503 });
+    },
+  );
+  it.each([
+    ['ENOENT', 'PDF_FILE_MISSING'],
+    ['FILE_MISSING', 'PDF_FILE_MISSING'],
+    ['EACCES', 'PDF_READ_UNAVAILABLE'],
+  ])('distinguishes storage error %s from expiry', async (code, expected) => {
+    const queue = {
+      getJob: vi.fn().mockResolvedValue({
+        data: { ownerId: 'u', programId: 'p' },
+        getState: vi.fn().mockResolvedValue('completed'),
+        finishedOn: Date.now(),
+      }),
+    };
+    const prisma = {
+      program: {
+        findUnique: vi.fn().mockResolvedValue({ id: 'p', facultyId: 'f' }),
+      },
+    };
+    const service = new ProgramPdfExportsService(
+      queue as never,
+      prisma as never,
+      {} as never,
+      { open: vi.fn().mockRejectedValue({ code }) } as never,
+    );
+    await expect(
+      service.file({ userId: 'u', modeFor: () => 'DIRECT' } as never, 'id'),
+    ).rejects.toMatchObject({ code: expected });
+  });
   it('includes assigned cohorts when queuing a PDF export job', async () => {
     let queuedData: PdfJobData | undefined;
     const queue = {

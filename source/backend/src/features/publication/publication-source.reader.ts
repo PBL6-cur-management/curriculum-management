@@ -5,6 +5,10 @@ import {
   type Prisma,
 } from '../../generated/prisma/client.js';
 import type { AccessContext } from '../../shared/authz/access-context.js';
+import {
+  programScopeWhere,
+  resolveRoleResourceScope,
+} from '../../shared/authz/role-resource-scope.js';
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
 import { toWireDecimal } from '../../shared/decimal/decimal.js';
 import { AppException } from '../../shared/exception/app.exception.js';
@@ -22,6 +26,10 @@ type Db = PrismaService | Prisma.TransactionClient;
 
 const VERSION_INCLUDE = {
   program: { select: { id: true, programCode: true, facultyId: true } },
+  tracks: {
+    select: { id: true, trackCode: true, trackName: true },
+    orderBy: [{ sortOrder: 'asc' }, { trackCode: 'asc' }],
+  },
   effectiveSemester: { select: { semesterCode: true } },
   electiveGroups: { orderBy: { groupCode: 'asc' } },
   plos: { orderBy: [{ sortOrder: 'asc' }, { ploCode: 'asc' }] },
@@ -84,6 +92,9 @@ export class PublicationSourceReader {
       where: {
         id: versionId,
         programId,
+        program: programScopeWhere(
+          await resolveRoleResourceScope(this.prisma, access),
+        ),
         sourceRequestId: null,
         NOT: {
           correctionOfId: { not: null },

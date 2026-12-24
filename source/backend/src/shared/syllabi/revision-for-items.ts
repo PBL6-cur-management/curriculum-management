@@ -46,7 +46,13 @@ export async function revisionForItems(
         where: {
           id: { in: pinnedIds },
           sourceRequestId: null,
-          status: { in: [SyllabusStatus.PUBLISHED, SyllabusStatus.HISTORICAL] },
+          status: {
+            in: [
+              SyllabusStatus.PUBLISHED,
+              SyllabusStatus.PENDING,
+              SyllabusStatus.HISTORICAL,
+            ],
+          },
         },
         select: REVISION_SELECT,
       })

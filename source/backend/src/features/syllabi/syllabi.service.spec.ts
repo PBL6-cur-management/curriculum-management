@@ -188,6 +188,96 @@ describe('SyllabiService', () => {
   });
 
   describe('forCourse', () => {
+    it('separates upcoming revisions from the current revision and orders by effective date', async () => {
+      prisma.syllabus.findMany.mockResolvedValue([
+        revisionRow('PENDING'),
+        revisionRow('PUBLISHED'),
+      ]);
+      const result = await service.forCourse('c1', R1);
+      expect(result.published?.status).toBe('PUBLISHED');
+      expect(result.pendingRevisions.map((row) => row.status)).toEqual([
+        'PENDING',
+      ]);
+      expect(prisma.syllabus.findMany.mock.calls[0][0]).toMatchObject({
+        where: {
+          sourceRequestId: null,
+          status: { in: expect.arrayContaining(['PENDING']) },
+        },
+        orderBy: [
+          { effectiveSemester: { startDate: 'asc' } },
+          { revisionNumber: 'desc' },
+        ],
+      });
+    });
+
+    it('hides a private working copy even from an unscoped program viewer', async () => {
+      prisma.syllabus.findFirst.mockResolvedValue(
+        revisionRow('DRAFT', {
+          sourceRequestId: 'cr',
+          sourceRequest: { id: 'cr', createdById: 'other' },
+        }),
+      );
+      await expect(service.forCourse('c1', R3, 'cr')).rejects.toMatchObject({
+        code: 'SYLLABUS_NOT_FOUND',
+      });
+    });
+
+    it('requires a teaching assignment for the exact course even in the same group', async () => {
+      const lecturer = new AccessContext('user', R5.assignments, 'R5');
+      prisma.course.findUnique.mockResolvedValue(courseRow({ lecturers: [] }));
+      expect((await service.forCourse('c1', lecturer)).canCreate).toBe(false);
+      await expect(service.create('c1', lecturer)).rejects.toMatchObject({
+        code: 'OUT_OF_SCOPE',
+      });
+      prisma.syllabus.findUnique.mockResolvedValue({
+        ...accessRow('DRAFT'),
+        sourceRequest: { id: 'cr', createdById: 'user', status: 'DRAFT' },
+      });
+      await expect(service.update('s1', {}, lecturer)).rejects.toMatchObject({
+        code: 'OUT_OF_SCOPE',
+      });
+      prisma.course.findUnique.mockResolvedValue(
+        courseRow({
+          lecturers: [
+            {
+              lecturerId: 'user',
+              lecturer: { fullName: 'User' },
+              isPrimary: false,
+            },
+          ],
+        }),
+      );
+      expect((await service.forCourse('c1', lecturer)).canCreate).toBe(true);
+    });
+
+    it('lets a director edit only a course in their program', async () => {
+      const director = new AccessContext(
+        'user',
+        [
+          {
+            ...R3.assignments[0],
+            roleCode: 'R3',
+            scope: {
+              all: false,
+              orgUnitIds: new Set(),
+              subjectGroupIds: new Set(),
+              studentIds: new Set(),
+              programIds: new Set(['p1']),
+            },
+          },
+        ],
+        'R3',
+      );
+      prisma.course.findUnique.mockResolvedValue(
+        courseRow({ curriculumItems: [{ version: { programId: 'p1' } }] }),
+      );
+      expect((await service.forCourse('c1', director)).canCreate).toBe(true);
+      prisma.course.findUnique.mockResolvedValue(
+        courseRow({ curriculumItems: [{ version: { programId: 'p2' } }] }),
+      );
+      expect((await service.forCourse('c1', director)).canCreate).toBe(false);
+    });
+
     const versionItem = {
       id: 'old-item',
       courseId: 'c1',
@@ -800,7 +890,7 @@ describe('SyllabiService', () => {
       });
 
       await service.update('s1', { objectives: '<p>OK</p>' }, R3);
-      expect(order).toEqual(['lock', 'read', 'write']);
+      expect(order).toEqual(['read', 'lock', 'read', 'write']);
     });
   });
 });

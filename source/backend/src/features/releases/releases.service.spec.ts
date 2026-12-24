@@ -65,7 +65,10 @@ describe('ReleasesService', () => {
     assertPasses: ReturnType<typeof vi.fn>;
   };
   let publisher: { promote: ReturnType<typeof vi.fn> };
-  let history: { detail: ReturnType<typeof vi.fn> };
+  let history: {
+    scopedProgram: ReturnType<typeof vi.fn>;
+    detail: ReturnType<typeof vi.fn>;
+  };
   let service: ReleasesService;
 
   beforeEach(() => {
@@ -100,7 +103,10 @@ describe('ReleasesService', () => {
         status: 'ACTIVE',
       }),
     };
-    history = { detail: vi.fn().mockResolvedValue({ id: 'v1' }) };
+    history = {
+      scopedProgram: vi.fn(),
+      detail: vi.fn().mockResolvedValue({ id: 'v1' }),
+    };
     const prisma = {
       ...db,
       $transaction: vi.fn((run: (tx: unknown) => unknown) => run(db)),
@@ -110,6 +116,7 @@ describe('ReleasesService', () => {
       consistency as unknown as ConsistencyChecker,
       publisher as unknown as VersionPublisher,
       history as unknown as VersionHistoryReader,
+      {} as never,
     );
   });
 
@@ -134,6 +141,23 @@ describe('ReleasesService', () => {
       expect(history.detail).toHaveBeenCalledWith('p1', 'v1', R1);
     });
 
+    it('checks view permission before taking a publication lock', async () => {
+      history.scopedProgram.mockRejectedValueOnce(new Error('denied'));
+      await expect(service.release('p1', 'v1', dto, R1)).rejects.toThrow(
+        'denied',
+      );
+      expect(db.$queryRaw).not.toHaveBeenCalled();
+      expect(publisher.promote).not.toHaveBeenCalled();
+    });
+    it('aborts promotion on a consistency error', async () => {
+      consistency.assertPasses.mockRejectedValueOnce(
+        new Error('CONSISTENCY_FAILED'),
+      );
+      await expect(service.release('p1', 'v1', dto, R1)).rejects.toThrow(
+        'CONSISTENCY_FAILED',
+      );
+      expect(publisher.promote).not.toHaveBeenCalled();
+    });
     it('takes the number the user typed', async () => {
       await service.release('p1', 'v1', { ...dto, versionNumber: '2.0' }, R1);
 
@@ -195,15 +219,15 @@ describe('ReleasesService', () => {
       expect(publisher.promote).not.toHaveBeenCalled();
     });
 
-    it('allows releasing even when consistency or syllabus warnings exist (advisory only)', async () => {
+    it('blocks release when the syllabus is missing', async () => {
       db.curriculumItem.findMany.mockResolvedValue([
         { courseId: 'c1', course: { courseCode: 'IT1' } },
       ]);
       db.syllabus.findMany.mockResolvedValue([]);
-
-      await service.release('p1', 'v1', dto, R1);
-
-      expect(publisher.promote).toHaveBeenCalledTimes(1);
+      await expect(service.release('p1', 'v1', dto, R1)).rejects.toMatchObject({
+        code: 'SYLLABUS_INCOMPLETE',
+      });
+      expect(publisher.promote).not.toHaveBeenCalled();
     });
   });
 
@@ -219,18 +243,18 @@ describe('ReleasesService', () => {
       expect(result.consistencyIssues).toHaveLength(1);
     });
 
-    it('reports consistency and missing syllabus findings as warnings without blocking release, and is for R1 only', async () => {
+    it('blocks consistency errors and missing syllabi, and is for R1 only', async () => {
       consistency.check.mockResolvedValue({
         issues: [{ code: 'DUPLICATE_COURSE', severity: 'ERROR' }],
       });
-      expect((await service.check('p1', 'v1', R1)).canRelease).toBe(true);
+      expect((await service.check('p1', 'v1', R1)).canRelease).toBe(false);
 
       consistency.check.mockResolvedValue({ issues: [] });
       db.curriculumItem.findMany.mockResolvedValue([
         { courseId: 'c1', course: { courseCode: 'IT1' } },
       ]);
       const result = await service.check('p1', 'v1', R1);
-      expect(result.canRelease).toBe(true);
+      expect(result.canRelease).toBe(false);
       expect(result.syllabusIssues[0]).toMatchObject({
         code: 'MISSING_SYLLABUS',
       });

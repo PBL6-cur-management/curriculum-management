@@ -158,6 +158,9 @@ export function CourseGraphCanvas({
     try {
       instance = new Graph({
         container: host,
+        ...(focus && {
+          devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+        }),
         width,
         height,
         animation: false,

@@ -54,7 +54,7 @@ export type BatchDetailRow = Prisma.ImportBatchGetPayload<{
   select: typeof BATCH_DETAIL_SELECT;
 }>;
 
-export function toSummaryDto(row: BatchSummaryRow): ImportBatchSummaryDto {
+export function toSummaryDto(row: BatchSummaryRow) {
   return {
     id: row.id,
     importType: row.importType,
@@ -77,7 +77,7 @@ export function toSummaryDto(row: BatchSummaryRow): ImportBatchSummaryDto {
     errorRows: row.errorRows,
     recordedAt: row.recordedAt.toISOString(),
     finishedAt: row.finishedAt?.toISOString() ?? null,
-  };
+  } satisfies ImportBatchSummaryDto;
 }
 export function toDetailDto(
   row: BatchDetailRow,
@@ -88,7 +88,10 @@ export function toDetailDto(
   const fileAvailable = row.file !== null && row.file.expiresAt > now;
   return {
     ...toSummaryDto(row),
-    report,
+    report: report && {
+      formatErrors: report.formatErrors,
+      issues: report.issues,
+    },
     fileAvailable,
     canCommit:
       row.status === ImportBatchStatus.DRY_RUN &&

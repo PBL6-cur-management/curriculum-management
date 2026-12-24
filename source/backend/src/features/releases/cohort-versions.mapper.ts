@@ -24,6 +24,7 @@ export function toCohortAssignmentDto(
 ): CohortVersionAssignmentDto {
   return {
     id: fact.id,
+    supersededByVersion: fact.supersededByVersion,
     cohort: {
       id: fact.cohort.id,
       cohortCode: fact.cohort.cohortCode,

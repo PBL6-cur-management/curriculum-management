@@ -290,7 +290,6 @@ export class MajorsService {
     for (const id of majorIds) {
       result.set(id, {
         activeProgramCount: activeBy.get(id) ?? 0,
-        studentCount: 0,
       });
     }
     return result;
@@ -485,7 +484,6 @@ export class MajorsService {
         trackCount: rep?._count.tracks ?? 0,
         ploCount: rep?._count.plos ?? 0,
         courseCount: rep ? (versionCourses.get(rep.id)?.size ?? 0) : 0,
-        studentCount: 0,
         cohorts: [...(cohortsByProgram.get(p.id) ?? [])].sort(),
       };
     });
@@ -526,7 +524,6 @@ export class MajorsService {
     return {
       major: toMajorDto(row, {
         activeProgramCount: programs.filter(activeStatus).length,
-        studentCount: 0,
       }),
       stats: {
         totalPrograms: programs.length,
@@ -543,7 +540,6 @@ export class MajorsService {
           (n, p) => n + p.releasedVersionCount,
           0,
         ),
-        totalStudents: 0,
         totalCourses: courseMap.size,
         publishedSyllabi: courses.filter((c) => c.hasPublishedSyllabus).length,
         totalPlos: programs.reduce((n, p) => n + p.ploCount, 0),

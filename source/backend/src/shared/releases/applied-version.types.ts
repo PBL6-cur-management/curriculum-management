@@ -19,6 +19,8 @@ export interface CohortAssignmentFact {
   id: string;
   cohort: Pick<Cohort, 'id' | 'cohortCode' | 'intakeYear'>;
   version: IssuedVersionFact;
+  supersededByVersion?: { id: string; versionNumber: string | null } | null;
+  statusRevision?: number;
   fromSemester: StartedSemester;
   createdAt: Date;
   disabledAt: Date | null;

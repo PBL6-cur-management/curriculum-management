@@ -12,7 +12,6 @@ export type MajorQuery = NonNullable<
 
 export type MajorItemExtended = MajorItem & {
   activeProgramCount?: number;
-  studentCount?: number;
 };
 
 export type MajorPageExtended = Omit<MajorPage, 'items'> & {
@@ -29,7 +28,6 @@ export interface MajorOverviewStats {
   draftPrograms: number;
   inactivePrograms: number;
   releasedVersions: number;
-  totalStudents: number;
   totalCourses: number;
   publishedSyllabi: number;
   totalPlos: number;
@@ -59,7 +57,6 @@ export interface MajorOverviewProgram {
   trackCount: number;
   ploCount: number;
   courseCount: number;
-  studentCount: number;
   cohorts: string[];
 }
 
@@ -96,7 +93,6 @@ export interface MajorOverviewCohortBreakdown {
   programName: string;
   cohortId: string;
   cohortCode: string;
-  studentCount: number;
 }
 
 export interface MajorOverview {

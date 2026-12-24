@@ -1,4 +1,5 @@
-﻿import {
+import { resolveSemesterTimeStatus } from '../../../shared/releases/semesters';
+import {
   StopOutlined,
   ThunderboltOutlined,
   UndoOutlined,
@@ -36,7 +37,6 @@ import type {
   CohortDetailSummary,
   CohortProgramVersion,
   CohortSemesterItem,
-  CohortVersionAssignment,
   SemesterChangeRequest,
 } from '../api/releases';
 import { BulkAssignCohortProgramsModal } from '../components/BulkAssignCohortProgramsModal';
@@ -59,54 +59,20 @@ const REQUEST_TYPE_LABELS: Record<string, string> = {
   ORGANIZATION: 'Tổ chức',
 };
 
-const TERM_DURATION_DAYS = 140;
-
-function resolveSemesterTimeStatus(startDate: string | null): {
-  label: string;
-  color: string;
-} {
-  if (!startDate) return { label: 'Chưa xếp lịch', color: 'default' };
-  const start = new Date(`${startDate}T00:00:00`);
-  if (Number.isNaN(start.getTime())) {
-    return { label: 'Chưa xếp lịch', color: 'default' };
-  }
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const end = new Date(start.getTime() + TERM_DURATION_DAYS * 86_400_000);
-  if (today < start) return { label: 'Sắp tới', color: 'blue' };
-  if (today <= end) return { label: 'Đang diễn ra', color: 'green' };
-  return { label: 'Đã qua', color: 'default' };
-}
-
 function toStatusAssignment(
   cohort: CohortDetailSummary,
   row: CohortProgramVersion,
-): CohortVersionAssignment {
-  const fromSemester = {
-    id: row.fromSemesterId,
-    semesterCode: row.fromSemesterCode,
-    academicYear: row.fromAcademicYear,
-    termInYear: 1,
-    startDate: row.fromSemesterStartDate,
-    startDateEstimated: false,
-  };
+) {
   return {
     id: row.id,
-    cohort: {
-      id: cohort.id,
-      cohortCode: cohort.cohortCode,
-      intakeYear: cohort.intakeYear,
+    cohort,
+    version: { versionNumber: versionLabel(row) },
+    fromSemester: {
+      semesterCode: row.fromSemesterCode,
+      startDate: row.fromSemesterStartDate,
     },
-    version: {
-      id: row.versionId,
-      versionNumber: versionLabel(row),
-      status: row.versionStatus === 'DRAFT' ? 'ACTIVE' : row.versionStatus,
-      decisionNumber: row.decisionNumber,
-      effectiveSemester: fromSemester,
-    },
-    fromSemester,
-    createdAt: '',
     disabledAt: row.disabledAt,
+    supersededByVersion: row.supersededByVersion,
   };
 }
 
@@ -383,10 +349,7 @@ export function CohortDetailPage() {
                       dataIndex: 'startDate',
                       width: 160,
                       render: (startDate: string | null) => (
-                        <SemesterStartDate
-                          startDate={startDate}
-                          estimated={false}
-                        />
+                        <SemesterStartDate startDate={startDate} />
                       ),
                     },
                     {

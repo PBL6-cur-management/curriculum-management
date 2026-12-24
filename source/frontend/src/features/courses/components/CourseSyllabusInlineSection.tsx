@@ -1,3 +1,4 @@
+import { PendingSyllabusBanner } from '../../syllabi/components/PendingSyllabusBanner';
 import { Alert, Button, Card, Empty, Skeleton, Tabs } from 'antd';
 import type { Syllabus } from '../../syllabi/api/syllabi';
 import { SyllabusActions } from '../../syllabi/components/SyllabusActions';
@@ -44,14 +45,18 @@ export function CourseSyllabusInlineSection({
     return null;
   }
 
-  const revisions = [data.published, data.draft].filter(
+  const revisions = [
+    data.published,
+    ...(data.pendingRevisions ?? []),
+    data.draft,
+  ].filter(
     (revision): revision is Syllabus =>
       revision !== null && revision !== undefined,
   );
 
   const renderRevision = (revision: Syllabus) => {
     const canAttachPublished =
-      data.canAttachToPublished && revision.status !== 'DRAFT';
+      data.canAttachToPublished && revision.status === 'PUBLISHED';
     return (
       <SyllabusSections
         embedded
@@ -76,6 +81,7 @@ export function CourseSyllabusInlineSection({
       title="Đề cương chi tiết học phần"
       extra={<SyllabusActions data={data} />}
     >
+      <PendingSyllabusBanner data={data} />
       {revisions.length === 0 ? (
         <Empty description={NO_SYLLABUS} />
       ) : revisions.length === 1 ? (

@@ -30,7 +30,7 @@ import {
   type ImportJobData,
 } from './import.constants.js';
 import { IMPORT_ABORT_MESSAGE } from './import-errors.js';
-import { toReportJson } from './import-mapping.js';
+import { fromReportJson, toReportJson } from './import-mapping.js';
 import { readImportSheet, validateImport } from './import-validation.js';
 import type { ImportReport } from './validation/import-report.js';
 import { writeCatalog } from './writers/catalog-writer.js';
@@ -169,7 +169,11 @@ export class ImportsProcessor
         totalRows: result.totalRows,
         errorRows: result.errorRows,
         successRows: result.totalRows - result.errorRows,
-        errorReport: toReportJson(result.report),
+        errorReport: toReportJson(
+          result.importType === ImportType.CURRICULUM
+            ? { ...result.report, removedItemIds: result.plan.removedItemIds }
+            : result.report,
+        ),
         finishedAt: new Date(),
       },
     });
@@ -243,6 +247,21 @@ export class ImportsProcessor
             abortReport('CHANGED_SINCE_DRY_RUN', result.report),
           );
           return;
+        }
+        if (result.importType === ImportType.CURRICULUM) {
+          // Old batches without a preview cannot authorize any deletions.
+          const preview = fromReportJson(batch.errorReport)?.removedItemIds;
+          const approved = new Set(Array.isArray(preview) ? preview : []);
+          if (result.plan.removedItemIds.some((id) => !approved.has(id))) {
+            await this.abort(
+              tx,
+              batchId,
+              batch.status,
+              result.totalRows,
+              abortReport('UNPREVIEWED_DELETE', result.report),
+            );
+            return;
+          }
         }
         if (result.importType === ImportType.COURSE_CATALOG)
           await writeCatalog(tx, result.plan);

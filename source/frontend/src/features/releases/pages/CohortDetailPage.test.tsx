@@ -15,7 +15,6 @@ function makeDetail(
     cohort: { id: 'c26', cohortCode: 'K2026', intakeYear: 2026 },
     counts: {
       programs: disabledAt ? 0 : 1,
-      students: 0,
       semesters: 1,
       changeRequests: 0,
     },
@@ -35,7 +34,6 @@ function makeDetail(
         fromSemesterStartDate: '2026-08-10',
         disabledAt,
         scheduleRevision: revision,
-        studentCount: 0,
       },
     ],
     semesters: [

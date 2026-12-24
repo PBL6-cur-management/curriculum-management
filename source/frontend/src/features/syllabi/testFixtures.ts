@@ -179,6 +179,7 @@ export function courseSyllabus(
     ],
     published: null,
     draft: syllabus(),
+    pendingRevisions: [],
     canCreate: false,
     canEditClos: true,
     editPath: 'DIRECT',

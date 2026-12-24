@@ -374,7 +374,14 @@ export class CoursesService {
         where: {
           courseId: course.id,
           sourceRequestId: null,
-          ...(!seesDrafts && { status: { not: SyllabusStatus.DRAFT } }),
+          status: {
+            in: [
+              SyllabusStatus.PUBLISHED,
+              SyllabusStatus.PENDING,
+              SyllabusStatus.HISTORICAL,
+              ...(seesDrafts ? [SyllabusStatus.DRAFT] : []),
+            ],
+          },
         },
         orderBy: [{ revisionNumber: 'desc' }, { createdAt: 'desc' }],
         select: {

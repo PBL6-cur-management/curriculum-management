@@ -30,6 +30,14 @@ function setup() {
     publishedById: 'office',
   };
   const db = {
+    syllabus: {
+      findMany: vi.fn().mockResolvedValue([]),
+      count: vi.fn().mockResolvedValue(0),
+      findUniqueOrThrow: vi.fn(),
+      findFirst: vi.fn(),
+      updateMany: vi.fn(),
+      update: vi.fn(),
+    },
     major: { findUnique: vi.fn().mockResolvedValue({ id: 'm2' }) },
     program: { update: vi.fn().mockResolvedValue({}) },
     programVersion: {
@@ -39,7 +47,11 @@ function setup() {
       findUniqueOrThrow: vi.fn((args: { select?: unknown }) =>
         Promise.resolve(
           args.select
-            ? { status: version.status, originRequest: version.originRequest }
+            ? {
+                effectiveSemesterId: version.effectiveSemesterId,
+                status: version.status,
+                originRequest: version.originRequest,
+              }
             : version,
         ),
       ),
@@ -183,7 +195,10 @@ describe('VersionActivator', () => {
         id,
         programId: 'p1',
         majorCode: 'M02',
-        status: 'PENDING',
+        OR: [
+          { status: 'PENDING' },
+          { status: 'HISTORICAL', correctedBy: { status: { not: 'DRAFT' } } },
+        ],
       })),
     );
     expect(s.db.program.update).toHaveBeenCalledExactlyOnceWith({
@@ -407,6 +422,59 @@ describe('VersionActivator', () => {
     expect(s.notifier.effective).toHaveBeenCalledTimes(1);
   });
 
+  it('does not activate a version rescheduled while waiting for locks', async () => {
+    s.db.programVersion.findUniqueOrThrow
+      .mockResolvedValueOnce(s.version)
+      .mockResolvedValueOnce({ ...s.version, effectiveSemesterId: 'later' });
+    expect(await s.activator.activate(s.tx, 'v2', TODAY)).toBe(false);
+    expect(s.db.programVersion.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('keeps the request open for a pending syllabus', async () => {
+    s.db.syllabus.count.mockResolvedValue(1);
+    await s.activator.activate(s.tx, 'v2', TODAY);
+    expect(s.recorder.close).not.toHaveBeenCalled();
+  });
+  it('publishes due sibling before closing the request', async () => {
+    const row = {
+      id: 's',
+      courseId: 'c',
+      effectiveSemesterId: 'sem',
+      status: 'PENDING',
+      revisionNumber: 2,
+      effectiveSemester: { startDate: TODAY },
+    };
+    s.db.syllabus.findMany.mockResolvedValue([row]);
+    s.db.syllabus.findUniqueOrThrow.mockResolvedValue(row);
+    await s.activator.activate(s.tx, 'v2', TODAY);
+    expect(s.db.syllabus.update).toHaveBeenCalledWith({
+      where: { id: 's', status: 'PENDING' },
+      data: { status: 'PUBLISHED' },
+    });
+    expect(s.recorder.close).toHaveBeenCalledAfter(s.db.syllabus.update);
+  });
+  it('activates a syllabus without versions once, only when due', async () => {
+    const row = {
+      id: 's',
+      courseId: 'c',
+      originRequestId: 'req',
+      effectiveSemesterId: 'sem',
+      status: 'PENDING',
+      revisionNumber: 2,
+      effectiveSemester: { startDate: TODAY },
+    };
+    s.db.syllabus.findUniqueOrThrow.mockResolvedValue(row);
+    s.db.semester.findUniqueOrThrow.mockResolvedValue({ startDate: TODAY });
+    expect(await s.activator.activateSyllabus(s.tx, 's', PAST)).toBe(false);
+    expect(s.db.syllabus.updateMany).not.toHaveBeenCalled();
+    expect(await s.activator.activateSyllabus(s.tx, 's', TODAY)).toBe(true);
+    expect(s.db.syllabus.updateMany).toHaveBeenCalledBefore(
+      s.db.syllabus.update,
+    );
+    row.status = 'PUBLISHED';
+    expect(await s.activator.activateSyllabus(s.tx, 's', TODAY)).toBe(false);
+    expect(s.notifier.effective).toHaveBeenCalledTimes(1);
+  });
   it('leaves the request open while another of its versions still waits', async () => {
     s.db.programVersion.count.mockResolvedValue(1);
 

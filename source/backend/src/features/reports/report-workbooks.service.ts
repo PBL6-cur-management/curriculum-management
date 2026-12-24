@@ -199,6 +199,7 @@ export class ReportWorkbooksService {
         `TC ${label(right)}`,
         `Loại ${label(right)}`,
         'Khác nhau',
+        'Mã định hướng',
       ],
       result.shared.map((row) => [
         row.courseCode,
@@ -210,6 +211,7 @@ export class ReportWorkbooksService {
         Number(row.right!.credits),
         yesNo(row.right!.isElective),
         row.differences.map((key) => DIFFERENCE_LABELS[key] ?? key).join(', '),
+        row.trackCode,
       ]),
     );
     sheet(
@@ -222,6 +224,7 @@ export class ReportWorkbooksService {
         `Mã HP ${label(right)}`,
         'Tên HP',
         'TC',
+        'Mã định hướng',
       ],
       result.equivalent.map((pair) => [
         pair.left.courseCode,
@@ -230,6 +233,7 @@ export class ReportWorkbooksService {
         pair.right.courseCode,
         pair.right.courseName,
         Number(pair.right.right!.credits),
+        pair.left.trackCode,
       ]),
     );
     for (const [name, rows, key] of [
@@ -239,13 +243,14 @@ export class ReportWorkbooksService {
       sheet(
         book,
         name,
-        ['Mã HP', 'Tên HP', 'Học kỳ', 'Tín chỉ', 'Loại'],
+        ['Mã HP', 'Tên HP', 'Học kỳ', 'Tín chỉ', 'Loại', 'Mã định hướng'],
         rows.map((row) => [
           row.courseCode,
           row.courseName,
           row[key]!.plannedSemester,
           Number(row[key]!.credits),
           yesNo(row[key]!.isElective),
+          row.trackCode,
         ]),
       );
   }
@@ -271,12 +276,12 @@ export class ReportWorkbooksService {
       ['Mục', 'Tín chỉ'],
       [
         ['Tổng tín chỉ các dòng', Number(totals.allRows)],
-        ['Bắt buộc', Number(totals.compulsory)],
+        ['Bắt buộc được mở (mọi định hướng)', Number(totals.compulsory)],
         ['Tự chọn được mở', Number(totals.electiveOffered)],
         [
           totals.requiredIsPartial
             ? 'Yêu cầu tốt nghiệp (phần tính được theo tín chỉ)'
-            : 'Yêu cầu tốt nghiệp (bắt buộc + tối thiểu tự chọn)',
+            : 'Yêu cầu tốt nghiệp (khung chung + định hướng cao nhất)',
           Number(totals.required),
         ],
         ['Tổng công bố của phiên bản', Number(totals.declaredTotal)],
@@ -410,8 +415,17 @@ export class ReportWorkbooksService {
     const pinIds = version.items.flatMap((item) =>
       item.syllabusId ? [item.syllabusId] : [],
     );
+    const statuses: SyllabusStatus[] = [
+      SyllabusStatus.PUBLISHED,
+      SyllabusStatus.HISTORICAL,
+    ];
+    if (version.status === 'PENDING') statuses.push(SyllabusStatus.PENDING);
     const syllabi = await this.prisma.syllabus.findMany({
-      where: { id: { in: pinIds } },
+      where: {
+        id: { in: pinIds },
+        sourceRequestId: null,
+        status: { in: statuses },
+      },
       select: {
         id: true,
         status: true,
@@ -438,7 +452,7 @@ export class ReportWorkbooksService {
       const pin = item.syllabusId ? byId.get(item.syllabusId) : undefined;
       return (
         !pin ||
-        pin.status === SyllabusStatus.DRAFT ||
+        !statuses.includes(pin.status) ||
         pin.revisionNumber === null ||
         pin.assessmentComponents.length === 0
       );
@@ -649,7 +663,13 @@ export class ReportWorkbooksService {
           where: {
             version: {
               sourceRequestId: null,
-              status: { in: ['ACTIVE', 'PENDING'] },
+              OR: [
+                { status: { in: ['ACTIVE', 'PENDING'] } },
+                {
+                  status: 'HISTORICAL',
+                  cohortVersions: { some: { disabledAt: null } },
+                },
+              ],
             },
           },
           select: {

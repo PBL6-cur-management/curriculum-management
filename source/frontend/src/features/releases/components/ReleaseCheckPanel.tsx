@@ -42,9 +42,17 @@ export function ReleaseCheckPanel({
     <Flex vertical gap="middle">
       <Flex justify="space-between" align="center" wrap gap="small">
         <Alert
-          type={hasWarnings ? 'warning' : 'success'}
+          type={
+            !check.canRelease ? 'error' : hasWarnings ? 'warning' : 'success'
+          }
           showIcon
-          title={hasWarnings ? CHECK_BLOCKED_NOTE : CHECK_CLEAN_NOTE}
+          title={
+            !check.canRelease
+              ? 'Chưa thể ban hành. Hãy sửa lỗi khung chương trình, bổ sung đề cương còn thiếu hoặc chưa đủ nội dung rồi kiểm tra lại.'
+              : hasWarnings
+                ? CHECK_BLOCKED_NOTE
+                : CHECK_CLEAN_NOTE
+          }
         />
         <Button loading={refreshing} onClick={onRerun}>
           {CHECK_RERUN_LABEL}
@@ -55,9 +63,7 @@ export function ReleaseCheckPanel({
           size="small"
           bordered
           header={
-            <Typography.Text strong>
-              Cảnh báo khung chương trình (không chặn ban hành)
-            </Typography.Text>
+            <Typography.Text strong>Lỗi khung chương trình</Typography.Text>
           }
           dataSource={errors}
           renderItem={(issue) => (
@@ -84,9 +90,7 @@ export function ReleaseCheckPanel({
           size="small"
           bordered
           header={
-            <Typography.Text strong>
-              Cảnh báo đề cương (không chặn ban hành)
-            </Typography.Text>
+            <Typography.Text strong>Đề cương cần bổ sung</Typography.Text>
           }
           dataSource={check.syllabusIssues}
           renderItem={(issue) => (

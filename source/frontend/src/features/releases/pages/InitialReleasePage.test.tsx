@@ -1,4 +1,10 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ReleaseCheck } from '../api/releases';
 import {
@@ -34,6 +40,9 @@ function renderPage(
     permissions: ['version.publish', 'program.view'],
     reads: {
       [CHECK_URL]: data,
+      '/api/programs/p1': { programCode: 'CT-CNTT' },
+      '/api/programs/p2': { programCode: 'CT-KHMT' },
+      '/api/programs/p2/versions/v2/release-check': check({ versionId: 'v2' }),
       '/api/semesters': SEMESTERS,
       '/api/cohorts': [{ id: 'k1', cohortCode: 'K2026', intakeYear: 2026 }],
     },
@@ -73,10 +82,10 @@ describe('InitialReleasePage (MH-45)', () => {
     expect(screen.getByRole('button', { name: 'Ban hành' })).toBeEnabled();
   });
 
-  it('shows consistency and syllabus findings as warnings without blocking release', async () => {
+  it('blocks release when the check rejects consistency and syllabus issues', async () => {
     renderPage(
       check({
-        canRelease: true,
+        canRelease: false,
         consistencyIssues: [
           {
             code: 'DUPLICATE_COURSE',
@@ -128,7 +137,7 @@ describe('InitialReleasePage (MH-45)', () => {
         /chưa có mô tả học phần; chưa có mục tiêu học phần; chưa khai báo công thức điểm; còn CLO chưa được đánh giá/,
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Ban hành' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Ban hành' })).toBeDisabled();
   });
 
   it('shows Warnings without blocking', async () => {
@@ -174,9 +183,25 @@ describe('InitialReleasePage (MH-45)', () => {
     expect(
       within(dialog).getByText('Ban hành phiên bản này?'),
     ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(within(dialog).getByText('CT-CNTT')).toBeVisible(),
+    );
+    expect(within(dialog).getByText(SEMESTER.semesterCode)).toBeVisible();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Hủy' }));
 
     // Nothing was sent after cancelling.
+    expect(writes).toEqual([]);
+  });
+
+  it('clears the form and confirmation when navigating to a different program', async () => {
+    const { router, writes } = renderPage(check());
+    await fillAndSubmit();
+    await screen.findByRole('dialog');
+    await act(async () => {
+      await router.navigate('/programs/p2/versions/v2/release');
+    });
+    expect(await screen.findByLabelText('Văn bản phê duyệt')).toHaveValue('');
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(writes).toEqual([]);
   });
 

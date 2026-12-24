@@ -1,10 +1,8 @@
 import { approvalScope } from './final-approval-scope.js';
 import { toIsoDay } from '../../shared/time/today.js';
 import { Injectable } from '@nestjs/common';
-import {
-  ChangeRequestType,
-  type ChangeRequest,
-} from '../../generated/prisma/client.js';
+import type { ChangeRequest } from '../../generated/prisma/client.js';
+import { gradingRequest } from './grading-changes.js';
 import { newestReleasedVersion } from '../../shared/change-requests/released-base.js';
 import {
   WORKSPACE_KIND,
@@ -60,13 +58,14 @@ export class FinalApprovalPreviewReader {
           })
         : Promise.resolve([]),
     ]);
+    const grading = await gradingRequest(this.prisma, request);
     const base = {
       requestId: request.id,
       requestCode: request.requestCode,
       requestType: request.requestType,
       stale: await this.stale.isStale(this.prisma, request),
-      canAllowPastSemester:
-        request.requestType !== ChangeRequestType.GRADING_FORMULA,
+      hasGradingChanges: grading,
+      canAllowPastSemester: !grading,
       effectiveSemester: proposedSemester
         ? toSemesterDto(proposedSemester)
         : null,
@@ -89,7 +88,7 @@ export class FinalApprovalPreviewReader {
       return {
         ...base,
         kind: 'SYLLABUS',
-        ...(await this.calendar(affected, true)),
+        ...(await this.calendar(affected, true, proposedSemester?.startDate)),
         ...scope,
         affectedPrograms: affected,
         copyIssues,
@@ -115,6 +114,7 @@ export class FinalApprovalPreviewReader {
   private async calendar(
     affected: FinalApprovalProgramDto[],
     includeCohortLinks: boolean,
+    effectiveStart?: Date | null,
   ) {
     if (!affected.length) return {};
     const codes = new Map(
@@ -140,6 +140,8 @@ export class FinalApprovalPreviewReader {
           fromSemester: { startDate: { not: null } },
         },
         select: {
+          id: true,
+          fromSemesterId: true,
           cohortId: true,
           programVersion: { select: { programId: true } },
           fromSemester: { select: { startDate: true } },
@@ -148,13 +150,20 @@ export class FinalApprovalPreviewReader {
       }),
       includeCohortLinks
         ? this.prisma.cohortVersion.findMany({
-            where: { disabledAt: null },
+            where: {
+              disabledAt: null,
+              ...(effectiveStart
+                ? { fromSemester: { startDate: { lte: effectiveStart } } }
+                : {}),
+            },
             distinct: ['cohortId'],
             select: { cohortId: true },
           })
         : Promise.resolve([]),
     ]);
     const assignmentStarts = assignments.map((row) => ({
+      assignmentId: row.id,
+      fromSemesterId: row.fromSemesterId,
       programId: row.programVersion.programId,
       programCode: codes.get(row.programVersion.programId)!,
       cohortId: row.cohortId,
@@ -167,6 +176,12 @@ export class FinalApprovalPreviewReader {
     const enrolledProgramCohorts: { programId: string; cohortId: string }[] =
       [];
     for (const row of assignments) {
+      if (
+        effectiveStart &&
+        (!row.fromSemester.startDate ||
+          row.fromSemester.startDate > effectiveStart)
+      )
+        continue;
       const key = `${row.programVersion.programId}:${row.cohortId}`;
       if (enrolledSet.has(key)) continue;
       enrolledSet.add(key);

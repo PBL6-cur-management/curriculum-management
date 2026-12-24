@@ -129,7 +129,7 @@ thuộc nhóm mình. Tài liệu sẽ có 1 bảng ma trận `vai trò × hành 
 - Xem đề cương chi tiết + công thức điểm của từng HP.
 - Gợi ý học phần đủ điều kiện đăng ký cho học kỳ tới.
 - REST API + tài liệu OpenAPI để dDUT tích hợp. **Web là trọng tâm**, app chỉ tiêu thụ API.
-- F-28: ứng dụng di động độc lập mô phỏng dDUT chỉ dùng cho trình diễn, ở repo riêng `dut_curriculum_app`, tiêu thụ API hiện có bằng phiên cookie; không thay thế ứng dụng dDUT của Trường. Tài khoản `demo.sinhvien` dùng hồ sơ và kết quả tổng hợp, không gắn với sinh viên thật.
+- F-28 đã ngừng hỗ trợ. Ứng dụng dDUT mô phỏng thuộc kho riêng. Hệ thống không còn tạo tài khoản sinh viên demo.
 
 **M10 — Tích hợp dữ liệu (Excel + DB)**
 - Import Excel: danh mục HP, khung CTĐT, bảng điểm SV. Bắt buộc có **dry-run** và báo lỗi theo từng

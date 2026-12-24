@@ -26,7 +26,15 @@ import {
   useCohorts,
   useSemesters,
 } from '../../../shared/releases/useReleaseOptions';
-import { FinalApprovalPreview } from '../components/FinalApprovalPreview';
+import {
+  isBeforeCohortIntake,
+  todayInVietnam,
+} from '../../../shared/releases/semesters';
+import {
+  AssignmentSummary,
+  FinalApprovalPreview,
+  RESTORE_INSTRUCTIONS,
+} from '../components/FinalApprovalPreview';
 import {
   COURSE_CHANGE_NOTICE,
   COURSE_CHANGE_TYPES,
@@ -56,13 +64,11 @@ interface Values {
   cohortIds?: string[];
   remark?: string;
   allowPastSemester?: boolean;
-  replaceSameSemesterAssignments?: boolean;
+  expectedReplacedAssignmentIds?: string[];
+  assignmentSignature?: string;
 }
 
 const API_DATE_FORMAT = 'YYYY-MM-DD';
-const VIETNAM_DATE_FORMATTER = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Asia/Ho_Chi_Minh',
-});
 const DECISION_NUMBER_MAX = 100;
 const REMARK_MAX = 2000;
 
@@ -83,17 +89,16 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
   const navigate = useNavigate();
   const { message } = App.useApp();
   const [form] = Form.useForm<Values>();
-  const effectiveSemesterId = Form.useWatch('effectiveSemesterId', form);
-  const cohortIds = Form.useWatch('cohortIds', form);
+  // Form.useWatch batches updates into the next task. Capture the scope synchronously
+  // so even an immediate submit confirms the same pairs the form will send.
+  const [effectiveSemesterId, setSemesterId] = useState<string>();
+  const [cohortIds, setCohortIds] = useState<string[]>();
   const { data: cohorts = [] } = useCohorts();
   const allowPastSemester = Form.useWatch('allowPastSemester', form);
-  const replaceSameSemester = Form.useWatch(
-    'replaceSameSemesterAssignments',
-    form,
+  const [acceptedConflicts, setAcceptedConflicts] = useState<string | null>(
+    null,
   );
-  const [todayVN, setTodayVN] = useState(() =>
-    VIETNAM_DATE_FORMATTER.format(new Date()),
-  );
+  const [todayVN, setTodayVN] = useState(() => todayInVietnam());
   const [confirming, setConfirming] = useState<Values | null>(null);
   const [approvalFile, setApprovalFile] = useState<UploadFile | null>(null);
   const submitting = useRef(false);
@@ -158,91 +163,93 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
   const cohortNames = new Map(
     [...cohortById.entries()].map(([id, row]) => [id, row.cohortCode]),
   );
-  const programIdByCode = new Map(
-    data.affectedPrograms.map((row) => [row.programCode, row.programId]),
+  const programCount = data.affectedPrograms.length;
+  // assignmentStarts contains only enabled schedules, including future starts.
+  const starts = data.assignmentStarts ?? [];
+  const startDate = selectedSemester?.startDate;
+  const activeKeys = new Set(
+    starts
+      .filter((row) => startDate && row.startDate <= startDate)
+      .map((row) => `${row.programId}:${row.cohortId}`),
   );
-  const assignedCohortSet = new Set(data.assignedCohortIds ?? []);
-  const enrolledKeys = new Set(
-    (data.enrolledProgramCohorts ?? []).map(
-      (row) => `${row.programId}:${row.cohortId}`,
-    ),
-  );
-  const willAssignPair = (programId: string, cohortId: string) => {
-    if (data.kind !== 'SYLLABUS') return true;
-    if (!assignedCohortSet.has(cohortId)) return true;
-    return enrolledKeys.has(`${programId}:${cohortId}`);
-  };
   const plannedPairs = data.affectedPrograms.flatMap((program) =>
     selectedIds
-      .filter((cohortId) => willAssignPair(program.programId, cohortId))
+      .filter(
+        (id) =>
+          data.kind !== 'SYLLABUS' ||
+          activeKeys.has(`${program.programId}:${id}`),
+      )
       .map((cohortId) => ({
         programId: program.programId,
         programCode: program.programCode,
         cohortId,
+        cohortCode: cohortNames.get(cohortId) ?? cohortId,
       })),
   );
-  const matchedProgramCount = new Set(
-    plannedPairs.map((pair) => pair.programId),
-  ).size;
-  const programCount = data.affectedPrograms.length;
-  const skippedProgramCount = programCount - matchedProgramCount;
+  const pairKeys = new Set(
+    plannedPairs.map((pair) => `${pair.programId}:${pair.cohortId}`),
+  );
+  const matchedIds = new Set(plannedPairs.map((pair) => pair.cohortId));
+  const skipped = selectedIds
+    .filter((id) => !matchedIds.has(id))
+    .map((id) => cohortNames.get(id) ?? id);
   const startsBeforeBase = !!(
     data.earliestStartDate &&
     selectedSemester?.startDate &&
     selectedSemester.startDate < data.earliestStartDate
   );
-  const academicStartYear = selectedSemester
-    ? Number(selectedSemester.academicYear.slice(0, 4))
-    : Number.NaN;
-  const beforeIntakeCohorts =
-    selectedSemester?.startDate && plannedPairs.length > 0
-      ? [
-          ...new Set(
-            plannedPairs
-              .map((pair) => cohortById.get(pair.cohortId))
-              .filter(
-                (cohort): cohort is NonNullable<typeof cohort> =>
-                  cohort !== undefined &&
-                  ((Number.isFinite(academicStartYear) &&
-                    academicStartYear < cohort.intakeYear) ||
-                    selectedSemester.startDate! < `${cohort.intakeYear}-01-01`),
-              )
-              .map((cohort) => cohort.cohortCode),
-          ),
-        ]
-      : [];
-  const conflicts = new Set(
-    (data.assignmentStarts ?? [])
-      .filter((row) => {
-        if (row.startDate !== selectedSemester?.startDate) return false;
-        if (!selectedIds.includes(row.cohortId)) return false;
-        const pid = row.programId || programIdByCode.get(row.programCode) || '';
-        return pid ? willAssignPair(pid, row.cohortId) : true;
-      })
-      .map(
-        (row) =>
-          `${row.programCode} (${cohortNames.get(row.cohortId) ?? row.cohortId})`,
-      ),
+  const beforeIntakeCohorts = [...cohortById.values()]
+    .filter(
+      (cohort) =>
+        matchedIds.has(cohort.id) &&
+        isBeforeCohortIntake(startDate, cohort.intakeYear),
+    )
+    .map((cohort) => cohort.cohortCode);
+  const conflicts = starts.filter(
+    (row) =>
+      pairKeys.has(`${row.programId}:${row.cohortId}`) &&
+      (row.startDate === startDate ||
+        (!!row.fromSemesterId && row.fromSemesterId === selectedSemesterId)),
   );
-  const assignmentSummary = !selectedIds.length
-    ? 'Chỉ ban hành phiên bản mới, chưa gán khóa tuyển sinh (có thể gán sau ở trang Khóa tuyển sinh).'
-    : plannedPairs.length === 0
-      ? 'Các khóa đã chọn hiện không theo học CTĐT nào trong danh sách trên — chỉ ban hành phiên bản mới, không gán khóa.'
-      : data.kind === 'SYLLABUS' && skippedProgramCount > 0
-        ? `Áp dụng cho ${matchedProgramCount}/${programCount} CTĐT mà các khóa đã chọn đang theo học (${plannedPairs.length} mục; bỏ qua ${skippedProgramCount} CTĐT không thuộc khóa này).`
-        : `Áp dụng cho ${matchedProgramCount} CTĐT × ${selectedIds.length} khóa (${plannedPairs.length} mục).`;
+  const conflictIds = conflicts
+    .flatMap((row) => (row.assignmentId ? [row.assignmentId] : []))
+    .sort();
+  const hasAllIds = conflictIds.length === conflicts.length;
+  const conflictSignature = JSON.stringify(conflictIds);
+  const assignmentSignature = JSON.stringify([
+    selectedSemesterId,
+    startDate,
+    [...pairKeys].sort(),
+    conflictIds,
+  ]);
+  if (acceptedConflicts !== null && acceptedConflicts !== conflictSignature)
+    setAcceptedConflicts(null);
+  const replaceSameSemester =
+    hasAllIds &&
+    conflicts.length > 0 &&
+    acceptedConflicts === conflictSignature;
+  const summary = (
+    <AssignmentSummary
+      pairs={plannedPairs}
+      skipped={skipped}
+      semesterCode={selectedSemester?.semesterCode}
+      replacing={replaceSameSemester}
+    />
+  );
   const previewChanged =
     confirming !== null &&
-    confirming.expectedImpactRevision !== data.impactRevision;
+    (confirming.expectedImpactRevision !== data.impactRevision ||
+      confirming.assignmentSignature !== assignmentSignature);
+  const canAllowPast = data.canAllowPastSemester && !data.hasGradingChanges;
   const approvalBlocked =
     previewChanged ||
     unreviewed.length > 0 ||
     startsBeforeBase ||
     beforeIntakeCohorts.length > 0 ||
-    (conflicts.size > 0 && !replaceSameSemester) ||
+    (conflicts.length > 0 && !replaceSameSemester) ||
     data.stale ||
     missingStartDate ||
-    (semesterStarted && (!data.canAllowPastSemester || !allowPastSemester));
+    (semesterStarted && (!canAllowPast || !allowPastSemester));
 
   async function submit(values: Values) {
     if (submitting.current || approvalBlocked) return;
@@ -258,16 +265,17 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
         signedDate: values.signedDate.format(API_DATE_FORMAT),
         effectiveSemesterId: values.effectiveSemesterId,
         remark: values.remark,
-        allowPastSemester: data.canAllowPastSemester
+        allowPastSemester: canAllowPast
           ? Boolean(values.allowPastSemester)
           : undefined,
         expectedImpactRevision: values.expectedImpactRevision,
         // Omitting the field would reuse proposed cohorts even if there is no target left.
-        cohortIds: data.canAssignCohorts ? (values.cohortIds ?? []) : [],
-        replaceSameSemesterAssignments:
-          conflicts.size > 0
-            ? Boolean(values.replaceSameSemesterAssignments)
-            : undefined,
+        cohortIds: (values.cohortIds ?? []).filter((id) => matchedIds.has(id)),
+        replaceSameSemesterAssignments: values.expectedReplacedAssignmentIds
+          ?.length
+          ? true
+          : undefined,
+        expectedReplacedAssignmentIds: values.expectedReplacedAssignmentIds,
       });
       void message.success('Đã phê duyệt cuối và ban hành.');
       void navigate(back);
@@ -321,13 +329,16 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
           effectiveSemesterId: data.effectiveSemester?.id ?? undefined,
           cohortIds: data.targetCohorts.map((cohort) => cohort.id),
           allowPastSemester: false,
-          replaceSameSemesterAssignments: false,
         }}
         onFinish={(values) => {
           if (!approvalBlocked && !submitting.current)
             setConfirming({
               ...values,
               expectedImpactRevision: data.impactRevision,
+              assignmentSignature,
+              expectedReplacedAssignmentIds: replaceSameSemester
+                ? conflictIds
+                : undefined,
             });
         }}
       >
@@ -396,10 +407,11 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
           rules={[{ required: true, message: 'Chọn học kỳ hiệu lực.' }]}
         >
           <SemesterSelect
-            onChange={() => {
-              setTodayVN(VIETNAM_DATE_FORMATTER.format(new Date()));
+            onChange={(id) => {
+              setSemesterId(id);
+              setTodayVN(todayInVietnam());
               form.setFieldValue('allowPastSemester', false);
-              form.setFieldValue('replaceSameSemesterAssignments', false);
+              setAcceptedConflicts(null);
             }}
           />
         </Form.Item>
@@ -424,14 +436,13 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
               }
             >
               <CohortSelect
-                onChange={() => {
-                  form.setFieldValue('replaceSameSemesterAssignments', false);
+                onChange={(ids) => {
+                  setCohortIds(ids);
+                  setAcceptedConflicts(null);
                 }}
               />
             </Form.Item>
-            <Typography.Paragraph strong aria-live="polite">
-              {assignmentSummary}
-            </Typography.Paragraph>
+            {selectedSemester?.startDate && summary}
             {beforeIntakeCohorts.length > 0 && (
               <Alert
                 type="error"
@@ -441,24 +452,46 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
                 style={{ marginBottom: 16 }}
               />
             )}
-            {conflicts.size > 0 && (
+            {conflicts.length > 0 && (
               <>
                 <Alert
                   type="warning"
                   showIcon
-                  title={`Có ${conflicts.size} lịch áp dụng bị trùng trong cùng học kỳ ${selectedSemester?.semesterCode ?? ''}`}
-                  description={`Các CTĐT và khóa sau đã có phiên bản bắt đầu ngay từ học kỳ này: ${[...conflicts].sort().join(', ')}. Bạn nên chọn học kỳ sau, bỏ bớt khóa trùng, hoặc tích xác nhận thay thế bên dưới nếu cần áp dụng ngay trong kỳ này.`}
+                  title={`Có ${conflicts.length} lịch áp dụng bị trùng trong cùng học kỳ ${selectedSemester?.semesterCode ?? ''}`}
+                  description={`Các CTĐT và khóa sau đã có phiên bản bắt đầu ngay từ học kỳ này: ${conflicts
+                    .map(
+                      (row) =>
+                        `${row.programCode} (${cohortNames.get(row.cohortId) ?? row.cohortId})`,
+                    )
+                    .sort()
+                    .join(
+                      ', ',
+                    )}. Bạn nên chọn học kỳ sau, bỏ bớt khóa trùng, hoặc tích xác nhận thay thế bên dưới nếu cần áp dụng ngay trong kỳ này.`}
                   style={{ marginBottom: 12 }}
                 />
-                <Form.Item
-                  name="replaceSameSemesterAssignments"
-                  valuePropName="checked"
-                >
-                  <Checkbox>
-                    Thay thế phiên bản cũ của các khóa bị trùng trong học kỳ này
-                    (bản cũ sẽ tạm ẩn, vẫn khôi phục được)
-                  </Checkbox>
-                </Form.Item>
+                {!hasAllIds ? (
+                  <Alert
+                    showIcon
+                    type="error"
+                    title="Thiếu mã lịch cần thay thế. Hãy tải lại trang trước khi xác nhận."
+                  />
+                ) : (
+                  <Form.Item
+                    extra={!replaceSameSemester && RESTORE_INSTRUCTIONS}
+                  >
+                    <Checkbox
+                      checked={replaceSameSemester}
+                      onChange={(event) =>
+                        setAcceptedConflicts(
+                          event.target.checked ? conflictSignature : null,
+                        )
+                      }
+                    >
+                      Thay thế phiên bản cũ của các khóa bị trùng trong học kỳ
+                      này
+                    </Checkbox>
+                  </Form.Item>
+                )}
               </>
             )}
           </>
@@ -482,14 +515,14 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
             showIcon
             title="Học kỳ đã chọn đã bắt đầu"
             description={
-              data.canAllowPastSemester
+              canAllowPast
                 ? 'Nếu cần áp dụng khẩn cấp ngay trong học kỳ đang diễn ra, hãy tích ô xác nhận bên dưới.'
                 : 'Thay đổi công thức tính điểm không được áp dụng cho học kỳ đã bắt đầu. Hãy chọn một học kỳ sắp tới.'
             }
             style={{ marginBottom: 16 }}
           />
         )}
-        {data.canAllowPastSemester && (
+        {canAllowPast && (
           <Form.Item name="allowPastSemester" valuePropName="checked">
             <Checkbox>Cho phép ban hành vào học kỳ đã bắt đầu</Checkbox>
           </Form.Item>
@@ -535,21 +568,7 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
             title="Danh sách CTĐT bị ảnh hưởng vừa thay đổi. Hãy đóng hộp thoại và kiểm tra lại trước khi duyệt."
           />
         )}
-        {data.canAssignCohorts && (
-          <Typography.Paragraph>
-            <strong>{assignmentSummary}</strong>
-            {plannedPairs.length > 0 && (
-              <>
-                {' '}
-                · Học kỳ {selectedSemester?.semesterCode} ·{' '}
-                {selectedIds.map((id) => cohortNames.get(id) ?? id).join(', ')}.
-                {conflicts.size > 0 && replaceSameSemester
-                  ? ' Các mốc gán cũ bị trùng trong cùng học kỳ sẽ được tạm ẩn (có thể khôi phục tại trang Khóa tuyển sinh).'
-                  : ' Các khóa đã chọn sẽ chuyển sang phiên bản mới kể từ học kỳ hiệu lực này.'}
-              </>
-            )}
-          </Typography.Paragraph>
-        )}
+        {data.canAssignCohorts && summary}
         {approvalFile && (
           <Typography.Paragraph>
             {approvalFile.status === 'done'

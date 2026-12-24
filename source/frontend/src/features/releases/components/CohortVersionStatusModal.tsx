@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Alert, App, Modal, Typography } from 'antd';
+import { Alert, App, Checkbox, Modal, Typography } from 'antd';
 import { useRef, useState } from 'react';
 import { ApiError } from '../../../shared/api/client';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
@@ -16,7 +16,13 @@ import {
 
 interface CohortVersionStatusModalProps {
   programId: string;
-  assignment: CohortVersionAssignment;
+  assignment: Pick<
+    CohortVersionAssignment,
+    'id' | 'disabledAt' | 'supersededByVersion' | 'cohort'
+  > & {
+    version: Pick<CohortVersionAssignment['version'], 'versionNumber'>;
+    fromSemester: Parameters<typeof semesterLabel>[0];
+  };
   expectedRevision: string;
   stale: boolean;
   onClose: () => void;
@@ -36,6 +42,8 @@ export function CohortVersionStatusModal({
   const [reloading, setReloading] = useState(false);
   const pending = update.isPending || reloading;
   const disabling = !assignment.disabledAt;
+  const latest = !disabling && assignment.supersededByVersion;
+  const [useLatestCorrection, setUseLatestCorrection] = useState(true);
   const action = disabling ? 'vô hiệu hóa' : 'khôi phục';
   const error = update.error;
   const needsReload =
@@ -65,7 +73,11 @@ export function CohortVersionStatusModal({
     update.mutate(
       {
         assignmentId: assignment.id,
-        body: { disabled: disabling, expectedRevision },
+        body: {
+          status: disabling ? 'DISABLED' : 'ACTIVE',
+          expectedRevision,
+          ...(latest && { useLatestCorrection }),
+        },
       },
       {
         onSuccess: () => {
@@ -121,6 +133,23 @@ export function CohortVersionStatusModal({
       <Typography.Paragraph>
         Phiên bản đã ban hành và lịch sử thay đổi gán khóa được giữ nguyên.
       </Typography.Paragraph>
+      {latest && (
+        <Alert
+          type="warning"
+          showIcon
+          title={`Phiên bản v${assignment.version.versionNumber} trước đây đã được đính chính thành phiên bản ${latest.versionNumber ? `v${latest.versionNumber}` : 'mới'}.`}
+          description={
+            <Checkbox
+              checked={useLatestCorrection}
+              disabled={pending}
+              onChange={(event) => setUseLatestCorrection(event.target.checked)}
+            >
+              Tự động chuyển sang áp dụng bản đính chính mới nhất{' '}
+              {latest.versionNumber && `(v${latest.versionNumber})`}
+            </Checkbox>
+          }
+        />
+      )}
       {needsReload && !update.isPending ? (
         <Alert type="warning" showIcon title={ASSIGNMENT_REVISION_CHANGED} />
       ) : error ? (

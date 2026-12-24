@@ -58,9 +58,11 @@ describe('CorrectionsService', () => {
   let calls: string[];
   let programVersion: Record<string, ReturnType<typeof vi.fn>>;
   let cohortVersion: {
+    findMany: ReturnType<typeof vi.fn>;
     count: ReturnType<typeof vi.fn>;
-    updateMany: ReturnType<typeof vi.fn>;
+    update: ReturnType<typeof vi.fn>;
   };
+  let semester: { findUnique: ReturnType<typeof vi.fn> };
   let program: { update: ReturnType<typeof vi.fn> };
   let major: { findUnique: ReturnType<typeof vi.fn> };
   let programTrack: { findMany: ReturnType<typeof vi.fn> };
@@ -89,7 +91,11 @@ describe('CorrectionsService', () => {
                 : { ...original, id: where.id },
             ),
         ),
-      findUnique: vi.fn().mockResolvedValue(null),
+      findUnique: vi
+        .fn()
+        .mockImplementation(({ where }) =>
+          Promise.resolve(where.id ? original : null),
+        ),
       findMany: vi
         .fn()
         .mockResolvedValue([
@@ -106,8 +112,9 @@ describe('CorrectionsService', () => {
       delete: vi.fn().mockResolvedValue({}),
     };
     cohortVersion = {
+      findMany: vi.fn().mockResolvedValue([]),
       count: vi.fn().mockResolvedValue(0),
-      updateMany: vi.fn().mockResolvedValue({ count: 2 }),
+      update: vi.fn().mockResolvedValue({ statusRevision: 2 }),
     };
     program = { update: vi.fn().mockResolvedValue({}) };
     major = { findUnique: vi.fn().mockResolvedValue({ id: 'm2' }) };
@@ -122,7 +129,16 @@ describe('CorrectionsService', () => {
     activator = { activate: vi.fn().mockResolvedValue(true) };
     consistency = { assertPasses: vi.fn().mockResolvedValue(undefined) };
     history = { detail: vi.fn().mockResolvedValue({ id: 'd1' }) };
+    semester = {
+      findUnique: vi
+        .fn()
+        .mockResolvedValue({ id: 'sem', startDate: new Date('2026-09-07') }),
+    };
     const db = {
+      cohort: {
+        findMany: vi.fn().mockResolvedValue([{ id: 'k', intakeYear: 2025 }]),
+      },
+      cohortVersionEvent: { createMany: vi.fn() },
       programVersion,
       cohortVersion,
       program,
@@ -130,12 +146,7 @@ describe('CorrectionsService', () => {
       programTrack,
       curriculumItem: { findMany: vi.fn().mockResolvedValue([]) },
       syllabus: { findMany: vi.fn().mockResolvedValue([]) },
-      semester: {
-        findUnique: vi.fn().mockResolvedValue({
-          id: 'sem',
-          startDate: new Date('2026-09-07T00:00:00.000Z'),
-        }),
-      },
+      semester,
       $queryRaw: vi.fn().mockResolvedValue([]),
       $executeRaw: vi.fn().mockResolvedValue(0),
     };
@@ -255,13 +266,22 @@ describe('CorrectionsService', () => {
     });
 
     it('moves the cohorts by default and leaves them when asked to', async () => {
+      cohortVersion.findMany.mockResolvedValue([
+        {
+          id: 'a',
+          cohortId: 'k',
+          programVersionId: 'v1',
+          fromSemesterId: 'sem',
+          statusRevision: 0,
+        },
+      ]);
       await service.issue('p1', 'v1', 'd1', { reason: 'x' }, R1);
-      expect(cohortVersion.updateMany).toHaveBeenCalledWith({
-        where: { programVersionId: 'v1', disabledAt: null },
-        data: { programVersionId: 'd1' },
-      });
-
-      cohortVersion.updateMany.mockClear();
+      expect(cohortVersion.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ programVersionId: 'd1' }),
+        }),
+      );
+      cohortVersion.update.mockClear();
       await service.issue(
         'p1',
         'v1',
@@ -269,7 +289,7 @@ describe('CorrectionsService', () => {
         { reason: 'x', moveCohorts: false },
         R1,
       );
-      expect(cohortVersion.updateMany).not.toHaveBeenCalled();
+      expect(cohortVersion.update).not.toHaveBeenCalled();
     });
 
     it('keeps a Pending correction Pending and activates it at once only if its semester has begun', async () => {
@@ -294,6 +314,52 @@ describe('CorrectionsService', () => {
       expect(activator.activate).toHaveBeenCalledWith(expect.anything(), 'd1');
     });
 
+    it('issues a pending correction in a new future semester after checking the base', async () => {
+      programVersion.findUnique.mockResolvedValueOnce({
+        ...original,
+        originRequestId: null,
+      });
+      programVersion.findFirst
+        .mockResolvedValueOnce({
+          ...original,
+          originRequestId: null,
+          status: 'PENDING',
+        })
+        .mockResolvedValueOnce({ id: 'd1', status: 'DRAFT' });
+      programVersion.findUniqueOrThrow = vi
+        .fn()
+        .mockResolvedValue({ previousVersion: null, nextVersions: [] });
+      semester.findUnique.mockResolvedValue({
+        id: 'new',
+        startDate: new Date('2099-01-01'),
+      });
+      await service.issue(
+        'p1',
+        'v1',
+        'd1',
+        { reason: 'x', effectiveSemesterId: 'new' },
+        R1,
+      );
+      expect(publisher.promote).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          effectiveSemesterId: 'new',
+          statusOverride: 'PENDING',
+        }),
+      );
+    });
+    it('rejects changing the semester of an active version', async () => {
+      await expect(
+        service.issue(
+          'p1',
+          'v1',
+          'd1',
+          { reason: 'x', effectiveSemesterId: 'new' },
+          R1,
+        ),
+      ).rejects.toMatchObject({ code: 'RELEASE_NOT_PENDING' });
+      expect(publisher.promote).not.toHaveBeenCalled();
+    });
     it('does not run the activator for an Active correction', async () => {
       await service.issue('p1', 'v1', 'd1', { reason: 'x' }, R1);
 
@@ -354,9 +420,12 @@ describe('CorrectionsService', () => {
       expect(calls).toEqual([]);
     });
 
-    it('issues the correction without blocking on advisory consistency checks', async () => {
+    it('checks consistency before issuing the correction', async () => {
       await service.issue('p1', 'v1', 'd1', { reason: 'x' }, R1);
-      expect(consistency.assertPasses).not.toHaveBeenCalled();
+      expect(consistency.assertPasses).toHaveBeenCalledWith(
+        'd1',
+        expect.anything(),
+      );
       expect(publisher.promote).toHaveBeenCalledTimes(1);
     });
 

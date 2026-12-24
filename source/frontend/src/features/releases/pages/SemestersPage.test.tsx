@@ -25,6 +25,22 @@ function renderPage(
 afterEach(() => vi.unstubAllGlobals());
 
 describe('SemestersPage (MH-10)', () => {
+  it('allows a failed cohort list to be retried independently', async () => {
+    const responses = {
+      '/api/cohorts': json({}, 503) as unknown,
+      '/api/semesters': [SEMESTER],
+    };
+    renderReleasePage({
+      path: '/semesters',
+      entry: '/semesters',
+      element: <SemestersPage />,
+      reads: responses,
+    });
+    await screen.findByText('Không tải được danh sách khóa tuyển sinh.');
+    responses['/api/cohorts'] = [COHORT];
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+    expect(await screen.findByText('K2026')).toBeVisible();
+  });
   it('links assignment management only with the assignment permission', async () => {
     renderReleasePage({
       path: '/semesters',

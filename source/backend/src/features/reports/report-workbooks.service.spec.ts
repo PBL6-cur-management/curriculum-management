@@ -45,9 +45,68 @@ function version(
   };
 }
 
-describe('ReportWorkbooksService.comparison', () => {
+describe('ReportWorkbooksService', () => {
   const access = { userId: 'u1' } as AccessContext;
   const prisma = {} as PrismaService;
+
+  it('accepts a pending pin for the pending version only', async () => {
+    const pending = version('v', 'p', '1.0');
+    pending.status = 'PENDING';
+    pending.items = [
+      {
+        id: 'item',
+        courseId: 'c',
+        courseCode: 'HP',
+        courseName: 'Học phần',
+        credits: D(3),
+        plannedSemester: 1,
+        courseType: 'THEORY',
+        syllabusId: 's',
+        revision: null,
+        isElective: false,
+        blockSymbol: null,
+        electiveGroupCode: null,
+        trackId: null,
+        trackCode: null,
+        equivalenceGroupId: null,
+        sortOrder: 1,
+      },
+    ];
+    const findMany = vi.fn().mockResolvedValue([
+      {
+        id: 's',
+        status: 'PENDING',
+        revisionNumber: 2,
+        courseDescription: null,
+        objectives: null,
+        teachingMethods: null,
+        assessmentComponents: [
+          {
+            componentCode: 'CK',
+            componentName: 'Cuối kỳ',
+            weight: D(100),
+            conditionThreshold: null,
+            failingScore: null,
+          },
+        ],
+      },
+    ]);
+    const service = new ReportWorkbooksService(
+      {
+        syllabus: { findMany },
+        knowledgeBlock: { findMany: vi.fn().mockResolvedValue([]) },
+      } as never,
+      { read: vi.fn().mockResolvedValue(pending) } as never,
+    );
+    expect(
+      (await service.accreditationFile(access, 'v')).body.length,
+    ).toBeGreaterThan(0);
+    expect(findMany.mock.calls[0][0].where.status.in).toContain('PENDING');
+    pending.status = 'ACTIVE';
+    await expect(service.accreditationFile(access, 'v')).rejects.toMatchObject({
+      code: 'REPORT_GRADING_UNAVAILABLE',
+    });
+  });
 
   it('compares two different versions of the same program', async () => {
     const v1 = version('v1', 'prog-1', '1.0');
@@ -142,6 +201,13 @@ describe('ReportWorkbooksService.coursesSummaryFile', () => {
           where: { AND: [scopeWhere, { status: { not: 'CANCELLED' } }] },
         }),
       );
+      expect(
+        prisma.course.findMany.mock.calls[0][0].select.curriculumItems.where
+          .version.OR,
+      ).toContainEqual({
+        status: 'HISTORICAL',
+        cohortVersions: { some: { disabledAt: null } },
+      });
       expect(file.body.length).toBeGreaterThan(0);
       expect(file.fileName).toBe('thong-ke-hoc-phan-ctdt-giang-vien.xlsx');
     },

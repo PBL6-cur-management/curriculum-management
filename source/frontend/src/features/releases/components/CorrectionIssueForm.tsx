@@ -6,9 +6,15 @@ import {
   Input,
   Modal,
   Popconfirm,
+  Select,
   Space,
   Typography,
 } from 'antd';
+import {
+  datedSemesterOptions,
+  todayInVietnam,
+} from '../../../shared/releases/semesters';
+import { useSemesters } from '../../../shared/releases/useReleaseOptions';
 import { useState } from 'react';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import type { IssueCorrectionInput } from '../api/releases';
@@ -20,6 +26,7 @@ import {
 } from '../constants/releaseLabels';
 
 interface CorrectionIssueFormProps {
+  canChangeSemester: boolean;
   issuing: boolean;
   discarding: boolean;
   onIssue: (body: IssueCorrectionInput) => Promise<unknown>;
@@ -27,17 +34,27 @@ interface CorrectionIssueFormProps {
 }
 
 interface Values {
+  effectiveSemesterId?: string;
   reason: string;
   moveCohorts: boolean;
 }
 
 // MH-49: the reason is mandatory and the cohort move is on by default but never hidden (US-076 AC2, AC4).
 export function CorrectionIssueForm({
+  canChangeSemester,
   issuing,
   discarding,
   onIssue,
   onDiscard,
 }: CorrectionIssueFormProps) {
+  const semesters = useSemesters(canChangeSemester);
+  const today = todayInVietnam();
+  const options = datedSemesterOptions(
+    (semesters.data ?? []).filter(
+      (term) => term.startDate && term.startDate > today,
+    ),
+    today,
+  );
   const { message } = App.useApp();
   const [form] = Form.useForm<Values>();
   const [confirming, setConfirming] = useState<Values | null>(null);
@@ -45,6 +62,9 @@ export function CorrectionIssueForm({
   async function issue(values: Values) {
     try {
       await onIssue({
+        effectiveSemesterId: canChangeSemester
+          ? values.effectiveSemesterId
+          : undefined,
         reason: values.reason,
         moveCohorts: values.moveCohorts,
       });
@@ -80,6 +100,25 @@ export function CorrectionIssueForm({
         >
           <Input.TextArea rows={3} maxLength={REASON_MAX} showCount />
         </Form.Item>
+        {canChangeSemester && (
+          <Form.Item
+            name="effectiveSemesterId"
+            label="Đổi học kỳ hiệu lực (nếu cần)"
+            extra={
+              semesters.isError
+                ? 'Không tải được học kỳ. Hãy tải lại trang nếu cần đổi lịch.'
+                : 'Chọn học kỳ sắp tới. Để áp dụng ngay, hãy ban hành đính chính rồi đổi học kỳ trên trang phiên bản.'
+            }
+          >
+            <Select
+              allowClear
+              showSearch={{ optionFilterProp: 'label' }}
+              loading={semesters.isPending}
+              placeholder="Giữ nguyên học kỳ hiệu lực"
+              options={options}
+            />
+          </Form.Item>
+        )}
         <Form.Item name="moveCohorts" valuePropName="checked">
           <Checkbox>Chuyển các khóa đang áp dụng sang bản đính chính</Checkbox>
         </Form.Item>
@@ -110,6 +149,16 @@ export function CorrectionIssueForm({
         onOk={() => confirming && void issue(confirming)}
         onCancel={() => setConfirming(null)}
       >
+        {confirming?.effectiveSemesterId && (
+          <Typography.Paragraph>
+            Học kỳ hiệu lực mới ·{' '}
+            {
+              options.find(
+                (option) => option.value === confirming.effectiveSemesterId,
+              )?.label
+            }
+          </Typography.Paragraph>
+        )}
         <Typography.Paragraph>{CORRECTION_CONFIRM_BODY}</Typography.Paragraph>
       </Modal>
     </>

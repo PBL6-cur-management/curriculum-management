@@ -18,12 +18,9 @@
 - Còn nợ: chạy lại Playwright f-06/f-07/f-08/f-11/mvp-flow khi Docker lên (todo DEBT-16); quyết định đóng `POST /api/programs` ở backend (DEBT-17).
 - Danh sách lỗi của thành viên nhóm mục 2–6 đã phân loại, chưa bắt đầu (DEBT-18).
 
-## F-28 — Tài khoản sinh viên demo, kiểm tra tĩnh hoàn tất — 2026-11-01
+## F-28 — Đã ngừng hỗ trợ
 
-- Đã có `prisma/demo-student.ts` và `pnpm db:demo-student`: hồ sơ `demo.sinhvien` / `DEMOSV001`, đăng ký PRIMARY theo mẫu thật, điểm hoàn toàn tổng hợp; không gắn tài khoản vào sinh viên thật. Mặc định ưu tiên `CNTT`, khóa đông và ít nhất 4 học kỳ thường đã bắt đầu; có biến môi trường chọn chương trình/khóa.
-- Ứng dụng mô phỏng dDUT ở repo riêng `dut_curriculum_app`, chỉ trình diễn API hiện có bằng phiên cookie; REQUIREMENTS §12 và plan.md Q14/M9 đã ghi phạm vi này. Chưa triển khai app trong repo backend/web.
-- Backend `tsc`, lint script và Prettier đã qua. Baseline cũ do dependency/client Prisma lỗi thời đã được phiên điều phối sửa bằng `pnpm install --frozen-lockfile` và `pnpm exec prisma generate` trước đợt này. Xem [báo cáo F-28](../implement-report/f-28-demo-student-account-implement-report.md).
-- **Tiếp theo (người vận hành):** khi PostgreSQL có sẵn, chạy script hai lần, kiểm tra login/portal/eligibility/graduation; chạy lại sau rebuild/restore. Chưa tạo tài khoản trên CSDL hay VM trong đợt này. Hướng dẫn và bốn biến môi trường: [demo-oracle-free](../operations/demo-oracle-free.md#tài-khoản-sinh-viên-tổng-hợp-cho-f-28).
+Tài khoản sinh viên demo và cổng sinh viên đã được gỡ khỏi hệ thống.
 
 ## Demo trên Oracle Cloud Always Free — 2026-11-01
 

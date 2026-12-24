@@ -1,3 +1,5 @@
+import { RescheduleEffectiveSemesterModal } from '../../../shared/releases/RescheduleEffectiveSemesterModal';
+import { useState } from 'react';
 import { App, Button, Flex, Result, Typography } from 'antd';
 import { generatePath, Link, useNavigate, useParams } from 'react-router';
 import { ROUTES } from '../../../routes';
@@ -10,7 +12,11 @@ import { PdfExportButton } from '../../publication/components/PdfExportButton';
 import { FrozenRowsTable } from '../components/FrozenRowsTable';
 import { VersionHeader } from '../components/VersionHeader';
 import { VersionStatusTag } from '../components/VersionStatusTag';
-import { useOpenCorrection, useVersionDetail } from '../hooks/useReleases';
+import {
+  useOpenCorrection,
+  useRescheduleVersion,
+  useVersionDetail,
+} from '../hooks/useReleases';
 import {
   BackLink,
   PageHeader,
@@ -18,7 +24,7 @@ import {
   SummaryStrip,
 } from '../../../shared/design-system';
 
-// MH-47: an issued version, read-only for everyone (R1 included): the only way to change it is a request or a correction.
+// The issued content is read-only. The office can still change a pending schedule.
 export function VersionDetailPage() {
   const { programId = '', versionId = '' } = useParams();
   const {
@@ -30,6 +36,9 @@ export function VersionDetailPage() {
   const { message } = App.useApp();
   const navigate = useNavigate();
   const openCorrection = useOpenCorrection(programId, versionId);
+  const canPublish = useCan(PERMISSIONS.versionPublish);
+  const reschedule = useRescheduleVersion(programId, versionId);
+  const [editingId, setEditingId] = useState<string | null>(null);
   if (isPending) return <PageSkeleton />;
   if (!version) {
     if (error instanceof ApiError && error.status === 403)
@@ -90,9 +99,27 @@ export function VersionDetailPage() {
                 Đính chính
               </Button>
             )}
+            {version.status === 'PENDING' &&
+              (version.canReschedule ?? canPublish) && (
+                <Button onClick={() => setEditingId(versionId)}>
+                  Đổi học kỳ hiệu lực
+                </Button>
+              )}
           </>
         }
       />
+      {editingId === versionId &&
+        version.status === 'PENDING' &&
+        (version.canReschedule ?? canPublish) && (
+          <RescheduleEffectiveSemesterModal
+            current={version.effectiveSemester}
+            scope={version.programCode}
+            hasGradingChanges={version.hasGradingChanges}
+            pending={reschedule.isPending}
+            onSave={reschedule.mutateAsync}
+            onClose={() => setEditingId(null)}
+          />
+        )}
       <VersionHeader version={version} />
       <SummaryStrip
         label="Tóm tắt phiên bản"

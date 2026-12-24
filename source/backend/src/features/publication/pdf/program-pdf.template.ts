@@ -22,7 +22,9 @@ export interface ProgramPdfSnapshot {
   electiveCredits: string;
   semesters: {
     semester: number;
+    track: string | null;
     credits: string;
+    electiveOffered: string;
     items: {
       courseCode: string;
       courseName: string;
@@ -32,6 +34,8 @@ export interface ProgramPdfSnapshot {
     }[];
   }[];
   electiveGroups: {
+    track: string | null;
+    requiredCredits: string;
     groupCode: string;
     groupName: string;
     minCredits: string | null;
@@ -84,7 +88,8 @@ export function programPdfHtml(snapshot: ProgramPdfSnapshot): string {
   const semesters = snapshot.semesters
     .map(
       (semester) => `
-    <h3>Học kỳ ${semester.semester} <span class="muted">· ${escapeHtml(semester.credits)} tín chỉ</span></h3>
+    <h3>${semester.track ? `Định hướng ${escapeHtml(semester.track)}` : 'Khung chung'} · Học kỳ ${semester.semester}</h3>
+    <div class="note">Bắt buộc ${escapeHtml(semester.credits)} TC · Tự chọn được mở ${escapeHtml(semester.electiveOffered)} TC</div>
     <table class="grid">
       <thead><tr><th class="n">STT</th><th>Mã HP</th><th>Tên học phần</th><th class="n">TC</th><th>Loại</th></tr></thead>
       <tbody>${semester.items
@@ -98,11 +103,12 @@ export function programPdfHtml(snapshot: ProgramPdfSnapshot): string {
     .join('');
   const groups = snapshot.electiveGroups.length
     ? `<h2>Nhóm học phần tự chọn</h2>
-    <table class="grid"><thead><tr><th>Mã nhóm</th><th>Tên nhóm</th><th class="n">Tối thiểu TC</th><th class="n">Tối thiểu số HP</th></tr></thead>
+    <div class="note">Mức tối thiểu tính một lần cho cả nhóm, xét đồng thời số học phần và số tín chỉ.</div>
+    <table class="grid"><thead><tr><th>Phạm vi</th><th>Mã nhóm</th><th>Tên nhóm</th><th>TC quy định</th><th>Số HP tối thiểu</th><th>TC tối thiểu cần học</th></tr></thead>
     <tbody>${snapshot.electiveGroups
       .map(
         (group) =>
-          `<tr><td>${escapeHtml(group.groupCode)}</td><td>${escapeHtml(group.groupName)}</td><td class="n">${escapeHtml(group.minCredits ?? '—')}</td><td class="n">${escapeHtml(group.minCourses ?? '—')}</td></tr>`,
+          `<tr><td>${escapeHtml(group.track ?? 'Khung chung')}</td><td>${escapeHtml(group.groupCode)}</td><td>${escapeHtml(group.groupName)}</td><td class="n">${escapeHtml(group.minCredits ?? '—')}</td><td class="n">${escapeHtml(group.minCourses ?? '—')}</td><td class="n">${escapeHtml(group.requiredCredits)}</td></tr>`,
       )
       .join('')}</tbody></table>`
     : '';

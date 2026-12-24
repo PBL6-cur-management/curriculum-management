@@ -1,6 +1,8 @@
 import type { Prisma } from '../../generated/prisma/client.js';
 import { AppException } from '../../shared/exception/app.exception.js';
 import { APPLIED_VERSION_ERRORS } from '../../shared/releases/applied-version.errors.js';
+import { lockCohorts } from '../../shared/releases/release-locks.js';
+import { isBeforeCohortIntake } from '../../shared/releases/semester-start.js';
 import { SEMESTER_ERRORS } from './semesters.errors.js';
 
 // Both ends of the comparison can move when a pending release is rescheduled.
@@ -29,6 +31,15 @@ export async function assertCohortScheduleDates(
       },
     },
   });
+  const ids = [...new Set(links.map((link) => link.cohortId))];
+  await lockCohorts(tx, ids);
+  const cohorts = ids.length
+    ? await tx.cohort.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, intakeYear: true },
+      })
+    : [];
+  const years = new Map(cohorts.map((row) => [row.id, row.intakeYear]));
   const moving = new Map<string, Set<string>>();
   for (const link of links) {
     const { programId, effectiveSemester } = link.programVersion;
@@ -40,6 +51,8 @@ export async function assertCohortScheduleDates(
         : effectiveSemester?.startDate;
     if (!from || !effective)
       throw new AppException(SEMESTER_ERRORS.SEMESTER_IN_USE);
+    if (isBeforeCohortIntake({ startDate: from }, years.get(link.cohortId)!))
+      throw new AppException(APPLIED_VERSION_ERRORS.BEFORE_COHORT_INTAKE);
     if (from < effective)
       throw new AppException(APPLIED_VERSION_ERRORS.ASSIGNMENT_BEFORE_VERSION);
     if (changesStart && !link.disabledAt) {

@@ -53,7 +53,7 @@ export function CourseHistorySection({
               ? `Lần ${row.revisionNumber}`
               : 'Bản nháp'}
           </Typography.Text>
-          {row.isActive && (
+          {row.isActive && row.status === 'PUBLISHED' && (
             <Tag
               color="success"
               icon={<CheckCircleOutlined />}
@@ -70,6 +70,7 @@ export function CourseHistorySection({
       dataIndex: 'status',
       width: 140,
       render: (status: RevisionItem['status']) => {
+        if (status === 'PENDING') return <Tag color="gold">Chờ hiệu lực</Tag>;
         if (status === 'PUBLISHED')
           return <Tag color="green">Đang áp dụng</Tag>;
         if (status === 'HISTORICAL') return <Tag color="default">Lịch sử</Tag>;

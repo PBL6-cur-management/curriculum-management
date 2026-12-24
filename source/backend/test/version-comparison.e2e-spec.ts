@@ -196,11 +196,12 @@ describe('issued version comparison', () => {
     expect(result.before).toMatchObject({
       id: fixture.beforeSyllabusId,
       revisionNumber: 1,
-      status: 'HISTORICAL',
+      status: 'PUBLISHED',
     });
     expect(result.after).toMatchObject({
       id: fixture.afterSyllabusId,
       revisionNumber: 2,
+      status: 'PENDING',
     });
     expect(result.sections.map((section) => section.entityType)).toEqual([
       'SYLLABUS_FIELD',

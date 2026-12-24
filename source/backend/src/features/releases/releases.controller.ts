@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
 import {
   ApiCookieAuth,
   ApiCreatedResponse,
@@ -10,7 +10,10 @@ import { CurrentAccess } from '../../shared/authz/current-access.decorator.js';
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
 import { RequirePermission } from '../../shared/authz/require-permission.decorator.js';
 import { ReleaseCheckDto } from './dto/release-check.dto.js';
-import { ReleaseVersionDto } from './dto/release-version.dto.js';
+import {
+  ReleaseVersionDto,
+  RescheduleVersionDto,
+} from './dto/release-version.dto.js';
 import { VersionDetailDto } from './dto/version-detail.dto.js';
 import { ReleasesService } from './releases.service.js';
 
@@ -29,6 +32,18 @@ export class ReleasesController {
     @CurrentAccess() access: AccessContext,
   ): Promise<ReleaseCheckDto> {
     return this.releases.check(programId, versionId, access);
+  }
+
+  @Patch('effective-semester')
+  @RequirePermission(PERMISSIONS.VERSION_PUBLISH)
+  @ApiOkResponse({ type: VersionDetailDto })
+  reschedule(
+    @Param('programId') programId: string,
+    @Param('versionId') versionId: string,
+    @Body() dto: RescheduleVersionDto,
+    @CurrentAccess() access: AccessContext,
+  ) {
+    return this.releases.reschedule(programId, versionId, dto, access);
   }
 
   @Post('release')

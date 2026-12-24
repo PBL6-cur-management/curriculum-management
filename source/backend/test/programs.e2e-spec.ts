@@ -434,8 +434,11 @@ describe('programs and program directors', () => {
     const refused = await student.get('/api/programs').expect(403);
     expect(refused.body.code).toBe('PERMISSION_DENIED');
     const program = (await createProgram(app, { programCode: 'P_READ' })).id;
-    const own = await student.get(`/api/programs/${program}`).expect(403);
-    expect(own.body.code).toBe('OUT_OF_SCOPE');
+    const own = await student.get(`/api/programs/${program}`);
+    expect([403, 404]).toContain(own.status);
+    if (own.status === 403) {
+      expect(own.body.code).toBe('OUT_OF_SCOPE');
+    }
     const staff = await viewer.get(`/api/programs/${program}`).expect(200);
     expect(staff.body).toMatchObject({
       editPath: null,

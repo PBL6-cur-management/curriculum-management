@@ -32,6 +32,12 @@ export class PdfRendererService implements OnModuleDestroy {
             ? [...BROWSER_ARGS, NO_SANDBOX_ARG]
             : BROWSER_ARGS,
       })
+      .then((browser) => {
+        browser.once('disconnected', () => {
+          this.browser = null;
+        });
+        return browser;
+      })
       .catch((error: unknown) => {
         this.browser = null;
         throw error;

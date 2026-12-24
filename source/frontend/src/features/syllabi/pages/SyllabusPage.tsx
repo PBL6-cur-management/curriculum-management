@@ -1,3 +1,4 @@
+import { PendingSyllabusBanner } from '../components/PendingSyllabusBanner';
 import { Alert, Empty, Flex, Result, Tabs } from 'antd';
 import { generatePath, Link, useParams, useSearchParams } from 'react-router';
 import { ROUTES } from '../../../routes';
@@ -47,9 +48,11 @@ export function SyllabusPage() {
       );
     return <Result status="404" title="Không tìm thấy học phần" />;
   }
-  const revisions = [data.published, data.draft].filter(
-    (revision): revision is Syllabus => revision !== null,
-  );
+  const revisions = [
+    data.published,
+    ...(data.pendingRevisions ?? []),
+    data.draft,
+  ].filter((revision): revision is Syllabus => revision !== null);
   return (
     <Flex vertical gap="middle">
       {requestId ? (
@@ -69,6 +72,7 @@ export function SyllabusPage() {
         title={`${data.course.courseCode} — ${data.course.courseName}`}
         actions={<SyllabusActions data={data} />}
       />
+      <PendingSyllabusBanner data={data} />
       <RequestDraftBanner request={data.draft?.sourceRequest ?? null} />
       {data.version && (
         <Alert
@@ -100,7 +104,7 @@ export function SyllabusPage() {
                 data.editPath === 'DIRECT' &&
                 revision.status === 'DRAFT';
               const canAttachPublished =
-                data.canAttachToPublished && revision.status !== 'DRAFT';
+                data.canAttachToPublished && revision.status === 'PUBLISHED';
               return {
                 key: revision.id,
                 label:

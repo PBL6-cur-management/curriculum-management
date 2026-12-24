@@ -25,6 +25,8 @@ export const ISSUED_STATUSES: ProgramVersionStatus[] = [
 export interface ReportItem {
   id: string;
   courseId: string;
+  trackId: string | null;
+  trackCode: string | null;
   courseCode: string;
   courseName: string;
   courseType: CourseType;
@@ -57,6 +59,7 @@ export interface ReportVersion {
   electiveCredits: Prisma.Decimal;
   items: ReportItem[];
   electiveGroups: {
+    trackId: string | null;
     groupCode: string;
     groupName: string;
     minCredits: Prisma.Decimal | null;
@@ -105,12 +108,14 @@ export class ReportSourceReader {
         curriculumItems: {
           orderBy: [{ plannedSemester: 'asc' }, { sortOrder: 'asc' }],
           include: {
+            track: { select: { trackCode: true } },
             course: {
               select: {
                 courseCode: true,
                 courseName: true,
                 credits: true,
                 courseType: true,
+                knowledgeBlock: { select: { blockCode: true } },
                 equivalenceGroupId: true,
               },
             },
@@ -139,6 +144,7 @@ export class ReportSourceReader {
         courseId: item.courseId,
         syllabusId: item.syllabusId,
       })),
+      row.status,
     );
     return {
       id: row.id,
@@ -158,6 +164,8 @@ export class ReportSourceReader {
       items: row.curriculumItems.map((item) => ({
         id: item.id,
         courseId: item.courseId,
+        trackId: item.trackId,
+        trackCode: item.track?.trackCode ?? null,
         courseCode: item.course.courseCode,
         courseName: item.courseNameSnapshot ?? item.course.courseName,
         courseType: item.course.courseType,
@@ -166,12 +174,14 @@ export class ReportSourceReader {
         plannedSemester: item.plannedSemester,
         sortOrder: item.sortOrder,
         isElective: item.isElective,
-        blockSymbol: item.blockSymbol,
+        blockSymbol:
+          item.blockSymbol ?? item.course.knowledgeBlock?.blockCode ?? null,
         electiveGroupCode: item.electiveGroup?.groupCode ?? null,
         syllabusId: item.syllabusId,
         revision: revisions.get(item.id) ?? null,
       })),
       electiveGroups: row.electiveGroups.map((group) => ({
+        trackId: group.trackId,
         groupCode: group.groupCode,
         groupName: group.groupName,
         minCredits: group.minCredits,

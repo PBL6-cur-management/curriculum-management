@@ -79,6 +79,8 @@ const PDF_BYTES = [0x25, 0x50, 0x44, 0x46, 0x2d, 0x31];
 
 describe('SyllabusAttachmentsService', () => {
   let prisma: {
+    $queryRaw: ReturnType<typeof vi.fn>;
+    $transaction: ReturnType<typeof vi.fn>;
     syllabus: {
       findUnique: ReturnType<typeof vi.fn>;
       findFirst: ReturnType<typeof vi.fn>;
@@ -99,6 +101,8 @@ describe('SyllabusAttachmentsService', () => {
 
   beforeEach(() => {
     prisma = {
+      $queryRaw: vi.fn(),
+      $transaction: vi.fn((work: (tx: unknown) => unknown) => work(prisma)),
       syllabus: {
         findUnique: vi.fn().mockResolvedValue(accessRow(SyllabusStatus.DRAFT)),
         findFirst: vi.fn().mockResolvedValue(null),
@@ -246,6 +250,25 @@ describe('SyllabusAttachmentsService', () => {
       expect(files.write).not.toHaveBeenCalled();
     });
 
+    it('rechecks draft status after writing the file and cleans up on concurrent release', async () => {
+      files.write.mockImplementation(async () => {
+        prisma.syllabus.findUnique.mockResolvedValue(
+          accessRow(SyllabusStatus.PUBLISHED),
+        );
+        prisma.syllabus.findFirst.mockResolvedValue({ id: 's1' });
+      });
+      await expect(
+        service.upload(
+          's1',
+          upload('a.pdf', PDF_BYTES),
+          SyllabusMaterialKind.SIGNED_SYLLABUS,
+          R3,
+        ),
+      ).rejects.toMatchObject({ code: 'CHANGE_REQUEST_REQUIRED' });
+      expect(prisma.syllabusAttachment.create).not.toHaveBeenCalled();
+      expect(files.remove).toHaveBeenCalledWith(files.write.mock.calls[0][0]);
+    });
+
     it('removes the file again when the row cannot be saved', async () => {
       const failure = new Error('db down');
       prisma.syllabusAttachment.create.mockRejectedValue(failure);
@@ -267,6 +290,22 @@ describe('SyllabusAttachmentsService', () => {
       fileName: 'Đề cương.pdf',
       filePath: 'syllabi/s1/x.pdf',
       syllabus: accessRow(status),
+    });
+
+    it('does not stream another author’s private attachment to a general program reader', async () => {
+      const file = row(SyllabusStatus.DRAFT);
+      prisma.syllabusAttachment.findUnique.mockResolvedValue({
+        ...file,
+        syllabus: {
+          ...file.syllabus,
+          sourceRequestId: 'cr',
+          sourceRequest: { id: 'cr', createdById: 'other' },
+        },
+      });
+      await expect(service.open('a1', R3)).rejects.toMatchObject({
+        code: 'SYLLABUS_NOT_FOUND',
+      });
+      expect(files.open).not.toHaveBeenCalled();
     });
 
     it('hides the file of a Draft from a student', async () => {

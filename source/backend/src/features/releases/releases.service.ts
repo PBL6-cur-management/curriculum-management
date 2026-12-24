@@ -1,3 +1,5 @@
+import { reschedule } from '../../shared/releases/reschedule.js';
+import { VersionActivator } from '../../shared/releases/version.activator.js';
 import { Injectable, Logger } from '@nestjs/common';
 import {
   ProgramVersionStatus,
@@ -20,12 +22,18 @@ import {
   assertCohortsExist,
   requireSemesterStart,
 } from '../../shared/releases/semester-start.js';
-import { collectSyllabusIssues } from '../../shared/releases/syllabus-release-issues.js';
+import {
+  collectSyllabusIssues,
+  assertNoSyllabusIssues,
+} from '../../shared/releases/syllabus-release-issues.js';
 import { VersionPublisher } from '../../shared/releases/version.publisher.js';
 import { FIRST_VERSION_NUMBER } from '../../shared/releases/version-number.js';
 import { fromIsoDay, todayDate } from '../../shared/time/today.js';
 import { ReleaseCheckDto } from './dto/release-check.dto.js';
-import { ReleaseVersionDto } from './dto/release-version.dto.js';
+import {
+  ReleaseVersionDto,
+  RescheduleVersionDto,
+} from './dto/release-version.dto.js';
 import type { VersionDetailDto } from './dto/version-detail.dto.js';
 import { VersionHistoryReader } from './version-history.reader.js';
 
@@ -41,6 +49,7 @@ export class ReleasesService {
     private readonly consistency: ConsistencyChecker,
     private readonly publisher: VersionPublisher,
     private readonly history: VersionHistoryReader,
+    private readonly activator: VersionActivator,
   ) {}
 
   async check(
@@ -52,13 +61,47 @@ export class ReleasesService {
     await plainFirstDraft(this.prisma, programId, versionId);
     const { issues } = await this.consistency.check(versionId);
     const syllabusIssues = await collectSyllabusIssues(this.prisma, versionId);
-    // All consistency and syllabus findings are advisory warnings; they never block release.
     return {
       versionId,
-      canRelease: true,
+      canRelease:
+        !issues.some((issue) => issue.severity === 'ERROR') &&
+        syllabusIssues.length === 0,
       consistencyIssues: issues,
       syllabusIssues,
     };
+  }
+
+  async reschedule(
+    programId: string,
+    versionId: string,
+    dto: RescheduleVersionDto,
+    access: AccessContext,
+  ) {
+    assertSchoolWideDirect(access, PERMISSIONS.VERSION_PUBLISH);
+    await this.history.scopedProgram(programId, access);
+    const previous = await this.prisma.$transaction(
+      (tx) =>
+        reschedule(
+          tx,
+          { programId, versionId },
+          dto,
+          access.userId,
+          this.activator,
+        ),
+      RELEASE_TRANSACTION,
+    );
+    this.logger.log(
+      JSON.stringify({
+        event: 'release.rescheduled',
+        actorId: access.userId,
+        previous,
+        effectiveSemesterId: dto.effectiveSemesterId,
+        reason: dto.reason,
+        moveCohorts: dto.moveCohorts ?? true,
+        allowPastSemester: dto.allowPastSemester === true,
+      }),
+    );
+    return this.history.detail(programId, versionId, access);
   }
 
   async release(
@@ -68,11 +111,15 @@ export class ReleasesService {
     access: AccessContext,
   ): Promise<VersionDetailDto> {
     assertSchoolWideDirect(access, PERMISSIONS.VERSION_PUBLISH);
+    await this.history.scopedProgram(programId, access);
     const released = await this.prisma.$transaction(async (tx) => {
       await lockSemester(tx, dto.effectiveSemesterId);
       await lockRequisiteGraph(tx);
       await lockPrograms(tx, [programId]);
+      await tx.$queryRaw`SELECT id FROM "ProgramVersion" WHERE id = ${versionId} FOR UPDATE`;
       await plainFirstDraft(tx, programId, versionId);
+      await this.consistency.assertPasses(versionId, tx);
+      await assertNoSyllabusIssues(tx, versionId);
       const semester = await requireSemesterStart(tx, dto.effectiveSemesterId);
       await assertCohortsExist(tx, dto.cohortIds);
       return this.publisher.promote(tx, {

@@ -609,8 +609,8 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
         orderBy: { revisionNumber: 'asc' },
       });
       expect(revisions.map((r) => [r.revisionNumber, r.status])).toEqual([
-        [1, 'HISTORICAL'],
-        [2, 'PUBLISHED'],
+        [1, 'PUBLISHED'],
+        [2, 'PENDING'],
       ]);
       expect(revisions[1]).toMatchObject({
         sourceRequestId: null,
@@ -673,14 +673,18 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
         .expect(200);
       expect(asOld.body.published).toMatchObject({
         id: firstRevision,
-        status: 'HISTORICAL',
+        status: 'PUBLISHED',
         revisionNumber: 1,
       });
-      expect(asNew.body.published).toMatchObject({
+      expect(asNew.body.published).toBeNull();
+      expect(asNew.body.pendingRevisions).toHaveLength(1);
+      expect(asNew.body.pendingRevisions[0]).toMatchObject({
         revisionNumber: 2,
-        status: 'PUBLISHED',
+        status: 'PENDING',
       });
-      expect(asNew.body.published.objectives).toContain('Mục tiêu của bản mới');
+      expect(asNew.body.pendingRevisions[0].objectives).toContain(
+        'Mục tiêu của bản mới',
+      );
       expect(asOld.body.published.objectives).not.toContain(
         'Mục tiêu của bản mới',
       );
@@ -1081,12 +1085,13 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
           minCourses: 5,
         },
       });
+      // Unassigned cohorts are no longer auto-assigned to all fan-out targets (smart filter requires active enrollment).
       await finalApprove(admin, requestId, later.id, {
         cohortIds: [cohort.id],
       }).expect(200);
       expect(
         await prisma.cohortVersion.count({ where: { cohortId: cohort.id } }),
-      ).toBe(3);
+      ).toBe(0);
       for (const { programId } of programs.slice(0, 3)) {
         expect(await versionsOf(programId)).toHaveLength(2);
       }
@@ -1119,14 +1124,16 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
       ).body;
 
       expect(done).toMatchObject({
-        status: 'EFFECTIVE',
+        status: 'APPROVED',
         release: { versions: [] },
       });
       const current = await admin
         .get(`/api/courses/${course.id}/syllabus`)
         .expect(200);
-      expect(current.body.published.revisionNumber).toBe(2);
-      expect(await effectiveNotices(memberA, created.id)).toHaveLength(1);
+      expect(current.body.published.revisionNumber).toBe(1);
+      expect(current.body.pendingRevisions).toHaveLength(1);
+      expect(current.body.pendingRevisions[0].revisionNumber).toBe(2);
+      expect(await effectiveNotices(memberA, created.id)).toHaveLength(0);
     });
 
     it('enforces BEFORE_COHORT_INTAKE, smart-filters multi-program cohorts, and supports opt-in same-semester replacement', async () => {
@@ -1146,7 +1153,24 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
           programVersion: { programId: programs[0].programId },
         },
       });
-      const requestId = await revisionRequest(course.id);
+      // Create a pure SYLLABUS_CONTENT request (only objectives changed — no grading/CLO mapping edits)
+      // so past-semester emergency override is permitted under BR-16.
+      await prisma.courseLecturer.create({
+        data: { courseId: course.id, lecturerId: memberId },
+      });
+      const created = await openRequest(memberA, {
+        requestType: 'SYLLABUS_CONTENT',
+        targetType: 'COURSE',
+        targetId: course.id,
+      });
+      await memberA
+        .patch(`/api/syllabi/${created.workspace!.copyId}`)
+        .set(CSRF)
+        .send({ objectives: '<p>Cập nhật nội dung không đổi công thức điểm</p>' })
+        .expect(200);
+      await submitRequest(memberA, created.id).expect(200);
+      await toAcademicOffice(created.id, [coordA, directorA]);
+      const requestId = created.id;
 
       // 1. Preview exposes enrolledProgramCohorts & assignedCohortIds matching active enrollment.
       const shown = (await preview(admin, requestId).expect(200)).body;
@@ -1157,7 +1181,15 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
         ),
       ).toHaveLength(2);
 
-      // 2. BEFORE_COHORT_INTAKE refuses assigning a future cohort (2035) to an earlier semester.
+      // 2. BEFORE_COHORT_INTAKE refuses assigning a future cohort (2035) to an earlier semester
+      //    when the future cohort is linked to a target program.
+      const futureLink = await prisma.cohortVersion.create({
+        data: {
+          cohortId: futureCohort.id,
+          programVersionId: programs[0].versionId,
+          fromSemesterId: existingLink.fromSemesterId,
+        },
+      });
       const refusedIntake = await finalApprove(
         admin,
         requestId,
@@ -1165,6 +1197,7 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
         { cohortIds: [futureCohort.id], allowPastSemester: true },
       ).expect(409);
       expect(refusedIntake.body.code).toBe('BEFORE_COHORT_INTAKE');
+      await prisma.cohortVersion.delete({ where: { id: futureLink.id } });
 
       // 3. Same-semester conflict blocks by default when cohort already starts in that semester.
       const refusedConflict = await finalApprove(
@@ -1175,13 +1208,21 @@ describe('final approval, fan-out and activation (US-072, US-073, US-075, MH-43)
       ).expect(409);
       expect(refusedConflict.body.code).toBe('ASSIGNMENT_START_CONFLICT');
 
-      // 4. Opt-in replacement soft-disables old same-semester rows with audit events and ONLY updates
-      //    the 2 programs the cohort actively follows (skipping program[2] where cohort isn't enrolled).
+      // 4. Opt-in replacement with expectedReplacedAssignmentIds soft-disables old same-semester rows
+      //    with audit events and ONLY updates the 2 programs the cohort actively follows.
+      const expectedReplacedIds = shown.assignmentStarts
+        .filter(
+          (row: { cohortId: string; fromSemesterId: string }) =>
+            row.cohortId === cohort.id &&
+            row.fromSemesterId === existingLink.fromSemesterId,
+        )
+        .map((row: { assignmentId: string }) => row.assignmentId);
       const approved = (
         await finalApprove(admin, requestId, existingLink.fromSemesterId, {
           cohortIds: [cohort.id],
           allowPastSemester: true,
           replaceSameSemesterAssignments: true,
+          expectedReplacedAssignmentIds: expectedReplacedIds,
         }).expect(200)
       ).body;
       expect(approved.release.versions).toHaveLength(3);

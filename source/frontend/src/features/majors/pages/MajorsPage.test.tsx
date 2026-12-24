@@ -20,7 +20,6 @@ const MAJOR_PAGE = {
       status: 'ACTIVE',
       programCount: 3,
       activeProgramCount: 2,
-      studentCount: 1250,
       createdAt: '2026-10-01T00:00:00.000Z',
       updatedAt: '2026-10-01T00:00:00.000Z',
     },
@@ -128,7 +127,7 @@ describe('MajorsPage', () => {
       '/programs?majorId=m1&status=ALL',
     );
 
-    expect(screen.getByText('1.250')).toBeInTheDocument();
+    expect(screen.queryByText(/Sinh viên/)).not.toBeInTheDocument();
 
     expect(
       screen.queryByRole('link', { name: 'Danh sách CTĐT' }),

@@ -66,6 +66,19 @@ const historical: Row = {
 };
 
 describe('revisionForItems', () => {
+  it('resolves a pending pin without using it as a draft fallback', async () => {
+    const { db } = prismaWith([published, { ...draft, status: 'PENDING' }]);
+    const rows = await revisionForItems(
+      db,
+      [
+        { id: 'i', courseId: 'c1', syllabusId: 'd' },
+        { id: 'j', courseId: 'c1', syllabusId: null },
+      ],
+      'DRAFT',
+    );
+    expect(rows.get('i')?.status).toBe('PENDING');
+    expect(rows.get('j')?.id).toBe('p');
+  });
   it.each(['ACTIVE', 'PENDING', 'HISTORICAL'] as const)(
     'keeps an unpinned %s row empty even if a sibling track has a pin',
     async (status) => {

@@ -1,4 +1,6 @@
 import { Button, Drawer, Result, Skeleton, Table, Tag } from 'antd';
+import { generatePath, Link } from 'react-router';
+import { ROUTES } from '../../../routes';
 import type { TableColumnsType } from 'antd';
 import { useState } from 'react';
 import type {
@@ -88,9 +90,20 @@ export function SyllabusHistoryTab({
       title: 'Thao tác',
       key: 'actions',
       render: (_value, row) => (
-        <Button type="link" size="small" onClick={() => setViewingId(row.id)}>
-          Xem chi tiết
-        </Button>
+        <>
+          {row.status === 'PENDING' && row.originRequestId && (
+            <Link
+              to={generatePath(ROUTES.changeRequestDetail, {
+                requestId: row.originRequestId,
+              })}
+            >
+              Đề xuất gốc
+            </Link>
+          )}
+          <Button type="link" size="small" onClick={() => setViewingId(row.id)}>
+            Xem chi tiết
+          </Button>
+        </>
       ),
     },
   ];

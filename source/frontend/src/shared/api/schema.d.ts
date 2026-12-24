@@ -2015,6 +2015,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/change-requests/{id}/effective-semester": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["ApprovalController_reschedule"];
+        trace?: never;
+    };
     "/api/change-requests/{id}/final-approve": {
         parameters: {
             query?: never;
@@ -2349,6 +2365,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/programs/{programId}/versions/{versionId}/effective-semester": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["ReleasesController_reschedule"];
         trace?: never;
     };
     "/api/programs/{programId}/versions/{versionId}/release": {
@@ -3734,11 +3766,12 @@ export interface components {
             replacementCourseId?: string;
         };
         /** @enum {string} */
-        SyllabusStatus: "DRAFT" | "PUBLISHED" | "HISTORICAL";
+        SyllabusStatus: "DRAFT" | "PENDING" | "PUBLISHED" | "HISTORICAL";
         CourseHistoryRevisionDto: {
             id: string;
             revisionNumber: number | null;
             status: components["schemas"]["SyllabusStatus"];
+            /** @description Chỉ bản PUBLISHED đang có hiệu lực */
             isActive: boolean;
             effectiveSemesterCode: string | null;
             documentNumber: string | null;
@@ -3904,7 +3937,6 @@ export interface components {
             status: components["schemas"]["MajorStatus"];
             programCount: number;
             activeProgramCount: number;
-            studentCount: number;
             createdAt: string;
             updatedAt: string;
         };
@@ -3920,7 +3952,6 @@ export interface components {
             draftPrograms: number;
             inactivePrograms: number;
             releasedVersions: number;
-            totalStudents: number;
             totalCourses: number;
             publishedSyllabi: number;
             totalPlos: number;
@@ -3954,7 +3985,6 @@ export interface components {
             trackCount: number;
             ploCount: number;
             courseCount: number;
-            studentCount: number;
             cohorts: string[];
         };
         MajorOverviewCourseOwnerGroupDto: {
@@ -3986,7 +4016,6 @@ export interface components {
             programName: string;
             cohortId: string;
             cohortCode: string;
-            studentCount: number;
         };
         MajorOverviewDto: {
             major: components["schemas"]["MajorDto"];
@@ -4317,7 +4346,6 @@ export interface components {
             compulsoryCredits: string | null;
             electiveCredits: string | null;
             itemCount: number;
-            studentCount: number;
         };
         CreditBreakdownDto: {
             /** @example 98 */
@@ -4915,6 +4943,8 @@ export interface components {
             course: components["schemas"]["SyllabusCourseDto"];
             programsUsing: components["schemas"]["CourseUsageDto"][];
             published: components["schemas"]["SyllabusDto"] | null;
+            /** @description Đã duyệt, chờ đến học kỳ có hiệu lực */
+            pendingRevisions: components["schemas"]["SyllabusDto"][];
             draft: components["schemas"]["SyllabusDto"] | null;
             canCreate: boolean;
             /** @description A Draft exists and its CLOs are directly editable */
@@ -4964,8 +4994,8 @@ export interface components {
             teachingActivities?: string | null;
             /** @description Bài đánh giá (vd: A1.1, A1.2) */
             assessmentRefs?: string | null;
-            /** @description CLOs of the same syllabus this week covers; omitted = keep */
-            cloIds?: string[];
+            /** @description CLOs of the same syllabus this week covers; omitted or null = keep */
+            cloIds?: string[] | null;
         };
         ReorderWeeklyContentsDto: {
             ids: string[];
@@ -4978,8 +5008,8 @@ export interface components {
             teachingActivities?: string | null;
             /** @description Bài đánh giá (vd: A1.1, A1.2) */
             assessmentRefs?: string | null;
-            /** @description CLOs of the same syllabus this week covers; omitted = keep */
-            cloIds?: string[];
+            /** @description CLOs of the same syllabus this week covers; omitted or null = keep */
+            cloIds?: string[] | null;
         };
         CreateCloDto: {
             /**
@@ -5254,6 +5284,8 @@ export interface components {
             createdBy: components["schemas"]["UserRefDto"];
             createdAt: string;
             updatedAt: string;
+            canReschedule?: boolean;
+            hasGradingChanges?: boolean;
             reason: string;
             basisDocumentNumber: string | null;
             workspace: components["schemas"]["RequestWorkspaceDto"] | null;
@@ -5344,6 +5376,8 @@ export interface components {
             remark?: Record<string, never>;
         };
         FinalApprovalAssignmentDto: {
+            assignmentId: string;
+            fromSemesterId: string;
             programId: string;
             programCode: string;
             cohortId: string;
@@ -5377,6 +5411,7 @@ export interface components {
             droppedCloLinks: number;
         };
         FinalApprovalPreviewDto: {
+            hasGradingChanges: boolean;
             /** @description Các mốc gán khóa hiện dùng để kiểm tra trùng ngày bắt đầu. */
             assignmentStarts?: components["schemas"]["FinalApprovalAssignmentDto"][];
             /** @description Các cặp (CTĐT, khóa) đang có lịch áp dụng để tự lọc khi duyệt đề xuất cấp học phần. */
@@ -5409,7 +5444,16 @@ export interface components {
             effectiveSemester: components["schemas"]["SemesterDto"] | null;
             targetCohorts: components["schemas"]["CohortDto"][];
         };
+        RescheduleChangeRequestDto: {
+            effectiveSemesterId: string;
+            reason: string;
+            /** @default false */
+            allowPastSemester: boolean;
+            /** @default true */
+            moveCohorts: boolean;
+        };
         FinalApproveDto: {
+            expectedReplacedAssignmentIds?: string[];
             /** @description Dấu kiểm tra các phiên bản nền đã xem trước khi duyệt đề cương. */
             expectedImpactRevision?: string;
             /**
@@ -5533,7 +5577,7 @@ export interface components {
             releasedVersions: number;
             cohortAssignments: number;
             changeRequests: number;
-            enrollmentsStarted: number;
+            enrollmentsStarted?: number;
             classSections?: number;
             activeStudents?: number;
         };
@@ -5608,11 +5652,16 @@ export interface components {
         };
         CohortDetailCountsDto: {
             programs: number;
-            students: number;
+            students?: number;
             semesters: number;
             changeRequests: number;
         };
+        SupersedingVersionDto: {
+            id: string;
+            versionNumber: string | null;
+        };
         CohortProgramVersionDto: {
+            supersededByVersion?: components["schemas"]["SupersedingVersionDto"] | null;
             id: string;
             programId: string;
             programCode: string;
@@ -5630,7 +5679,7 @@ export interface components {
             /** Format: date-time */
             disabledAt: string | null;
             scheduleRevision: string;
-            studentCount: number;
+            studentCount?: number;
         };
         CohortSemesterItemDto: {
             id: string;
@@ -5705,18 +5754,13 @@ export interface components {
             consistencyIssues: components["schemas"]["CurriculumWarningDto"][];
             syllabusIssues: components["schemas"]["SyllabusReleaseIssueDto"][];
         };
-        ReleaseVersionDto: {
-            /** @example QĐ-123/ĐHBK */
-            decisionNumber: string;
-            /** Format: date */
-            signedDate: string;
+        RescheduleVersionDto: {
             effectiveSemesterId: string;
-            /**
-             * @default 1.0
-             * @example 1.0
-             */
-            versionNumber: string;
-            cohortIds: string[];
+            reason: string;
+            /** @default false */
+            allowPastSemester: boolean;
+            /** @default true */
+            moveCohorts: boolean;
         };
         VersionOriginRequestDto: {
             id: string;
@@ -5754,6 +5798,8 @@ export interface components {
             originRequest: components["schemas"]["VersionOriginRequestDto"] | null;
             /** @description Phiên bản đính chính đã ban hành thay cho phiên bản này. */
             correctedBy: components["schemas"]["VersionLinkDto"] | null;
+            canReschedule: boolean;
+            hasGradingChanges: boolean;
             programId: string;
             programCode: string;
             programName: string;
@@ -5778,6 +5824,19 @@ export interface components {
             canCorrect: boolean;
             rows: components["schemas"]["VersionRowDto"][];
         };
+        ReleaseVersionDto: {
+            /** @example QĐ-123/ĐHBK */
+            decisionNumber: string;
+            /** Format: date */
+            signedDate: string;
+            effectiveSemesterId: string;
+            /**
+             * @default 1.0
+             * @example 1.0
+             */
+            versionNumber: string;
+            cohortIds: string[];
+        };
         VersionRefDto: {
             id: string;
             versionNumber: string | null;
@@ -5796,6 +5855,8 @@ export interface components {
             versions: components["schemas"]["VersionRefDto"][];
         };
         IssueCorrectionDto: {
+            effectiveSemesterId?: string;
+            allowPastSemester?: boolean;
             reason: string;
             /** @default true */
             moveCohorts: boolean;
@@ -5849,6 +5910,7 @@ export interface components {
             sections: components["schemas"]["DiffSectionDto"][];
         };
         CohortVersionAssignmentDto: {
+            supersededByVersion?: components["schemas"]["SupersedingVersionDto"] | null;
             id: string;
             cohort: components["schemas"]["CohortDto"];
             version: components["schemas"]["IssuedVersionDto"];
@@ -5873,6 +5935,7 @@ export interface components {
             expectedRevision: string;
         };
         SetCohortVersionStatusDto: {
+            useLatestCorrection?: boolean;
             disabled: boolean;
             expectedRevision: string;
         };
@@ -6097,6 +6160,7 @@ export interface components {
             minScore: string | null;
         };
         DdutCurriculumItemDto: {
+            trackCode: string | null;
             course: components["schemas"]["DdutCourseRefDto"];
             credits: string;
             sortOrder: number;
@@ -6216,6 +6280,7 @@ export interface components {
             blockSymbol: string | null;
         };
         ComparisonCourseDto: {
+            trackCode: string | null;
             courseCode: string;
             courseName: string;
             left: components["schemas"]["ComparisonSideDto"] | null;
@@ -6242,13 +6307,13 @@ export interface components {
             compulsory: string;
             /** @description Tín chỉ tự chọn được mở, không phải yêu cầu */
             electiveOffered: string;
-            /** @description Bắt buộc + tối thiểu các nhóm tự chọn */
+            /** @description Khung chung và định hướng có yêu cầu cao nhất, gồm bắt buộc và tối thiểu tự chọn */
             required: string;
             /** @description Tổng tín chỉ công bố của phiên bản */
             declaredTotal: string;
             declaredCompulsory: string;
             declaredElective: string;
-            /** @description Có nhóm tự chọn chưa khai báo tối thiểu tín chỉ */
+            /** @description Có nhóm không đủ học phần hoặc tín chỉ để đạt mức tối thiểu */
             requiredIsPartial: boolean;
         };
         CreditBucketDto: {
@@ -10385,6 +10450,31 @@ export interface operations {
             };
         };
     };
+    ApprovalController_reschedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RescheduleChangeRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeRequestDetailDto"];
+                };
+            };
+        };
+    };
     ApprovalController_finalApprove: {
         parameters: {
             query?: never;
@@ -10926,6 +11016,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReleaseCheckDto"];
+                };
+            };
+        };
+    };
+    ReleasesController_reschedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                programId: string;
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RescheduleVersionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionDetailDto"];
                 };
             };
         };
@@ -11611,10 +11727,12 @@ export interface operations {
     };
     ddutV1GetSyllabus: {
         parameters: {
-            query?: {
+            query: {
                 /** @description Mã chương trình (chọn theo phiên bản). */
-                program?: string;
-                programVersion?: string;
+                program: string;
+                programVersion: string;
+                /** @description Mã định hướng của học phần. Nếu bỏ trống, ưu tiên khung chung. */
+                trackCode?: string;
             };
             header?: never;
             path: {

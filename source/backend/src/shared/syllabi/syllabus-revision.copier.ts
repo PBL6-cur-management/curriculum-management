@@ -1,3 +1,5 @@
+import { HttpStatus } from '@nestjs/common';
+import { AppException } from '../exception/app.exception.js';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { Prisma, SyllabusStatus } from '../../generated/prisma/client.js';
@@ -7,7 +9,9 @@ import { SYLLABUS_SECTION_FIELDS } from './syllabus-sections.js';
 
 const SYLLABUS_FILES_DIR = 'syllabi';
 
-async function streamToBytes(stream: NodeJS.ReadableStream): Promise<Uint8Array> {
+async function streamToBytes(
+  stream: NodeJS.ReadableStream,
+): Promise<Uint8Array> {
   const chunks: Buffer[] = [];
   for await (const chunk of stream) {
     chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
@@ -22,7 +26,7 @@ export async function copySyllabusRevision(
   tx: Prisma.TransactionClient,
   fromId: string,
   copy: { sourceRequestId: string },
-  files?: Pick<FileStorageService, 'open' | 'write'>,
+  files?: Pick<FileStorageService, 'open' | 'write' | 'remove'>,
 ): Promise<string> {
   const from = await tx.syllabus.findUniqueOrThrow({
     where: { id: fromId },
@@ -133,35 +137,48 @@ export async function copySyllabusRevision(
     }
   }
   const attachments = from.attachments ?? [];
-  if (attachments.length > 0 && tx.syllabusAttachment) {
-    const copiedRows: Prisma.SyllabusAttachmentCreateManyInput[] = [];
-    for (const attachment of attachments) {
-      const ext = path.posix.extname(attachment.filePath);
-      const nextPath = path.posix.join(
-        SYLLABUS_FILES_DIR,
-        created.id,
-        `${randomUUID()}${ext}`,
-      );
-      if (files) {
-        try {
-          const { stream } = await files.open(attachment.filePath);
-          const bytes = await streamToBytes(stream);
-          await files.write(nextPath, bytes);
-        } catch {
-          // Physical file may not exist in dev/seed environments; still preserve metadata under unique path.
-        }
+  if (attachments.length > 0) {
+    const failure = {
+      status: HttpStatus.INTERNAL_SERVER_ERROR,
+      code: 'SYLLABUS_ATTACHMENT_COPY_FAILED',
+      message: 'Không thể sao chép tệp đính kèm của đề cương.',
+    };
+    if (!files) throw new AppException(failure);
+    const paths: string[] = [];
+    try {
+      const copiedRows: Prisma.SyllabusAttachmentCreateManyInput[] = [];
+      for (const attachment of attachments) {
+        const ext = path.posix.extname(attachment.filePath);
+        const nextPath = path.posix.join(
+          SYLLABUS_FILES_DIR,
+          created.id,
+          `${randomUUID()}${ext}`,
+        );
+        const { stream } = await files.open(attachment.filePath);
+        const bytes = await streamToBytes(stream);
+        paths.push(nextPath);
+        await files.write(nextPath, bytes);
+        copiedRows.push({
+          syllabusId: created.id,
+          materialKind: attachment.materialKind,
+          fileName: attachment.fileName,
+          fileType: attachment.fileType,
+          filePath: nextPath,
+          sizeBytes: attachment.sizeBytes,
+          uploadedById: attachment.uploadedById,
+        });
       }
-      copiedRows.push({
-        syllabusId: created.id,
-        materialKind: attachment.materialKind,
-        fileName: attachment.fileName,
-        fileType: attachment.fileType,
-        filePath: nextPath,
-        sizeBytes: attachment.sizeBytes,
-        uploadedById: attachment.uploadedById,
-      });
+      await tx.syllabusAttachment.createMany({ data: copiedRows });
+    } catch (error) {
+      await Promise.allSettled(
+        paths.flatMap((file) => [
+          files.remove(file),
+          files.remove(file + '.part'),
+        ]),
+      );
+      if (error instanceof AppException) throw error;
+      throw new AppException(failure);
     }
-    await tx.syllabusAttachment.createMany({ data: copiedRows });
   }
   return created.id;
 }

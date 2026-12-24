@@ -1,3 +1,4 @@
+import { RescheduleDto } from '../../shared/releases/reschedule.dto.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
@@ -35,6 +36,14 @@ export type FinalApprovalKind = (typeof FINAL_APPROVAL_KINDS)[number];
 
 // MH-43: the decision and optional semester/cohorts override (defaults to the CR's proposed values).
 export class FinalApproveDto {
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @IsString({ each: true })
+  @IsNotEmpty({ each: true })
+  expectedReplacedAssignmentIds?: string[];
+
   @ApiPropertyOptional({
     description:
       'Dấu kiểm tra các phiên bản nền đã xem trước khi duyệt đề cương.',
@@ -125,6 +134,8 @@ export class FinalApprovalProgramDto {
 }
 
 export class FinalApprovalAssignmentDto {
+  @ApiProperty() assignmentId!: string;
+  @ApiProperty() fromSemesterId!: string;
   @ApiProperty() programId!: string;
   @ApiProperty() programCode!: string;
   @ApiProperty() cohortId!: string;
@@ -137,6 +148,7 @@ export class FinalApprovalCohortLinkDto {
 }
 
 export class FinalApprovalPreviewDto {
+  @ApiProperty() hasGradingChanges!: boolean;
   @ApiPropertyOptional({
     type: [FinalApprovalAssignmentDto],
     description: 'Các mốc gán khóa hiện dùng để kiểm tra trùng ngày bắt đầu.',
@@ -201,3 +213,5 @@ export class FinalApprovalPreviewDto {
   @ApiProperty({ type: [CohortDto] })
   targetCohorts!: CohortDto[];
 }
+
+export class RescheduleChangeRequestDto extends RescheduleDto {}

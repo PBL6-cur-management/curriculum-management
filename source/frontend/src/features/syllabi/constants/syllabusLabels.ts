@@ -20,11 +20,13 @@ export const MATERIAL_KIND_LABELS: Record<SyllabusMaterialKind, string> = {
 
 export const SYLLABUS_STATUS_LABELS: Record<Syllabus['status'], string> = {
   DRAFT: 'Nháp',
+  PENDING: 'Chờ hiệu lực',
   PUBLISHED: 'Ban hành',
   HISTORICAL: 'Lịch sử',
 };
 export const SYLLABUS_STATUS_COLORS: Record<Syllabus['status'], string> = {
   DRAFT: 'processing',
+  PENDING: 'gold',
   PUBLISHED: 'success',
   HISTORICAL: 'default',
 };

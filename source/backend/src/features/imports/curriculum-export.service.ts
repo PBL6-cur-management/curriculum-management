@@ -11,6 +11,7 @@ import { XLSX_EXTENSION } from './import.constants.js';
 import {
   CURRICULUM_SHEET,
   REQUISITE_COLUMNS,
+  NO_THRESHOLD,
   REQUISITE_EXPORT_NAME_SEPARATOR,
   REQUISITE_EXPORT_SEPARATOR,
   SHEET_TRUE_MARK,
@@ -42,6 +43,8 @@ export class CurriculumExportService {
         { id: 'asc' },
       ],
       include: {
+        track: { select: { trackCode: true } },
+        electiveGroup: { select: { groupCode: true } },
         course: {
           select: { courseCode: true, courseName: true, credits: true },
         },
@@ -61,6 +64,9 @@ export class CurriculumExportService {
         const course = rowCourse(item);
         const row: Partial<Record<CurriculumColumnKey, string>> = {
           sequence: String(index + 1),
+          trackCode: item.track?.trackCode ?? '',
+          electiveGroupCode: item.electiveGroup?.groupCode ?? '',
+          isCore: item.isCore ? SHEET_TRUE_MARK : '',
           blockSymbol: item.blockSymbol ?? '',
           courseCode: course.courseCode,
           courseName: course.courseName,
@@ -85,10 +91,21 @@ export class CurriculumExportService {
             .filter(
               (requisite) => requisite.relationType === column.relationType,
             )
-            .map(
-              (requisite) =>
-                `${requisite.sourceCourse.courseCode}${REQUISITE_EXPORT_NAME_SEPARATOR}${requisite.sourceCourse.courseName}`,
-            )
+            .map(({ sourceCourse, minScore }) => {
+              const threshold =
+                minScore != null
+                  ? ` (>= ${toWireDecimal(minScore)})`
+                  : column.key === 'prerequisites'
+                    ? ` (${NO_THRESHOLD})`
+                    : '';
+              const name = sourceCourse.courseName.replace(/[\r\n]+/g, ' ');
+              return (
+                sourceCourse.courseCode +
+                threshold +
+                REQUISITE_EXPORT_NAME_SEPARATOR +
+                (/[;,]/.test(name) ? JSON.stringify(name) : name)
+              );
+            })
             .join(REQUISITE_EXPORT_SEPARATOR);
         return row;
       },

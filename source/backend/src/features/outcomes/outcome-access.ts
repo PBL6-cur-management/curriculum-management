@@ -30,6 +30,10 @@ import { AppException } from '../../shared/exception/app.exception.js';
 import { COMMON_ERRORS } from '../../shared/exception/error-codes.js';
 import type { PrismaService } from '../../shared/prisma/prisma.service.js';
 import { programEditState } from '../../shared/programs/program-target.js';
+import {
+  programScopeWhere,
+  resolveRoleResourceScope,
+} from '../../shared/authz/role-resource-scope.js';
 import { OUTCOME_ERRORS } from './outcome.errors.js';
 
 // Mirrors the curriculum feature's version select (features do not import each other).
@@ -46,6 +50,20 @@ export const OUTCOME_VERSION_SELECT = {
 export type OutcomeVersionRow = Prisma.ProgramVersionGetPayload<{
   select: typeof OUTCOME_VERSION_SELECT;
 }>;
+
+export async function findVisibleOutcomeVersion(
+  prisma: PrismaService,
+  versionId: string,
+  access: AccessContext,
+): Promise<OutcomeVersionRow> {
+  const scope = await resolveRoleResourceScope(prisma, access);
+  const version = await prisma.programVersion.findUnique({
+    where: { id: versionId, program: programScopeWhere(scope) },
+    select: OUTCOME_VERSION_SELECT,
+  });
+  assertVersionFound(version);
+  return version;
+}
 
 // A curriculum row with the version and course facts every matrix write starts from.
 export const ITEM_WITH_VERSION_SELECT = {

@@ -36,8 +36,11 @@ export class SemestersController {
   @Get('semesters/:id/detail')
   @AnyAuthenticated()
   @ApiOkResponse({ type: SemesterDetailDto })
-  getSemesterDetail(@Param('id') id: string): Promise<SemesterDetailDto> {
-    return this.semesters.getSemesterDetail(id);
+  getSemesterDetail(
+    @Param('id') id: string,
+    @CurrentAccess() access: AccessContext,
+  ): Promise<SemesterDetailDto> {
+    return this.semesters.getSemesterDetail(id, access);
   }
 
   @Post('semesters')
@@ -68,8 +71,11 @@ export class SemestersController {
   @Get('cohorts/:id/detail')
   @AnyAuthenticated()
   @ApiOkResponse({ type: CohortDetailDto })
-  getCohortDetail(@Param('id') id: string): Promise<CohortDetailDto> {
-    return this.semesters.getCohortDetail(id);
+  getCohortDetail(
+    @Param('id') id: string,
+    @CurrentAccess() access: AccessContext,
+  ): Promise<CohortDetailDto> {
+    return this.semesters.getCohortDetail(id, access);
   }
 
   @Post('cohorts')

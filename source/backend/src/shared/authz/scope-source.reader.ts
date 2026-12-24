@@ -6,7 +6,8 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import { activeDirectorWhere } from '../programs/active-director.js';
 import { activeMembershipWhere } from '../subject-groups/active-membership.js';
-import type { ScopeTarget } from './access-context.js';
+import { PERMISSIONS, type PermissionCode } from './permission-codes.js';
+import { AccessContext, type ScopeTarget } from './access-context.js';
 
 @Injectable()
 export class ScopeSourceReader {
@@ -31,6 +32,47 @@ export class ScopeSourceReader {
       case ScopeSource.SUBJECT_GROUP_MEMBER:
         return { subjectGroupIds: await this.activeGroupIds(userId, today) };
     }
+  }
+
+  // The request command has one immutable course target. Resolve its program membership
+  // by exact course id (creation) or by the author's stored draft (submit/rebase).
+  async forCourseProposal(
+    access: AccessContext,
+    target: { courseId: string } | { requestId: string },
+  ): Promise<AccessContext> {
+    const programIds = access.assignments.flatMap((a) =>
+      a.roleCode === 'R3' && !a.scope.all ? [...a.scope.programIds] : [],
+    );
+    if (!programIds.length) return access;
+    const item = await this.prisma.curriculumItem.findFirst({
+      where: {
+        version: { programId: { in: programIds }, sourceRequestId: null },
+        ...('courseId' in target
+          ? { courseId: target.courseId }
+          : {
+              course: {
+                changeRequests: {
+                  some: {
+                    id: target.requestId,
+                    createdById: access.userId,
+                    status: 'DRAFT',
+                    targetType: 'COURSE',
+                  },
+                },
+              },
+            }),
+      },
+      select: {
+        version: { select: { programId: true } },
+        course: { select: { ownerFacultyId: true, ownerGroupId: true } },
+      },
+    });
+    if (!item) return access;
+    return new CourseProposalAccess(
+      access,
+      item.course,
+      item.version.programId,
+    );
   }
 
   private async directedProgramIds(
@@ -71,5 +113,42 @@ export class ScopeSourceReader {
       }
     }
     return [...ids];
+  }
+}
+
+// The request resolver passes only faculty and group into modeFor. Enrich that one
+// command's syllabus checks without granting faculty/group scope to the director.
+class CourseProposalAccess extends AccessContext {
+  constructor(
+    access: AccessContext,
+    private readonly course: {
+      ownerFacultyId: string;
+      ownerGroupId: string | null;
+    },
+    private readonly programId: string,
+  ) {
+    super(
+      access.userId,
+      access.assignments,
+      access.activeRoleCode,
+      access.allRoles,
+      access.isPublicDemo,
+    );
+  }
+
+  override modeFor(code: PermissionCode, target: ScopeTarget) {
+    if (
+      (code === PERMISSIONS.SYLLABUS_EDIT ||
+        code === PERMISSIONS.GRADING_FORMULA_EDIT ||
+        code === PERMISSIONS.CLO_EDIT) &&
+      target.programIds === undefined &&
+      target.orgUnitIds?.length === 1 &&
+      target.orgUnitIds[0] === this.course.ownerFacultyId &&
+      target.subjectGroupIds?.length === (this.course.ownerGroupId ? 1 : 0) &&
+      (target.subjectGroupIds[0] ?? null) === this.course.ownerGroupId
+    ) {
+      return super.modeFor(code, { ...target, programIds: [this.programId] });
+    }
+    return super.modeFor(code, target);
   }
 }

@@ -2,6 +2,7 @@ import { Prisma } from '../../generated/prisma/client.js';
 import { escapeHtml, programPdfHtml } from './pdf/program-pdf.template.js';
 import { snapshotOf } from './pdf/program-pdf-exports.service.js';
 import {
+  PublicationSourceReader,
   toCourseGraph,
   type PublicationVersion,
 } from './publication-source.reader.js';
@@ -74,6 +75,29 @@ function version(items: ReturnType<typeof item>[]): PublicationVersion {
     curriculumItems: items,
   } as unknown as PublicationVersion;
 }
+
+it.each([
+  ['R3', ['p1']],
+  ['R6', []],
+] as const)(
+  'limits PDF source reads before loading rows for %s',
+  async (activeRoleCode, ids) => {
+    const findFirst = vi.fn().mockResolvedValue(null);
+    const reader = new PublicationSourceReader({
+      programVersion: { findFirst },
+    } as never);
+    const access = {
+      activeRoleCode,
+      assignments: [{ scope: { all: false, programIds: new Set(['p1']) } }],
+    };
+    await expect(
+      reader.read(access as never, 'outside', 'v'),
+    ).rejects.toMatchObject({ code: 'PROGRAM_VERSION_NOT_FOUND' });
+    expect(findFirst.mock.calls[0][0].where.program).toEqual({
+      id: { in: ids },
+    });
+  },
+);
 
 describe('toCourseGraph (US-110)', () => {
   it('preserves frozen labels, shares external nodes and keeps corequisite direction', () => {

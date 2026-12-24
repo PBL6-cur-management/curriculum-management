@@ -4,6 +4,7 @@ import type { AccessContext } from '../../shared/authz/access-context.js';
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
 import {
   changeRequestScopeWhere,
+  courseScopeWhere,
   resolveRoleResourceScope,
 } from '../../shared/authz/role-resource-scope.js';
 import { AppException } from '../../shared/exception/app.exception.js';
@@ -17,6 +18,10 @@ import { REPORT_ERRORS } from './reports.errors.js';
 
 const MS_PER_HOUR = 3_600_000;
 const DAY_MS = 86_400_000;
+const vietnamMidnight = (date: string) =>
+  new Date(`${date.slice(0, 10)}T00:00:00+07:00`);
+const programCourses = (programIds: string[]) =>
+  courseScopeWhere({ kind: 'PROGRAMS', programIds });
 
 interface StepFact {
   submissionRound: number;
@@ -97,8 +102,8 @@ export class ChangeRequestStatisticsService {
     access: AccessContext,
     query: StatisticsQueryDto,
   ): Promise<ChangeRequestStatisticsDto> {
-    const from = new Date(query.from.slice(0, 10));
-    const to = new Date(new Date(query.to.slice(0, 10)).getTime() + DAY_MS);
+    const from = vietnamMidnight(query.from);
+    const to = new Date(vietnamMidnight(query.to).getTime() + DAY_MS);
     if (!(from < to)) throw new AppException(REPORT_ERRORS.INTERVAL_INVALID);
     const scope = access.scopeFor(PERMISSIONS.CHANGE_REQUEST_STATISTICS);
     const scoped: Prisma.ChangeRequestWhereInput = scope.all
@@ -107,6 +112,9 @@ export class ChangeRequestStatisticsService {
           OR: [
             { programId: { in: [...scope.programIds] } },
             { subjectGroupId: { in: [...scope.subjectGroupIds] } },
+            { course: { ownerGroupId: { in: [...scope.subjectGroupIds] } } },
+            { course: { ownerFacultyId: { in: [...scope.orgUnitIds] } } },
+            { course: programCourses([...scope.programIds]) },
             { program: { facultyId: { in: [...scope.orgUnitIds] } } },
             { subjectGroup: { facultyId: { in: [...scope.orgUnitIds] } } },
           ],
@@ -115,14 +123,21 @@ export class ChangeRequestStatisticsService {
       access.activeRoleCode !== null
         ? await resolveRoleResourceScope(this.prisma, access)
         : { kind: 'ALL' as const };
+    const filters: Prisma.ChangeRequestWhereInput[] = [];
+    if (resourceScope.kind !== 'ALL')
+      filters.push(changeRequestScopeWhere(resourceScope));
+    if (query.programId)
+      filters.push({
+        OR: [
+          { programId: query.programId },
+          { programId: null, course: programCourses([query.programId]) },
+        ],
+      });
     const rows = await this.prisma.changeRequest.findMany({
       where: {
         createdAt: { gte: from, lt: to },
-        ...(query.programId ? { programId: query.programId } : {}),
         ...scoped,
-        ...(resourceScope.kind !== 'ALL' && {
-          AND: [changeRequestScopeWhere(resourceScope)],
-        }),
+        ...(filters.length && { AND: filters }),
       },
       select: {
         status: true,

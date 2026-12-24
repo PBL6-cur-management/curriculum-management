@@ -36,6 +36,7 @@ import {
   assertCohortsExist,
   type StartedSemester,
 } from '../../shared/releases/semester-start.js';
+import { assertNoSyllabusIssues } from '../../shared/releases/syllabus-release-issues.js';
 import { SyllabusPublisher } from '../../shared/releases/syllabus.publisher.js';
 import {
   repointCourseLinks,
@@ -108,6 +109,7 @@ export class FinalApprovalApplier {
       throw new AppException(SUBMISSION_ERRORS.STALE_BASE);
     }
     await assertNotBeforeBase(tx, base, context.semester);
+    await verifyReplacements(tx, context, [copy.programId]);
     return this.promote(
       tx,
       request,
@@ -158,6 +160,11 @@ export class FinalApprovalApplier {
     ) {
       throw new AppException(RELEASE_ERRORS.APPROVAL_PREVIEW_CHANGED);
     }
+    await verifyReplacements(
+      tx,
+      context,
+      targets.map((target) => target.programId),
+    );
     const { revision } = await this.syllabi.publishFromRequest(
       tx,
       copy.id,
@@ -168,17 +175,19 @@ export class FinalApprovalApplier {
         documentNumber: context.dto.decisionNumber ?? null,
         signedDate: fromIsoDay(context.dto.signedDate),
       },
+      context.semester.startDate,
+      context.today,
     );
     const requestedCohortIds = context.dto.cohortIds ?? [];
     const activeProgramsByCohort = new Map<string, Set<string>>();
-    if (
-      requestedCohortIds.length > 0 &&
-      targets.length > 0 &&
-      tx.cohortVersion?.findMany
-    ) {
+    if (requestedCohortIds.length > 0 && targets.length > 0) {
       const existingLinks = await tx.cohortVersion.findMany({
         where: {
           cohortId: { in: [...requestedCohortIds] },
+          fromSemester: { startDate: { lte: context.semester.startDate } },
+          programVersion: {
+            programId: { in: targets.map((target) => target.programId) },
+          },
           disabledAt: null,
         },
         select: {
@@ -218,13 +227,9 @@ export class FinalApprovalApplier {
           throw new AppException(RELEASE_ERRORS.ITEM_APPLY_FAILED);
         }
         await repointCourseLinks(tx, shell.id, courseId, revision.id);
-        const targetCohortIds = requestedCohortIds.filter((cohortId) => {
-          const enrolledPrograms = activeProgramsByCohort.get(cohortId);
-          // For a shared course, only update programs the selected cohort already follows
-          // (never auto-enroll an active cohort into legacy programs it never studied).
-          if (!enrolledPrograms || enrolledPrograms.size === 0) return true;
-          return enrolledPrograms.has(target.programId);
-        });
+        const targetCohortIds = requestedCohortIds.filter((cohortId) =>
+          activeProgramsByCohort.get(cohortId)?.has(target.programId),
+        );
         released.push(
           await this.promote(
             tx,
@@ -273,6 +278,13 @@ export class FinalApprovalApplier {
       where: { programId: base.programId, versionNumber: { not: null } },
       select: { versionNumber: true },
     });
+    const isSyllabusFanOut =
+      workspaceKindFor(request.requestType, request.targetType) ===
+      WORKSPACE_KIND.SYLLABUS;
+    if (!isSyllabusFanOut) {
+      await this.consistency.assertPasses(versionId, tx);
+      await assertNoSyllabusIssues(tx, versionId);
+    }
     const promoted = await this.publisher.promote(tx, {
       versionId,
       programId: base.programId,
@@ -291,9 +303,7 @@ export class FinalApprovalApplier {
       today: context.today,
       previousVersionId: base.id,
       originRequestId: request.id,
-      preserveSnapshots:
-        workspaceKindFor(request.requestType, request.targetType) ===
-        WORKSPACE_KIND.SYLLABUS,
+      preserveSnapshots: isSyllabusFanOut,
       cohortIds: cohortIdsOverride ?? context.dto.cohortIds ?? [],
       replaceSameSemesterAssignments: Boolean(
         context.dto.replaceSameSemesterAssignments,
@@ -373,4 +383,30 @@ async function assertNotBeforeBase(
   if (baseSemester?.startDate && baseSemester.startDate > semester.startDate) {
     throw new AppException(RELEASE_ERRORS.EFFECTIVE_BEFORE_BASE);
   }
+}
+
+// Compare once across the entire fan-out, after all program locks, before disabling the first row.
+// A same-day conflict is itself an active enrollment at the effective date.
+async function verifyReplacements(
+  tx: Prisma.TransactionClient,
+  { dto, semester }: ApplyContext,
+  programIds: string[],
+) {
+  const expected = dto.expectedReplacedAssignmentIds;
+  if (!dto.replaceSameSemesterAssignments || !expected) return;
+  const rows = await tx.cohortVersion.findMany({
+    where: {
+      disabledAt: null,
+      cohortId: { in: dto.cohortIds ?? [] },
+      programVersion: { programId: { in: programIds } },
+      OR: [
+        { fromSemesterId: semester.id },
+        { fromSemester: { startDate: semester.startDate } },
+      ],
+    },
+    select: { id: true },
+  });
+  const ids = new Set(expected);
+  if (rows.length !== ids.size || rows.some((row) => !ids.has(row.id)))
+    throw new AppException(RELEASE_ERRORS.APPROVAL_PREVIEW_CHANGED);
 }

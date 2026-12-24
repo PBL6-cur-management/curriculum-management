@@ -1,4 +1,5 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { SupersedingVersionDto } from '../../../shared/releases/corrected-version.js';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -6,6 +7,7 @@ import {
   IsArray,
   IsBoolean,
   IsNotEmpty,
+  IsOptional,
   IsString,
   Matches,
 } from 'class-validator';
@@ -46,6 +48,10 @@ export class UpdateCohortVersionDto {
   expectedRevision!: string;
 }
 export class SetCohortVersionStatusDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  useLatestCorrection?: boolean;
   @ApiProperty()
   @IsBoolean()
   disabled!: boolean;
@@ -58,6 +64,8 @@ export class AppliedVersionQueryDto {
   @ApiProperty() @IsString() @IsNotEmpty() semesterId!: string;
 }
 export class CohortVersionAssignmentDto {
+  @ApiPropertyOptional({ type: SupersedingVersionDto, nullable: true })
+  supersededByVersion?: SupersedingVersionDto | null;
   @ApiProperty() id!: string;
   @ApiProperty({ type: CohortDto }) cohort!: CohortDto;
   @ApiProperty({ type: IssuedVersionDto }) version!: IssuedVersionDto;

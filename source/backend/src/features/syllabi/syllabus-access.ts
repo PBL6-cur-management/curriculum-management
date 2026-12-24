@@ -14,10 +14,15 @@ import {
   assertEditPath,
   REQUEST_DRAFT_SELECT,
 } from '../../shared/change-requests/request-draft.js';
+import { canActAsDelegate } from '../../shared/authz/delegate-eligibility.js';
+import { delegatedVisibleWhere } from '../../shared/change-requests/delegation-authority.js';
+import { todayDate } from '../../shared/time/today.js';
+import { COMMON_ERRORS } from '../../shared/exception/error-codes.js';
 import { courseTarget } from '../../shared/courses/course-target.js';
 import { AppException } from '../../shared/exception/app.exception.js';
 import { HOME_FACULTY_CODE } from '../../shared/org-units/home-faculty.js';
 import type { PrismaService } from '../../shared/prisma/prisma.service.js';
+import { lockSyllabusAssessment } from '../../shared/syllabi/syllabus-assessment-lock.js';
 import { SYLLABUS_ERRORS } from './syllabus.errors.js';
 
 export const SYLLABUS_COURSE_SELECT = {
@@ -62,8 +67,13 @@ export const SYLLABUS_COURSE_SELECT = {
     },
     orderBy: { targetCourse: { courseCode: 'asc' } },
   },
+  curriculumItems: {
+    where: { version: { sourceRequestId: null } },
+    select: { version: { select: { programId: true } } },
+  },
   lecturers: {
     select: {
+      lecturerId: true,
       isPrimary: true,
       lecturer: { select: { fullName: true } },
     },
@@ -81,12 +91,86 @@ export const SYLLABUS_ACCESS_SELECT = {
   id: true,
   status: true,
   courseId: true,
+  sourceRequestId: true,
   course: { select: SYLLABUS_COURSE_SELECT },
   ...REQUEST_DRAFT_SELECT,
 } as const satisfies Prisma.SyllabusSelect;
 export type SyllabusAccessRow = Prisma.SyllabusGetPayload<{
   select: typeof SYLLABUS_ACCESS_SELECT;
 }>;
+
+export function syllabusTarget(course: SyllabusCourseRow) {
+  return {
+    ...courseTarget(course),
+    programIds:
+      course.curriculumItems?.map((item) => item.version.programId) ?? [],
+  };
+}
+
+// Group membership alone does not confer authorship of every syllabus in the group.
+export function assignedToCourse(
+  access: AccessContext,
+  course: SyllabusCourseRow,
+): boolean {
+  return (
+    !access.isOnlyRole('R5') ||
+    !!course.lecturers?.some((row) => row.lecturerId === access.userId)
+  );
+}
+
+export function assertCourseAssignment(
+  access: AccessContext,
+  course: SyllabusCourseRow,
+): void {
+  if (!assignedToCourse(access, course))
+    throw new AppException(COMMON_ERRORS.OUT_OF_SCOPE);
+}
+
+// Never-submitted drafts are private. Submitted copies also follow the named, pool and delegated approvers.
+export async function assertCopyReadable(
+  db: PrismaService,
+  access: AccessContext,
+  row: {
+    sourceRequestId: string | null;
+    sourceRequest: { createdById: string; id: string } | null;
+  },
+): Promise<void> {
+  const id = row.sourceRequestId ?? row.sourceRequest?.id;
+  if (!id || row.sourceRequest?.createdById === access.userId) return;
+  if (access.has(PERMISSIONS.CHANGE_REQUEST_VIEW) && canActAsDelegate(access)) {
+    const scope = access.scopeFor(PERMISSIONS.CHANGE_REQUEST_VIEW);
+    const approvers: Prisma.ChangeRequestWhereInput[] = [
+      { steps: { some: { approverId: access.userId } } },
+      { steps: { some: { performedById: access.userId } } },
+    ];
+    if (access.isOnlyRole('R2')) {
+      approvers.push({
+        steps: {
+          some: {
+            forFacultyId: scope.all
+              ? { not: null }
+              : { in: [...scope.orgUnitIds] },
+          },
+        },
+      });
+    }
+    if (!access.isOnlyRole('R1')) {
+      approvers.push(
+        ...(await delegatedVisibleWhere(db, access.userId, todayDate(), id)),
+      );
+    }
+    const visible = await db.changeRequest.findFirst({
+      where: {
+        id,
+        submissionRound: { gt: 0 },
+        ...(!access.isOnlyRole('R1') && { OR: approvers }),
+      },
+      select: { id: true },
+    });
+    if (visible) return;
+  }
+  throw new AppException(SYLLABUS_ERRORS.SYLLABUS_NOT_FOUND);
+}
 
 // The syllabus follows the course: home-faculty courses are open to request holders until a revision is published.
 // HISTORICAL counts as released too: a superseded revision still means the syllabus has been published.
@@ -145,10 +229,11 @@ export async function assertDraftWrite(
   permission: PermissionCode = PERMISSIONS.SYLLABUS_EDIT,
 ): Promise<SyllabusAccessRow> {
   assertRevisionVisible(row, access);
+  assertCourseAssignment(access, row.course);
   await assertEditPath(
     access,
     permission,
-    courseTarget(row.course),
+    syllabusTarget(row.course),
     row.sourceRequest,
     () => syllabusEditState(prisma, row.course),
     row.course.ownerFaculty.unitCode !== HOME_FACULTY_CODE,
@@ -160,6 +245,21 @@ export async function assertDraftWrite(
     throw new AppException(SYLLABUS_ERRORS.COURSE_CANCELLED);
   }
   return row;
+}
+
+// Submission locks the request before the revision. Read both after acquiring those locks.
+export async function lockDraftForWrite(
+  tx: Prisma.TransactionClient,
+  syllabusId: string,
+  access: AccessContext,
+  permission: PermissionCode = PERMISSIONS.SYLLABUS_EDIT,
+) {
+  await lockSyllabusAssessment(tx, syllabusId);
+  const row = await tx.syllabus.findUnique({
+    where: { id: syllabusId },
+    select: SYLLABUS_ACCESS_SELECT,
+  });
+  return assertDraftWrite(tx, access, row, permission);
 }
 
 // Every write to a revision's rows touches the revision's updatedAt ("Cập nhật lúc").

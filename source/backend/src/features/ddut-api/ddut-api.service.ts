@@ -115,6 +115,7 @@ export class DdutApiService {
         curriculumItems: {
           orderBy: [{ plannedSemester: 'asc' }, { sortOrder: 'asc' }],
           select: {
+            track: { select: { trackCode: true } },
             plannedSemester: true,
             sortOrder: true,
             blockSymbol: true,
@@ -156,6 +157,7 @@ export class DdutApiService {
         items: [],
       };
       term.items.push({
+        trackCode: item.track?.trackCode ?? null,
         course: {
           courseCode: item.course.courseCode,
           courseName: item.courseNameSnapshot ?? item.course.courseName,
@@ -205,7 +207,7 @@ export class DdutApiService {
 
   async syllabus(
     courseCode: string,
-    query: DdutSyllabusQueryDto,
+    query: Partial<DdutSyllabusQueryDto>,
   ): Promise<DdutSyllabusDto> {
     if (!query.program?.trim() || !query.programVersion) {
       throw new AppException(INTEGRATION_ERRORS.SELECTOR_REQUIRED);
@@ -224,9 +226,21 @@ export class DdutApiService {
     const item = await this.prisma.curriculumItem.findFirst({
       where: {
         versionId: version.id,
-        course: { courseCode: courseCode.trim() },
+        course: {
+          courseCode: { equals: courseCode.trim(), mode: 'insensitive' },
+        },
+        ...(query.trackCode && {
+          track: { trackCode: query.trackCode.trim() },
+        }),
       },
+      orderBy: [
+        { trackId: { sort: 'asc', nulls: 'first' } },
+        { sortOrder: 'asc' },
+        { id: 'asc' },
+      ],
       select: {
+        courseNameSnapshot: true,
+        creditsSnapshot: true,
         syllabus: { select: { id: true, status: true, revisionNumber: true } },
       },
     });
@@ -239,12 +253,16 @@ export class DdutApiService {
         programCode,
         versionNumber: query.programVersion,
       },
-      syllabus: await this.readPinnedSyllabus(pin),
+      syllabus: await this.readPinnedSyllabus(pin, item),
     };
   }
 
   private async readPinnedSyllabus(
     syllabusId: string,
+    item: {
+      courseNameSnapshot: string | null;
+      creditsSnapshot: Prisma.Decimal | null;
+    },
   ): Promise<DdutSyllabusContentDto> {
     const syllabus = await this.prisma.syllabus.findUniqueOrThrow({
       where: { id: syllabusId },
@@ -288,8 +306,8 @@ export class DdutApiService {
     });
     return {
       courseCode: syllabus.course.courseCode,
-      courseName: syllabus.course.courseName,
-      credits: toWireDecimal(syllabus.course.credits),
+      courseName: item.courseNameSnapshot ?? syllabus.course.courseName,
+      credits: toWireDecimal(item.creditsSnapshot ?? syllabus.course.credits),
       revisionNumber: syllabus.revisionNumber!,
       publishedAt: syllabus.publishedAt?.toISOString() ?? null,
       courseDescription: syllabus.courseDescription,

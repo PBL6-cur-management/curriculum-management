@@ -75,6 +75,7 @@ export function CohortVersionAssignmentForm({
   const issue = cohortAssignmentIssue({
     rows: assignments.assignments,
     assignmentId,
+    cohorts: current ? [current.cohort] : cohorts.data,
     cohortIds: current ? [current.cohort.id] : (selectedCohortIds ?? []),
     version:
       current?.version ?? versions.find((row) => row.id === selectedVersionId),
@@ -160,6 +161,18 @@ export function CohortVersionAssignmentForm({
       selectedCohorts.length !== cohortIds.length ||
       reloadRequired ||
       confirming
+    )
+      return;
+    // A form watch may still reflect the previous selection on a quick submit.
+    if (
+      cohortAssignmentIssue({
+        rows: assignments.assignments,
+        assignmentId,
+        cohorts: selectedCohorts,
+        cohortIds,
+        version,
+        semester,
+      })
     )
       return;
     // Editing keeps the revision from when the form opened, so a silent refetch cannot hide a concurrent change.

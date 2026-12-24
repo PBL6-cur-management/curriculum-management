@@ -63,6 +63,12 @@ function searchKey(value: string) {
     .trim();
 }
 
+function scoreLabel(relation: CourseRelation) {
+  return relation.relationType === 'PREREQUISITE' && relation.minScore !== null
+    ? ` ≥ ${relation.minScore}/10`
+    : '';
+}
+
 // Same matching as the graph filter, so the table below can follow the same search box.
 export function rowMatchesQuery(row: RelationRow, query: string): boolean {
   const needle = searchKey(query);
@@ -73,6 +79,7 @@ export function rowMatchesQuery(row: RelationRow, query: string): boolean {
       row.other.courseName,
       RELATION_GRAPH_LABELS[row.relation.relationType],
       row.label,
+      scoreLabel(row.relation),
     ].join(' '),
   ).includes(needle);
 }
@@ -87,27 +94,14 @@ export function relationBranches(
   const outgoing: Neighbour[] = [];
   const counts = new Map<CanvasRelation, number>();
   function add(branch: Neighbour[], item: Neighbour) {
-    if (
-      needle &&
-      !searchKey(
-        [
-          item.course.courseCode,
-          item.course.courseName,
-          RELATION_GRAPH_LABELS[item.type],
-          item.caption,
-        ].join(' '),
-      ).includes(needle)
-    )
-      return;
     branch.push(item);
     counts.set(item.type, (counts.get(item.type) ?? 0) + 1);
   }
-  for (const { relation, other, incoming: isIncoming, label } of rows) {
+  for (const row of rows) {
+    if (!rowMatchesQuery(row, query)) continue;
+    const { relation, other, incoming: isIncoming, label } = row;
     const type = relation.relationType;
-    const score =
-      type === 'PREREQUISITE' && relation.minScore !== null
-        ? ` ≥ ${relation.minScore}/10`
-        : '';
+    const score = scoreLabel(relation);
     add(isIncoming ? incoming : outgoing, {
       id: `relation:${relation.id}`,
       course: other,
@@ -118,6 +112,13 @@ export function relationBranches(
   }
   for (const member of course.equivalenceGroup?.members ?? []) {
     if (member.id === course.id) continue;
+    if (
+      needle &&
+      !searchKey(
+        `${member.courseCode} ${member.courseName} Tương đương · ${member.credits} TC`,
+      ).includes(needle)
+    )
+      continue;
     add(incoming.length < outgoing.length ? incoming : outgoing, {
       id: `equivalent:${member.id}`,
       course: member,
@@ -132,16 +133,28 @@ const NODE_HEIGHT = 88;
 const ROW_STEP = NODE_HEIGHT + 12;
 const MOBILE_STEP = NODE_HEIGHT + 44;
 
-// Show all branches of a single course together in one view (no pagination split).
+// Show up to 48 relations on desktop in one single page (24 on mobile), keeping
+// canvas height safely within browser pixel limits even on high-DPR displays.
+export const RELATIONS_PER_PAGE = 48;
+export const MOBILE_RELATIONS_PER_PAGE = 24;
 export function layoutCourseRelations(
   course: FocusCourse,
   branches: ReturnType<typeof relationBranches>,
   availableWidth: number,
+  page = 1,
 ) {
   const width = Math.min(availableWidth, 960);
   const vertical = width < 680;
-  const left = branches.incoming;
-  const right = branches.outgoing;
+  const pageSize = vertical ? MOBILE_RELATIONS_PER_PAGE : RELATIONS_PER_PAGE;
+  const total = branches.incoming.length + branches.outgoing.length;
+  const current = Math.max(1, Math.min(page, Math.ceil(total / pageSize)));
+  const start = (current - 1) * pageSize;
+  const end = start + pageSize;
+  const left = branches.incoming.slice(start, end);
+  const right = branches.outgoing.slice(
+    Math.max(0, start - branches.incoming.length),
+    Math.max(0, end - branches.incoming.length),
+  );
   const height = vertical
     ? NODE_HEIGHT + 12 + (left.length + right.length) * MOBILE_STEP
     : Math.max(left.length, right.length, 1) * ROW_STEP;
@@ -212,5 +225,5 @@ export function layoutCourseRelations(
   }
   place(left, true);
   place(right, false);
-  return { nodes, edges, width, height, vertical };
+  return { nodes, edges, width, height, vertical, total, current, pageSize };
 }

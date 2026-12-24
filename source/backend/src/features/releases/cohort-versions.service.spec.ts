@@ -1,3 +1,4 @@
+import { latestCorrections } from '../../shared/releases/corrected-version.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Prisma } from '../../generated/prisma/client.js';
 import {
@@ -102,7 +103,11 @@ function setup() {
   const tx = {
     $queryRaw: vi.fn(async (statement: TemplateStringsArray) => {
       calls.push(
-        statement[0].includes('"Semester"') ? 'semester-lock' : 'program-lock',
+        statement[0].includes('"Semester"')
+          ? 'semester-lock'
+          : statement[0].includes('"Cohort"')
+            ? 'cohort-lock'
+            : 'program-lock',
       );
       return [];
     }),
@@ -112,9 +117,15 @@ function setup() {
         return { id: 'p', facultyId: 'faculty' };
       }),
     },
-    programVersion: { findFirst: vi.fn().mockResolvedValue(version) },
+    programVersion: {
+      findUnique: vi.fn(),
+      findFirst: vi.fn().mockResolvedValue(version),
+    },
     semester: { findUnique: vi.fn().mockResolvedValue(later) },
     cohort: {
+      findUniqueOrThrow: vi
+        .fn()
+        .mockImplementation(() => Promise.resolve(fact.cohort)),
       count: vi.fn().mockResolvedValue(2),
       findMany: vi.fn().mockResolvedValue([
         { id: 'c1', intakeYear: 2023 },
@@ -122,6 +133,12 @@ function setup() {
       ]),
     },
     cohortVersion: {
+      findUnique: vi.fn().mockImplementation(() =>
+        Promise.resolve({
+          fromSemesterId: fact.fromSemester.id,
+          statusRevision: fact.statusRevision,
+        }),
+      ),
       createMany: vi.fn().mockResolvedValue({ count: 2 }),
       update: vi.fn().mockResolvedValue({ statusRevision: 1 }),
     },
@@ -164,7 +181,12 @@ describe('CohortVersionsService', () => {
   it('locks the semester before the program and reads the latest committed schedule, with one batch insert', async () => {
     const { service, tx, prisma, calls } = setup();
     expect((await service.assign('p', dto, access())).revision).toBe(revision);
-    expect(calls).toEqual(['semester-lock', 'program-lock', 'program']);
+    expect(calls).toEqual([
+      'semester-lock',
+      'program-lock',
+      'program',
+      'cohort-lock',
+    ]);
     expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), {
       ...RELEASE_TRANSACTION,
       isolationLevel: 'ReadCommitted',
@@ -198,6 +220,70 @@ describe('CohortVersionsService', () => {
       service.assign('p', dto, access([PERMISSIONS.VERSION_ASSIGN_COHORT])),
     ).rejects.toMatchObject({ code: 'PERMISSION_DENIED' });
     expect(tx.cohortVersion.createMany).not.toHaveBeenCalled();
+  });
+  it('locks the old semester before the program and restores to the last issued correction', async () => {
+    const { tx, service, calls, fact, version, assignments } = setup();
+    fact.disabledAt = new Date();
+    const findMany = vi
+      .fn()
+      .mockResolvedValueOnce([
+        {
+          id: 'v3',
+          correctedBy: { id: 'v4', versionNumber: '4.0', status: 'ACTIVE' },
+        },
+      ])
+      .mockResolvedValueOnce([
+        { id: 'v4', correctedBy: { id: 'draft', status: 'DRAFT' } },
+      ]);
+    const corrections = await latestCorrections(
+      { programVersion: { findMany } } as never,
+      [
+        {
+          programVersion: {
+            id: 'v2',
+            correctedBy: {
+              id: 'v3',
+              versionNumber: '3.0',
+              status: 'HISTORICAL',
+            },
+          },
+        },
+      ],
+    );
+    fact.supersededByVersion = corrections.get('v2');
+    expect(fact.supersededByVersion).toEqual({
+      id: 'v4',
+      versionNumber: '4.0',
+    });
+    assignments.push(fact);
+    tx.programVersion.findFirst.mockResolvedValueOnce({ ...version, id: 'v4' });
+    await service.setStatus(
+      'p',
+      'a1',
+      {
+        disabled: false,
+        expectedRevision: revision,
+        useLatestCorrection: true,
+      },
+      access(),
+    );
+    expect(calls.slice(0, 2)).toEqual(['semester-lock', 'program-lock']);
+    expect(tx.cohortVersion.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          programVersionId: 'v4',
+          disabledAt: null,
+        }),
+      }),
+    );
+    expect(tx.cohortVersionEvent.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          programVersionId: 'v4',
+          action: 'RESTORE',
+        }),
+      }),
+    );
   });
   it('rejects a stale revision before touching any mapping', async () => {
     const { service, tx } = setup();

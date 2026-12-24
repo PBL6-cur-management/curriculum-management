@@ -1,3 +1,7 @@
+import { RescheduleEffectiveSemesterModal } from '../../../shared/releases/RescheduleEffectiveSemesterModal';
+import { PERMISSIONS } from '../../../shared/auth/permissions';
+import { useCan } from '../../../shared/auth/useCan';
+import { useRescheduleChangeRequest } from '../hooks/useApprovals';
 import {
   Alert,
   Button,
@@ -66,6 +70,9 @@ export function ChangeRequestDetailPage() {
   const { data: request, isPending, error } = useChangeRequest(requestId);
   const withdraw = useWithdrawChangeRequest(requestId);
   const [confirmingSubmit, setConfirmingSubmit] = useState(false);
+  const canPublish = useCan(PERMISSIONS.versionPublish);
+  const reschedule = useRescheduleChangeRequest(requestId);
+  const [editingId, setEditingId] = useState<string | null>(null);
   if (isPending) return <PageSkeleton />;
   if (!request) {
     if (error instanceof ApiError && error.status === 403)
@@ -123,9 +130,27 @@ export function ChangeRequestDetailPage() {
                 <Button>Rút đề xuất</Button>
               </Popconfirm>
             )}
+            {request.status === 'APPROVED' &&
+              (request.canReschedule ?? canPublish) && (
+                <Button onClick={() => setEditingId(requestId)}>
+                  Đổi học kỳ hiệu lực / Áp dụng ngay
+                </Button>
+              )}
           </>
         }
       />
+      {editingId === requestId &&
+        request.status === 'APPROVED' &&
+        (request.canReschedule ?? canPublish) && (
+          <RescheduleEffectiveSemesterModal
+            current={request.effectiveSemester}
+            scope="Đổi lịch cho tất cả CTĐT và đề cương của đề xuất này."
+            hasGradingChanges={request.hasGradingChanges}
+            pending={reschedule.isPending}
+            onSave={reschedule.mutateAsync}
+            onClose={() => setEditingId(null)}
+          />
+        )}
       {request.status === 'WITHDRAWN' && (
         <Alert
           type="warning"

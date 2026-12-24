@@ -29,6 +29,7 @@ const PRIVATE_PERMISSIONS = new Set<PermissionCode>([
   PERMISSIONS.PERMISSION_MANAGE,
   PERMISSIONS.DELEGATION_MANAGE,
   PERMISSIONS.DIRECTOR_ASSIGN,
+  PERMISSIONS.CHANGE_REQUEST_CREATE_ORGANIZATIONAL,
   PERMISSIONS.INTEGRATION_CLIENT_MANAGE,
   PERMISSIONS.BACKUP_VIEW,
   PERMISSIONS.AUDIT_LOG_VIEW,
@@ -124,6 +125,13 @@ export class ScopeService {
       allRoles,
       isPublicDemo,
     );
+  }
+
+  forCourseProposal(
+    access: AccessContext,
+    target: { courseId: string } | { requestId: string },
+  ) {
+    return this.sources.forCourseProposal(access, target);
   }
 
   private async loadManualAssignments(

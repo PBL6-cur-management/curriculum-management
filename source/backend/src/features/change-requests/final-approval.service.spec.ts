@@ -70,6 +70,7 @@ describe('FinalApprovalService', () => {
     };
     changeRequestCohort: { findMany: ReturnType<typeof vi.fn> };
     semester: { findUnique: ReturnType<typeof vi.fn> };
+    syllabus: { count: ReturnType<typeof vi.fn> };
     changeItem: { count: ReturnType<typeof vi.fn> };
     user: { findUnique: ReturnType<typeof vi.fn> };
     $queryRaw: ReturnType<typeof vi.fn>;
@@ -104,6 +105,7 @@ describe('FinalApprovalService', () => {
           startDate: FUTURE,
         }),
       },
+      syllabus: { count: vi.fn().mockResolvedValue(0) },
       changeItem: { count: vi.fn().mockResolvedValue(0) },
       user: { findUnique: vi.fn().mockResolvedValue(null) },
       $queryRaw: vi.fn(step('semester-lock')),
@@ -141,6 +143,7 @@ describe('FinalApprovalService', () => {
       notifier as unknown as RequestNotifier,
       previews as unknown as FinalApprovalPreviewReader,
       details as unknown as ChangeRequestDetailReader,
+      {} as never,
     );
   });
 
@@ -212,6 +215,31 @@ describe('FinalApprovalService', () => {
       expect(details.read).toHaveBeenCalledWith('r1', OFFICE);
     });
 
+    it('keeps a future syllabus without targets approved and refuses a grading override', async () => {
+      const syllabus = {
+        ...request,
+        requestType: 'SYLLABUS_CONTENT',
+        targetType: 'COURSE',
+        courseId: 'course',
+        programId: null,
+      };
+      db.changeRequest.findUniqueOrThrow.mockResolvedValue(syllabus);
+      db.changeRequest.findFirst.mockResolvedValue(syllabus);
+      db.syllabus.count.mockResolvedValue(1);
+      db.changeItem.count.mockResolvedValue(1);
+      applier.apply.mockResolvedValue([]);
+      db.semester.findUnique.mockResolvedValueOnce({
+        id: 'sem',
+        startDate: PAST,
+      });
+      await expect(
+        service.approve('r1', { ...dto, allowPastSemester: true }, OFFICE),
+      ).rejects.toMatchObject({ code: 'SEMESTER_ALREADY_STARTED' });
+      expect(applier.apply).not.toHaveBeenCalled();
+      await service.approve('r1', dto, OFFICE);
+      expect(recorder.close).toHaveBeenCalledWith(db, 'r1', 'APPROVED');
+      expect(notifier.effective).not.toHaveBeenCalled();
+    });
     it('stays Approved, with no effective notice, while a created version waits for its semester', async () => {
       applier.apply.mockResolvedValue([
         { status: 'ACTIVE' },
@@ -432,7 +460,7 @@ describe('FinalApprovalService', () => {
           requestType: ChangeRequestType.OUTCOME,
           createdByAcademicOffice: true,
         });
-        db.changeItem.count.mockResolvedValue(2);
+        db.changeItem.count.mockResolvedValue(0);
 
         await expect(service.approve('r1', dto, OFFICE)).rejects.toMatchObject({
           code: 'SEMESTER_ALREADY_STARTED',

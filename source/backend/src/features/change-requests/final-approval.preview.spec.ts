@@ -29,7 +29,10 @@ describe('FinalApprovalPreviewReader', () => {
     cohortVersion: { findMany: ReturnType<typeof vi.fn> };
     approvalStep: { findMany: ReturnType<typeof vi.fn> };
     program: { findMany: ReturnType<typeof vi.fn> };
-    changeItem: { findMany: ReturnType<typeof vi.fn> };
+    changeItem: {
+      count: ReturnType<typeof vi.fn>;
+      findMany: ReturnType<typeof vi.fn>;
+    };
   };
   let stale: { isStale: ReturnType<typeof vi.fn> };
   let consistency: { check: ReturnType<typeof vi.fn> };
@@ -66,31 +69,32 @@ describe('FinalApprovalPreviewReader', () => {
       programVersion: { findMany: vi.fn().mockResolvedValue([]) },
       cohortVersion: { findMany: vi.fn().mockResolvedValue([]) },
       approvalStep: {
-        findMany: vi
-          .fn()
-          .mockResolvedValue([
-            ...['pa', 'pb', 'pc', 'p-cntt', 'p-dtvt', 'p1', 'p2'].map(
-              (forProgramId) => ({
-                approvalLevel: 2,
-                forProgramId,
-                action: 'APPROVE',
-                isSkipped: false,
-              }),
-            ),
-            {
-              approvalLevel: 3,
-              forFacultyId: 'f',
+        findMany: vi.fn().mockResolvedValue([
+          ...['pa', 'pb', 'pc', 'p-cntt', 'p-dtvt', 'p1', 'p2'].map(
+            (forProgramId) => ({
+              approvalLevel: 2,
+              forProgramId,
               action: 'APPROVE',
               isSkipped: false,
-            },
-          ]),
+            }),
+          ),
+          {
+            approvalLevel: 3,
+            forFacultyId: 'f',
+            action: 'APPROVE',
+            isSkipped: false,
+          },
+        ]),
       },
       program: {
         findMany: vi.fn(({ where }: { where: { id: { in: string[] } } }) =>
           Promise.resolve(where.id.in.map((id) => ({ id, facultyId: 'f' }))),
         ),
       },
-      changeItem: { findMany: vi.fn().mockResolvedValue([]) },
+      changeItem: {
+        count: vi.fn().mockResolvedValue(0),
+        findMany: vi.fn().mockResolvedValue([]),
+      },
     };
     stale = { isStale: vi.fn().mockResolvedValue(false) };
     consistency = {
@@ -123,6 +127,18 @@ describe('FinalApprovalPreviewReader', () => {
       effectiveSemesterId: null,
     } as ChangeRequest);
     expect(syllabusPreview.canAllowPastSemester).toBe(true);
+    prisma.changeItem.count.mockResolvedValue(1);
+    await expect(
+      reader.read({
+        id: 'r3',
+        requestType: 'SYLLABUS_CONTENT',
+        targetType: 'COURSE',
+        courseId: 'c1',
+      } as ChangeRequest),
+    ).resolves.toMatchObject({
+      hasGradingChanges: true,
+      canAllowPastSemester: false,
+    });
   });
 
   it('omits legacy cohort choices from a course relation preview', async () => {

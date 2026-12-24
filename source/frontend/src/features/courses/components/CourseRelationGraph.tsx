@@ -1,4 +1,4 @@
-import { Flex, Input, Skeleton, Typography } from 'antd';
+import { Flex, Input, Pagination, Skeleton, Typography } from 'antd';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { generatePath, useNavigate } from 'react-router';
 import { ROUTES } from '../../../routes';
@@ -64,6 +64,7 @@ export function CourseRelationGraph({
 }: CourseRelationGraphProps) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
+  const [page, setPage] = useState(1);
   const [localQuery, setLocalQuery] = useState('');
   const query = controlledQuery ?? localQuery;
   const setQuery = onQueryChange ?? setLocalQuery;
@@ -93,8 +94,8 @@ export function CourseRelationGraph({
     4;
   const noHits = branches.counts.size === 0;
   const layout = useMemo(
-    () => (width ? layoutCourseRelations(course, branches, width) : null),
-    [course, branches, width],
+    () => (width ? layoutCourseRelations(course, branches, width, page) : null),
+    [course, branches, width, page],
   );
   return (
     <Flex vertical gap="small" ref={box} style={{ minWidth: 0 }}>
@@ -106,6 +107,7 @@ export function CourseRelationGraph({
           placeholder="Lọc theo mã, tên hoặc loại quan hệ"
           value={query}
           onChange={({ target }) => {
+            setPage(1);
             setQuery(target.value);
           }}
         />
@@ -125,8 +127,22 @@ export function CourseRelationGraph({
           </Flex>
         ))}
       </Flex>
+      {layout && layout.total > layout.pageSize && (
+        <Pagination
+          size="small"
+          current={layout.current}
+          total={layout.total}
+          pageSize={layout.pageSize}
+          showSizeChanger={false}
+          onChange={setPage}
+          showTotal={(total, [first, last]) =>
+            `Sơ đồ hiển thị ${first}–${last} trong ${total} quan hệ`
+          }
+        />
+      )}
       {layout && !noHits && (
         <div
+          key={layout.current}
           style={
             layout.height > MAX_INLINE_GRAPH_HEIGHT
               ? { maxHeight: MAX_INLINE_GRAPH_HEIGHT, overflowY: 'auto' }

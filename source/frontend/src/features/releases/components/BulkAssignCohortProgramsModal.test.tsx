@@ -190,6 +190,10 @@ it('reserves disabled assignments for explicit restoration through search, year 
   fireEvent.click(screen.getByRole('button', { name: 'Bỏ chọn tất cả' }));
   fireEvent.click(selectAll());
   fireEvent.click(apply());
+  expect(writes).toEqual([]);
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Xác nhận áp dụng' }),
+  );
   await waitFor(() =>
     expect(writes).toEqual([
       {
@@ -344,6 +348,10 @@ it('excludes manually selected versions that become ineligible in an earlier sem
     }),
   );
   fireEvent.click(screen.getByRole('button', { name: 'Áp dụng (1 CTĐT)' }));
+  expect(writes).toEqual([]);
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Xác nhận áp dụng' }),
+  );
   await waitFor(() =>
     expect(writes).toEqual([
       {
@@ -403,6 +411,10 @@ it('copies all eligible programs from the reference year when the semester chang
     }),
   );
   fireEvent.click(screen.getByRole('button', { name: 'Áp dụng (2 CTĐT)' }));
+  expect(writes).toEqual([]);
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Xác nhận áp dụng' }),
+  );
   await waitFor(() =>
     expect(writes).toEqual([
       {
@@ -532,6 +544,10 @@ it('keeps default selection within the reference year after changing cohorts (UA
   );
   expect(screen.queryByText('P2024')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Áp dụng (1 CTĐT)' }));
+  expect(writes).toEqual([]);
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Xác nhận áp dụng' }),
+  );
   await waitFor(() =>
     expect(writes).toEqual([
       {
@@ -541,4 +557,27 @@ it('keeps default selection within the reference year after changing cohorts (UA
       },
     ]),
   );
+});
+
+it('warns instead of reporting a successful assignment when every CTĐT is skipped', async () => {
+  const onClose = vi.fn();
+  renderReleasePage({
+    path: '/',
+    entry: '/',
+    element: <BulkAssignCohortProgramsModal open onClose={onClose} />,
+    reads: {
+      '/api/cohorts': [COHORT],
+      '/api/semesters': [SEMESTER],
+      '/api/cohorts/k1/active-programs': [sampleProgram],
+    },
+    writeResponse: () => json({ assigned: 0, skipped: 1 }),
+  });
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Áp dụng (1 CTĐT)' }),
+  );
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Xác nhận áp dụng' }),
+  );
+  expect(await screen.findByText(/Không áp dụng thêm CTĐT nào/)).toBeVisible();
+  expect(onClose).not.toHaveBeenCalled();
 });

@@ -13,6 +13,8 @@ describe('ReleaseActivationProcessor', () => {
     effectiveSemester: { startDate },
   });
   let due: ReturnType<typeof pending>[];
+  let findSyllabi: ReturnType<typeof vi.fn>;
+  let activateSyllabus: ReturnType<typeof vi.fn>;
   let activate: ReturnType<typeof vi.fn>;
   let findMany: ReturnType<typeof vi.fn>;
   let processor: ReleaseActivationProcessor;
@@ -25,16 +27,33 @@ describe('ReleaseActivationProcessor', () => {
     ];
     findMany = vi.fn(() => Promise.resolve(due));
     activate = vi.fn().mockResolvedValue(true);
+    findSyllabi = vi.fn().mockResolvedValue([]);
+    activateSyllabus = vi.fn().mockResolvedValue(true);
     const prisma = {
       programVersion: { findMany },
+      syllabus: { findMany: findSyllabi },
       $transaction: vi.fn((run: (tx: unknown) => unknown) => run('tx')),
     };
     processor = new ReleaseActivationProcessor(
       prisma as unknown as PrismaService,
-      { activate } as unknown as VersionActivator,
+      { activate, activateSyllabus } as unknown as VersionActivator,
     );
   });
 
+  it('processes due syllabi even without pending versions', async () => {
+    due = [];
+    findSyllabi.mockResolvedValue([{ id: 'syllabus' }]);
+    expect(await processor.reconcile(TODAY)).toBe(1);
+    expect(findSyllabi).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          status: 'PENDING',
+          effectiveSemester: { startDate: { lte: TODAY } },
+        },
+      }),
+    );
+    expect(activateSyllabus).toHaveBeenCalledWith('tx', 'syllabus', TODAY);
+  });
   it('asks for Pending versions whose semester has begun, oldest first, and activates each in its own transaction', async () => {
     expect(await processor.reconcile(TODAY)).toBe(3);
 

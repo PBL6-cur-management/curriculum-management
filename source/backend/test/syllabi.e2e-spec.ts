@@ -38,7 +38,9 @@ describe('syllabi', () => {
   let director: Agent;
   let coordinator: Agent;
   let lecturer: Agent;
+  let lecturerId: string;
   let otherLecturer: Agent;
+  let otherLecturerId: string;
   let student: Agent;
   let outsider: Agent;
   let g1Id: string;
@@ -77,9 +79,11 @@ describe('syllabi', () => {
     }
     coordinator = await loginAgent(app, coordinatorAccount);
     const lecturerAccount = await createAccount(app, 'syllecturer');
+    lecturerId = lecturerAccount.id;
     await addMembership(app, { groupId: g1Id, userId: lecturerAccount.id });
     lecturer = await loginAgent(app, lecturerAccount);
     const otherAccount = await createAccount(app, 'sylother');
+    otherLecturerId = otherAccount.id;
     await addMembership(app, { groupId: g2Id, userId: otherAccount.id });
     otherLecturer = await loginAgent(app, otherAccount);
   });
@@ -230,6 +234,12 @@ describe('syllabi', () => {
   it('refuses R5 outside their group and lets them edit inside it (US-039 AC4)', async () => {
     const own = await newCourse(g1Id);
     const foreignGroup = await newCourse(g2Id);
+    await prisma.courseLecturer.createMany({
+      data: [
+        { courseId: own.id, lecturerId },
+        { courseId: foreignGroup.id, lecturerId: otherLecturerId },
+      ],
+    });
     const ownDraft = await createSyllabusDraft(admin, own.id);
     const otherDraft = await createSyllabusDraft(admin, foreignGroup.id);
 

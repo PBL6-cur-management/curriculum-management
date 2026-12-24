@@ -364,13 +364,19 @@ describe('CoursesService', () => {
         signedDate: NOW,
         originRequest: { id: 'r1', requestCode: 'DX1', title: 'Sửa' },
       },
+      {
+        id: 'v3',
+        revisionNumber: 3,
+        status: 'PENDING',
+        effectiveSemester: { semesterCode: '2027-1' },
+      },
       { id: 'v1', revisionNumber: 1, status: 'HISTORICAL' },
     ]);
     const history = await service.history('course', R6);
     expect(syllabus.findMany.mock.calls[0][0].where).toEqual({
       courseId: 'course',
       sourceRequestId: null,
-      status: { not: 'DRAFT' },
+      status: { in: ['PUBLISHED', 'PENDING', 'HISTORICAL'] },
     });
     expect(changeRequest.findMany.mock.calls[0][0].where).toEqual({
       courseId: 'course',
@@ -383,6 +389,7 @@ describe('CoursesService', () => {
         approvedDate: '2026-10-19',
         originRequestCode: 'DX1',
       },
+      { id: 'v3', isActive: false, effectiveSemesterCode: '2027-1' },
       {
         id: 'v1',
         isActive: false,
@@ -401,6 +408,7 @@ describe('CoursesService', () => {
     expect(syllabus.findMany.mock.calls[0][0].where).toEqual({
       courseId: 'course',
       sourceRequestId: null,
+      status: { in: ['PUBLISHED', 'PENDING', 'HISTORICAL', 'DRAFT'] },
     });
   });
 

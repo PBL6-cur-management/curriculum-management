@@ -185,8 +185,8 @@ describe('Accreditation reports (F-23)', () => {
       .expect(200)
       .expect((r) => {
         expect(r.body.totals).toMatchObject({
-          required: '3',
-          requiredIsPartial: true,
+          required: '9',
+          requiredIsPartial: false,
         });
         expect(r.body.electiveGroups[0]).toMatchObject({
           minCredits: null,
@@ -200,9 +200,6 @@ describe('Accreditation reports (F-23)', () => {
     ).expect(200);
     const book = new ExcelJS.Workbook();
     await book.xlsx.load(file.body as ArrayBuffer);
-    expect(book.getWorksheet('TongHop')?.getCell('A5').value).toBe(
-      'Yêu cầu tốt nghiệp (phần tính được theo tín chỉ)',
-    );
     expect(book.getWorksheet('NhomTuChon')?.getCell('D2').value).toBe(2);
   });
 

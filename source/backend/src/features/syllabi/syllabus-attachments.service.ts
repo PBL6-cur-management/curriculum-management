@@ -12,13 +12,17 @@ import { FileStorageService } from '../../shared/files/file-storage.service.js';
 import { uploadedFileName } from '../../shared/files/uploaded-file-name.js';
 import { USER_REF_SELECT } from '../../shared/dtos/ref.dto.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
+import { lockSyllabusAssessment } from '../../shared/syllabi/syllabus-assessment-lock.js';
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
-import { courseTarget } from '../../shared/courses/course-target.js';
 import {
   SyllabusStatus,
   type SyllabusMaterialKind,
 } from '../../generated/prisma/client.js';
 import {
+  assertCourseAssignment,
+  assertCopyReadable,
+  syllabusTarget,
+  lockDraftForWrite,
   assertDraftWrite,
   assertRevisionVisible,
   SYLLABUS_ACCESS_SELECT,
@@ -80,19 +84,37 @@ export class SyllabusAttachmentsService {
     );
     await this.files.write(filePath, content);
     try {
-      const row = await this.prisma.syllabusAttachment.create({
-        data: {
-          syllabusId,
-          materialKind,
-          fileName,
-          fileType: spec.type,
-          filePath,
-          sizeBytes: content.byteLength,
-          uploadedById: access.userId,
-        },
-        include: { uploadedBy: { select: USER_REF_SELECT } },
+      const row = await this.prisma.$transaction(async (tx) => {
+        if (revision.status === SyllabusStatus.DRAFT) {
+          await lockDraftForWrite(tx, syllabusId, access);
+        } else {
+          await lockSyllabusAssessment(tx, syllabusId);
+          const locked = await tx.syllabus.findUnique({
+            where: { id: syllabusId },
+            select: SYLLABUS_ACCESS_SELECT,
+          });
+          this.assertCanAttach(locked, access);
+        }
+        if (
+          (await tx.syllabusAttachment.count({ where: { syllabusId } })) >=
+          SYLLABUS_LIMITS.ATTACHMENTS_MAX
+        ) {
+          throw new AppException(SYLLABUS_ERRORS.ATTACHMENT_LIMIT_REACHED);
+        }
+        return tx.syllabusAttachment.create({
+          data: {
+            syllabusId,
+            materialKind,
+            fileName,
+            fileType: spec.type,
+            filePath,
+            sizeBytes: content.byteLength,
+            uploadedById: access.userId,
+          },
+          include: { uploadedBy: { select: USER_REF_SELECT } },
+        });
       });
-      return toAttachmentDto(row, true);
+      return toAttachmentDto(row, revision.status === SyllabusStatus.DRAFT);
     } catch (error) {
       await this.files.remove(filePath);
       throw error;
@@ -100,11 +122,17 @@ export class SyllabusAttachmentsService {
   }
 
   private assertCanAttach(
-    row: SyllabusAccessRow,
+    row: SyllabusAccessRow | null,
     access: AccessContext,
   ): SyllabusAccessRow {
     assertRevisionVisible(row, access);
-    access.assertCan(PERMISSIONS.SYLLABUS_EDIT, courseTarget(row.course));
+    if (
+      row.status === SyllabusStatus.PENDING ||
+      row.status === SyllabusStatus.DRAFT
+    )
+      throw new AppException(SYLLABUS_ERRORS.ATTACHMENT_LOCKED);
+    assertCourseAssignment(access, row.course);
+    access.assertCan(PERMISSIONS.SYLLABUS_EDIT, syllabusTarget(row.course));
     return row;
   }
 
@@ -124,6 +152,7 @@ export class SyllabusAttachmentsService {
       throw new AppException(SYLLABUS_ERRORS.ATTACHMENT_NOT_FOUND);
     }
     assertRevisionVisible(row.syllabus, access);
+    await assertCopyReadable(this.prisma, access, row.syllabus);
     const { stream } = await this.files.open(row.filePath);
     return {
       stream,
@@ -151,11 +180,13 @@ export class SyllabusAttachmentsService {
     if (row.syllabus.status !== SyllabusStatus.DRAFT) {
       throw new AppException(SYLLABUS_ERRORS.ATTACHMENT_LOCKED);
     }
-    await assertDraftWrite(this.prisma, access, row.syllabus);
-    if (row.uploadedById !== access.userId) {
-      throw new AppException(SYLLABUS_ERRORS.ATTACHMENT_NOT_UPLOADER);
-    }
-    await this.prisma.syllabusAttachment.delete({ where: { id: row.id } });
+    await this.prisma.$transaction(async (tx) => {
+      await lockDraftForWrite(tx, row.syllabus.id, access);
+      if (row.uploadedById !== access.userId) {
+        throw new AppException(SYLLABUS_ERRORS.ATTACHMENT_NOT_UPLOADER);
+      }
+      await tx.syllabusAttachment.delete({ where: { id: row.id } });
+    });
     await this.files
       .remove(row.filePath)
       .catch((error: unknown) =>

@@ -12,6 +12,20 @@ const selection = {
 };
 
 describe('cohortAssignmentIssue', () => {
+  it('uses the calendar year for a January intake', () => {
+    const input = {
+      ...selection,
+      rows: [],
+      cohorts: [{ ...COHORT, intakeYear: 2027 }],
+    };
+    expect(cohortAssignmentIssue(input)).toBeUndefined();
+    expect(
+      cohortAssignmentIssue({
+        ...input,
+        cohorts: [{ ...COHORT, intakeYear: 2028 }],
+      }),
+    ).toContain('trước năm tuyển sinh');
+  });
   it('checks start dates across active assignments only, even for different semester IDs', () => {
     expect(cohortAssignmentIssue(selection)).toContain(
       'đã áp dụng phiên bản 1.0',

@@ -1,6 +1,6 @@
+import { newestReleasedSyllabus } from '../releases/released-syllabus.js';
 import { Injectable } from '@nestjs/common';
 import {
-  SyllabusStatus,
   type ChangeItem,
   type CourseRelationType,
   type ChangeRequestType,
@@ -43,13 +43,7 @@ export class StaleChecker {
         where: { sourceRequestId: request.id },
         select: { baseRevisionId: true },
       });
-      const published = await db.syllabus.findFirst({
-        where: {
-          courseId: request.courseId!,
-          status: SyllabusStatus.PUBLISHED,
-        },
-        select: { id: true },
-      });
+      const published = await newestReleasedSyllabus(db, request.courseId!);
       return published?.id !== copy.baseRevisionId;
     }
     const items = await db.changeItem.findMany({

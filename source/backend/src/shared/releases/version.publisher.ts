@@ -9,7 +9,7 @@ import type { PrismaService } from '../prisma/prisma.service.js';
 import { mapUniqueViolation } from '../prisma/unique-violation.js';
 import { toIsoDay } from '../time/today.js';
 import { APPLIED_VERSION_ERRORS } from './applied-version.errors.js';
-import { lockCourses } from './release-locks.js';
+import { lockCourses, lockCohorts } from './release-locks.js';
 import { RELEASE_ERRORS } from './release.errors.js';
 import { isBeforeCohortIntake } from './semester-start.js';
 import { SyllabusPublisher } from './syllabus.publisher.js';
@@ -63,40 +63,40 @@ export class VersionPublisher {
       throw new AppException(RELEASE_ERRORS.ALREADY_RELEASED);
     }
     if (input.cohortIds.length) {
-      if (tx.cohort?.findMany) {
-        const cohorts = await tx.cohort.findMany({
-          where: { id: { in: [...input.cohortIds] } },
-          select: { id: true, intakeYear: true },
-        });
-        for (const cohort of cohorts) {
-          if (
-            isBeforeCohortIntake(
-              {
-                academicYear: input.effectiveAcademicYear,
-                startDate: input.effectiveStart,
-              },
-              cohort.intakeYear,
-            )
-          ) {
-            throw new AppException(APPLIED_VERSION_ERRORS.BEFORE_COHORT_INTAKE);
-          }
+      await lockCohorts(tx, input.cohortIds);
+      const cohorts = await tx.cohort.findMany({
+        where: { id: { in: [...input.cohortIds] } },
+        select: { id: true, intakeYear: true },
+      });
+      for (const cohort of cohorts) {
+        if (
+          isBeforeCohortIntake(
+            {
+              academicYear: input.effectiveAcademicYear,
+              startDate: input.effectiveStart,
+            },
+            cohort.intakeYear,
+          )
+        ) {
+          throw new AppException(APPLIED_VERSION_ERRORS.BEFORE_COHORT_INTAKE);
         }
       }
-      const conflicting = tx.cohortVersion.findMany
-        ? await tx.cohortVersion.findMany({
-            where: {
-              disabledAt: null,
-              cohortId: { in: [...input.cohortIds] },
-              programVersion: { programId: input.programId },
-              fromSemester: { startDate: input.effectiveStart },
-            },
-            select: {
-              id: true,
-              programVersionId: true,
-              fromSemesterId: true,
-            },
-          })
-        : [];
+      const conflicting = await tx.cohortVersion.findMany({
+        where: {
+          disabledAt: null,
+          cohortId: { in: [...input.cohortIds] },
+          programVersion: { programId: input.programId },
+          OR: [
+            { fromSemesterId: input.effectiveSemesterId },
+            { fromSemester: { startDate: input.effectiveStart } },
+          ],
+        },
+        select: {
+          id: true,
+          programVersionId: true,
+          fromSemesterId: true,
+        },
+      });
       if (conflicting.length > 0) {
         if (!input.replaceSameSemesterAssignments) {
           throw new AppException(

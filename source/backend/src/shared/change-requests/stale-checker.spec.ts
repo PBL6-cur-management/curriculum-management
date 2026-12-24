@@ -35,16 +35,14 @@ describe('StaleChecker', () => {
     const copy = (baseVersionId: string) => ({
       programVersion: {
         findUniqueOrThrow: vi.fn().mockResolvedValue({ baseVersionId }),
-        findMany: vi
-          .fn()
-          .mockResolvedValue([
-            {
-              id: 'v2',
-              programId: 'p1',
-              versionNumber: '2.0',
-              status: 'PENDING',
-            },
-          ]),
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: 'v2',
+            programId: 'p1',
+            versionNumber: '2.0',
+            status: 'PENDING',
+          },
+        ]),
       },
     });
 
@@ -69,6 +67,23 @@ describe('StaleChecker', () => {
       },
     });
 
+    it('checks the newest pending or published revision, with undated first pins last', async () => {
+      const client = copy('s2', 's2');
+      expect(await checker.isStale(db(client), SYLLABUS_REQUEST)).toBe(false);
+      expect(client.syllabus.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            status: { in: ['PUBLISHED', 'PENDING'] },
+          }),
+          orderBy: [
+            {
+              effectiveSemester: { startDate: { sort: 'desc', nulls: 'last' } },
+            },
+            { revisionNumber: { sort: 'desc', nulls: 'last' } },
+          ],
+        }),
+      );
+    });
     it('compares the base with the published revision', async () => {
       await expect(
         checker.isStale(db(copy('s1', 's1')), SYLLABUS_REQUEST),

@@ -1,3 +1,8 @@
+import type { AccessContext } from '../../shared/authz/access-context.js';
+import { assertSchoolWideDirect } from '../../shared/authz/edit-path.js';
+import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
+import { COMMON_ERRORS } from '../../shared/exception/error-codes.js';
+import { preserveAcademicOffice } from '../../shared/authz/academic-office-pool.js';
 import { Injectable, Logger } from '@nestjs/common';
 import {
   Prisma,
@@ -206,18 +211,28 @@ export class UsersService {
 
   async resetPassword(
     userId: string,
-    actorId: string,
+    access: AccessContext,
   ): Promise<TemporaryPasswordDto> {
-    await this.findOrThrow(userId);
+    assertSchoolWideDirect(access, PERMISSIONS.USER_MANAGE);
+    const target = await this.findOrThrow(userId);
+    if (
+      !access.isOnlyRole('R1') &&
+      target.roleAssignments.some((a) => a.role.roleCode === 'R1')
+    ) {
+      throw new AppException(COMMON_ERRORS.PERMISSION_DENIED);
+    }
     const temporaryPassword = generateTemporaryPassword();
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: {
-        passwordHash: await this.passwords.hash(temporaryPassword),
-        mustChangePassword: false,
-      },
-    });
-    this.logger.log(`Password of user ${userId} reset by ${actorId}`);
+    const passwordHash = await this.passwords.hash(temporaryPassword);
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: userId },
+        data: { passwordHash, mustChangePassword: true },
+      }),
+      this.prisma.session.deleteMany({
+        where: { sess: { path: ['userId'], equals: userId } },
+      }),
+    ]);
+    this.logger.log(`Password of user ${userId} reset by ${access.userId}`);
     return { temporaryPassword };
   }
 
@@ -288,11 +303,13 @@ export class UsersService {
     if (current.status === status) {
       return toUserDetailDto(current, todayDate());
     }
-    const row = await this.prisma.user.update({
-      where: { id: userId },
-      data: { status },
-      select: USER_DETAIL_SELECT,
-    });
+    const row = await preserveAcademicOffice(this.prisma, (tx) =>
+      tx.user.update({
+        where: { id: userId },
+        data: { status },
+        select: USER_DETAIL_SELECT,
+      }),
+    );
     this.logger.log(`User ${userId} status set to ${status} by ${actorId}`);
     return toUserDetailDto(row, todayDate());
   }

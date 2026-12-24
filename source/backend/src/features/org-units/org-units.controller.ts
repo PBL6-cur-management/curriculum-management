@@ -16,6 +16,8 @@ import {
   ApiOkResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import type { AccessContext } from '../../shared/authz/access-context.js';
+import { CurrentAccess } from '../../shared/authz/current-access.decorator.js';
 import { CurrentUser } from '../../shared/auth/current-user.decorator.js';
 import type { AuthenticatedUser } from '../../shared/auth/authenticated-user.js';
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
@@ -101,10 +103,13 @@ export class OrgUnitsController {
   }
 
   @Get(':unitId/personnel')
-  @AnyAuthenticated()
+  @RequirePermission(PERMISSIONS.ORG_UNIT_MANAGE)
   @ApiOkResponse({ type: OrgUnitPersonnelDto })
-  getPersonnel(@Param('unitId') unitId: string): Promise<OrgUnitPersonnelDto> {
-    return this.personnel.getPersonnel(unitId);
+  getPersonnel(
+    @Param('unitId') unitId: string,
+    @CurrentAccess() access: AccessContext,
+  ): Promise<OrgUnitPersonnelDto> {
+    return this.personnel.getPersonnel(unitId, access);
   }
 
   @Post(':unitId/members')

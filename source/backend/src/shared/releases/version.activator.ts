@@ -11,7 +11,12 @@ import { APPROVAL_ERRORS } from '../change-requests/approval.errors.js';
 import { RequestNotifier } from '../change-requests/request-notifier.js';
 import { AppException } from '../exception/app.exception.js';
 import { toIsoDay, todayDate } from '../time/today.js';
-import { lockPrograms, lockSemester } from './release-locks.js';
+import {
+  lockPrograms,
+  lockSemester,
+  lockCourses,
+  lockSemesters,
+} from './release-locks.js';
 import { compareHeldVersionsDesc } from './version-number.js';
 import { type SortableProgramVersion } from './version-sort.js';
 
@@ -103,7 +108,16 @@ export async function syncActiveProgramMajor(
         programId,
         ...(correctionOfId
           ? { status: ProgramVersionStatus.HISTORICAL }
-          : { majorCode, status: ProgramVersionStatus.PENDING }),
+          : {
+              majorCode,
+              OR: [
+                { status: 'PENDING' },
+                {
+                  status: 'HISTORICAL',
+                  correctedBy: { status: { not: 'DRAFT' } },
+                },
+              ],
+            }),
       },
       select: {
         majorCode: true,
@@ -155,7 +169,20 @@ export class VersionActivator {
       return false;
     }
     // Locks in one order everywhere: semester, request, program (a start-date edit takes the same order).
-    await lockSemester(tx, version.effectiveSemesterId);
+    const siblings = version.originRequestId
+      ? await tx.syllabus.findMany({
+          where: {
+            originRequestId: version.originRequestId,
+            status: 'PENDING',
+            effectiveSemester: { startDate: { lte: today } },
+          },
+          select: { id: true, courseId: true, effectiveSemesterId: true },
+        })
+      : [];
+    await lockSemesters(tx, [
+      version.effectiveSemesterId,
+      ...siblings.map((row) => row.effectiveSemesterId),
+    ]);
     const semester = await tx.semester.findUniqueOrThrow({
       where: { id: version.effectiveSemesterId },
     });
@@ -171,10 +198,15 @@ export class VersionActivator {
       where: { id: versionId },
       select: {
         status: true,
+        effectiveSemesterId: true,
         originRequest: { select: { requestType: true } },
       },
     });
-    if (fresh.status !== ProgramVersionStatus.PENDING) return false;
+    if (
+      fresh.status !== ProgramVersionStatus.PENDING ||
+      fresh.effectiveSemesterId !== version.effectiveSemesterId
+    )
+      return false;
     // A retry can arrive after a successor committed. Still settle the pending
     // row and its request, without disturbing that successor or any assignments.
     const retired = await superseded(tx, version, semester.startDate);
@@ -204,27 +236,110 @@ export class VersionActivator {
         fresh.originRequest?.requestType,
       );
     }
-    if (requestId && claimedRequest) {
-      const waiting = await tx.programVersion.count({
-        where: {
-          originRequestId: requestId,
-          status: ProgramVersionStatus.PENDING,
-        },
-      });
-      if (waiting === 0) {
-        await this.recorder.close(tx, requestId, ChangeRequestStatus.EFFECTIVE);
-        const request = await tx.changeRequest.findUniqueOrThrow({
-          where: { id: requestId },
-        });
-        await this.notifier.effective(
+    if (requestId) {
+      await lockCourses(
+        tx,
+        siblings.map((row) => row.courseId),
+      );
+      for (const row of siblings) await this.publishDue(tx, row, today);
+      if (claimedRequest)
+        await this.closeIfReady(
           tx,
-          request,
-          version.effectiveSemesterId!,
-          version.publishedById ?? request.createdById,
+          requestId,
+          version.effectiveSemesterId,
+          version.publishedById,
         );
-      }
     }
     return true;
+  }
+
+  async activateSyllabus(
+    tx: Prisma.TransactionClient,
+    syllabusId: string,
+    today = todayDate(),
+  ): Promise<boolean> {
+    const row = await tx.syllabus.findUniqueOrThrow({
+      where: { id: syllabusId },
+    });
+    if (row.status !== 'PENDING' || !row.effectiveSemesterId) return false;
+    await lockSemester(tx, row.effectiveSemesterId);
+    const semester = await tx.semester.findUniqueOrThrow({
+      where: { id: row.effectiveSemesterId },
+      select: { startDate: true },
+    });
+    if (!semester.startDate || semester.startDate > today) return false;
+    const claimed =
+      row.originRequestId && (await this.claimRequest(tx, row.originRequestId));
+    await lockCourses(tx, [row.courseId]);
+    if (!(await this.publishDue(tx, row, today))) return false;
+    if (claimed && row.originRequestId)
+      await this.closeIfReady(
+        tx,
+        row.originRequestId,
+        row.effectiveSemesterId,
+        null,
+      );
+    return true;
+  }
+
+  // Re-read after locking. A retry for an older revision must never undo a later publication.
+  private async publishDue(
+    tx: Prisma.TransactionClient,
+    row: { id: string; courseId: string; effectiveSemesterId: string | null },
+    today: Date,
+  ) {
+    const fresh = await tx.syllabus.findUniqueOrThrow({
+      where: { id: row.id },
+      include: { effectiveSemester: { select: { startDate: true } } },
+    });
+    const start = fresh.effectiveSemester?.startDate;
+    if (
+      fresh.status !== 'PENDING' ||
+      fresh.effectiveSemesterId !== row.effectiveSemesterId ||
+      !start ||
+      toIsoDay(start) > toIsoDay(today)
+    )
+      return false;
+    const current = await tx.syllabus.findFirst({
+      where: { courseId: row.courseId, status: 'PUBLISHED' },
+      select: { revisionNumber: true },
+    });
+    const retired =
+      (current?.revisionNumber ?? 0) > (fresh.revisionNumber ?? 0);
+    if (!retired)
+      await tx.syllabus.updateMany({
+        where: { courseId: row.courseId, status: 'PUBLISHED' },
+        data: { status: 'HISTORICAL' },
+      });
+    await tx.syllabus.update({
+      where: { id: row.id, status: 'PENDING' },
+      data: { status: retired ? 'HISTORICAL' : 'PUBLISHED' },
+    });
+    return true;
+  }
+
+  private async closeIfReady(
+    tx: Prisma.TransactionClient,
+    requestId: string,
+    semesterId: string,
+    actorId: string | null,
+  ) {
+    const where = { originRequestId: requestId, status: 'PENDING' } as const;
+    if (
+      (await tx.programVersion.count({ where })) ||
+      (await tx.syllabus.count({ where }))
+    )
+      return;
+    await this.recorder.close(tx, requestId, ChangeRequestStatus.EFFECTIVE);
+    const request = await tx.changeRequest.findUniqueOrThrow({
+      where: { id: requestId },
+    });
+    await this.notifier.effective(
+      tx,
+      request,
+      semesterId,
+      actorId ?? request.createdById,
+    );
   }
 
   // Touches the request row only while it is Approved: a request already Effective is never closed or notified again.

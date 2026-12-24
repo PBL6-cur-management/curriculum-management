@@ -276,7 +276,11 @@ describe('corrections and signed attachments (US-076, US-077, MH-49)', () => {
       await prisma.cohortVersion.findUniqueOrThrow({
         where: { id: originalAssignment.id },
       }),
-    ).toEqual({ ...originalAssignment, programVersionId: issued.id });
+    ).toMatchObject({
+      ...originalAssignment,
+      programVersionId: issued.id,
+      statusRevision: originalAssignment.statusRevision + 2,
+    });
     const retroactive = await admin
       .get(`/api/programs/${programId}/cohorts/${cohort.id}/applied-version`)
       .query({ semesterId: originalAssignment.fromSemesterId })
@@ -472,6 +476,12 @@ describe('corrections and signed attachments (US-076, US-077, MH-49)', () => {
       ],
     });
 
+    const blocked = await issue(programId, versionId, draft.id).expect(409);
+    expect(blocked.body.code).toBe('CONSISTENCY_FAILED');
+    await admin
+      .delete(`/api/elective-groups/${group.body.id}`)
+      .set(CSRF)
+      .expect(204);
     const issued = (await issue(programId, versionId, draft.id).expect(201))
       .body as ReleasedVersion;
     expect(issued).toMatchObject({
@@ -489,9 +499,7 @@ describe('corrections and signed attachments (US-076, US-077, MH-49)', () => {
     });
     expect(await consistency(issued.id)).toMatchObject({
       version: { status: 'ACTIVE' },
-      groups: report.groups,
-      issues: report.issues,
-      passes: false,
+      passes: true,
     });
     expect(await read(programId, versionId)).toMatchObject({
       status: 'HISTORICAL',

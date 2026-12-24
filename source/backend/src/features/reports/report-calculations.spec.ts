@@ -9,6 +9,8 @@ function item(courseId: string, patch: Partial<ReportItem> = {}): ReportItem {
   return {
     id: `item-${courseId}-${patch.plannedSemester ?? 1}`,
     courseId,
+    trackId: null,
+    trackCode: null,
     courseCode: courseId.toUpperCase(),
     courseName: `Học phần ${courseId}`,
     courseType: 'THEORY',
@@ -55,6 +57,16 @@ function version(
 }
 
 describe('compareVersions (US-105)', () => {
+  it('matches the same course by stable track code even when a version has fewer tracks', () => {
+    const a = item('x', { trackId: 'a', trackCode: 'AI' });
+    const b = item('x', { trackId: 'b', trackCode: 'SE', plannedSemester: 2 });
+    const result = compareVersions(
+      version('l', [a, b]),
+      version('r', [{ ...b, trackId: 'new' }]),
+    );
+    expect(result.shared).toMatchObject([{ trackCode: 'SE', differences: [] }]);
+    expect(result.leftOnly).toMatchObject([{ trackCode: 'AI' }]);
+  });
   it('splits shared, equivalent and exclusive courses and names each difference', () => {
     const left = version('l', [
       item('a'),
@@ -119,6 +131,7 @@ describe('creditDistribution (US-106, BR-04)', () => {
         {
           electiveGroups: [
             {
+              trackId: null,
               groupCode: 'G',
               groupName: 'Nhóm G',
               minCredits: D(3),
@@ -155,6 +168,43 @@ describe('creditDistribution (US-106, BR-04)', () => {
   });
 });
 
+it('adds the largest track to common credits, enforcing both elective minima', () => {
+  const result = creditDistribution(
+    version(
+      'v',
+      [
+        item('common'),
+        item('a', { trackId: 'a', trackCode: 'A' }),
+        item('b', { trackId: 'b', trackCode: 'B', credits: D(4) }),
+        ...['x', 'y', 'z'].map((code) =>
+          item(code, {
+            isElective: true,
+            trackId: 'a',
+            trackCode: 'A',
+            electiveGroupCode: 'G',
+          }),
+        ),
+      ],
+      {
+        electiveGroups: [
+          {
+            groupCode: 'G',
+            groupName: 'Group',
+            trackId: 'a',
+            minCredits: D(3),
+            minCourses: 2,
+          },
+        ],
+      },
+    ),
+    new Map(),
+  );
+  expect(result.totals).toMatchObject({
+    allRows: '19',
+    required: '12',
+    requiredIsPartial: false,
+  });
+});
 describe('levelVisits (US-109)', () => {
   const at = (hour: number) => new Date(Date.UTC(2026, 0, 1, hour));
   const step = (

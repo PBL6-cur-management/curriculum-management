@@ -23,6 +23,12 @@ export function CorrectionPage() {
   const navigate = useNavigate();
   const { message } = App.useApp();
   const draft = useVersionDetail(programId, correctionId);
+  const link = draft.data?.correctionOf;
+  const linkedStatus = link && 'status' in link ? link.status : undefined;
+  const original = useVersionDetail(
+    programId,
+    link && !linkedStatus ? versionId : '',
+  );
   const issue = useIssueCorrection(programId, versionId, correctionId);
   const discard = useDiscardCorrection(programId, versionId, correctionId);
   if (draft.isPending) return <PageSkeleton />;
@@ -86,6 +92,10 @@ export function CorrectionPage() {
         </Link>
       </Flex>
       <CorrectionIssueForm
+        key={correctionId}
+        canChangeSemester={
+          (linkedStatus ?? original.data?.status) === 'PENDING'
+        }
         issuing={issue.isPending}
         discarding={discard.isPending}
         onIssue={(body) =>

@@ -85,7 +85,7 @@ describe('SubmissionService', () => {
     curriculumItem: { findMany: vi.fn() },
     syllabus: { findUnique: vi.fn(), findMany: vi.fn() },
   };
-  const requests = { findOwnDraft: vi.fn() };
+  const requests = { assertTargetWrite: vi.fn(), findOwnDraft: vi.fn() };
   const items = { current: vi.fn() };
   const stale = { isStale: vi.fn() };
   const checker = { assertPasses: vi.fn(), check: vi.fn() };

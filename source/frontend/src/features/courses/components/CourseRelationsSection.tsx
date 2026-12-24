@@ -48,7 +48,10 @@ export function CourseRelationsSection({
   const [expanded, setExpanded] = useState(false);
   const [query, setQuery] = useState('');
   const [unavailable, setUnavailable] = useState(false);
-  const showFallback = useCallback(() => setUnavailable(true), []);
+  const showFallback = useCallback(() => {
+    setUnavailable(true);
+    setQuery('');
+  }, []);
   const tableId = useId();
   const canAdd =
     useCan(PERMISSIONS.courseRelationEdit) && course.status !== 'CANCELLED';
@@ -166,7 +169,7 @@ export function CourseRelationsSection({
               >
                 {expanded
                   ? 'Thu gọn bảng quan hệ'
-                  : `Xem bảng quan hệ (${rows.length})`}
+                  : `Xem bảng quan hệ (${visibleRows.length})`}
               </Button>
             </Flex>
           )}

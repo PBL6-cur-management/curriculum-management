@@ -47,7 +47,10 @@ export function usePdfExport(exportId: string | null) {
     queryKey: PUBLICATION_KEYS.pdf(exportId ?? ''),
     queryFn: () => fetchPdfExport(exportId!),
     enabled: Boolean(exportId),
+    retry: false,
+    gcTime: 0,
     refetchInterval: (query) =>
+      query.state.status !== 'error' &&
       ['QUEUED', 'RUNNING'].includes(query.state.data?.state ?? 'QUEUED')
         ? PDF_POLL_MS
         : false,

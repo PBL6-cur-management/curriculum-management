@@ -1,3 +1,4 @@
+import { resolveSemesterTimeStatus } from '../../../shared/releases/semesters';
 import {
   Card,
   Flex,
@@ -38,33 +39,6 @@ const REQUEST_TYPE_LABELS: Record<string, string> = {
   PROGRAM_INFO: 'Thông tin chương trình',
   ORGANIZATION: 'Tổ chức',
 };
-
-// Roughly one academic term (~140 days / ~4.5 months) to distinguish Đang diễn ra vs Đã qua.
-const TERM_DURATION_DAYS = 140;
-
-function resolveSemesterTimeStatus(startDate: string | null): {
-  label: string;
-  color: string;
-} {
-  if (!startDate) {
-    return { label: 'Chưa xếp lịch', color: 'default' };
-  }
-  const start = new Date(`${startDate}T00:00:00`);
-  if (Number.isNaN(start.getTime())) {
-    return { label: 'Chưa xếp lịch', color: 'default' };
-  }
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const end = new Date(start.getTime() + TERM_DURATION_DAYS * 86_400_000);
-
-  if (today < start) {
-    return { label: 'Sắp tới', color: 'blue' };
-  }
-  if (today <= end) {
-    return { label: 'Đang diễn ra', color: 'green' };
-  }
-  return { label: 'Đã qua', color: 'default' };
-}
 
 export function SemesterDetailPage() {
   const { semesterId = '' } = useParams();
@@ -149,17 +123,8 @@ export function SemesterDetailPage() {
             value: counts.cohortAssignments.toLocaleString('vi-VN'),
           },
           {
-            label: 'Lớp học phần đã mở',
-            value: (counts.classSections ?? 0).toLocaleString('vi-VN'),
-          },
-          {
-            label:
-              counts.activeStudents !== undefined
-                ? 'SV có điểm trong kỳ'
-                : 'Lượt ghi danh bắt đầu',
-            value: (
-              counts.activeStudents ?? counts.enrollmentsStarted
-            ).toLocaleString('vi-VN'),
+            label: 'Đề xuất liên quan',
+            value: counts.changeRequests.toLocaleString('vi-VN'),
           },
         ]}
       />

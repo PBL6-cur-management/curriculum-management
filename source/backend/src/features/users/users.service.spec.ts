@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AccessContext } from '../../shared/authz/access-context.js';
+import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
 import { UserStatus } from '../../generated/prisma/client.js';
 import { PasswordService } from '../../shared/password/password.service.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
@@ -30,6 +32,7 @@ describe('UsersService', () => {
 
   beforeEach(() => {
     prisma = {
+      session: { deleteMany: vi.fn() },
       user: {
         findMany: vi.fn().mockResolvedValue([]),
         count: vi.fn().mockResolvedValue(0),
@@ -180,15 +183,72 @@ describe('UsersService', () => {
     expect(prisma.user.update).not.toHaveBeenCalled();
   });
 
-  it('generates a new temporary password on reset without forcing a password change', async () => {
-    const result = await service.resetPassword('user-1', 'admin');
+  const admin = new AccessContext(
+    'admin',
+    [
+      {
+        assignmentId: 'a',
+        roleId: 'r',
+        roleCode: 'R1',
+        roleName: 'Office',
+        scopeType: 'SYSTEM',
+        scopeSource: 'NONE',
+        scopeUnit: null,
+        scope: { all: true },
+        permissions: new Map([
+          [PERMISSIONS.USER_MANAGE, { mode: 'DIRECT', scope: 'SCOPED' }],
+        ]),
+      },
+    ],
+    'R1',
+  );
+
+  it('rejects scoped resets and protects R1 even against a custom global role', async () => {
+    const scoped = new AccessContext(
+      'other',
+      [
+        {
+          ...admin.assignments[0],
+          roleCode: 'custom',
+          scopeType: 'UNIT',
+          scope: {
+            all: false,
+            orgUnitIds: new Set(['unit']),
+            programIds: new Set(),
+            subjectGroupIds: new Set(),
+            studentIds: new Set(),
+          },
+        },
+      ],
+      'custom',
+    );
+    await expect(service.resetPassword('user-1', scoped)).rejects.toMatchObject(
+      { code: 'PERMISSION_DENIED' },
+    );
+    prisma.user.findUnique.mockResolvedValue(
+      userRow({ roleAssignments: [{ role: { roleCode: 'R1' } }] }),
+    );
+    await expect(
+      service.resetPassword(
+        'user-1',
+        new AccessContext('other', admin.assignments, 'custom'),
+      ),
+    ).rejects.toMatchObject({ code: 'PERMISSION_DENIED' });
+    expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it('forces password change and revokes existing sessions on reset', async () => {
+    const result = await service.resetPassword('user-1', admin);
+    expect(prisma.session.deleteMany).toHaveBeenCalledWith({
+      where: { sess: { path: ['userId'], equals: 'user-1' } },
+    });
 
     expect(result.temporaryPassword).toHaveLength(12);
     expect(prisma.user.update).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
           passwordHash: 'hashed-password',
-          mustChangePassword: false,
+          mustChangePassword: true,
         }),
       }),
     );

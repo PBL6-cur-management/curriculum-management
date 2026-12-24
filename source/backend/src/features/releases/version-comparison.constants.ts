@@ -12,6 +12,7 @@ export const RELEASED_VERSION_INFO_FIELDS = [
   'totalCredits',
   'compulsoryCredits',
   'electiveCredits',
+  'minGraduationGpa',
   'creditMismatchReason',
 ] as const;
 export const VERSION_COMPARE_TITLES: Record<VersionCompareSection, string> = {
@@ -24,6 +25,7 @@ export const VERSION_COMPARE_TITLES: Record<VersionCompareSection, string> = {
 };
 export const VERSION_COMPARE_FIELDS: Record<string, string> = {
   ...DIFF_FIELD_LABELS,
+  minGraduationGpa: 'Điểm trung bình tối thiểu để tốt nghiệp',
   courseName: 'Tên học phần',
   credits: 'Số tín chỉ',
   syllabusId: 'Bản đề cương',

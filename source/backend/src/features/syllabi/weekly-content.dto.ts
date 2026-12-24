@@ -32,7 +32,11 @@ export class CreateWeeklyContentDto {
   @MaxLength(SYLLABUS_LIMITS.RICH_TEXT_MAX)
   teachingActivities?: string | null;
 
-  @ApiPropertyOptional({ nullable: true, type: String, description: 'Bài đánh giá (vd: A1.1, A1.2)' })
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: 'Bài đánh giá (vd: A1.1, A1.2)',
+  })
   @IsOptional()
   @IsString()
   @MaxLength(200)
@@ -40,14 +44,16 @@ export class CreateWeeklyContentDto {
 
   @ApiPropertyOptional({
     type: [String],
-    description: 'CLOs of the same syllabus this week covers; omitted = keep',
+    nullable: true,
+    description:
+      'CLOs of the same syllabus this week covers; omitted or null = keep',
   })
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(SYLLABUS_LIMITS.CLOS_MAX)
   @ArrayUnique()
   @IsString({ each: true })
-  cloIds?: string[];
+  cloIds?: string[] | null;
 }
 
 export class UpdateWeeklyContentDto extends PartialType(
