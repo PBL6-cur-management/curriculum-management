@@ -1,6 +1,8 @@
 import { Alert } from 'antd';
 import { generatePath, Link } from 'react-router';
 import { ROUTES } from '../../../routes';
+import { PERMISSIONS } from '../../../shared/auth/permissions';
+import { useCan } from '../../../shared/auth/useCan';
 import type { CourseSyllabus } from '../api/syllabi';
 import { useSyllabusHistory } from '../hooks/useSyllabus';
 
@@ -9,6 +11,7 @@ interface PendingSyllabusBannerProps {
 }
 
 export function PendingSyllabusBanner({ data }: PendingSyllabusBannerProps) {
+  const canPublish = useCan(PERMISSIONS.versionPublish);
   const pending = data.pendingRevisions ?? [];
   // Published copies no longer carry the draft request. History retains the origin.
   const history = useSyllabusHistory(data.course.id, pending.length > 0);
@@ -30,7 +33,7 @@ export function PendingSyllabusBanner({ data }: PendingSyllabusBannerProps) {
                 <Link
                   to={generatePath(ROUTES.changeRequestDetail, { requestId })}
                 >
-                  Xem đề xuất gốc
+                  {canPublish ? 'Xem đề xuất / Đổi học kỳ' : 'Xem đề xuất gốc'}
                 </Link>
               )
             }

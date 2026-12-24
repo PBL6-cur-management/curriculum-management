@@ -9,7 +9,6 @@ import {
   Input,
   Modal,
   Result,
-  Typography,
 } from 'antd';
 import { useProgram } from '../../programs/hooks/usePrograms';
 import { useState } from 'react';
@@ -23,10 +22,10 @@ import {
   useCohorts,
   useSemesters,
 } from '../../../shared/releases/useReleaseOptions';
+import { ReleaseImpact } from '../components/ReleaseImpact';
 import { ReleaseCheckPanel } from '../components/ReleaseCheckPanel';
 import {
   DECISION_NUMBER_MAX,
-  RELEASE_CONFIRM_BODY,
   RELEASE_CONFIRM_TITLE,
   VERSION_NUMBER_MESSAGE,
   VERSION_NUMBER_PATTERN,
@@ -233,6 +232,8 @@ function InitialReleaseForm({ programId, versionId }: InitialReleaseFormProps) {
       </Form>
       <Modal
         open={confirming !== null}
+        width={640}
+        destroyOnHidden
         title={RELEASE_CONFIRM_TITLE}
         okText="Ban hành"
         cancelText="Hủy"
@@ -256,26 +257,17 @@ function InitialReleaseForm({ programId, versionId }: InitialReleaseFormProps) {
             }
           />
         )}
-        <Typography.Paragraph>{RELEASE_CONFIRM_BODY}</Typography.Paragraph>
         {confirming && (
-          <Typography.Paragraph>
-            CTĐT <strong>{program.data?.programCode ?? programId}</strong>
-            <br />
-            Học kỳ hiệu lực <strong>{selectedSemester?.semesterCode}</strong>
-            <br />
-            Khóa áp dụng{' '}
-            <strong>
-              {confirming.cohortIds
-                ?.map(
-                  (id) =>
-                    cohorts.find((row) => row.id === id)?.cohortCode ?? id,
-                )
-                .join(', ') || 'Chưa gán khóa'}
-            </strong>
-            <br />
-            Phiên bản <strong>{confirming.versionNumber}</strong>, văn bản phê
-            duyệt <strong>{confirming.decisionNumber}</strong>.
-          </Typography.Paragraph>
+          <ReleaseImpact
+            programCode={program.data?.programCode}
+            number={confirming.versionNumber}
+            decision={confirming.decisionNumber}
+            signedDate={confirming.signedDate.format('DD/MM/YYYY')}
+            semester={selectedSemester}
+            cohorts={cohorts.filter((row) =>
+              confirming.cohortIds?.includes(row.id),
+            )}
+          />
         )}
       </Modal>
     </Flex>

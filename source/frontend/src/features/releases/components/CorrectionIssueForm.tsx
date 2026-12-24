@@ -8,7 +8,6 @@ import {
   Popconfirm,
   Select,
   Space,
-  Typography,
 } from 'antd';
 import {
   datedSemesterOptions,
@@ -17,16 +16,19 @@ import {
 import { useSemesters } from '../../../shared/releases/useReleaseOptions';
 import { useState } from 'react';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
-import type { IssueCorrectionInput } from '../api/releases';
+import { ReleaseImpact, correctionNumber } from './ReleaseImpact';
+import type { IssueCorrectionInput, VersionRef } from '../api/releases';
 import {
-  CORRECTION_CONFIRM_BODY,
   CORRECTION_CONFIRM_TITLE,
   CORRECTION_REASON_REQUIRED,
   REASON_MAX,
 } from '../constants/releaseLabels';
 
 interface CorrectionIssueFormProps {
-  canChangeSemester: boolean;
+  programCode: string;
+  baseNumber: string | null;
+  original?: VersionRef;
+  history?: VersionRef[];
   issuing: boolean;
   discarding: boolean;
   onIssue: (body: IssueCorrectionInput) => Promise<unknown>;
@@ -41,12 +43,16 @@ interface Values {
 
 // MH-49: the reason is mandatory and the cohort move is on by default but never hidden (US-076 AC2, AC4).
 export function CorrectionIssueForm({
-  canChangeSemester,
+  programCode,
+  baseNumber,
+  original,
+  history,
   issuing,
   discarding,
   onIssue,
   onDiscard,
 }: CorrectionIssueFormProps) {
+  const canChangeSemester = original?.status === 'PENDING';
   const semesters = useSemesters(canChangeSemester);
   const today = todayInVietnam();
   const options = datedSemesterOptions(
@@ -142,6 +148,8 @@ export function CorrectionIssueForm({
       </Form>
       <Modal
         open={confirming !== null}
+        width={640}
+        destroyOnHidden
         title={CORRECTION_CONFIRM_TITLE}
         okText="Ban hành"
         cancelText="Hủy"
@@ -149,17 +157,32 @@ export function CorrectionIssueForm({
         onOk={() => confirming && void issue(confirming)}
         onCancel={() => setConfirming(null)}
       >
-        {confirming?.effectiveSemesterId && (
-          <Typography.Paragraph>
-            Học kỳ hiệu lực mới ·{' '}
-            {
-              options.find(
-                (option) => option.value === confirming.effectiveSemesterId,
-              )?.label
+        {confirming && (
+          <ReleaseImpact
+            programCode={programCode}
+            number={correctionNumber(baseNumber, history ?? [])}
+            decision={original?.decisionNumber}
+            signedDate={original?.signedDate}
+            semester={
+              confirming.effectiveSemesterId
+                ? semesters.data?.find(
+                    (row) => row.id === confirming.effectiveSemesterId,
+                  )
+                : original?.effectiveSemester
             }
-          </Typography.Paragraph>
+            cohorts={original?.cohorts}
+            correction={{
+              base: baseNumber,
+              status: original?.status,
+              hasNewerActive: history?.some(
+                (row) => row.status === 'ACTIVE' && row.id !== original?.id,
+              ),
+              move: confirming.moveCohorts,
+              reason: confirming.reason,
+              previousSemester: original?.effectiveSemester,
+            }}
+          />
         )}
-        <Typography.Paragraph>{CORRECTION_CONFIRM_BODY}</Typography.Paragraph>
       </Modal>
     </>
   );

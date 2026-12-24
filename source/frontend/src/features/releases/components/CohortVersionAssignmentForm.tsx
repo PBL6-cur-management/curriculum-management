@@ -17,10 +17,7 @@ import {
   errorMessage,
 } from '../../../shared/forms/applyFieldErrors';
 import { SemesterSelect } from '../../../shared/releases/SemesterSelect';
-import {
-  RELEASE_OPTIONS_QUERY_ROOT,
-  semesterLabel,
-} from '../../../shared/releases/semesters';
+import { RELEASE_OPTIONS_QUERY_ROOT } from '../../../shared/releases/semesters';
 import {
   useCohorts,
   useSemesters,
@@ -36,7 +33,12 @@ import {
   useAssignCohortVersions,
   useUpdateCohortVersion,
 } from '../hooks/useReleases';
-import { cohortAssignmentIssue } from '../utils/cohortAssignmentIssue';
+import { VERSION_STATUS_LABELS } from '../../../shared/constants/versionLabels';
+import {
+  CohortAssignmentChoices,
+  CohortAssignmentConfirmation,
+} from './CohortAssignmentImpact';
+import { analyzeCohortAssignment } from '../utils/cohortAssignmentIssue';
 import { isIssuedVersion } from '../utils/versionComparison';
 import { formatDecisionNumber } from '../../../shared/releases/decisionNumber';
 
@@ -72,15 +74,25 @@ export function CohortVersionAssignmentForm({
   const selectedCohortIds = Form.useWatch('cohortIds', form);
   const selectedSemesterId = Form.useWatch('fromSemesterId', form);
   const unavailable = Boolean(assignmentId && (!current || current.disabledAt));
-  const issue = cohortAssignmentIssue({
+  const [replace, setReplace] = useState(false);
+  const [restore, setRestore] = useState(false);
+  const selectedVersion =
+    current?.version ?? versions.find((row) => row.id === selectedVersionId);
+  const selectedSemester = semesters.data?.find(
+    (row) => row.id === selectedSemesterId,
+  );
+  const analysis = analyzeCohortAssignment({
     rows: assignments.assignments,
     assignmentId,
     cohorts: current ? [current.cohort] : cohorts.data,
     cohortIds: current ? [current.cohort.id] : (selectedCohortIds ?? []),
-    version:
-      current?.version ?? versions.find((row) => row.id === selectedVersionId),
-    semester: semesters.data?.find((row) => row.id === selectedSemesterId),
+    version: selectedVersion,
+    semester: selectedSemester,
   });
+  const issue = analysis.blocker;
+  const needsConsent =
+    (analysis.sameSemesterConflicts.length > 0 && !replace) ||
+    (analysis.disabledDuplicates.length > 0 && !restore);
   const { modal, message } = App.useApp();
   const queryClient = useQueryClient();
   const [error, setError] = useState<string>();
@@ -95,21 +107,27 @@ export function CohortVersionAssignmentForm({
   const confirmation = useRef<ReturnType<typeof modal.confirm> | null>(null);
   const prefilled = useRef(false);
   const pending = create.isPending || update.isPending;
-  useEffect(() => {
-    if (revision.current !== assignments.revision) {
-      revision.current = assignments.revision;
-      if (confirmation.current && !saving.current) {
-        confirmation.current.destroy();
-        confirmation.current = null;
-        setConfirming(false);
-        setError(ASSIGNMENT_REVISION_CHANGED);
-        if (assignmentId) setReloadRequired(true);
-      } else if (assignmentId && !saving.current) {
-        setError(ASSIGNMENT_REVISION_CHANGED);
-        setReloadRequired(true);
-      }
+  const [seenRevision, setSeenRevision] = useState(assignments.revision);
+  if (seenRevision !== assignments.revision) {
+    setSeenRevision(assignments.revision);
+    setReplace(false);
+    setRestore(false);
+    if (confirming && !pending) {
+      setConfirming(false);
+      setError(ASSIGNMENT_REVISION_CHANGED);
+      if (assignmentId) setReloadRequired(true);
+    } else if (assignmentId && !pending) {
+      setError(ASSIGNMENT_REVISION_CHANGED);
+      setReloadRequired(true);
     }
-  }, [assignments.revision, assignmentId]);
+  }
+  useEffect(() => {
+    revision.current = assignments.revision;
+    if (!confirming && !saving.current && confirmation.current) {
+      confirmation.current.destroy();
+      confirmation.current = null;
+    }
+  }, [assignments.revision, confirming]);
   useEffect(() => () => confirmation.current?.destroy(), []);
   useEffect(() => {
     if (!prefilled.current && cohorts.data) {
@@ -144,7 +162,8 @@ export function CohortVersionAssignmentForm({
     }
   };
   const submit = (values: Values) => {
-    if (unavailable || issue || pending || saving.current) return;
+    if (unavailable || issue || needsConsent || pending || saving.current)
+      return;
     const semester = semesters.data?.find(
       (row) => row.id === values.fromSemesterId,
     );
@@ -164,17 +183,24 @@ export function CohortVersionAssignmentForm({
     )
       return;
     // A form watch may still reflect the previous selection on a quick submit.
+    const submitted = analyzeCohortAssignment({
+      rows: assignments.assignments,
+      assignmentId,
+      cohorts: selectedCohorts,
+      cohortIds,
+      version,
+      semester,
+    });
     if (
-      cohortAssignmentIssue({
-        rows: assignments.assignments,
-        assignmentId,
-        cohorts: selectedCohorts,
-        cohortIds,
-        version,
-        semester,
-      })
+      submitted.blocker ||
+      (submitted.sameSemesterConflicts.length && !replace) ||
+      (submitted.disabledDuplicates.length && !restore)
     )
       return;
+    const replacement =
+      submitted.sameSemesterConflicts.length && replace
+        ? { replaceSameSemester: true }
+        : {};
     // Editing keeps the revision from when the form opened, so a silent refetch cannot hide a concurrent change.
     const capturedRevision = assignmentId
       ? openedRevision.current
@@ -184,30 +210,26 @@ export function CohortVersionAssignmentForm({
       fromSemesterId: values.fromSemesterId,
       cohortIds,
       expectedRevision: capturedRevision,
+      ...replacement,
+      ...(submitted.disabledDuplicates.length && restore
+        ? { reactivateDisabled: true }
+        : {}),
     };
     setConfirming(true);
     confirmation.current = modal.confirm({
       title: assignmentId
         ? 'Xác nhận sửa học kỳ áp dụng'
         : 'Xác nhận gán phiên bản',
+      width: 680,
       content: (
-        <>
-          <Typography.Paragraph>
-            Phiên bản {version.versionNumber} ·{' '}
-            {version.decisionNumber?.trim() && 'Văn bản phê duyệt '}
-            {formatDecisionNumber(version.decisionNumber)}
-          </Typography.Paragraph>
-          <Typography.Paragraph>
-            Khóa: {selectedCohorts.map((row) => row.cohortCode).join(', ')}
-          </Typography.Paragraph>
-          <Typography.Paragraph>
-            Từ học kỳ: {semesterLabel(semester)}
-          </Typography.Paragraph>
-          <Alert
-            type="warning"
-            title="Nếu chọn học kỳ đã bắt đầu, kết quả tra cứu của các học kỳ trước có thể thay đổi."
-          />
-        </>
+        <CohortAssignmentConfirmation
+          analysis={submitted}
+          version={version}
+          semester={semester}
+          cohorts={selectedCohorts}
+          rows={assignments.assignments}
+          current={current}
+        />
       ),
       okText: assignmentId
         ? 'Xác nhận sửa học kỳ áp dụng'
@@ -232,6 +254,7 @@ export function CohortVersionAssignmentForm({
             await update.mutateAsync({
               fromSemesterId: body.fromSemesterId,
               expectedRevision: body.expectedRevision,
+              ...replacement,
             });
           else await create.mutateAsync(body);
           void message.success(
@@ -274,6 +297,7 @@ export function CohortVersionAssignmentForm({
   return (
     <Modal
       open
+      width={680}
       title={assignmentId ? 'Sửa học kỳ áp dụng' : 'Gán phiên bản'}
       footer={null}
       onCancel={onCancel}
@@ -310,6 +334,10 @@ export function CohortVersionAssignmentForm({
         form={form}
         layout="vertical"
         initialValues={{ fromSemesterId: current?.fromSemester.id }}
+        onValuesChange={() => {
+          setReplace(false);
+          setRestore(false);
+        }}
         onFinish={submit}
         disabled={pending || confirming || unavailable}
       >
@@ -334,7 +362,7 @@ export function CohortVersionAssignmentForm({
                   optionFilterProp="label"
                   options={versions.filter(isIssuedVersion).map((row) => ({
                     value: row.id,
-                    label: `${row.versionNumber} · ${formatDecisionNumber(row.decisionNumber)}`,
+                    label: `${row.versionNumber} [${VERSION_STATUS_LABELS[row.status]}] · ${formatDecisionNumber(row.decisionNumber)} · ${row.effectiveSemester ? `Hiệu lực từ HK ${row.effectiveSemester.semesterCode}` : 'Chưa có kỳ hiệu lực'}`,
                   }))}
                 />
               </Form.Item>
@@ -378,6 +406,17 @@ export function CohortVersionAssignmentForm({
         >
           <SemesterSelect />
         </Form.Item>
+        {!unavailable && !issue && selectedVersion && (
+          <CohortAssignmentChoices
+            analysis={analysis}
+            version={selectedVersion}
+            semester={selectedSemester}
+            replace={replace}
+            restore={restore}
+            onReplace={setReplace}
+            onRestore={setRestore}
+          />
+        )}
         {!unavailable && issue && (
           <Alert
             type="warning"
@@ -394,6 +433,7 @@ export function CohortVersionAssignmentForm({
             disabled={
               unavailable ||
               Boolean(issue) ||
+              needsConsent ||
               reloadRequired ||
               reloading ||
               Boolean(cohorts.error || semesters.error)

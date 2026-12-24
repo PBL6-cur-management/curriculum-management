@@ -167,21 +167,25 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
   // assignmentStarts contains only enabled schedules, including future starts.
   const starts = data.assignmentStarts ?? [];
   const startDate = selectedSemester?.startDate;
-  const activeKeys = new Set(
-    starts
-      .filter((row) => startDate && row.startDate <= startDate)
-      .map((row) => `${row.programId}:${row.cohortId}`),
-  );
+  const activeByPair = new Map<string, (typeof starts)[number]>();
+  for (const row of starts) {
+    if (!startDate || row.startDate > startDate) continue;
+    const key = `${row.programId}:${row.cohortId}`;
+    const existing = activeByPair.get(key);
+    if (!existing || row.startDate > existing.startDate)
+      activeByPair.set(key, row);
+  }
   const plannedPairs = data.affectedPrograms.flatMap((program) =>
     selectedIds
       .filter(
         (id) =>
           data.kind !== 'SYLLABUS' ||
-          activeKeys.has(`${program.programId}:${id}`),
+          activeByPair.has(`${program.programId}:${id}`),
       )
       .map((cohortId) => ({
         programId: program.programId,
-        programCode: program.programCode,
+        previousId: activeByPair.get(`${program.programId}:${cohortId}`)
+          ?.assignmentId,
         cohortId,
         cohortCode: cohortNames.get(cohortId) ?? cohortId,
       })),
@@ -219,6 +223,12 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
   const assignmentSignature = JSON.stringify([
     selectedSemesterId,
     startDate,
+    data.affectedPrograms.map((p) => [
+      p.programId,
+      p.baseVersionNumber,
+      p.nextVersionNumber,
+      p.droppedCloLinks,
+    ]),
     [...pairKeys].sort(),
     conflictIds,
   ]);
@@ -228,19 +238,26 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
     hasAllIds &&
     conflicts.length > 0 &&
     acceptedConflicts === conflictSignature;
-  const summary = (
-    <AssignmentSummary
-      pairs={plannedPairs}
-      skipped={skipped}
-      semesterCode={selectedSemester?.semesterCode}
-      replacing={replaceSameSemester}
-    />
-  );
+  const canAllowPast = data.canAllowPastSemester && !data.hasGradingChanges;
+  const summary =
+    selectedSemester?.startDate && (programCount || data.canAssignCohorts) ? (
+      <AssignmentSummary
+        requestId={requestId}
+        pairs={plannedPairs}
+        skipped={skipped}
+        affectedPrograms={data.affectedPrograms}
+        conflicts={conflicts}
+        effectiveSemester={selectedSemester}
+        semesters={semesters}
+        semesterStarted={semesterStarted}
+        canAllowPast={canAllowPast}
+        replacing={replaceSameSemester}
+      />
+    ) : null;
   const previewChanged =
     confirming !== null &&
     (confirming.expectedImpactRevision !== data.impactRevision ||
       confirming.assignmentSignature !== assignmentSignature);
-  const canAllowPast = data.canAllowPastSemester && !data.hasGradingChanges;
   const approvalBlocked =
     previewChanged ||
     unreviewed.length > 0 ||
@@ -324,7 +341,7 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
       <Form<Values>
         form={form}
         layout="vertical"
-        style={{ maxWidth: 560 }}
+        style={{ maxWidth: 880 }}
         initialValues={{
           effectiveSemesterId: data.effectiveSemester?.id ?? undefined,
           cohortIds: data.targetCohorts.map((cohort) => cohort.id),
@@ -343,6 +360,7 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
         }}
       >
         <Form.Item
+          style={{ maxWidth: 520 }}
           name="decisionNumber"
           label="Văn bản phê duyệt"
           extra="Không bắt buộc (có thể để trống đối với điều chỉnh đề cương hoặc khung không ban hành quyết định riêng)."
@@ -351,6 +369,7 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
           <Input placeholder="Ví dụ: 123/QĐ-ĐHBK hoặc để trống" />
         </Form.Item>
         <Form.Item
+          style={{ maxWidth: 520 }}
           name="signedDate"
           label="Ngày phê duyệt"
           rules={[{ required: true, message: 'Chọn ngày phê duyệt.' }]}
@@ -358,6 +377,7 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
           <DatePicker format="DD/MM/YYYY" />
         </Form.Item>
         <Form.Item
+          style={{ maxWidth: 520 }}
           label="Tệp văn bản đã được phê duyệt (PDF, DOCX, ảnh scan)"
           extra="Tải lên bản scan văn bản đã được ký duyệt để Khoa và các đơn vị tra cứu."
         >
@@ -396,6 +416,7 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
           )}
         </Form.Item>
         <Form.Item
+          style={{ maxWidth: 520 }}
           name="effectiveSemesterId"
           label="Học kỳ hiệu lực"
           validateStatus={missingStartDate ? 'error' : undefined}
@@ -425,24 +446,27 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
           />
         )}
         {data.canAssignCohorts && (
+          <Form.Item
+            style={{ maxWidth: 520 }}
+            name="cohortIds"
+            label="Khóa áp dụng"
+            extra={
+              data.kind === 'SYLLABUS'
+                ? 'Hệ thống tự áp dụng cho các CTĐT mà khóa đã chọn đang theo học. Có thể bỏ trống nếu chỉ muốn ban hành phiên bản mới rồi gán khóa sau.'
+                : 'Có thể bỏ trống nếu chỉ muốn ban hành phiên bản mới rồi gán khóa sau.'
+            }
+          >
+            <CohortSelect
+              onChange={(ids) => {
+                setCohortIds(ids);
+                setAcceptedConflicts(null);
+              }}
+            />
+          </Form.Item>
+        )}
+        {summary}
+        {data.canAssignCohorts && (
           <>
-            <Form.Item
-              name="cohortIds"
-              label="Khóa áp dụng"
-              extra={
-                data.kind === 'SYLLABUS'
-                  ? 'Hệ thống tự áp dụng cho các CTĐT mà khóa đã chọn đang theo học. Có thể bỏ trống nếu chỉ muốn ban hành phiên bản mới rồi gán khóa sau.'
-                  : 'Có thể bỏ trống nếu chỉ muốn ban hành phiên bản mới rồi gán khóa sau.'
-              }
-            >
-              <CohortSelect
-                onChange={(ids) => {
-                  setCohortIds(ids);
-                  setAcceptedConflicts(null);
-                }}
-              />
-            </Form.Item>
-            {selectedSemester?.startDate && summary}
             {beforeIntakeCohorts.length > 0 && (
               <Alert
                 type="error"
@@ -458,15 +482,7 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
                   type="warning"
                   showIcon
                   title={`Có ${conflicts.length} lịch áp dụng bị trùng trong cùng học kỳ ${selectedSemester?.semesterCode ?? ''}`}
-                  description={`Các CTĐT và khóa sau đã có phiên bản bắt đầu ngay từ học kỳ này: ${conflicts
-                    .map(
-                      (row) =>
-                        `${row.programCode} (${cohortNames.get(row.cohortId) ?? row.cohortId})`,
-                    )
-                    .sort()
-                    .join(
-                      ', ',
-                    )}. Bạn nên chọn học kỳ sau, bỏ bớt khóa trùng, hoặc tích xác nhận thay thế bên dưới nếu cần áp dụng ngay trong kỳ này.`}
+                  description="Đối chiếu các lịch trùng trong bảng tác động. Chọn học kỳ khác, bỏ bớt khóa hoặc xác nhận thay thế."
                   style={{ marginBottom: 12 }}
                 />
                 {!hasAllIds ? (
@@ -506,7 +522,12 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
               style={{ marginBottom: 16 }}
             />
           )}
-        <Form.Item name="remark" label="Ghi chú" rules={[{ max: REMARK_MAX }]}>
+        <Form.Item
+          style={{ maxWidth: 520 }}
+          name="remark"
+          label="Ghi chú"
+          rules={[{ max: REMARK_MAX }]}
+        >
           <Input.TextArea rows={2} maxLength={REMARK_MAX} />
         </Form.Item>
         {semesterStarted && (
@@ -547,6 +568,8 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
       </Form>
       <Modal
         open={confirming !== null}
+        width={780}
+        destroyOnHidden
         title={FINAL_APPROVE_CONFIRM_TITLE}
         okText="Phê duyệt cuối"
         cancelText="Hủy"
@@ -568,7 +591,16 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
             title="Danh sách CTĐT bị ảnh hưởng vừa thay đổi. Hãy đóng hộp thoại và kiểm tra lại trước khi duyệt."
           />
         )}
-        {data.canAssignCohorts && summary}
+        {confirming && (
+          <Typography.Paragraph>
+            <strong>
+              {confirming.decisionNumber?.trim() || 'Không có văn bản riêng'}
+            </strong>{' '}
+            · Ngày phê duyệt {confirming.signedDate.format('DD/MM/YYYY')} · HK{' '}
+            {selectedSemester?.semesterCode}
+          </Typography.Paragraph>
+        )}
+        {summary}
         {approvalFile && (
           <Typography.Paragraph>
             {approvalFile.status === 'done'

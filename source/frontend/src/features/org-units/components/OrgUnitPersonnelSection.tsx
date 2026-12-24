@@ -113,7 +113,7 @@ export function OrgUnitPersonnelSection({
 
   const personnel = personnelQuery.data;
   const leaders = personnel?.leaders ?? [];
-  const members = personnel?.members ?? [];
+  const members = useMemo(() => personnel?.members ?? [], [personnel?.members]);
   const leaderRoleCode = personnel?.leaderRoleCode ?? 'R2';
   const leaderSectionTitle =
     leaderRoleCode === 'R1'

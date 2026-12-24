@@ -89,6 +89,7 @@ function ProgramCohortAssignments({ programId }: { programId: string }) {
         <CohortVersionStatusModal
           programId={programId}
           assignment={dialog.row}
+          schedule={schedule.data?.assignments ?? []}
           expectedRevision={dialog.revision}
           stale={
             Boolean(schedule.error) ||

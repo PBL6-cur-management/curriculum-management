@@ -4,6 +4,8 @@ import {
   Button,
   Checkbox,
   Form,
+  Table,
+  Tag,
   Input,
   Modal,
   Select,
@@ -18,12 +20,19 @@ import {
   type RescheduleInput,
   type Semester,
 } from './semesters';
+import { ImpactTable } from './ImpactTable';
 import { useSemesters } from './useReleaseOptions';
 
 interface RescheduleEffectiveSemesterModalProps {
   current: Semester | null;
   hasGradingChanges?: boolean;
   scope: string;
+  linkedCohorts?: { id: string; cohortCode: string }[];
+  versions?: {
+    id: string;
+    programCode: string;
+    versionNumber: string | null;
+  }[];
   pending: boolean;
   onSave: (body: RescheduleInput) => Promise<{ status: string }>;
   onClose: () => void;
@@ -33,12 +42,15 @@ export function RescheduleEffectiveSemesterModal({
   current,
   hasGradingChanges,
   scope,
+  linkedCohorts,
+  versions,
   pending,
   onSave,
   onClose,
 }: RescheduleEffectiveSemesterModalProps) {
   const { message } = App.useApp();
   const [form] = Form.useForm<RescheduleInput>();
+  const moveCohorts = Form.useWatch('moveCohorts', form) ?? true;
   const semesters = useSemesters();
   const [today, setToday] = useState(todayInVietnam);
   const [selectedId, setSelectedId] = useState<string>();
@@ -88,6 +100,7 @@ export function RescheduleEffectiveSemesterModal({
   return (
     <Modal
       open
+      width={640}
       title="Đổi học kỳ hiệu lực"
       okText={started && !hasGradingChanges ? 'Áp dụng ngay' : 'Lưu thay đổi'}
       okButtonProps={{ disabled: blocked }}
@@ -98,10 +111,7 @@ export function RescheduleEffectiveSemesterModal({
       onCancel={() => !pending && onClose()}
       onOk={() => form.submit()}
     >
-      <Typography.Paragraph>
-        {scope}
-        {current && ` · Lịch hiện tại: ${semesterLabel(current)}`}
-      </Typography.Paragraph>
+      <Typography.Paragraph strong>{scope}</Typography.Paragraph>
       {semesters.isError && (
         <Alert
           showIcon
@@ -151,11 +161,6 @@ export function RescheduleEffectiveSemesterModal({
             />
           ) : (
             <>
-              <Alert
-                type="warning"
-                showIcon
-                title="Học kỳ này đã bắt đầu. Sau khi lưu, lịch mới có hiệu lực ngay."
-              />
               <Form.Item
                 name="allowPastSemester"
                 valuePropName="checked"
@@ -190,6 +195,107 @@ export function RescheduleEffectiveSemesterModal({
           </Checkbox>
         </Form.Item>
       </Form>
+      <Table
+        size="small"
+        rowKey="label"
+        pagination={false}
+        scroll={{ x: 510 }}
+        columns={[
+          { title: 'Nội dung', dataIndex: 'label', width: '30%' },
+          { title: 'Trước', dataIndex: 'before', width: '30%' },
+          { title: 'Sau', dataIndex: 'after' },
+        ]}
+        dataSource={[
+          {
+            label: 'Học kỳ hiệu lực',
+            before: current ? semesterLabel(current) : 'Chưa chọn',
+            after: selected ? (
+              <strong>{semesterLabel(selected)}</strong>
+            ) : (
+              'Chọn học kỳ mới'
+            ),
+          },
+          {
+            label: 'Trạng thái sau khi lưu',
+            before: <Tag color="gold">Chờ hiệu lực</Tag>,
+            after:
+              started && hasGradingChanges ? (
+                <Tag color="red">Không thể áp dụng</Tag>
+              ) : started ? (
+                <Tag color="red" style={{ whiteSpace: 'normal' }}>
+                  <strong>Đang hiệu lực NGAY LẬP TỨC</strong>
+                </Tag>
+              ) : (
+                <Tag color="gold">Chờ hiệu lực</Tag>
+              ),
+          },
+          {
+            label: 'Lịch gán khóa đi kèm',
+            before: `Lịch từ HK ${current?.semesterCode ?? 'cũ'}`,
+            after: moveCohorts ? (
+              <strong>Chuyển sang HK {selected?.semesterCode ?? 'mới'}</strong>
+            ) : (
+              'Giữ nguyên học kỳ đã gán'
+            ),
+          },
+        ]}
+      />
+      {versions && versions.length > 0 && (
+        <ImpactTable
+          label="Tìm CTĐT đổi học kỳ"
+          rowKey="id"
+          rows={versions}
+          searchText={(row) => row.programCode}
+          columns={[
+            { title: 'CTĐT chờ hiệu lực', dataIndex: 'programCode' },
+            { title: 'Phiên bản', dataIndex: 'versionNumber' },
+            {
+              title: 'Học kỳ mới',
+              render: () => selected?.semesterCode ?? 'Chưa chọn',
+            },
+          ]}
+        />
+      )}
+      {linkedCohorts && linkedCohorts.length > 0 && (
+        <ImpactTable
+          label="Tìm khóa có lịch đi kèm"
+          rowKey="id"
+          rows={linkedCohorts}
+          searchText={(row) => row.cohortCode}
+          columns={[
+            { title: 'Khóa', dataIndex: 'cohortCode' },
+            { title: 'Học kỳ hiện tại', render: () => current?.semesterCode },
+            {
+              title: 'Sau khi lưu',
+              render: () =>
+                moveCohorts
+                  ? (selected?.semesterCode ?? 'Chưa chọn')
+                  : 'Giữ nguyên',
+            },
+          ]}
+        />
+      )}
+      <Alert
+        style={{ marginTop: 12 }}
+        showIcon
+        type={started ? 'warning' : 'info'}
+        title={<strong>Cảnh báo rủi ro</strong>}
+        description={
+          <>
+            {started && !hasGradingChanges && (
+              <Typography.Text strong type="danger">
+                Lưu thay đổi sẽ áp dụng ngay từ HK {selected?.semesterCode}. Kết
+                quả tra cứu có thể thay đổi.{' '}
+              </Typography.Text>
+            )}
+            <strong>Bắt buộc ghi lý do</strong> để lưu vào lịch sử thay đổi. Khi
+            đã có hiệu lực, <strong>không thể hoàn tác</strong> bằng cách đổi
+            kỳ. Nếu có sai sót, hãy ban hành bản <strong>Đính chính</strong>.
+            {!moveCohorts &&
+              ' Lịch gán khóa không được bắt đầu trước kỳ hiệu lực mới.'}
+          </>
+        }
+      />
     </Modal>
   );
 }

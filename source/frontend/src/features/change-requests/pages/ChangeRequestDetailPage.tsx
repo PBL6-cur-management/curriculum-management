@@ -144,7 +144,10 @@ export function ChangeRequestDetailPage() {
         (request.canReschedule ?? canPublish) && (
           <RescheduleEffectiveSemesterModal
             current={request.effectiveSemester}
-            scope="Đổi lịch cho tất cả CTĐT và đề cương của đề xuất này."
+            scope="Đổi lịch cho tất cả CTĐT và đề cương đang chờ hiệu lực của đề xuất này."
+            versions={request.release?.versions.filter(
+              (row) => row.status === 'PENDING',
+            )}
             hasGradingChanges={request.hasGradingChanges}
             pending={reschedule.isPending}
             onSave={reschedule.mutateAsync}

@@ -1,9 +1,5 @@
 import type { RescheduleInput } from '../../../shared/releases/semesters';
-import {
-  getJson,
-  sendJson,
-  withQuery,
-} from '../../../shared/api/client';
+import { getJson, sendJson, withQuery } from '../../../shared/api/client';
 import type { components, operations } from '../../../shared/api/schema';
 import type { ChangeRequestStatus } from '../../../shared/change-requests/requestStatus';
 

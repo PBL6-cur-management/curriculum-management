@@ -73,6 +73,9 @@ describe('VersionDetailPage (MH-47)', () => {
     await selectSemester('2010 · 2020-09-01 · Đã bắt đầu');
     const apply = await screen.findByRole('button', { name: 'Áp dụng ngay' });
     expect(apply).toBeDisabled();
+    expect(screen.getByText('Đang hiệu lực NGAY LẬP TỨC')).toBeInTheDocument();
+    expect(screen.getByText('Chuyển sang HK 2010')).toBeInTheDocument();
+    expect(screen.getByText('không thể hoàn tác')).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: /Chuyển luôn/ })).toBeChecked();
     fireEvent.click(screen.getByRole('checkbox', { name: /Áp dụng khẩn cấp/ }));
     fireEvent.click(apply);

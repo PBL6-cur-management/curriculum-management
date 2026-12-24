@@ -84,25 +84,54 @@ export class CohortVersionsService {
       for (const cohort of cohorts) {
         this.assertNotBeforeCohortIntake(semester, cohort.intakeYear);
       }
+      const toDisable: CohortAssignmentFact[] = [];
+      const toRestore: CohortAssignmentFact[] = [];
+      const toCreate: string[] = [];
       for (const cohortId of dto.cohortIds) {
         const existing = schedule.assignments.find(
           (row) => row.cohort.id === cohortId && row.version.id === version.id,
         );
-        if (existing)
-          throw new AppException(
-            existing.disabledAt
-              ? APPLIED_VERSION_ERRORS.ASSIGNMENT_DISABLED
-              : APPLIED_VERSION_ERRORS.COHORT_VERSION_EXISTS,
-          );
-        this.assertStartAvailable(schedule.assignments, cohortId, semester);
+        if (existing) {
+          if (!existing.disabledAt)
+            throw new AppException(
+              APPLIED_VERSION_ERRORS.COHORT_VERSION_EXISTS,
+            );
+          if (dto.reactivateDisabled !== true)
+            throw new AppException(APPLIED_VERSION_ERRORS.ASSIGNMENT_DISABLED);
+          toRestore.push(existing);
+        } else {
+          toCreate.push(cohortId);
+        }
+        toDisable.push(
+          ...this.startConflicts(
+            schedule.assignments,
+            cohortId,
+            semester,
+            dto.replaceSameSemester,
+          ),
+        );
       }
-      await tx.cohortVersion.createMany({
-        data: dto.cohortIds.map((cohortId) => ({
-          cohortId,
-          programVersionId: version.id,
+
+      const audit = { actorId: access.userId, recordedAt: new Date() };
+      for (const row of toDisable) {
+        await this.changeStatus(tx, row, { ...audit, action: 'DISABLE' });
+      }
+      for (const row of toRestore) {
+        await this.changeStatus(tx, row, {
+          ...audit,
+          action: 'RESTORE',
           fromSemesterId: semester.id,
-        })),
-      });
+        });
+      }
+      if (toCreate.length) {
+        await tx.cohortVersion.createMany({
+          data: toCreate.map((cohortId) => ({
+            cohortId,
+            programVersionId: version.id,
+            fromSemesterId: semester.id,
+          })),
+        });
+      }
       return this.schedule(tx, programId);
     });
   }
@@ -137,17 +166,29 @@ export class CohortVersionsService {
         select: { intakeYear: true },
       });
       this.assertNotBeforeCohortIntake(semester, cohort.intakeYear);
-      if (assignment.fromSemester.id === semester.id)
+      const unchanged = assignment.fromSemester.id === semester.id;
+      if (unchanged && dto.replaceSameSemester !== true)
         return this.toList(programId, schedule);
-      this.assertStartAvailable(
+      const conflicts = this.startConflicts(
         schedule.assignments.filter((row) => row.id !== assignmentId),
         assignment.cohort.id,
         semester,
+        dto.replaceSameSemester,
       );
-      await tx.cohortVersion.update({
-        where: { id: assignment.id },
-        data: { fromSemesterId: semester.id },
-      });
+      const now = new Date();
+      for (const row of conflicts) {
+        await this.changeStatus(tx, row, {
+          action: 'DISABLE',
+          actorId: access.userId,
+          recordedAt: now,
+        });
+      }
+      if (!unchanged) {
+        await tx.cohortVersion.update({
+          where: { id: assignment.id },
+          data: { fromSemesterId: semester.id },
+        });
+      }
       return this.schedule(tx, programId);
     });
   }
@@ -205,35 +246,17 @@ export class CohortVersionsService {
             row.fromSemester,
             row.cohort.intakeYear,
           );
-          this.assertStartAvailable(
+          this.startConflicts(
             schedule.assignments,
             row.cohort.id,
             row.fromSemester,
           );
         }
-        // Preserve the assignment id and every enrollment that already points to it.
-        const now = new Date();
-        const updated = await tx.cohortVersion.update({
-          where: { id: row.id },
-          data: {
-            ...(version.id !== row.version.id && {
-              programVersionId: version.id,
-            }),
-            disabledAt: dto.disabled ? now : null,
-            statusRevision: { increment: 1 },
-          },
-          select: { statusRevision: true },
-        });
-        await tx.cohortVersionEvent.create({
-          data: {
-            assignmentId: row.id,
-            revision: updated.statusRevision,
-            actorId: access.userId,
-            action: dto.disabled ? 'DISABLE' : 'RESTORE',
-            recordedAt: now,
-            programVersionId: version.id,
-            fromSemesterId: row.fromSemester.id,
-          },
+        await this.changeStatus(tx, row, {
+          action: dto.disabled ? 'DISABLE' : 'RESTORE',
+          actorId: access.userId,
+          recordedAt: new Date(),
+          programVersionId: version.id,
         });
         return this.schedule(tx, programId);
       },
@@ -360,20 +383,59 @@ export class CohortVersionsService {
       throw new AppException(APPLIED_VERSION_ERRORS.BEFORE_COHORT_INTAKE);
     }
   }
-  private assertStartAvailable(
+  private startConflicts(
     assignments: readonly CohortAssignmentFact[],
     cohortId: string,
     semester: StartedSemester,
-  ): void {
-    if (
-      assignments.some(
-        (row) =>
-          !row.disabledAt &&
-          row.cohort.id === cohortId &&
-          row.fromSemester.startDate.getTime() === semester.startDate.getTime(),
-      )
-    )
+    replaceSameSemester = false,
+  ): CohortAssignmentFact[] {
+    const conflicts = assignments.filter(
+      (row) =>
+        !row.disabledAt &&
+        row.cohort.id === cohortId &&
+        (row.fromSemester.id === semester.id ||
+          row.fromSemester.startDate.getTime() ===
+            semester.startDate.getTime()),
+    );
+    if (conflicts.length && replaceSameSemester !== true)
       throw new AppException(APPLIED_VERSION_ERRORS.ASSIGNMENT_START_CONFLICT);
+    return conflicts;
+  }
+
+  // Keep the assignment id and its enrollment links through every status change.
+  private async changeStatus(
+    tx: Prisma.TransactionClient,
+    row: CohortAssignmentFact,
+    change: {
+      action: 'DISABLE' | 'RESTORE';
+      actorId: string;
+      recordedAt: Date;
+      programVersionId?: string;
+      fromSemesterId?: string;
+    },
+  ): Promise<void> {
+    const programVersionId = change.programVersionId ?? row.version.id;
+    const updated = await tx.cohortVersion.update({
+      where: { id: row.id },
+      data: {
+        ...(programVersionId !== row.version.id && { programVersionId }),
+        ...(change.fromSemesterId && { fromSemesterId: change.fromSemesterId }),
+        disabledAt: change.action === 'DISABLE' ? change.recordedAt : null,
+        statusRevision: { increment: 1 },
+      },
+      select: { statusRevision: true },
+    });
+    await tx.cohortVersionEvent.create({
+      data: {
+        assignmentId: row.id,
+        revision: updated.statusRevision,
+        actorId: change.actorId,
+        action: change.action,
+        recordedAt: change.recordedAt,
+        programVersionId,
+        fromSemesterId: change.fromSemesterId ?? row.fromSemester.id,
+      },
+    });
   }
   private toList(
     programId: string,

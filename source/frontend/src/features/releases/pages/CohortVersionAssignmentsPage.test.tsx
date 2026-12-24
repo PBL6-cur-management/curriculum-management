@@ -79,6 +79,13 @@ describe('CohortVersionAssignmentsPage status changes', () => {
       const option = dialog.getByRole('checkbox', { name: /Tự động chuyển/ });
       expect(option).toBeChecked();
       if (!useLatestCorrection) fireEvent.click(option);
+      expect(
+        dialog.getByText(
+          useLatestCorrection
+            ? /Khóa sẽ dùng bản đính chính mới nhất v1.1/
+            : /Khôi phục bản cũ v1.0/,
+        ),
+      ).toBeInTheDocument();
       fireEvent.click(confirm);
       await waitFor(() =>
         expect(writes[0].body).toEqual({
@@ -136,7 +143,9 @@ describe('CohortVersionAssignmentsPage status changes', () => {
       await dialog.findByText('Bạn không có quyền thay đổi lịch gán.'),
     ).toBeInTheDocument();
     expect(confirm).toBeDisabled();
-    expect(screen.getByText('Trong lịch')).toBeInTheDocument();
+    expect(
+      screen.getByRole('row', { name: /K2026.*Trong lịch/ }),
+    ).toBeInTheDocument();
     expect(writes).toHaveLength(1);
   });
 
@@ -147,15 +156,15 @@ describe('CohortVersionAssignmentsPage status changes', () => {
       .mockReturnValueOnce(json(cohortSchedule({ revision: 'c'.repeat(64) })));
     const { writes } = renderStatusPage(cohortSchedule(), respond);
     const initial = await openStatusDialog('Vô hiệu hóa');
+    expect(initial.dialog.getByText('K2026')).toBeInTheDocument();
     expect(
-      initial.dialog.getByText(/Khóa K2026 · Phiên bản 1.0/),
-    ).toBeInTheDocument();
-    expect(
-      initial.dialog.getByText(/Từ học kỳ 2026-2027-2/),
+      initial.dialog.getByText(/2026-2027-2 · 2027-01-18/),
     ).toBeInTheDocument();
     expect(
       initial.dialog.getByText(/lịch sử thay đổi gán khóa được giữ nguyên/),
     ).toBeInTheDocument();
+    await waitFor(() => expect(initial.dialog.getByText('v1.0')).toBeVisible());
+    expect(initial.dialog.getByText('Đã vô hiệu hóa')).toBeVisible();
     expect(initial.dialog.getByText(/bỏ qua dòng này/)).toBeInTheDocument();
     fireEvent.click(initial.dialog.getByRole('button', { name: 'Hủy' }));
     expect(writes).toEqual([]);
@@ -183,7 +192,9 @@ describe('CohortVersionAssignmentsPage status changes', () => {
     expect(
       await screen.findByRole('button', { name: 'Sửa học kỳ áp dụng' }),
     ).toBeEnabled();
-    expect(screen.getByText('Trong lịch')).toBeInTheDocument();
+    expect(
+      screen.getByRole('row', { name: /K2026.*Trong lịch/ }),
+    ).toBeInTheDocument();
     expect(writes).toEqual([
       {
         method: 'PATCH',
@@ -212,7 +223,9 @@ describe('CohortVersionAssignmentsPage status changes', () => {
     expect(
       screen.getByRole('button', { name: 'Gán phiên bản' }),
     ).toBeDisabled();
-    expect(screen.queryByText('Đã vô hiệu hóa')).toBeNull();
+    expect(
+      screen.queryByRole('row', { name: /K2026.*Đã vô hiệu hóa/ }),
+    ).toBeNull();
     expect(writes).toHaveLength(1);
     resolve(json(disabledSchedule));
     expect(

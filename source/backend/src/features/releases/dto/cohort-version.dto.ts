@@ -37,12 +37,33 @@ export class AssignCohortVersionsDto {
   cohortIds!: string[];
   @ApiProperty() @IsString() @IsNotEmpty() programVersionId!: string;
   @ApiProperty() @IsString() @IsNotEmpty() fromSemesterId!: string;
+  @ApiPropertyOptional({
+    description:
+      'Vô hiệu hóa mềm dòng gán cũ trùng cùng học kỳ/ngày bắt đầu trước khi gán phiên bản mới.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  replaceSameSemester?: boolean;
+  @ApiPropertyOptional({
+    description:
+      'Khôi phục và chuyển sang học kỳ mới nếu cặp (khóa, phiên bản) trước đó đang bị vô hiệu hóa.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  reactivateDisabled?: boolean;
   @ApiProperty()
   @Matches(ASSIGNMENT_REVISION_PATTERN)
   expectedRevision!: string;
 }
 export class UpdateCohortVersionDto {
   @ApiProperty() @IsString() @IsNotEmpty() fromSemesterId!: string;
+  @ApiPropertyOptional({
+    description:
+      'Vô hiệu hóa mềm dòng gán cũ trùng cùng học kỳ/ngày bắt đầu trước khi chuyển sang học kỳ mới.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  replaceSameSemester?: boolean;
   @ApiProperty()
   @Matches(ASSIGNMENT_REVISION_PATTERN)
   expectedRevision!: string;

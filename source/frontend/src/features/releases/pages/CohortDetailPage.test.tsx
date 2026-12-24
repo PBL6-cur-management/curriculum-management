@@ -93,7 +93,9 @@ describe('CohortDetailPage', () => {
       disableDialog.getByRole('button', { name: 'Xác nhận vô hiệu hóa' }),
     );
 
-    expect(await screen.findByText('Đã vô hiệu hóa')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('row', { name: /CNTT-KS-DT.*Đã vô hiệu hóa/ }),
+    ).toBeInTheDocument();
     const restoreBtn = screen.getByRole('button', {
       name: 'Khôi phục CNTT-KS-DT v5.0',
     });
@@ -105,7 +107,9 @@ describe('CohortDetailPage', () => {
       restoreDialog.getByRole('button', { name: 'Xác nhận khôi phục' }),
     );
 
-    expect(await screen.findByText('Trong lịch')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('row', { name: /CNTT-KS-DT.*Trong lịch/ }),
+    ).toBeInTheDocument();
     expect(writes).toEqual([
       {
         method: 'PATCH',

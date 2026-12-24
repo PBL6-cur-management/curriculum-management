@@ -489,6 +489,12 @@ it('shows hidden selections and preserves them when toggling a visible row', asy
   expect(
     screen.getByRole('button', { name: 'Áp dụng (1 CTĐT)' }),
   ).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Áp dụng (1 CTĐT)' }));
+  await waitFor(() =>
+    expect(screen.getByText(/1 CTĐT đã chọn đang bị ẩn/)).toBeVisible(),
+  );
+  expect(screen.getByText('P2')).toBeVisible();
+  expect(screen.getByText('Vô hiệu hóa (⊘)')).toBeVisible();
 });
 
 it('keeps default selection within the reference year after changing cohorts (UAT2-10)', async () => {
