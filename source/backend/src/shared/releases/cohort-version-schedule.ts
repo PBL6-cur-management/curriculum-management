@@ -95,9 +95,15 @@ function normalizeAssignment(
   };
 }
 
+export interface RecencyComparableAssignment {
+  id: string;
+  createdAt: Date;
+  fromSemester: { startDate: Date };
+}
+
 export function compareAssignmentsNewestFirst(
-  left: CohortAssignmentFact,
-  right: CohortAssignmentFact,
+  left: RecencyComparableAssignment,
+  right: RecencyComparableAssignment,
 ): number {
   return (
     right.fromSemester.startDate.getTime() -

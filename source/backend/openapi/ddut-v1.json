@@ -414,7 +414,54 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "Tệp đính kèm đề cương (nhị phân)",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Thiếu hoặc sai tham số truy vấn."
+          },
+          "401": {
+            "description": "Khóa API không hợp lệ hoặc đã bị khóa."
+          },
+          "404": {
+            "description": "Không tìm thấy phiên bản, đề cương hoặc tệp đính kèm."
+          },
+          "409": {
+            "description": "Có nhiều tệp đính kèm trùng tên trong đề cương."
+          },
+          "429": {
+            "description": "Vượt giới hạn số lần gọi mỗi phút."
           }
         },
         "security": [
@@ -1401,6 +1448,77 @@
           "versionNumber"
         ]
       },
+      "TimeAllocationDto": {
+        "type": "object",
+        "properties": {
+          "theory": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "nullable": true
+          },
+          "pbl": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "nullable": true
+          },
+          "practice": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "nullable": true
+          },
+          "internship": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "nullable": true
+          },
+          "project": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "nullable": true
+          },
+          "selfStudy": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "nullable": true
+          }
+        }
+      },
       "DdutSyllabusLecturerDto": {
         "type": "object",
         "properties": {
@@ -1568,8 +1686,13 @@
             "nullable": true
           },
           "timeAllocation": {
+            "nullable": true,
             "type": "object",
-            "nullable": true
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TimeAllocationDto"
+              }
+            ]
           },
           "lecturers": {
             "type": "array",

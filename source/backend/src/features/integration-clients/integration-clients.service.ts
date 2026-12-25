@@ -4,6 +4,8 @@ import {
   Prisma,
 } from '../../generated/prisma/client.js';
 import type { AccessContext } from '../../shared/authz/access-context.js';
+import { assertSchoolWideDirect } from '../../shared/authz/edit-path.js';
+import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
 import { AppException } from '../../shared/exception/app.exception.js';
 import { generateIntegrationKey } from '../../shared/integration-access/integration-key.js';
 import { INTEGRATION_ERRORS } from '../../shared/integration-access/integration.errors.js';
@@ -74,8 +76,10 @@ export class IntegrationClientsService {
   }
 
   async list(
+    access: AccessContext,
     query: IntegrationClientQueryDto,
   ): Promise<IntegrationClientPageDto> {
+    assertSchoolWideDirect(access, PERMISSIONS.INTEGRATION_CLIENT_MANAGE);
     const where: Prisma.IntegrationClientWhereInput = {
       ...(query.search
         ? { clientName: { contains: query.search, mode: 'insensitive' } }
@@ -105,6 +109,7 @@ export class IntegrationClientsService {
     access: AccessContext,
     body: CreateIntegrationClientDto,
   ): Promise<IssuedIntegrationClientDto> {
+    assertSchoolWideDirect(access, PERMISSIONS.INTEGRATION_CLIENT_MANAGE);
     const { key, keyHash } = generateIntegrationKey();
     const row = await this.prisma.integrationClient
       .create({
@@ -123,9 +128,11 @@ export class IntegrationClientsService {
   }
 
   async update(
+    access: AccessContext,
     id: string,
     body: UpdateIntegrationClientDto,
   ): Promise<IntegrationClientDto> {
+    assertSchoolWideDirect(access, PERMISSIONS.INTEGRATION_CLIENT_MANAGE);
     await this.one(id);
     await this.prisma.integrationClient
       .update({
@@ -147,9 +154,11 @@ export class IntegrationClientsService {
 
   // A lock refuses every later call; a call already admitted before the commit still completes.
   async setStatus(
+    access: AccessContext,
     id: string,
     status: IntegrationClientStatus,
   ): Promise<IntegrationClientDto> {
+    assertSchoolWideDirect(access, PERMISSIONS.INTEGRATION_CLIENT_MANAGE);
     await this.one(id);
     await this.prisma.integrationClient.update({
       where: { id },

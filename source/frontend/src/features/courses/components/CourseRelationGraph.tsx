@@ -1,4 +1,19 @@
-import { Flex, Input, Pagination, Skeleton, Typography } from 'antd';
+import {
+  CompressOutlined,
+  ReloadOutlined,
+  ZoomInOutlined,
+  ZoomOutOutlined,
+} from '@ant-design/icons';
+import {
+  Button,
+  Flex,
+  Input,
+  Pagination,
+  Skeleton,
+  Space,
+  Tooltip,
+  Typography,
+} from 'antd';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { generatePath, useNavigate } from 'react-router';
 import { ROUTES } from '../../../routes';
@@ -7,14 +22,16 @@ import {
   type CanvasRelation,
 } from '../../publication/components/courseGraphStyles';
 import {
+  GRAPH_ZOOM_STEP,
   layoutCourseRelations,
+  MAX_GRAPH_ZOOM,
+  MAX_INLINE_GRAPH_HEIGHT,
+  MIN_GRAPH_ZOOM,
   relationBranches,
   RELATION_GRAPH_LABELS,
   type FocusCourse,
   type RelationRow,
 } from './courseRelationLayout';
-
-const MAX_INLINE_GRAPH_HEIGHT = 720;
 
 function UnavailableCanvas({ onUnavailable }: { onUnavailable?: () => void }) {
   useEffect(() => {
@@ -66,6 +83,9 @@ export function CourseRelationGraph({
   const [width, setWidth] = useState(0);
   const [page, setPage] = useState(1);
   const [localQuery, setLocalQuery] = useState('');
+  const [viewMode, setViewMode] = useState<'auto' | 'fit' | 'manual'>('auto');
+  const [manualZoom, setManualZoom] = useState(1);
+  const [resetToken, setResetToken] = useState(0);
   const query = controlledQuery ?? localQuery;
   const setQuery = onQueryChange ?? setLocalQuery;
   const navigate = useNavigate();
@@ -97,6 +117,45 @@ export function CourseRelationGraph({
     () => (width ? layoutCourseRelations(course, branches, width, page) : null),
     [course, branches, width, page],
   );
+  const autoFit = Boolean(layout && layout.height > MAX_INLINE_GRAPH_HEIGHT);
+  const isFitToView = viewMode === 'fit' || (viewMode === 'auto' && autoFit);
+  const effectiveZoom = !layout
+    ? 1
+    : isFitToView
+      ? layout.fitScale
+      : viewMode === 'manual'
+        ? manualZoom
+        : 1;
+
+  const handleZoomOut = () => {
+    const next = Math.max(
+      MIN_GRAPH_ZOOM,
+      Number((effectiveZoom - GRAPH_ZOOM_STEP).toFixed(2)),
+    );
+    setViewMode('manual');
+    setManualZoom(next);
+  };
+
+  const handleZoomIn = () => {
+    const next = Math.min(
+      MAX_GRAPH_ZOOM,
+      Number((effectiveZoom + GRAPH_ZOOM_STEP).toFixed(2)),
+    );
+    setViewMode('manual');
+    setManualZoom(next);
+  };
+
+  const handleFitToView = () => {
+    setViewMode('fit');
+    setResetToken((count) => count + 1);
+  };
+
+  const handleResetView = () => {
+    setViewMode('auto');
+    setManualZoom(1);
+    setResetToken((count) => count + 1);
+  };
+
   return (
     <Flex vertical gap="small" ref={box} style={{ minWidth: 0 }}>
       {(showFilter || query) && (
@@ -108,6 +167,7 @@ export function CourseRelationGraph({
           value={query}
           onChange={({ target }) => {
             setPage(1);
+            setViewMode('auto');
             setQuery(target.value);
           }}
         />
@@ -117,15 +177,62 @@ export function CourseRelationGraph({
           Không có quan hệ khớp. Thử mã học phần hoặc xóa bộ lọc.
         </Typography.Text>
       )}
-      <Flex wrap gap="small">
-        {Array.from(branches.counts, ([type, count]) => (
-          <Flex align="center" gap={6} key={type}>
-            <LinkSample type={type} />
-            <Typography.Text>
-              {RELATION_GRAPH_LABELS[type]} ({count})
+      <Flex justify="space-between" align="center" wrap gap="small">
+        <Flex wrap gap="small">
+          {Array.from(branches.counts, ([type, count]) => (
+            <Flex align="center" gap={6} key={type}>
+              <LinkSample type={type} />
+              <Typography.Text>
+                {RELATION_GRAPH_LABELS[type]} ({count})
+              </Typography.Text>
+            </Flex>
+          ))}
+        </Flex>
+        {layout && !noHits && (
+          <Space size={4} wrap>
+            <Tooltip title="Thu nhỏ sơ đồ">
+              <Button
+                size="small"
+                icon={<ZoomOutOutlined />}
+                aria-label="Thu nhỏ sơ đồ"
+                disabled={effectiveZoom <= MIN_GRAPH_ZOOM}
+                onClick={handleZoomOut}
+              />
+            </Tooltip>
+            <Typography.Text
+              type="secondary"
+              className="tabular"
+              style={{ minWidth: 44, textAlign: 'center', fontSize: 13 }}
+            >
+              {Math.round(effectiveZoom * 100)}%
             </Typography.Text>
-          </Flex>
-        ))}
+            <Tooltip title="Phóng to sơ đồ">
+              <Button
+                size="small"
+                icon={<ZoomInOutlined />}
+                aria-label="Phóng to sơ đồ"
+                disabled={effectiveZoom >= MAX_GRAPH_ZOOM}
+                onClick={handleZoomIn}
+              />
+            </Tooltip>
+            <Button
+              size="small"
+              type={isFitToView ? 'primary' : 'default'}
+              icon={<CompressOutlined />}
+              aria-pressed={isFitToView}
+              onClick={handleFitToView}
+            >
+              Vừa khung nhìn
+            </Button>
+            <Button
+              size="small"
+              icon={<ReloadOutlined />}
+              onClick={handleResetView}
+            >
+              Đặt lại góc nhìn
+            </Button>
+          </Space>
+        )}
       </Flex>
       {layout && layout.total > layout.pageSize && (
         <Pagination
@@ -134,7 +241,10 @@ export function CourseRelationGraph({
           total={layout.total}
           pageSize={layout.pageSize}
           showSizeChanger={false}
-          onChange={setPage}
+          onChange={(nextPage) => {
+            setPage(nextPage);
+            setViewMode('auto');
+          }}
           showTotal={(total, [first, last]) =>
             `Sơ đồ hiển thị ${first}–${last} trong ${total} quan hệ`
           }
@@ -143,11 +253,11 @@ export function CourseRelationGraph({
       {layout && !noHits && (
         <div
           key={layout.current}
-          style={
-            layout.height > MAX_INLINE_GRAPH_HEIGHT
-              ? { maxHeight: MAX_INLINE_GRAPH_HEIGHT, overflowY: 'auto' }
-              : undefined
-          }
+          style={{
+            border: '1px solid var(--ctdt-color-border-secondary, #e2e8f0)',
+            borderRadius: 8,
+            overflow: 'hidden',
+          }}
         >
           <Suspense
             fallback={<Skeleton active title={false} paragraph={{ rows: 3 }} />}
@@ -156,9 +266,13 @@ export function CourseRelationGraph({
               nodes={layout.nodes}
               edges={layout.edges}
               width={layout.width}
-              height={layout.height}
+              height={layout.viewportHeight}
               vertical={layout.vertical}
               focus={course.id}
+              interactive
+              fitToView={isFitToView}
+              zoom={effectiveZoom}
+              resetToken={resetToken}
               ariaLabel={`Sơ đồ quan hệ của ${course.courseCode}. Xem bảng quan hệ và nhóm tương đương để đọc chi tiết.`}
               onUnavailable={onUnavailable}
               onSelect={(id) => {
@@ -178,7 +292,8 @@ export function CourseRelationGraph({
         <Typography.Text type="secondary">
           {rows.length > 0 &&
             'Mũi tên hướng tới học phần phụ thuộc hoặc học phần thay thế. '}
-          Chọn một học phần trên sơ đồ để xem chi tiết.
+          Kéo nền để di chuyển, dùng nút thu phóng hoặc Vừa khung nhìn để quan
+          sát trọn vẹn. Chọn một học phần trên sơ đồ để xem chi tiết.
         </Typography.Text>
       )}
     </Flex>

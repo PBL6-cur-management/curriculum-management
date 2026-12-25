@@ -74,6 +74,11 @@ export function isRequestTypeAllowed(
   type: ChangeRequestType,
 ): boolean {
   if (UNSUPPORTED_TYPES.includes(type)) return false;
+  if (type === 'OUTCOME') {
+    return TYPE_TARGETS.OUTCOME.some((kind) =>
+      isTargetKindAllowed(me, 'OUTCOME', kind),
+    );
+  }
   if (
     (type === 'CURRICULUM' || type === 'PROGRAM_INFO') &&
     !canCreateProgramRequest(me)
@@ -89,12 +94,15 @@ export function isTargetKindAllowed(
   targetType: ChangeTargetType,
 ): boolean {
   if (!TYPE_TARGETS[type].includes(targetType)) return false;
-  if (
-    type === 'OUTCOME' &&
-    targetType === 'PROGRAM' &&
-    !canCreateProgramRequest(me)
-  ) {
-    return false;
+  if (type === 'OUTCOME') {
+    if (targetType === 'COURSE') {
+      return hasPermission(me, PERMISSIONS.cloEdit);
+    }
+    if (targetType === 'PROGRAM') {
+      return (
+        canCreateProgramRequest(me) && hasPermission(me, PERMISSIONS.ploEdit)
+      );
+    }
   }
   if (
     type === 'ORGANIZATION' &&

@@ -1,5 +1,6 @@
 import { toIsoDay } from '../time/today.js';
 import {
+  pickIssuedSyllabusForEffectiveDate,
   PUBLISHABLE_SYLLABUS_SELECT,
   syllabusPublishIssues,
 } from './syllabus-release-issues.js';
@@ -26,18 +27,30 @@ export interface PublishSyllabusMetadata {
 // A future revision leaves the published one intact. The partial index allows one published revision per course.
 @Injectable()
 export class SyllabusPublisher {
-  // A program's first release pins each row. The course's Published revision is reused; else its Draft is published now.
+  // A program's first release pins each row. The newest applicable PUBLISHED or PENDING revision
+  // at effectiveStart is reused; else the course's plain Draft is published now.
   async publishDraftForFirstPin(
     tx: Prisma.TransactionClient,
     courseId: string,
     now: Date,
+    effectiveStart?: Date | null,
   ): Promise<string> {
-    const published = await tx.syllabus.findFirst({
-      where: { courseId, status: SyllabusStatus.PUBLISHED },
-      select: { id: true },
+    const issued = await tx.syllabus.findMany({
+      where: {
+        courseId,
+        status: { in: [SyllabusStatus.PUBLISHED, SyllabusStatus.PENDING] },
+        sourceRequestId: null,
+      },
+      select: {
+        id: true,
+        status: true,
+        revisionNumber: true,
+        effectiveSemester: { select: { startDate: true } },
+      },
     });
-    if (published) {
-      return published.id;
+    const chosen = pickIssuedSyllabusForEffectiveDate(issued, effectiveStart);
+    if (chosen) {
+      return chosen.id;
     }
     // Plain draft writers lock the syllabus row. Validate the committed contents after they finish.
     await tx.$queryRaw`SELECT "id" FROM "Syllabus" WHERE "courseId" = ${courseId} AND "status" = 'DRAFT' AND "sourceRequestId" IS NULL FOR UPDATE`;

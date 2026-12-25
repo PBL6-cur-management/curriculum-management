@@ -1,5 +1,11 @@
-import { createReadStream } from 'node:fs';
-import { mkdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  open as openFile,
+  rename,
+  rm,
+  writeFile,
+  type FileHandle,
+} from 'node:fs/promises';
 import path from 'node:path';
 import type { Readable } from 'node:stream';
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
@@ -38,12 +44,32 @@ export class FileStorageService implements OnModuleInit {
     relativePath: string,
   ): Promise<{ stream: Readable; sizeBytes: number }> {
     const target = this.resolve(relativePath);
-    const info = await stat(target).catch(() => null);
-    if (!info?.isFile()) {
-      this.logger.error(`Stored file missing: ${relativePath}`);
+    let handle: FileHandle;
+    try {
+      handle = await openFile(target, 'r');
+    } catch (error) {
+      this.logger.error(
+        `Stored file unavailable: ${relativePath} (${error instanceof Error ? error.message : String(error)})`,
+      );
       throw new AppException(FILE_ERRORS.FILE_MISSING);
     }
-    return { stream: createReadStream(target), sizeBytes: info.size };
+    try {
+      const info = await handle.stat();
+      if (!info.isFile()) {
+        await handle.close();
+        this.logger.error(`Stored file is not a regular file: ${relativePath}`);
+        throw new AppException(FILE_ERRORS.FILE_MISSING);
+      }
+      const stream = handle.createReadStream({ autoClose: true });
+      return { stream, sizeBytes: info.size };
+    } catch (error) {
+      await handle.close().catch(() => undefined);
+      if (error instanceof AppException) throw error;
+      this.logger.error(
+        `Stored file stat/stream failed: ${relativePath} (${error instanceof Error ? error.message : String(error)})`,
+      );
+      throw new AppException(FILE_ERRORS.FILE_MISSING);
+    }
   }
 
   async remove(relativePath: string): Promise<void> {

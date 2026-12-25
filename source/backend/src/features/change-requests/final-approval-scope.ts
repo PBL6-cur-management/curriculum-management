@@ -13,19 +13,86 @@ import type { TargetVersion } from '../../shared/releases/fan-out-targets.js';
 
 type Subject = Pick<ChangeRequest, 'id' | 'submissionRound'>;
 type Impact = Pick<TargetVersion, 'id' | 'programId' | 'program'>;
+type ImpactEdition = Pick<TargetVersion, 'id' | 'programId'>;
 
-// Bind confirmation to the exact set of program editions displayed to the approver.
+export interface ActiveAssignmentSnapshot {
+  id: string;
+  cohortId: string;
+  programId: string;
+  programVersionId: string;
+  fromSemesterId: string;
+  statusRevision: number;
+}
+
+// Bind confirmation to the exact set of program editions and active cohort assignments displayed to the approver.
 // The routing check below is mandatory even for older clients without a preview token.
 export function impactRevision(
   request: Subject,
-  targets: readonly Impact[],
+  targets: readonly ImpactEdition[],
+  activeAssignments: readonly ActiveAssignmentSnapshot[] = [],
 ): string {
   const editions = targets
     .map((row) => [row.programId, row.id])
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  const assignments = activeAssignments
+    .map(
+      (row) =>
+        [
+          row.programId,
+          row.cohortId,
+          row.id,
+          row.programVersionId,
+          row.fromSemesterId,
+          row.statusRevision,
+        ] as const,
+    )
+    .sort((left, right) => {
+      for (let i = 0; i < 5; i += 1) {
+        const a = String(left[i]);
+        const b = String(right[i]);
+        if (a !== b) return a < b ? -1 : 1;
+      }
+      return left[5] - right[5];
+    });
   return createHash('sha256')
-    .update(JSON.stringify([request.id, request.submissionRound, editions]))
+    .update(
+      JSON.stringify([
+        request.id,
+        request.submissionRound,
+        editions,
+        assignments,
+      ]),
+    )
     .digest('hex');
+}
+
+export async function readActiveAssignmentsForImpact(
+  db: PrismaService | Prisma.TransactionClient,
+  programIds: readonly string[],
+): Promise<ActiveAssignmentSnapshot[]> {
+  if (!programIds.length || !db.cohortVersion) return [];
+  const rows = await db.cohortVersion.findMany({
+    where: {
+      disabledAt: null,
+      programVersion: { programId: { in: [...programIds] } },
+    },
+    select: {
+      id: true,
+      cohortId: true,
+      programVersionId: true,
+      fromSemesterId: true,
+      statusRevision: true,
+      programVersion: { select: { programId: true } },
+    },
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    cohortId: row.cohortId,
+    programId: row.programVersion.programId,
+    programVersionId: row.programVersionId,
+    fromSemesterId: row.fromSemesterId,
+    statusRevision: row.statusRevision,
+  }));
 }
 
 // Decisions are scoped to the current submission round. A changed plan may drop a
@@ -35,7 +102,11 @@ export async function approvalScope(
   request: Subject,
   targets: readonly Impact[],
 ) {
-  const revision = impactRevision(request, targets);
+  const activeAssignments = await readActiveAssignmentsForImpact(
+    db,
+    targets.map((t) => t.programId),
+  );
+  const revision = impactRevision(request, targets, activeAssignments);
   if (!targets.length)
     return { impactRevision: revision, unreviewedProgramCodes: [] as string[] };
   const steps = await db.approvalStep.findMany({

@@ -215,10 +215,12 @@ export function CohortDetailPage() {
                   size="small"
                   icon={<UndoOutlined />}
                   aria-label={`Khôi phục ${row.programCode} v${versionLabel(row)}`}
-                  disabled={Boolean(statusTarget)}
-                  onClick={() =>
-                    setStatusTarget({ row, revision: row.scheduleRevision })
-                  }
+                  disabled={Boolean(statusTarget) || !row.scheduleRevision}
+                  onClick={() => {
+                    if (row.scheduleRevision) {
+                      setStatusTarget({ row, revision: row.scheduleRevision });
+                    }
+                  }}
                 >
                   Khôi phục
                 </Button>
@@ -228,10 +230,12 @@ export function CohortDetailPage() {
                   size="small"
                   icon={<StopOutlined />}
                   aria-label={`Vô hiệu hóa ${row.programCode} v${versionLabel(row)}`}
-                  disabled={Boolean(statusTarget)}
-                  onClick={() =>
-                    setStatusTarget({ row, revision: row.scheduleRevision })
-                  }
+                  disabled={Boolean(statusTarget) || !row.scheduleRevision}
+                  onClick={() => {
+                    if (row.scheduleRevision) {
+                      setStatusTarget({ row, revision: row.scheduleRevision });
+                    }
+                  }}
                 >
                   Vô hiệu hóa
                 </Button>

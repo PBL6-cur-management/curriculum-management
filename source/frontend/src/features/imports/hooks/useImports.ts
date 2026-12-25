@@ -5,6 +5,10 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import {
+  getRoleGeneration,
+  isSameRoleGeneration,
+} from '../../../shared/auth/roleSession';
 import { COURSE_QUERY_ROOT } from '../../../shared/courses/courseQueryKeys';
 import { CURRICULUM_QUERY_ROOT } from '../../../shared/curriculum/curriculumQueryRoot';
 import { OUTCOME_QUERY_ROOT } from '../../../shared/outcomes/outcomeQueryRoot';
@@ -103,7 +107,9 @@ export function useCreateImport() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: createImport,
-    onSuccess: (batch) => {
+    onMutate: () => getRoleGeneration(),
+    onSuccess: (batch, _variables, startedGeneration) => {
+      if (!isSameRoleGeneration(startedGeneration)) return;
       client.setQueryData(IMPORT_QUERY_KEYS.detail(batch.id), batch);
       void client.invalidateQueries({ queryKey: IMPORT_QUERY_KEYS.lists });
     },
@@ -113,7 +119,9 @@ export function useCommitImport() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: commitImport,
-    onSuccess: (batch) => {
+    onMutate: () => getRoleGeneration(),
+    onSuccess: (batch, _variables, startedGeneration) => {
+      if (!isSameRoleGeneration(startedGeneration)) return;
       client.setQueryData(IMPORT_QUERY_KEYS.detail(batch.id), batch);
       void client.invalidateQueries({ queryKey: IMPORT_QUERY_KEYS.lists });
     },

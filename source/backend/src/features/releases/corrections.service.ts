@@ -21,6 +21,7 @@ import {
 } from '../../shared/releases/release-locks.js';
 import { RELEASE_ERRORS } from '../../shared/releases/release.errors.js';
 import {
+  assertPinnedSyllabiEffective,
   assertRescheduleDate,
   assertVersionOrder,
   syncRequestSchedule,
@@ -124,7 +125,7 @@ export class CorrectionsService {
               originRequestId: references.originRequestId,
               status: 'PENDING',
             },
-            select: { effectiveSemesterId: true },
+            select: { id: true, effectiveSemesterId: true },
           })
         : [];
       const siblings =
@@ -165,8 +166,12 @@ export class CorrectionsService {
         original.id,
         correctionId,
       );
+      const semester = await requireSemesterStart(
+        tx,
+        dto.effectiveSemesterId ?? original.effectiveSemesterId!,
+      );
       await this.consistency.assertPasses(draft.id, tx);
-      await assertNoSyllabusIssues(tx, draft.id);
+      await assertNoSyllabusIssues(tx, draft.id, semester.startDate);
       const numbers = await tx.programVersion.findMany({
         where: { programId, versionNumber: { not: null } },
         select: { versionNumber: true },
@@ -175,10 +180,6 @@ export class CorrectionsService {
         original.versionNumber!,
         numbers.map((row) => row.versionNumber),
         VERSION_BUMP.MINOR,
-      );
-      const semester = await requireSemesterStart(
-        tx,
-        dto.effectiveSemesterId ?? original.effectiveSemesterId!,
       );
       if (
         dto.effectiveSemesterId &&
@@ -192,6 +193,12 @@ export class CorrectionsService {
           dto.allowPastSemester === true,
         );
         await assertVersionOrder(tx, versionId, semester);
+        await assertPinnedSyllabiEffective(
+          tx,
+          draft.id,
+          semester,
+          new Set(syllabi.map((row) => row.id)),
+        );
       }
       const isHistorical = original.status === ProgramVersionStatus.HISTORICAL;
       let targetStatus: ReleasedStatus = original.status as ReleasedStatus;

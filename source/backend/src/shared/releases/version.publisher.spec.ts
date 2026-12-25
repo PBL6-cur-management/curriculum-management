@@ -136,7 +136,12 @@ describe('VersionPublisher.promote', () => {
     await publisher.promote(tx, input);
 
     expect(syllabi.publishDraftForFirstPin).toHaveBeenCalledTimes(1);
-    expect(syllabi.publishDraftForFirstPin).toHaveBeenCalledWith(tx, 'c1', NOW);
+    expect(syllabi.publishDraftForFirstPin).toHaveBeenCalledWith(
+      tx,
+      'c1',
+      NOW,
+      input.effectiveStart,
+    );
     expect(curriculumItem.update).toHaveBeenCalledWith({
       where: { id: 'i1' },
       data: {

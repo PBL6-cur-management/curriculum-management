@@ -28,6 +28,7 @@ export const ME = {
     'syllabus.edit',
     'curriculum.edit',
     'plo.edit',
+    'clo.edit',
     'course.edit',
     'program.editInfo',
     'subjectGroup.view',

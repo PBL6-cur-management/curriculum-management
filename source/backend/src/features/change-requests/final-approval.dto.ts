@@ -140,6 +140,7 @@ export class FinalApprovalAssignmentDto {
   @ApiProperty() programCode!: string;
   @ApiProperty() cohortId!: string;
   @ApiProperty({ format: 'date' }) startDate!: string;
+  @ApiPropertyOptional() statusRevision?: number;
 }
 
 export class FinalApprovalCohortLinkDto {

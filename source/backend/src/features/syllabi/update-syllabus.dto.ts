@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  IsObject,
   IsOptional,
   IsString,
   MaxLength,
@@ -132,6 +133,7 @@ export class UpdateSyllabusDto {
 
   @ApiPropertyOptional({ type: SyllabusTimeAllocationDto, nullable: true })
   @IsOptional()
+  @IsObject()
   @ValidateNested()
   @Type(() => SyllabusTimeAllocationDto)
   timeAllocation?: SyllabusTimeAllocationDto | null;

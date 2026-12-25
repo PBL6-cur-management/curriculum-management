@@ -118,9 +118,9 @@ export class ReleasesService {
       await lockPrograms(tx, [programId]);
       await tx.$queryRaw`SELECT id FROM "ProgramVersion" WHERE id = ${versionId} FOR UPDATE`;
       await plainFirstDraft(tx, programId, versionId);
-      await this.consistency.assertPasses(versionId, tx);
-      await assertNoSyllabusIssues(tx, versionId);
       const semester = await requireSemesterStart(tx, dto.effectiveSemesterId);
+      await this.consistency.assertPasses(versionId, tx);
+      await assertNoSyllabusIssues(tx, versionId, semester.startDate);
       await assertCohortsExist(tx, dto.cohortIds);
       return this.publisher.promote(tx, {
         versionId,

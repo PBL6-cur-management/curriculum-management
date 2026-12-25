@@ -5,8 +5,13 @@ import {
   ProgramVersionStatus,
 } from '../../generated/prisma/client.js';
 import type { AccessContext } from '../../shared/authz/access-context.js';
-import { assertSchoolWideDirect } from '../../shared/authz/edit-path.js';
+import {
+  assertSchoolWideDirect,
+  isSchoolWideDirect,
+} from '../../shared/authz/edit-path.js';
 import { PERMISSIONS } from '../../shared/authz/permission-codes.js';
+import { COMMON_ERRORS } from '../../shared/exception/error-codes.js';
+import { programTarget } from '../../shared/programs/program-target.js';
 import {
   AUTO_CODE_RETRY_ATTEMPTS,
   cohortCodeFor,
@@ -452,42 +457,55 @@ export class SemestersService {
       ...visibleWhere(access),
       targetCohorts: { some: { cohortId: id } },
     };
-    const [cohortVersions, semesters, changeRequests, changeRequestsCount] =
+    const canViewAnyProgram = access.has(PERMISSIONS.PROGRAM_VIEW);
+    const canManageSchedule = isSchoolWideDirect(
+      access,
+      PERMISSIONS.VERSION_ASSIGN_COHORT,
+    );
+    const [rawCohortVersions, semesters, changeRequests, changeRequestsCount] =
       await Promise.all([
-        tx.cohortVersion.findMany({
-          where: { cohortId: id },
-          orderBy: [
-            { programVersion: { program: { programCode: 'asc' } } },
-            { fromSemester: { startDate: 'desc' } },
-            { createdAt: 'desc' },
-            { id: 'desc' },
-          ],
-          select: {
-            id: true,
-            disabledAt: true,
-            fromSemester: {
+        canViewAnyProgram
+          ? tx.cohortVersion.findMany({
+              where: { cohortId: id },
+              orderBy: [
+                { programVersion: { program: { programCode: 'asc' } } },
+                { fromSemester: { startDate: 'desc' } },
+                { createdAt: 'desc' },
+                { id: 'desc' },
+              ],
               select: {
                 id: true,
-                semesterCode: true,
-                academicYear: true,
-                startDate: true,
-                startDateEstimated: true,
+                disabledAt: true,
+                fromSemester: {
+                  select: {
+                    id: true,
+                    semesterCode: true,
+                    academicYear: true,
+                    startDate: true,
+                    startDateEstimated: true,
+                  },
+                },
+                programVersion: {
+                  select: {
+                    id: true,
+                    programId: true,
+                    programName: true,
+                    versionNumber: true,
+                    status: true,
+                    decisionNumber: true,
+                    correctedBy: CORRECTED_BY,
+                    program: {
+                      select: {
+                        id: true,
+                        facultyId: true,
+                        programCode: true,
+                      },
+                    },
+                  },
+                },
               },
-            },
-            programVersion: {
-              select: {
-                id: true,
-                programId: true,
-                programName: true,
-                versionNumber: true,
-                status: true,
-                decisionNumber: true,
-                correctedBy: CORRECTED_BY,
-                program: { select: { programCode: true } },
-              },
-            },
-          },
-        }),
+            })
+          : Promise.resolve([]),
         tx.semester.findMany({
           where: { academicYear: { in: spanYears } },
           orderBy: [{ academicYear: 'desc' }, { termInYear: 'desc' }],
@@ -508,14 +526,35 @@ export class SemestersService {
         tx.changeRequest.count({ where: requestWhere }),
       ]);
 
-    const programIds = [
-      ...new Set(cohortVersions.map((row) => row.programVersion.programId)),
-    ];
+    const historyProgramIds = new Set<string>();
+    const cohortVersions = rawCohortVersions.filter((assignment) => {
+      const target = programTarget({
+        id: assignment.programVersion.programId,
+        facultyId: assignment.programVersion.program.facultyId,
+      });
+      if (access.modeFor(PERMISSIONS.PROGRAM_VIEW, target) === null) {
+        return false;
+      }
+      const canSeeHistory =
+        canManageSchedule ||
+        access.modeFor(PERMISSIONS.VERSION_VIEW_HISTORY, target) !== null;
+      if (canSeeHistory) {
+        historyProgramIds.add(assignment.programVersion.programId);
+      }
+      if (assignment.disabledAt && !canSeeHistory) {
+        return false;
+      }
+      return true;
+    });
+
+    const programIdsForRevision = [...historyProgramIds];
     const revisionByProgram = new Map<string, string>();
-    if (programIds.length > 0) {
+    if (programIdsForRevision.length > 0) {
       const [allProgramLinks, allSemesters] = await Promise.all([
         tx.cohortVersion.findMany({
-          where: { programVersion: { programId: { in: programIds } } },
+          where: {
+            programVersion: { programId: { in: programIdsForRevision } },
+          },
           select: {
             id: true,
             cohortId: true,
@@ -542,7 +581,7 @@ export class SemestersService {
         id: sem.id,
         startDate: sem.startDate?.toISOString() ?? null,
       }));
-      for (const pid of programIds) {
+      for (const pid of programIdsForRevision) {
         const links = linksByProgram.get(pid) ?? [];
         revisionByProgram.set(
           pid,
@@ -570,27 +609,31 @@ export class SemestersService {
     );
 
     const corrections = await latestCorrections(tx, cohortVersions);
-    const programVersions = cohortVersions.map((assignment) => ({
-      id: assignment.id,
-      programId: assignment.programVersion.programId,
-      programCode: assignment.programVersion.program.programCode,
-      programName: assignment.programVersion.programName,
-      versionId: assignment.programVersion.id,
-      supersededByVersion:
-        corrections.get(assignment.programVersion.id) ?? null,
-      versionNumber: assignment.programVersion.versionNumber,
-      versionStatus: assignment.programVersion.status,
-      decisionNumber: assignment.programVersion.decisionNumber,
-      fromSemesterId: assignment.fromSemester.id,
-      fromSemesterCode: assignment.fromSemester.semesterCode,
-      fromAcademicYear: assignment.fromSemester.academicYear,
-      fromSemesterStartDate: dayOrNull(assignment.fromSemester.startDate),
-      fromSemesterStartDateEstimated:
-        assignment.fromSemester.startDateEstimated,
-      disabledAt: assignment.disabledAt?.toISOString() ?? null,
-      scheduleRevision:
-        revisionByProgram.get(assignment.programVersion.programId) ?? '',
-    }));
+    const programVersions = cohortVersions.map((assignment) => {
+      const revision = revisionByProgram.get(
+        assignment.programVersion.programId,
+      );
+      return {
+        id: assignment.id,
+        programId: assignment.programVersion.programId,
+        programCode: assignment.programVersion.program.programCode,
+        programName: assignment.programVersion.programName,
+        versionId: assignment.programVersion.id,
+        supersededByVersion:
+          corrections.get(assignment.programVersion.id) ?? null,
+        versionNumber: assignment.programVersion.versionNumber,
+        versionStatus: assignment.programVersion.status,
+        decisionNumber: assignment.programVersion.decisionNumber,
+        fromSemesterId: assignment.fromSemester.id,
+        fromSemesterCode: assignment.fromSemester.semesterCode,
+        fromAcademicYear: assignment.fromSemester.academicYear,
+        fromSemesterStartDate: dayOrNull(assignment.fromSemester.startDate),
+        fromSemesterStartDateEstimated:
+          assignment.fromSemester.startDateEstimated,
+        disabledAt: assignment.disabledAt?.toISOString() ?? null,
+        ...(revision !== undefined ? { scheduleRevision: revision } : {}),
+      };
+    });
 
     return {
       cohort: {
@@ -676,6 +719,9 @@ export class SemestersService {
     access: AccessContext,
   ): Promise<CohortBulkAssignPreviewItemDto[]> {
     assertSchoolWideDirect(access, PERMISSIONS.VERSION_ASSIGN_COHORT);
+    if (!access.has(PERMISSIONS.PROGRAM_VIEW)) {
+      throw new AppException(COMMON_ERRORS.PERMISSION_DENIED);
+    }
     const cohort = await this.prisma.cohort.findUnique({
       where: { id: cohortId },
       select: { id: true },
@@ -706,6 +752,8 @@ export class SemestersService {
             effectiveSemester: { select: { startDate: true } },
             program: {
               select: {
+                id: true,
+                facultyId: true,
                 programCode: true,
                 faculty: { select: { unitName: true } },
               },
@@ -764,6 +812,17 @@ export class SemestersService {
     const items: CohortBulkAssignPreviewItemDto[] = [];
     for (const version of activeVersions) {
       if (seenPrograms.has(version.programId)) continue;
+      if (
+        access.modeFor(
+          PERMISSIONS.PROGRAM_VIEW,
+          programTarget({
+            id: version.programId,
+            facultyId: version.program.facultyId,
+          }),
+        ) === null
+      ) {
+        continue;
+      }
       seenPrograms.add(version.programId);
       const alreadyAssigned = assignedByProgram.has(version.programId);
       const years = [...(yearsByProgram.get(version.programId) ?? [])].sort(
@@ -795,6 +854,9 @@ export class SemestersService {
     access: AccessContext,
   ): Promise<BulkAssignCohortProgramsResultDto> {
     assertSchoolWideDirect(access, PERMISSIONS.VERSION_ASSIGN_COHORT);
+    if (!access.has(PERMISSIONS.PROGRAM_VIEW)) {
+      throw new AppException(COMMON_ERRORS.PERMISSION_DENIED);
+    }
     return this.prisma.$transaction(async (tx) => {
       // Serialize with both semester activation and manual schedule edits. Recheck
       // eligibility after taking the program locks, since the preview can be stale.
@@ -802,7 +864,10 @@ export class SemestersService {
       const semester = await requireSemesterStart(tx, dto.fromSemesterId);
       const candidates = await tx.programVersion.findMany({
         where: { id: { in: dto.versionIds } },
-        select: { programId: true },
+        select: {
+          programId: true,
+          program: { select: { id: true, facultyId: true } },
+        },
       });
       const programIds = candidates.map((row) => row.programId);
       await lockPrograms(tx, programIds);
@@ -827,8 +892,18 @@ export class SemestersService {
           id: true,
           programId: true,
           effectiveSemester: { select: { startDate: true } },
+          program: { select: { id: true, facultyId: true } },
         },
       });
+      for (const version of versions) {
+        access.assertCan(
+          PERMISSIONS.PROGRAM_VIEW,
+          programTarget({
+            id: version.programId,
+            facultyId: version.program.facultyId,
+          }),
+        );
+      }
       const existing = await tx.cohortVersion.findMany({
         where: { cohortId, programVersion: { programId: { in: programIds } } },
         select: {

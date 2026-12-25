@@ -5,6 +5,10 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import {
+  getRoleGeneration,
+  isSameRoleGeneration,
+} from '../../../shared/auth/roleSession';
 import { CHANGE_REQUEST_QUERY_ROOT } from '../../../shared/change-requests/changeRequestQueryRoot';
 import { COURSE_QUERY_ROOT } from '../../../shared/courses/courseQueryKeys';
 import { CURRICULUM_QUERY_ROOT } from '../../../shared/curriculum/curriculumQueryRoot';
@@ -97,6 +101,7 @@ export const RELEASE_QUERY_KEYS = {
 // and the requests that produced them. Nothing is guessed on the client; the next read says what is in force (D5).
 // The program, syllabus and consistency roots belong to features this one cannot import, so their names are repeated.
 const PROGRAM_ROOT = ['programs'] as const;
+const MAJOR_ROOT = ['majors'] as const;
 const SYLLABUS_ROOT = ['syllabi'] as const;
 const CONSISTENCY_ROOT = ['consistency'] as const;
 
@@ -191,9 +196,12 @@ export function useUpdateCohortVersionStatus(programId: string) {
       body: UpdateCohortVersionStatusInput;
     }) => updateCohortVersionStatus(programId, assignmentId, body),
     retry: false,
-    onSuccess: async (schedule) => {
+    onMutate: () => getRoleGeneration(),
+    onSuccess: async (schedule, _variables, startedGeneration) => {
+      if (!isSameRoleGeneration(startedGeneration)) return;
       // The PATCH returns the complete schedule and its next revision.
       await client.cancelQueries({ queryKey: key });
+      if (!isSameRoleGeneration(startedGeneration)) return;
       client.setQueryData(key, schedule);
       await invalidate();
     },
@@ -272,6 +280,7 @@ function useInvalidateReleased(updatedScheduleHash?: string) {
       [
         RELEASE_QUERY_ROOT,
         PROGRAM_ROOT,
+        MAJOR_ROOT,
         CURRICULUM_QUERY_ROOT,
         OUTCOME_QUERY_ROOT,
         COURSE_QUERY_ROOT,
@@ -380,9 +389,10 @@ export function useCreateCohort() {
 
 export function useUpdateCohort() {
   const invalidate = useInvalidateOptions();
+  const invalidateReleased = useInvalidateReleased();
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: CohortPatch }) =>
       updateCohort(id, body),
-    onSuccess: invalidate,
+    onSuccess: () => Promise.all([invalidate(), invalidateReleased()]),
   });
 }

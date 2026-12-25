@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { meQueryKey } from '../../../shared/auth/me';
+import { bumpRoleGeneration } from '../../../shared/auth/roleSession';
 import { clearNavigationMemory } from '../../../shared/layout/navigationMemory';
 import { login } from '../api/auth';
 
@@ -9,7 +10,8 @@ export function useLogin() {
     mutationFn: login,
     onSuccess: async (me) => {
       // A session timeout only clears /me. A new login must not reuse the old account's data.
-      await queryClient.cancelQueries({ queryKey: meQueryKey, exact: true });
+      bumpRoleGeneration();
+      await queryClient.cancelQueries();
       const session = queryClient
         .getQueryCache()
         .find({ queryKey: meQueryKey });

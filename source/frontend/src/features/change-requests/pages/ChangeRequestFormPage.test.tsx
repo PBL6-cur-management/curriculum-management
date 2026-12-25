@@ -353,6 +353,85 @@ describe('ChangeRequestFormPage', () => {
     expect(screen.getByRole('button', { name: 'Tạo nháp & soạn nội dung' })).toBeEnabled();
   });
 
+  it('shows a warning with retry button when conflict check fails instead of pretending no conflicts exist (P1-4)', async () => {
+    const { reads } = renderForm(PREFILLED, {
+      '/api/change-requests/conflicts?targetType=PROGRAM&targetId=p1': json(
+        { message: 'Dịch vụ kiểm tra xung đột tạm thời lỗi' },
+        503,
+      ),
+    });
+    expect(
+      await screen.findByText(
+        'Không kiểm tra được đề xuất đang xử lý cùng đối tượng',
+      ),
+    ).toBeVisible();
+    const retry = screen.getByRole('button', { name: 'Thử kiểm tra lại' });
+    fireEvent.click(retry);
+    await waitFor(() =>
+      expect(
+        reads.filter((url) => url.startsWith('/api/change-requests/conflicts')),
+      ).toHaveLength(2),
+    );
+  });
+
+  it('separates clo.edit and plo.edit permissions for OUTCOME course vs program targets (P1-4)', async () => {
+    renderRequestPage({
+      path: '/change-requests/new',
+      entry: '/change-requests/new',
+      element: <ChangeRequestFormPage />,
+      me: {
+        ...ME,
+        permissions: [
+          'changeRequest.view',
+          'changeRequest.create',
+          'clo.edit',
+        ],
+      },
+    });
+    fireEvent.mouseDown(
+      await screen.findByRole('combobox', { name: 'Loại đề xuất' }),
+    );
+    expect(
+      (await screen.findByText('Chuẩn đầu ra học phần (CLO)')).closest(
+        '.ant-select-item',
+      ),
+    ).not.toHaveClass('ant-select-item-option-disabled');
+    expect(
+      screen
+        .getByText('Chuẩn đầu ra chương trình (PLO & Ma trận)')
+        .closest('.ant-select-item'),
+    ).toHaveClass('ant-select-item-option-disabled');
+  });
+
+  it('disables OUTCOME course target when caller only holds plo.edit (P1-4)', async () => {
+    renderRequestPage({
+      path: '/change-requests/new',
+      entry: '/change-requests/new',
+      element: <ChangeRequestFormPage />,
+      me: {
+        ...ME,
+        permissions: [
+          'changeRequest.view',
+          'changeRequest.create',
+          'plo.edit',
+        ],
+      },
+    });
+    fireEvent.mouseDown(
+      await screen.findByRole('combobox', { name: 'Loại đề xuất' }),
+    );
+    expect(
+      (await screen.findByText('Chuẩn đầu ra học phần (CLO)')).closest(
+        '.ant-select-item',
+      ),
+    ).toHaveClass('ant-select-item-option-disabled');
+    expect(
+      screen
+        .getByText('Chuẩn đầu ra chương trình (PLO & Ma trận)')
+        .closest('.ant-select-item'),
+    ).not.toHaveClass('ant-select-item-option-disabled');
+  });
+
   it('puts a server refusal about the target under the target field', async () => {
     renderRequestPage({
       path: '/change-requests/new',

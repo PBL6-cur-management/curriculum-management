@@ -1,4 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  getRoleGeneration,
+  isSameRoleGeneration,
+} from '../../../shared/auth/roleSession';
 import { CHANGE_REQUEST_QUERY_ROOT } from '../../../shared/change-requests/changeRequestQueryRoot';
 import { OUTCOME_QUERY_ROOT } from '../../../shared/outcomes/outcomeQueryRoot';
 import { CURRICULUM_QUERY_ROOT } from '../../../shared/curriculum/curriculumQueryRoot';
@@ -94,7 +98,9 @@ export function useCreateSyllabus(courseId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => createSyllabus(courseId),
-    onSuccess: (data) => {
+    onMutate: () => getRoleGeneration(),
+    onSuccess: (data, _variables, startedGeneration) => {
+      if (!isSameRoleGeneration(startedGeneration)) return;
       queryClient.setQueryData(SYLLABUS_QUERY_KEYS.course(courseId), data);
       return queryClient.invalidateQueries({
         queryKey: CURRICULUM_QUERY_ROOT,

@@ -46,6 +46,18 @@ interface BulkAssignCohortProgramsModalProps {
 // BulkAssignCohortProgramsDto limits one request to 300 distinct version IDs.
 const MAX_ASSIGNMENTS = 300;
 
+interface ConfirmSnapshot {
+  cohortId: string;
+  cohortCode: string;
+  semesterId: string;
+  semesterCode: string;
+  semesterStartDate: string | null;
+  rows: CohortBulkAssignPreviewItem[];
+  versionIds: string[];
+  hiddenVersionIds: Set<string>;
+  eligibleSignature: string;
+}
+
 function isIntakeSemester(semester: Semester, year: number) {
   return (
     semester.academicYear.startsWith(`${year}-`) &&
@@ -71,6 +83,8 @@ export function BulkAssignCohortProgramsModal({
   const [attemptedSubmit, setAttemptedSubmit] = useState(false);
   const [searchText, setSearchText] = useState('');
   const [step, setStep] = useState<'select' | 'confirm'>('select');
+  const [confirmSnapshot, setConfirmSnapshot] =
+    useState<ConfirmSnapshot | null>(null);
   const [userSelection, setUserSelection] = useState<{
     cohortId: string;
     keys: string[];
@@ -121,28 +135,45 @@ export function BulkAssignCohortProgramsModal({
     [preview.data],
   );
 
-  // The reference year determines which programs to copy. Search only hides rows.
-  const yearItems = useMemo(
+  // Reference year and faculty filters both scope which programs are eligible for selection.
+  // Free-text search only narrows visible table rows.
+  const scopedItems = useMemo(
     () =>
-      referenceYear === undefined
-        ? items
-        : items.filter((item) =>
-            item.appliedIntakeYears?.includes(referenceYear),
-          ),
-    [items, referenceYear],
+      items.filter((item) => {
+        if (
+          referenceYear !== undefined &&
+          !item.appliedIntakeYears?.includes(referenceYear)
+        ) {
+          return false;
+        }
+        if (selectedFaculty && item.facultyName !== selectedFaculty) {
+          return false;
+        }
+        return true;
+      }),
+    [items, referenceYear, selectedFaculty],
   );
 
-  const eligibleIds = semStart
-    ? yearItems
-        .filter(
-          (item) =>
-            !item.alreadyAssigned &&
-            !item.assignmentDisabled &&
-            item.effectiveSemesterStartDate &&
-            semStart >= item.effectiveSemesterStartDate,
-        )
-        .map((item) => item.activeVersionId)
+  const eligibleItems = semStart
+    ? scopedItems.filter(
+        (item) =>
+          !item.alreadyAssigned &&
+          !item.assignmentDisabled &&
+          item.effectiveSemesterStartDate &&
+          semStart >= item.effectiveSemesterStartDate,
+      )
     : [];
+
+  const eligibleIds = eligibleItems.map((item) => item.activeVersionId);
+
+  const eligibleSignature = JSON.stringify(
+    eligibleItems
+      .map(
+        (item) =>
+          `${item.programId}:${item.activeVersionId}:${item.versionNumber ?? ''}`,
+      )
+      .sort(),
+  );
 
   const availableYears = useMemo(() => {
     const set = new Set<number>();
@@ -164,8 +195,7 @@ export function BulkAssignCohortProgramsModal({
 
   const filteredItems = useMemo(() => {
     const q = searchText.trim().toLowerCase();
-    return yearItems.filter((item) => {
-      if (selectedFaculty && item.facultyName !== selectedFaculty) return false;
+    return scopedItems.filter((item) => {
       if (!q) return true;
       return (
         item.programCode.toLowerCase().includes(q) ||
@@ -173,7 +203,7 @@ export function BulkAssignCohortProgramsModal({
         item.facultyName.toLowerCase().includes(q)
       );
     });
-  }, [yearItems, selectedFaculty, searchText]);
+  }, [scopedItems, searchText]);
 
   const eligibleIdSet = new Set(eligibleIds);
   const filteredEligibleIds = filteredItems
@@ -198,6 +228,7 @@ export function BulkAssignCohortProgramsModal({
     setSelectedFaculty(undefined);
     setUserSelection(null);
     setAttemptedSubmit(false);
+    setConfirmSnapshot(null);
     setStep('select');
   };
 
@@ -209,6 +240,7 @@ export function BulkAssignCohortProgramsModal({
     setSearchText('');
     setUserSelection(null);
     setAttemptedSubmit(false);
+    setConfirmSnapshot(null);
     setStep('select');
   };
 
@@ -219,11 +251,24 @@ export function BulkAssignCohortProgramsModal({
       'Chọn ít nhất 1 chương trình đào tạo để áp dụng.',
   ].filter(Boolean);
 
+  const selectedIdSet = new Set(selectedKeys);
+  const selectedRows = items.filter((row) =>
+    selectedIdSet.has(row.activeVersionId),
+  );
+
+  const snapshotStale =
+    confirmSnapshot !== null &&
+    (preview.isError ||
+      confirmSnapshot.cohortId !== effectiveCohortId ||
+      confirmSnapshot.semesterId !== effectiveSemesterId ||
+      confirmSnapshot.eligibleSignature !== eligibleSignature);
+
   const handleProceedToConfirm = () => {
     if (
       loading ||
       optionsFailed ||
       preview.isError ||
+      preview.isFetching ||
       bulkAssign.isPending ||
       selectedKeys.length > MAX_ASSIGNMENTS ||
       beforeIntake
@@ -233,26 +278,44 @@ export function BulkAssignCohortProgramsModal({
       setAttemptedSubmit(true);
       return;
     }
+    setConfirmSnapshot({
+      cohortId: effectiveCohortId,
+      cohortCode: selectedCohort?.cohortCode ?? '',
+      semesterId: effectiveSemesterId,
+      semesterCode: selectedSemester?.semesterCode ?? '',
+      semesterStartDate: semStart ?? null,
+      rows: selectedRows,
+      versionIds: [...selectedKeys],
+      hiddenVersionIds: new Set(
+        selectedKeys.filter((id) => !visibleIds.has(id)),
+      ),
+      eligibleSignature,
+    });
     setStep('confirm');
   };
 
   const handleConfirmAssign = async () => {
     if (
       bulkAssign.isPending ||
-      !effectiveSemesterId ||
-      selectedKeys.length === 0 ||
-      selectedKeys.length > MAX_ASSIGNMENTS ||
+      !confirmSnapshot ||
+      snapshotStale ||
+      preview.isFetching ||
+      confirmSnapshot.versionIds.length === 0 ||
+      confirmSnapshot.versionIds.length > MAX_ASSIGNMENTS ||
       beforeIntake
     ) {
-      if (selectedKeys.length === 0) setStep('select');
+      if (!confirmSnapshot || confirmSnapshot.versionIds.length === 0) {
+        setConfirmSnapshot(null);
+        setStep('select');
+      }
       return;
     }
     try {
       const result = await bulkAssign.mutateAsync({
-        cohortId: effectiveCohortId,
+        cohortId: confirmSnapshot.cohortId,
         body: {
-          fromSemesterId: effectiveSemesterId,
-          versionIds: selectedKeys,
+          fromSemesterId: confirmSnapshot.semesterId,
+          versionIds: confirmSnapshot.versionIds,
         },
       });
       const skippedText =
@@ -263,11 +326,12 @@ export function BulkAssignCohortProgramsModal({
         void message.warning(
           `Không áp dụng thêm CTĐT nào. Đã bỏ qua ${result.skipped} CTĐT. Hãy kiểm tra lại lịch áp dụng.`,
         );
+        setConfirmSnapshot(null);
         setStep('select');
         return;
       }
       void message.success(
-        `Đã áp dụng ${result.assigned.toLocaleString('vi-VN')} CTĐT hiện hành cho khóa ${selectedCohort?.cohortCode ?? ''}${skippedText}.`,
+        `Đã áp dụng ${result.assigned.toLocaleString('vi-VN')} CTĐT hiện hành cho khóa ${confirmSnapshot.cohortCode}${skippedText}.`,
       );
       onClose();
     } catch (error) {
@@ -347,19 +411,16 @@ export function BulkAssignCohortProgramsModal({
     },
   ];
 
-  const selectedIdSet = new Set(selectedKeys);
-  const selectedRows = items.filter((row) =>
-    selectedIdSet.has(row.activeVersionId),
-  );
   const pending = bulkAssign.isPending;
+  const activeConfirm = step === 'confirm' ? confirmSnapshot : null;
 
   return (
     <Modal
       open={open}
       centered
       title={
-        step === 'confirm'
-          ? `Xác nhận áp dụng ${selectedKeys.length} CTĐT cho khóa ${selectedCohort?.cohortCode}?`
+        activeConfirm
+          ? `Xác nhận áp dụng ${activeConfirm.versionIds.length} CTĐT cho khóa ${activeConfirm.cohortCode}?`
           : 'Áp dụng nhanh CTĐT hiện hành cho khóa'
       }
       width={920}
@@ -377,15 +438,25 @@ export function BulkAssignCohortProgramsModal({
       mask={{ closable: !pending }}
       onCancel={() => !pending && onClose()}
       footer={
-        step === 'confirm' ? (
+        activeConfirm ? (
           <Space>
-            <Button disabled={pending} onClick={() => setStep('select')}>
+            <Button
+              disabled={pending}
+              onClick={() => {
+                setConfirmSnapshot(null);
+                setStep('select');
+              }}
+            >
               Quay lại
             </Button>
             <Button
               type="primary"
               loading={pending}
-              disabled={selectedKeys.length === 0}
+              disabled={
+                activeConfirm.versionIds.length === 0 ||
+                snapshotStale ||
+                preview.isFetching
+              }
               onClick={() => void handleConfirmAssign()}
             >
               Xác nhận áp dụng
@@ -419,25 +490,33 @@ export function BulkAssignCohortProgramsModal({
       }
       destroyOnHidden
     >
-      {step === 'confirm' ? (
+      {activeConfirm ? (
         <Flex vertical gap={12}>
           <Flex wrap gap={6}>
             <Tag color="green">
-              <strong>{selectedKeys.length} CTĐT được áp dụng</strong>
+              <strong>{activeConfirm.versionIds.length} CTĐT được áp dụng</strong>
             </Tag>
             <Tag color="blue">
-              <strong>Khóa {selectedCohort?.cohortCode}</strong>
+              <strong>Khóa {activeConfirm.cohortCode}</strong>
             </Tag>
-            <Tag color="blue">Từ học kỳ {selectedSemester?.semesterCode}</Tag>
+            <Tag color="blue">Từ học kỳ {activeConfirm.semesterCode}</Tag>
           </Flex>
-          {hiddenSelectedCount > 0 && (
+          {snapshotStale && (
+            <Alert
+              showIcon
+              type="error"
+              title="Danh sách CTĐT hợp lệ vừa thay đổi"
+              description="Dữ liệu CTĐT hiện hành của khóa vừa được cập nhật. Hãy quay lại bước chọn để kiểm tra và xác nhận lại."
+            />
+          )}
+          {activeConfirm.hiddenVersionIds.size > 0 && (
             <Alert
               showIcon
               type="warning"
               title={
                 <Typography.Text strong type="danger">
-                  {hiddenSelectedCount} CTĐT đã chọn đang bị ẩn bởi bộ lọc tìm
-                  kiếm và vẫn sẽ được áp dụng.
+                  {activeConfirm.hiddenVersionIds.size} CTĐT đã chọn đang bị ẩn
+                  bởi bộ lọc tìm kiếm và vẫn sẽ được áp dụng.
                 </Typography.Text>
               }
             />
@@ -446,7 +525,7 @@ export function BulkAssignCohortProgramsModal({
             label="Tìm CTĐT đã chọn"
             height={240}
             width={520}
-            rows={selectedRows}
+            rows={activeConfirm.rows}
             searchText={(row) =>
               [row.programCode, row.programName, row.facultyName].join(' ')
             }
@@ -457,9 +536,9 @@ export function BulkAssignCohortProgramsModal({
                 render: (_, row) => (
                   <>
                     <strong>{row.programCode}</strong> {row.programName}{' '}
-                    {!visibleIds.has(row.activeVersionId) && (
-                      <Tag color="orange">Đang ẩn</Tag>
-                    )}
+                    {activeConfirm.hiddenVersionIds.has(
+                      row.activeVersionId,
+                    ) && <Tag color="orange">Đang ẩn</Tag>}
                   </>
                 ),
               },
@@ -482,11 +561,13 @@ export function BulkAssignCohortProgramsModal({
               },
             ]}
           />
-          {semStart && semStart <= todayInVietnam() && (
-            <Typography.Text type="danger" strong>
-              Học kỳ đã bắt đầu. Kết quả tra cứu của khóa có thể thay đổi ngay.
-            </Typography.Text>
-          )}
+          {activeConfirm.semesterStartDate &&
+            activeConfirm.semesterStartDate <= todayInVietnam() && (
+              <Typography.Text type="danger" strong>
+                Học kỳ đã bắt đầu. Kết quả tra cứu của khóa có thể thay đổi
+                ngay.
+              </Typography.Text>
+            )}
           <span>
             Nếu có CTĐT gán nhầm, có thể chọn <strong>Vô hiệu hóa</strong> ngay
             trên trang Chi tiết Khóa.
@@ -620,7 +701,10 @@ export function BulkAssignCohortProgramsModal({
                 style={{ width: 210 }}
                 placeholder="Lọc theo khoa"
                 value={selectedFaculty}
-                onChange={setSelectedFaculty}
+                onChange={(faculty) => {
+                  setSelectedFaculty(faculty);
+                  setUserSelection(null);
+                }}
                 options={availableFaculties.map((faculty) => ({
                   value: faculty,
                   label: faculty,

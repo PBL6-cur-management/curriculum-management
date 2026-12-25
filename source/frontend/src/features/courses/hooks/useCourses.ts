@@ -5,6 +5,10 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { COURSE_RELATION_ROOT_KEY } from './useCourseRelations';
+import {
+  getRoleGeneration,
+  isSameRoleGeneration,
+} from '../../../shared/auth/roleSession';
 import { COURSE_QUERY_ROOT } from '../../../shared/courses/courseQueryKeys';
 import { subjectGroupsQueryKey } from '../../../shared/subject-groups/subjectGroups';
 import { KNOWLEDGE_BLOCKS_QUERY_KEY } from '../../knowledge-blocks/hooks/useKnowledgeBlocks';
@@ -84,7 +88,9 @@ function useLecturerMutation<TVariables>(
   const qc = useQueryClient();
   return useMutation({
     mutationFn,
-    onSuccess: (lecturers) => {
+    onMutate: () => getRoleGeneration(),
+    onSuccess: (lecturers, _variables, startedGeneration) => {
+      if (!isSameRoleGeneration(startedGeneration)) return;
       qc.setQueryData<CourseDetail>(
         COURSE_QUERY_KEYS.detail(courseId),
         (course) => (course ? { ...course, lecturers } : undefined),
@@ -134,7 +140,9 @@ function useCourseMutation<TVars>(
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
-    onSuccess: (course) => {
+    onMutate: () => getRoleGeneration(),
+    onSuccess: (course, _variables, startedGeneration) => {
+      if (!isSameRoleGeneration(startedGeneration)) return;
       queryClient.setQueryData(COURSE_QUERY_KEYS.detail(course.id), course);
       void queryClient.invalidateQueries({
         queryKey: [...COURSE_QUERY_KEYS.all, 'list'],

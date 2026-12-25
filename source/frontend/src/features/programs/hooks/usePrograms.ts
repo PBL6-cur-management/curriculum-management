@@ -4,6 +4,10 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import {
+  getRoleGeneration,
+  isSameRoleGeneration,
+} from '../../../shared/auth/roleSession';
 import { CHANGE_REQUEST_QUERY_ROOT } from '../../../shared/change-requests/changeRequestQueryRoot';
 import { CURRICULUM_QUERY_ROOT } from '../../../shared/curriculum/curriculumQueryRoot';
 import {
@@ -146,7 +150,9 @@ export function useUpdateVersionInfo(versionId: string) {
   return useMutation({
     mutationFn: (body: UpdateVersionInfoRequest) =>
       updateVersionInfo(versionId, body),
-    onSuccess: (info) => {
+    onMutate: () => getRoleGeneration(),
+    onSuccess: (info, _variables, startedGeneration) => {
+      if (!isSameRoleGeneration(startedGeneration)) return;
       queryClient.setQueryData(PROGRAM_QUERY_KEYS.versionInfo(versionId), info);
       return Promise.all([
         queryClient.invalidateQueries({ queryKey: CHANGE_REQUEST_QUERY_ROOT }),

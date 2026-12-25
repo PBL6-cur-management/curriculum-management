@@ -85,7 +85,7 @@ export class CohortProgramVersionDto {
   @ApiProperty() fromSemesterStartDateEstimated!: boolean;
   @ApiProperty({ format: 'date-time', type: String, nullable: true })
   disabledAt!: string | null;
-  @ApiProperty() scheduleRevision!: string;
+  @ApiPropertyOptional() scheduleRevision?: string;
   @ApiPropertyOptional() studentCount?: number;
 }
 

@@ -2767,6 +2767,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hoc-ky": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Danh sách học kỳ theo mã tự nhiên */
+        get: operations["ddutV1ListSemesters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/khoa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Danh sách khóa tuyển sinh theo mã tự nhiên */
+        get: operations["ddutV1ListCohorts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chuong-trinh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Danh mục chương trình đào tạo đã ban hành, hỗ trợ lọc theo khóa tuyển sinh và học kỳ hiệu lực */
+        get: operations["ddutV1ListPrograms"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hoc-phan": {
         parameters: {
             query?: never;
@@ -2827,6 +2878,23 @@ export interface paths {
         };
         /** Đề cương học phần đã ghim trong phiên bản chương trình chỉ rõ */
         get: operations["ddutV1GetSyllabus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hoc-phan/{maHP}/de-cuong/tep/{tenTep}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tải tệp đính kèm trong đề cương đã ghim của phiên bản chương trình */
+        get: operations["ddutV1DownloadSyllabusAttachment"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5383,6 +5451,7 @@ export interface components {
             cohortId: string;
             /** Format: date */
             startDate: string;
+            statusRevision?: number;
         };
         FinalApprovalCohortLinkDto: {
             programId: string;
@@ -5679,7 +5748,7 @@ export interface components {
             fromSemesterStartDateEstimated: boolean;
             /** Format: date-time */
             disabledAt: string | null;
-            scheduleRevision: string;
+            scheduleRevision?: string;
             studentCount?: number;
         };
         CohortSemesterItemDto: {
@@ -6076,6 +6145,52 @@ export interface components {
             /** Format: date-time */
             evaluatedAt: string;
         };
+        DdutSemesterItemDto: {
+            semesterCode: string;
+            academicYear: string;
+            termInYear: number;
+            /** Format: date */
+            startDate: string | null;
+            startDateEstimated: boolean;
+            isStarted: boolean;
+        };
+        DdutSemesterListDto: {
+            meta: components["schemas"]["DdutMetaDto"];
+            items: components["schemas"]["DdutSemesterItemDto"][];
+        };
+        DdutCohortItemDto: {
+            cohortCode: string;
+            intakeYear: number;
+            programCount: number;
+        };
+        DdutCohortListDto: {
+            meta: components["schemas"]["DdutMetaDto"];
+            items: components["schemas"]["DdutCohortItemDto"][];
+        };
+        DdutProgramCatalogItemDto: {
+            programCode: string;
+            programName: string;
+            majorCode: string;
+            majorName: string;
+            facultyCode: string;
+            facultyName: string;
+            versionNumber: string;
+            /** @enum {string} */
+            versionStatus: "PENDING" | "ACTIVE" | "HISTORICAL";
+            decisionNumber: string | null;
+            effectiveSemesterCode: string | null;
+            totalCredits: string;
+            trackCount: number;
+        };
+        DdutProgramCatalogPageDto: {
+            meta: components["schemas"]["DdutMetaDto"];
+            cohortCode: string | null;
+            semesterCode: string | null;
+            items: components["schemas"]["DdutProgramCatalogItemDto"][];
+            total: number;
+            page: number;
+            pageSize: number;
+        };
         DdutCourseCatalogItemDto: {
             courseCode: string;
             courseName: string;
@@ -6157,6 +6272,15 @@ export interface components {
             gradingFormula: components["schemas"]["DdutGradingComponentDto"][];
             relations: components["schemas"]["DdutCourseRelationDto"][];
         };
+        DdutTrackDto: {
+            trackCode: string;
+            trackName: string;
+            englishName: string | null;
+            description: string | null;
+            sortOrder: number;
+            compulsoryCredits: string | null;
+            electiveCredits: string | null;
+        };
         DdutCourseRefDto: {
             courseCode: string;
             courseName: string;
@@ -6169,12 +6293,14 @@ export interface components {
         };
         DdutCurriculumItemDto: {
             trackCode: string | null;
+            trackName: string | null;
             course: components["schemas"]["DdutCourseRefDto"];
             credits: string;
             sortOrder: number;
             blockSymbol: string | null;
             isElective: boolean;
             electiveGroupCode: string | null;
+            electiveGroupName: string | null;
             htDa: boolean;
             tqDa: boolean;
             minStudiedScore: string | null;
@@ -6216,6 +6342,7 @@ export interface components {
             /** Format: date-time */
             publishedAt: string;
             effectiveSemesterCode: string | null;
+            tracks: components["schemas"]["DdutTrackDto"][];
             semesters: components["schemas"]["DdutPlannedSemesterDto"][];
             electiveGroups: components["schemas"]["DdutElectiveGroupDto"][];
             plos: components["schemas"]["DdutPloDto"][];
@@ -6223,6 +6350,20 @@ export interface components {
         DdutSyllabusContextDto: {
             programCode: string;
             versionNumber: string | null;
+        };
+        TimeAllocationDto: {
+            theory?: (string | number) | null;
+            pbl?: (string | number) | null;
+            practice?: (string | number) | null;
+            internship?: (string | number) | null;
+            project?: (string | number) | null;
+            selfStudy?: (string | number) | null;
+        };
+        DdutSyllabusLecturerDto: {
+            fullName: string;
+            email: string | null;
+            department: string | null;
+            isPrimary: boolean;
         };
         DdutCloDto: {
             cloCode: string;
@@ -6254,6 +6395,12 @@ export interface components {
             teachingMethods: string | null;
             assessmentMethods: string | null;
             references: string | null;
+            primaryReferences: string | null;
+            studentDuties: string | null;
+            academicEthics: string | null;
+            otherContent: string | null;
+            timeAllocation: components["schemas"]["TimeAllocationDto"] | null;
+            lecturers: components["schemas"]["DdutSyllabusLecturerDto"][];
             clos: components["schemas"]["DdutCloDto"][];
             weeks: components["schemas"]["DdutWeekDto"][];
             assessments: components["schemas"]["DdutAssessmentDto"][];
@@ -11663,6 +11810,74 @@ export interface operations {
             };
         };
     };
+    ddutV1ListSemesters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DdutSemesterListDto"];
+                };
+            };
+        };
+    };
+    ddutV1ListCohorts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DdutCohortListDto"];
+                };
+            };
+        };
+    };
+    ddutV1ListPrograms: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                /** @description Mã khóa tuyển sinh (vd K2025, K2026) để lọc phiên bản áp dụng. */
+                cohortCode?: string;
+                /** @description Mã học kỳ (vd 2610) để xác định phiên bản CTĐT đang hiệu lực. */
+                semesterCode?: string;
+                /** @description Mã khoa quản lý chương trình đào tạo (unitCode). */
+                facultyCode?: string;
+                /** @description Từ khóa tìm theo mã/tên chương trình hoặc tên ngành. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DdutProgramCatalogPageDto"];
+                };
+            };
+        };
+    };
     ddutV1ListCourses: {
         parameters: {
             query?: {
@@ -11757,6 +11972,74 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DdutSyllabusDto"];
                 };
+            };
+        };
+    };
+    ddutV1DownloadSyllabusAttachment: {
+        parameters: {
+            query: {
+                /** @description Mã chương trình (chọn theo phiên bản). */
+                program: string;
+                programVersion: string;
+                /** @description Mã định hướng của học phần. Nếu bỏ trống, ưu tiên khung chung. */
+                trackCode?: string;
+            };
+            header?: never;
+            path: {
+                maHP: string;
+                tenTep: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tệp đính kèm đề cương (nhị phân) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": string;
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                    "image/png": string;
+                    "image/jpeg": string;
+                };
+            };
+            /** @description Thiếu hoặc sai tham số truy vấn. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Khóa API không hợp lệ hoặc đã bị khóa. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Không tìm thấy phiên bản, đề cương hoặc tệp đính kèm. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Có nhiều tệp đính kèm trùng tên trong đề cương. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Vượt giới hạn số lần gọi mỗi phút. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

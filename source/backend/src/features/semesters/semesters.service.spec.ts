@@ -34,7 +34,24 @@ function holder(
   return new AccessContext('u', [assignment]);
 }
 
-const R1 = holder({ mode: 'DIRECT', scope: 'ALL' });
+const R1 = new AccessContext('u', [
+  {
+    assignmentId: null,
+    roleId: 'r',
+    roleCode: 'R1',
+    roleName: 'R1',
+    scopeSource: ScopeSource.NONE,
+    scopeType: ScopeType.SYSTEM,
+    scopeUnit: null,
+    scope: { all: true },
+    permissions: new Map([
+      [PERMISSIONS.SEMESTER_MANAGE, { mode: 'DIRECT', scope: 'ALL' }],
+      [PERMISSIONS.PROGRAM_VIEW, { mode: 'DIRECT', scope: 'ALL' }],
+      [PERMISSIONS.VERSION_VIEW_HISTORY, { mode: 'DIRECT', scope: 'ALL' }],
+      [PERMISSIONS.VERSION_ASSIGN_COHORT, { mode: 'DIRECT', scope: 'ALL' }],
+    ]),
+  },
+]);
 const R3 = holder({ mode: 'VIA_REQUEST', scope: 'SCOPED' });
 const COHORT_ASSIGNER = new AccessContext('u', [
   {
@@ -48,6 +65,7 @@ const COHORT_ASSIGNER = new AccessContext('u', [
     scope: { all: true },
     permissions: new Map([
       [PERMISSIONS.VERSION_ASSIGN_COHORT, { mode: 'DIRECT', scope: 'ALL' }],
+      [PERMISSIONS.PROGRAM_VIEW, { mode: 'DIRECT', scope: 'ALL' }],
     ]),
   },
 ]);
@@ -876,6 +894,7 @@ describe('SemestersService', () => {
         scope: { all: true },
         permissions: new Map([
           [PERMISSIONS.VERSION_ASSIGN_COHORT, { mode: 'DIRECT', scope: 'ALL' }],
+          [PERMISSIONS.PROGRAM_VIEW, { mode: 'DIRECT', scope: 'ALL' }],
         ]),
       },
     ]);
@@ -893,7 +912,12 @@ describe('SemestersService', () => {
         versionNumber: '4.0',
         decisionNumber: 'QD-1',
         effectiveSemester: { startDate: new Date('2026-08-10T00:00:00.000Z') },
-        program: { programCode: 'CNTT', faculty: { unitName: 'Khoa CNTT' } },
+        program: {
+          id: 'p1',
+          facultyId: 'f1',
+          programCode: 'CNTT',
+          faculty: { unitName: 'Khoa CNTT' },
+        },
       },
       {
         id: 'v2',
@@ -902,7 +926,12 @@ describe('SemestersService', () => {
         versionNumber: '2.0',
         decisionNumber: null,
         effectiveSemester: { startDate: new Date('2026-08-10T00:00:00.000Z') },
-        program: { programCode: 'KTPM', faculty: { unitName: 'Khoa CNTT' } },
+        program: {
+          id: 'p2',
+          facultyId: 'f1',
+          programCode: 'KTPM',
+          faculty: { unitName: 'Khoa CNTT' },
+        },
       },
     ]);
     cohortVersion.findMany.mockResolvedValue([
@@ -975,7 +1004,7 @@ describe('SemestersService', () => {
             versionNumber: '2.0',
             status: ProgramVersionStatus.ACTIVE,
             decisionNumber: 'QD-1',
-            program: { programCode: 'CNTT' },
+            program: { id: 'p1', facultyId: 'f1', programCode: 'CNTT' },
           },
         },
         {
@@ -995,7 +1024,7 @@ describe('SemestersService', () => {
             versionNumber: '1.0',
             status: ProgramVersionStatus.ACTIVE,
             decisionNumber: null,
-            program: { programCode: 'KTPM' },
+            program: { id: 'p2', facultyId: 'f1', programCode: 'KTPM' },
           },
         },
       ])
@@ -1051,12 +1080,112 @@ describe('SemestersService', () => {
     );
   });
 
+  it('hides disabled assignments, scheduleRevision, and out-of-scope programs in getCohortDetail when caller lacks history/program permissions (P1-08)', async () => {
+    cohort.findUnique.mockResolvedValue({
+      id: 'k27',
+      cohortCode: 'K2027',
+      intakeYear: 2027,
+    });
+    const scopedReader = new AccessContext('student', [
+      {
+        assignmentId: null,
+        roleId: 'r6',
+        roleCode: 'R6',
+        roleName: 'Sinh viên',
+        scopeSource: ScopeSource.NONE,
+        scopeType: ScopeType.UNIT,
+        scopeUnit: null,
+        scope: {
+          all: false,
+          orgUnitIds: new Set(['f1']),
+          subjectGroupIds: new Set(),
+          programIds: new Set(),
+          studentIds: new Set(),
+        },
+        permissions: new Map([
+          [PERMISSIONS.PROGRAM_VIEW, { mode: 'DIRECT', scope: 'SCOPED' }],
+        ]),
+      },
+    ]);
+    cohortVersion.findMany.mockResolvedValueOnce([
+      {
+        id: 'cv-in-scope',
+        disabledAt: null,
+        fromSemester: {
+          id: 's1',
+          semesterCode: '2710',
+          academicYear: '2027-2028',
+          startDate: new Date('2027-08-02T00:00:00.000Z'),
+          startDateEstimated: false,
+        },
+        programVersion: {
+          id: 'v1',
+          programId: 'p1',
+          programName: 'CNTT',
+          versionNumber: '2.0',
+          status: ProgramVersionStatus.ACTIVE,
+          decisionNumber: 'QD-1',
+          program: { id: 'p1', facultyId: 'f1', programCode: 'CNTT' },
+        },
+      },
+      {
+        id: 'cv-disabled-in-scope',
+        disabledAt: new Date('2026-12-01T10:00:00.000Z'),
+        fromSemester: {
+          id: 's1',
+          semesterCode: '2710',
+          academicYear: '2027-2028',
+          startDate: new Date('2027-08-02T00:00:00.000Z'),
+          startDateEstimated: false,
+        },
+        programVersion: {
+          id: 'v1b',
+          programId: 'p1b',
+          programName: 'CNTT Old',
+          versionNumber: '1.0',
+          status: ProgramVersionStatus.ACTIVE,
+          decisionNumber: null,
+          program: { id: 'p1b', facultyId: 'f1', programCode: 'CNTT-OLD' },
+        },
+      },
+      {
+        id: 'cv-out-of-scope',
+        disabledAt: null,
+        fromSemester: {
+          id: 's1',
+          semesterCode: '2710',
+          academicYear: '2027-2028',
+          startDate: new Date('2027-08-02T00:00:00.000Z'),
+          startDateEstimated: false,
+        },
+        programVersion: {
+          id: 'v2',
+          programId: 'p2',
+          programName: 'Cơ khí',
+          versionNumber: '1.0',
+          status: ProgramVersionStatus.ACTIVE,
+          decisionNumber: null,
+          program: { id: 'p2', facultyId: 'f2', programCode: 'CK' },
+        },
+      },
+    ]);
+
+    const detail = await service.getCohortDetail('k27', scopedReader);
+    expect(detail.counts.programs).toBe(1);
+    expect(detail.programVersions).toHaveLength(1);
+    expect(detail.programVersions[0]?.id).toBe('cv-in-scope');
+    expect(detail.programVersions[0]?.scheduleRevision).toBeUndefined();
+    // Should not query allProgramLinks when caller has no history/schedule permissions
+    expect(cohortVersion.findMany).toHaveBeenCalledTimes(1);
+  });
+
   describe('bulkAssignCohortPrograms safety', () => {
     const dto = { fromSemesterId: 's1', versionIds: ['v1'] };
     const version = {
       id: 'v1',
       programId: 'p1',
       effectiveSemester: { startDate: new Date('2026-08-10T00:00:00.000Z') },
+      program: { id: 'p1', facultyId: 'f1' },
     };
 
     const disabled = {
@@ -1102,7 +1231,12 @@ describe('SemestersService', () => {
           id: `v${index + 1}`,
           programId,
           versionNumber: '2.0',
-          program: { programCode: programId, faculty: { unitName: 'CNTT' } },
+          program: {
+            id: programId,
+            facultyId: 'f1',
+            programCode: programId,
+            faculty: { unitName: 'CNTT' },
+          },
         })),
       );
       cohortVersion.findMany
@@ -1329,6 +1463,107 @@ describe('SemestersService', () => {
       await expect(
         service.bulkAssignCohortPrograms('k27', dto, COHORT_ASSIGNER),
       ).resolves.toEqual({ assigned: 0, skipped: 1 });
+      expect(cohortVersion.createMany).not.toHaveBeenCalled();
+    });
+
+    it('enforces PROGRAM_VIEW scope consistently across bulk preview and bulk apply (P1-6)', async () => {
+      const assignWithoutView = new AccessContext('u', [
+        {
+          assignmentId: null,
+          roleId: 'r',
+          roleCode: 'R_CUSTOM',
+          roleName: 'Custom',
+          scopeSource: ScopeSource.NONE,
+          scopeType: ScopeType.SYSTEM,
+          scopeUnit: null,
+          scope: { all: true },
+          permissions: new Map([
+            [
+              PERMISSIONS.VERSION_ASSIGN_COHORT,
+              { mode: 'DIRECT', scope: 'ALL' },
+            ],
+          ]),
+        },
+      ]);
+      await expect(
+        service.listCohortActivePrograms('k27', assignWithoutView),
+      ).rejects.toMatchObject({ code: 'PERMISSION_DENIED' });
+      await expect(
+        service.bulkAssignCohortPrograms('k27', dto, assignWithoutView),
+      ).rejects.toMatchObject({ code: 'PERMISSION_DENIED' });
+
+      const scopedAssigner = new AccessContext('u', [
+        {
+          assignmentId: null,
+          roleId: 'r',
+          roleCode: 'R_SCOPED',
+          roleName: 'Scoped',
+          scopeSource: ScopeSource.NONE,
+          scopeType: ScopeType.UNIT,
+          scopeUnit: null,
+          scope: {
+            all: false,
+            orgUnitIds: new Set(['f1']),
+            subjectGroupIds: new Set(),
+            programIds: new Set(),
+            studentIds: new Set(),
+          },
+          permissions: new Map([
+            [
+              PERMISSIONS.VERSION_ASSIGN_COHORT,
+              { mode: 'DIRECT', scope: 'ALL' },
+            ],
+            [PERMISSIONS.PROGRAM_VIEW, { mode: 'DIRECT', scope: 'SCOPED' }],
+          ]),
+        },
+      ]);
+      programVersion.findMany.mockResolvedValueOnce([
+        {
+          ...version,
+          id: 'v1',
+          programId: 'p1',
+          versionNumber: '1.0',
+          program: {
+            id: 'p1',
+            facultyId: 'f1',
+            programCode: 'CNTT',
+            faculty: { unitName: 'CNTT' },
+          },
+        },
+        {
+          ...version,
+          id: 'v2',
+          programId: 'p2',
+          versionNumber: '1.0',
+          program: {
+            id: 'p2',
+            facultyId: 'f2',
+            programCode: 'CK',
+            faculty: { unitName: 'Cơ khí' },
+          },
+        },
+      ]);
+      const preview = await service.listCohortActivePrograms(
+        'k27',
+        scopedAssigner,
+      );
+      expect(preview.map((item) => item.programId)).toEqual(['p1']);
+
+      programVersion.findMany.mockResolvedValue([
+        {
+          ...version,
+          id: 'v2',
+          programId: 'p2',
+          program: { id: 'p2', facultyId: 'f2' },
+        },
+      ]);
+      await expect(
+        service.bulkAssignCohortPrograms(
+          'k27',
+          { fromSemesterId: 's1', versionIds: ['v2'] },
+          scopedAssigner,
+        ),
+      ).rejects.toMatchObject({ code: 'OUT_OF_SCOPE' });
       expect(cohortVersion.createMany).not.toHaveBeenCalled();
     });
   });

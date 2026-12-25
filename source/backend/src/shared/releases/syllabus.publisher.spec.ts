@@ -27,6 +27,7 @@ describe('SyllabusPublisher', () => {
   let rows: Record<string, Record<string, unknown>>;
   let syllabus: {
     findFirst: ReturnType<typeof vi.fn>;
+    findMany: ReturnType<typeof vi.fn>;
     findUnique: ReturnType<typeof vi.fn>;
     findUniqueOrThrow: ReturnType<typeof vi.fn>;
     aggregate: ReturnType<typeof vi.fn>;
@@ -42,6 +43,7 @@ describe('SyllabusPublisher', () => {
     rows = {};
     syllabus = {
       findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
       findUnique: vi.fn().mockResolvedValue({ sourceRequestId: null }),
       findUniqueOrThrow: vi.fn(({ where }: { where: { id: string } }) =>
         Promise.resolve(rows[where.id]),
@@ -70,7 +72,14 @@ describe('SyllabusPublisher', () => {
         ...COMPLETE,
         assessmentComponents: [],
       };
-      syllabus.findFirst.mockResolvedValueOnce({ id: 'pub' });
+      syllabus.findMany.mockResolvedValueOnce([
+        {
+          id: 'pub',
+          status: 'PUBLISHED',
+          revisionNumber: 1,
+          effectiveSemester: { startDate: new Date('2026-08-01T00:00:00.000Z') },
+        },
+      ]);
 
       expect(await publisher.publishDraftForFirstPin(tx, 'c1', NOW)).toBe(
         'pub',
@@ -78,11 +87,61 @@ describe('SyllabusPublisher', () => {
       expect(syllabus.update).not.toHaveBeenCalled();
     });
 
+    it('picks a PENDING revision whose effectiveSemester <= target semester over an older PUBLISHED one (P1-2)', async () => {
+      syllabus.findMany.mockResolvedValueOnce([
+        {
+          id: 'rev1',
+          status: 'PUBLISHED',
+          revisionNumber: 1,
+          effectiveSemester: { startDate: new Date('2026-08-01T00:00:00.000Z') },
+        },
+        {
+          id: 'rev2',
+          status: 'PENDING',
+          revisionNumber: 2,
+          effectiveSemester: { startDate: new Date('2027-01-01T00:00:00.000Z') },
+        },
+      ]);
+
+      expect(
+        await publisher.publishDraftForFirstPin(
+          tx,
+          'c1',
+          NOW,
+          new Date('2027-08-01T00:00:00.000Z'),
+        ),
+      ).toBe('rev2');
+      expect(syllabus.update).not.toHaveBeenCalled();
+
+      // For an earlier semester (HK1), rev2 (HK2) is not yet effective, so rev1 wins
+      syllabus.findMany.mockResolvedValueOnce([
+        {
+          id: 'rev1',
+          status: 'PUBLISHED',
+          revisionNumber: 1,
+          effectiveSemester: { startDate: new Date('2026-08-01T00:00:00.000Z') },
+        },
+        {
+          id: 'rev2',
+          status: 'PENDING',
+          revisionNumber: 2,
+          effectiveSemester: { startDate: new Date('2027-01-01T00:00:00.000Z') },
+        },
+      ]);
+      expect(
+        await publisher.publishDraftForFirstPin(
+          tx,
+          'c1',
+          NOW,
+          new Date('2026-09-01T00:00:00.000Z'),
+        ),
+      ).toBe('rev1');
+    });
+
     it('publishes an existing Draft with the publication time', async () => {
       rows['draft'] = { id: 'draft', courseId: 'c1', ...COMPLETE };
-      syllabus.findFirst
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce(rows['draft']);
+      syllabus.findMany.mockResolvedValueOnce([]);
+      syllabus.findFirst.mockResolvedValueOnce(rows['draft']);
 
       expect(await publisher.publishDraftForFirstPin(tx, 'c1', NOW)).toBe(
         'draft',
@@ -94,9 +153,11 @@ describe('SyllabusPublisher', () => {
     });
 
     it('refuses an incomplete draft without changing its status', async () => {
-      syllabus.findFirst
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce({ ...COMPLETE, objectives: null });
+      syllabus.findMany.mockResolvedValueOnce([]);
+      syllabus.findFirst.mockResolvedValueOnce({
+        ...COMPLETE,
+        objectives: null,
+      });
       await expect(
         publisher.publishDraftForFirstPin(tx, 'c1', NOW),
       ).rejects.toMatchObject({ code: 'SYLLABUS_INCOMPLETE' });

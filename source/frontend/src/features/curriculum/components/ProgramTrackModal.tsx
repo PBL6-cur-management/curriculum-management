@@ -3,6 +3,7 @@ import {
   applyFieldErrors,
   errorMessage,
 } from '../../../shared/forms/applyFieldErrors';
+import { TRACK_LABEL_LOWER } from '../../../shared/curriculum/trackLabels';
 import type { ProgramTrack } from '../api/curriculum';
 import { useCreateTrack, useUpdateTrack } from '../hooks/useCurriculum';
 import {
@@ -81,8 +82,8 @@ export function ProgramTrackModal({
       centered
       title={
         track
-          ? `Sửa định hướng ${track.trackCode}`
-          : 'Thêm định hướng chuyên sâu'
+          ? `Sửa ${TRACK_LABEL_LOWER} ${track.trackCode}`
+          : `Thêm ${TRACK_LABEL_LOWER}`
       }
       okText="Lưu"
       cancelText="Hủy"

@@ -84,7 +84,9 @@ export function CohortVersionStatusModal({
   const needsReload =
     stale ||
     (error instanceof ApiError &&
-      (error.code === 'ASSIGNMENT_STATE_CHANGED' || error.status === 404));
+      (error.code === 'ASSIGNMENT_STATE_CHANGED' ||
+        error.code === 'STALE_REVISION' ||
+        error.status === 404));
   const conflict = error instanceof ApiError && error.status === 409;
   const forbidden = error instanceof ApiError && error.status === 403;
 
@@ -268,9 +270,12 @@ export function CohortVersionStatusModal({
               <Checkbox
                 checked={useLatestCorrection}
                 disabled={pending}
-                onChange={(event) =>
-                  setUseLatestCorrection(event.target.checked)
-                }
+                onChange={(event) => {
+                  setUseLatestCorrection(event.target.checked);
+                  if (conflict && !needsReload) {
+                    update.reset();
+                  }
+                }}
               >
                 Tự động chuyển sang áp dụng bản đính chính mới nhất{' '}
                 {latest.versionNumber && `(v${latest.versionNumber})`}

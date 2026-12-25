@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { CourseRelation, RelatedCourse } from '../api/courseRelations';
 import {
+  computeFitScale,
   layoutCourseRelations,
+  MAX_INLINE_GRAPH_HEIGHT,
   relationBranches,
   rowMatchesQuery,
   toRelationRow,
@@ -170,4 +172,17 @@ describe('catalog course graph', () => {
       expect(all.sort()).toEqual(rows.map((item) => item.other.id).sort());
     },
   );
+
+  it('caps inline viewportHeight to MAX_INLINE_GRAPH_HEIGHT and computes fitScale for 48 same-side relations (P1-8)', () => {
+    const rows = Array.from({ length: 48 }, (_, i) =>
+      row(String(i), 'PRIOR', true),
+    );
+    const branches = relationBranches(focus, rows);
+    const layout = layoutCourseRelations(focus, branches, 960, 1);
+    expect(layout.height).toBe(4800);
+    expect(layout.viewportHeight).toBe(MAX_INLINE_GRAPH_HEIGHT);
+    expect(layout.fitScale).toBe(computeFitScale(4800, MAX_INLINE_GRAPH_HEIGHT));
+    expect(layout.fitScale).toBeGreaterThanOrEqual(0.2);
+    expect(layout.fitScale).toBeLessThan(1);
+  });
 });

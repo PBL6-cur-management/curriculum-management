@@ -1,7 +1,6 @@
 import type { RescheduleInput } from '../../../shared/releases/semesters';
 import { getJson, sendJson, withQuery } from '../../../shared/api/client';
 import type { components, operations } from '../../../shared/api/schema';
-import type { ChangeRequestStatus } from '../../../shared/change-requests/requestStatus';
 
 type Schemas = components['schemas'];
 
@@ -36,133 +35,24 @@ export type AssignmentProgramQuery = NonNullable<
   operations['ProgramsController_list']['parameters']['query']
 >;
 
-export interface SemesterDetailSummary {
-  id: string;
-  semesterCode: string;
-  academicYear: string;
-  term: number;
-  startDate: string | null;
-  startDateEstimated?: boolean;
-}
-
-export interface SemesterDetailCounts {
-  releasedVersions: number;
-  cohortAssignments: number;
-  changeRequests: number;
-}
-
-export interface SemesterReleasedVersion {
-  versionId: string;
-  programId: string;
-  programCode: string;
-  programName: string;
-  versionNumber: string | null;
-  status: VersionRef['status'];
-  decisionNumber: string | null;
-  issuedInThisSemester?: boolean;
-}
-
-export interface SemesterCohortAssignment {
-  id: string;
-  cohortCode: string;
-  intakeYear: number;
-  programId: string;
-  programCode: string;
-  programName: string;
-  versionId: string;
-  versionNumber: string | null;
-  decisionNumber: string | null;
-}
-
-export interface SemesterChangeRequest {
-  id: string;
-  requestCode: string;
-  title: string;
-  requestType: string;
-  status: ChangeRequestStatus;
-  createdAt: string;
-}
-
-export interface SemesterDetail {
-  semester: SemesterDetailSummary;
-  counts: SemesterDetailCounts;
-  releasedVersions: SemesterReleasedVersion[];
-  cohortAssignments: SemesterCohortAssignment[];
-  changeRequests: SemesterChangeRequest[];
-}
-
-export interface CohortDetailSummary {
-  id: string;
-  cohortCode: string;
-  intakeYear: number;
-}
-
-export interface CohortDetailCounts {
-  programs: number;
-  semesters: number;
-  changeRequests: number;
-}
-
-export interface CohortProgramVersion {
-  id: string;
-  programId: string;
-  programCode: string;
-  programName: string;
-  versionId: string;
-  versionNumber: string | null;
-  versionStatus: VersionRef['status'];
-  decisionNumber: string | null;
-  fromSemesterId: string;
-  fromSemesterCode: string;
-  fromAcademicYear: string;
-  fromSemesterStartDate: string | null;
-  fromSemesterStartDateEstimated?: boolean;
-  disabledAt: string | null;
-  scheduleRevision: string;
-  supersededByVersion?: CohortVersionAssignment['supersededByVersion'];
-}
-
-export interface CohortSemesterItem {
-  id: string;
-  semesterCode: string;
-  academicYear: string;
-  termInYear: number;
-  startDate: string | null;
-  startDateEstimated: boolean;
-}
-
-export interface CohortDetail {
-  cohort: CohortDetailSummary;
-  counts: CohortDetailCounts;
-  programVersions: CohortProgramVersion[];
-  semesters: CohortSemesterItem[];
-  changeRequests: SemesterChangeRequest[];
-}
-
-export interface CohortBulkAssignPreviewItem {
-  programId: string;
-  programCode: string;
-  programName: string;
-  facultyName: string;
-  activeVersionId: string;
-  versionNumber: string | null;
-  decisionNumber: string | null;
-  effectiveSemesterStartDate: string | null;
-  appliedIntakeYears: number[];
-  alreadyAssigned: boolean;
-  assignmentDisabled?: boolean;
-  assignedVersionNumber: string | null;
-}
-
-export interface BulkAssignCohortProgramsInput {
-  fromSemesterId: string;
-  versionIds: string[];
-}
-
-export interface BulkAssignCohortProgramsResult {
-  assigned: number;
-  skipped: number;
-}
+export type SemesterDetailSummary = Schemas['SemesterDetailSummaryDto'];
+export type SemesterDetailCounts = Schemas['SemesterDetailCountsDto'];
+export type SemesterReleasedVersion = Schemas['SemesterReleasedVersionItemDto'];
+export type SemesterCohortAssignment =
+  Schemas['SemesterCohortAssignmentItemDto'];
+export type SemesterChangeRequest = Schemas['SemesterChangeRequestItemDto'];
+export type SemesterDetail = Schemas['SemesterDetailDto'];
+export type CohortDetailSummary = Schemas['CohortDetailSummaryDto'];
+export type CohortDetailCounts = Schemas['CohortDetailCountsDto'];
+export type CohortProgramVersion = Schemas['CohortProgramVersionDto'];
+export type CohortSemesterItem = Schemas['CohortSemesterItemDto'];
+export type CohortDetail = Schemas['CohortDetailDto'];
+export type CohortBulkAssignPreviewItem =
+  Schemas['CohortBulkAssignPreviewItemDto'];
+export type BulkAssignCohortProgramsInput =
+  Schemas['BulkAssignCohortProgramsDto'];
+export type BulkAssignCohortProgramsResult =
+  Schemas['BulkAssignCohortProgramsResultDto'];
 
 export const fetchAssignmentPrograms = (query: AssignmentProgramQuery) =>
   getJson<AssignmentProgramPage>(withQuery('/programs', { ...query }));

@@ -32,6 +32,7 @@ import { withQuery } from '../../../shared/api/client';
 import { PERMISSIONS } from '../../../shared/auth/permissions';
 import { useCan } from '../../../shared/auth/useCan';
 import { RowActionMenu } from '../../../shared/design-system';
+import { TRACK_LABEL_LOWER } from '../../../shared/curriculum/trackLabels';
 import { useSeesMatrices } from '../../../shared/outcomes/useSeesMatrices';
 import { ProgramStatusTag } from '../../programs/components/ProgramStatusTag';
 import type {
@@ -215,7 +216,9 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
           </Link>
           {row.trackCount > 0 && (
             <Space size={4}>
-              <Tag color="geekblue">{row.trackCount} chuyên ngành</Tag>
+              <Tag color="geekblue">
+                {row.trackCount} {TRACK_LABEL_LOWER}
+              </Tag>
             </Space>
           )}
         </Flex>

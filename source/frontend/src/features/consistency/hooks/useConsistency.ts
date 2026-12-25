@@ -1,5 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  getRoleGeneration,
+  isSameRoleGeneration,
+} from '../../../shared/auth/roleSession';
+import {
   acceptCreditMismatch,
   fetchConsistency,
   type AcceptCreditMismatchInput,
@@ -26,10 +30,13 @@ export function useAcceptCreditMismatch(versionId: string) {
   return useMutation({
     mutationFn: (body: AcceptCreditMismatchInput) =>
       acceptCreditMismatch(versionId, body),
-    onSuccess: (report) =>
+    onMutate: () => getRoleGeneration(),
+    onSuccess: (report, _variables, startedGeneration) => {
+      if (!isSameRoleGeneration(startedGeneration)) return;
       queryClient.setQueryData(
         CONSISTENCY_QUERY_KEYS.version(versionId),
         report,
-      ),
+      );
+    },
   });
 }

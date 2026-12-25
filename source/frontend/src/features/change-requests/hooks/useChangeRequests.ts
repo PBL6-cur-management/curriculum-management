@@ -7,6 +7,10 @@ import {
   type QueryKey,
 } from '@tanstack/react-query';
 import { nextPageNumber } from '../../../shared/api/pagination';
+import {
+  getRoleGeneration,
+  isSameRoleGeneration,
+} from '../../../shared/auth/roleSession';
 import { CHANGE_REQUEST_QUERY_ROOT } from '../../../shared/change-requests/changeRequestQueryRoot';
 import {
   createChangeRequest,
@@ -134,7 +138,9 @@ export function useRequestMutation<TVariables>(
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
-    onSuccess: (detail) => {
+    onMutate: () => getRoleGeneration(),
+    onSuccess: (detail, _variables, startedGeneration) => {
+      if (!isSameRoleGeneration(startedGeneration)) return;
       queryClient.setQueryData(
         CHANGE_REQUEST_QUERY_KEYS.detail(detail.id),
         detail,
@@ -176,8 +182,13 @@ function useRootMutation<TVariables, TResult>(
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: CHANGE_REQUEST_QUERY_ROOT }),
+    onMutate: () => getRoleGeneration(),
+    onSuccess: (_result, _variables, startedGeneration) => {
+      if (!isSameRoleGeneration(startedGeneration)) return;
+      return queryClient.invalidateQueries({
+        queryKey: CHANGE_REQUEST_QUERY_ROOT,
+      });
+    },
   });
 }
 

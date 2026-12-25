@@ -56,6 +56,7 @@ function setup() {
       findMany: vi.fn().mockResolvedValue([{ id: 'k', intakeYear: 2099 }]),
     },
     cohortVersionEvent: { createMany: vi.fn() },
+    curriculumItem: { findMany: vi.fn().mockResolvedValue([]) },
   };
   const activator = { activate: vi.fn(), activateSyllabus: vi.fn() };
   const run = (
@@ -229,4 +230,74 @@ describe('reschedule', () => {
       );
     },
   );
+
+  it('blocks rescheduling an initial version earlier than any pinned syllabus effectiveSemester (P1-3)', async () => {
+    const { tx, version, run } = setup();
+    tx.programVersion.findMany.mockResolvedValue([
+      { ...version, originRequestId: null },
+    ]);
+    tx.semester.findUnique.mockResolvedValue({
+      id: 'a',
+      startDate: new Date('2026-01-01T00:00:00.000Z'),
+    });
+    tx.curriculumItem.findMany.mockResolvedValue([
+      {
+        syllabus: {
+          id: 'syl-from-hk2',
+          effectiveSemester: {
+            startDate: new Date('2026-08-01T00:00:00.000Z'),
+          },
+        },
+      },
+    ]);
+
+    await expect(
+      run(single, { allowPastSemester: true }),
+    ).rejects.toMatchObject({ code: 'EFFECTIVE_BEFORE_BASE' });
+    expect(tx.programVersion.update).not.toHaveBeenCalled();
+  });
+
+  it('walks correctionOfId chain so a corrected V1 cannot jump past V2 (P1-4)', async () => {
+    const { tx, version, run } = setup();
+    tx.programVersion.findMany.mockResolvedValue([
+      { ...version, id: 'v1-prime', correctionOfId: 'v1' },
+    ]);
+    tx.semester.findUnique.mockResolvedValue({
+      id: 'hk4',
+      startDate: new Date('2099-09-01T00:00:00.000Z'),
+    });
+    tx.programVersion.findUniqueOrThrow
+      .mockResolvedValueOnce({
+        correctionOfId: 'v1',
+        previousVersion: {
+          effectiveSemester: {
+            startDate: new Date('2099-01-01T00:00:00.000Z'),
+          },
+        },
+        nextVersions: [],
+      })
+      .mockResolvedValueOnce({
+        correctionOfId: null,
+        previousVersion: null,
+        nextVersions: [
+          {
+            id: 'v1-prime',
+            effectiveSemester: {
+              startDate: new Date('2099-01-01T00:00:00.000Z'),
+            },
+          },
+          {
+            id: 'v2',
+            effectiveSemester: {
+              startDate: new Date('2099-05-01T00:00:00.000Z'),
+            },
+          },
+        ],
+      });
+
+    await expect(run({ versionId: 'v1-prime', programId: 'p' })).rejects.toMatchObject({
+      code: 'EFFECTIVE_BEFORE_BASE',
+    });
+    expect(tx.programVersion.update).not.toHaveBeenCalled();
+  });
 });

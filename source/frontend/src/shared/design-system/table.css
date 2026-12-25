@@ -69,6 +69,21 @@
   border-bottom: 1px solid var(--ctdt-color-border-secondary, #e2e8f0) !important;
 }
 
+.ant-table-wrapper .ant-table-thead > tr > th.ant-table-cell.ctdt-compact-num-col,
+.ant-table-wrapper
+  .ant-table.ant-table-small
+  .ant-table-thead
+  > tr
+  > th.ant-table-cell.ctdt-compact-num-col,
+.ant-table-wrapper .ant-table-tbody > tr > td.ant-table-cell.ctdt-compact-num-col,
+.ant-table-wrapper
+  .ant-table.ant-table-small
+  .ant-table-tbody
+  > tr
+  > td.ant-table-cell.ctdt-compact-num-col {
+  padding-inline: 4px;
+}
+
 .ant-table-wrapper .ant-table-tbody > tr > td.ant-table-cell:last-child {
   border-right: none !important;
 }

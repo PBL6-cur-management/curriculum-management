@@ -622,3 +622,110 @@ it('filters programs by faculty and supports 2-step confirmation inside the same
     ]),
   );
 });
+
+it('limits default selection to the filtered faculty so programs from other faculties are never silently submitted (P0-2)', async () => {
+  const { writes } = renderReleasePage({
+    path: '/',
+    entry: '/',
+    element: <BulkAssignCohortProgramsModal open onClose={vi.fn()} />,
+    reads: {
+      '/api/cohorts': [COHORT],
+      '/api/semesters': [SEMESTER],
+      '/api/cohorts/k1/active-programs': [
+        {
+          ...sampleProgram,
+          programId: 'prog-a',
+          programCode: 'P-CNTT',
+          facultyName: 'Khoa CNTT',
+          activeVersionId: 'v-cntt',
+          versionNumber: '1.0',
+        },
+        {
+          ...sampleProgram,
+          programId: 'prog-b',
+          programCode: 'P-DIEN',
+          facultyName: 'Khoa Điện',
+          activeVersionId: 'v-dien',
+          versionNumber: '1.0',
+        },
+      ],
+    },
+    writeResponse: () => json({ assigned: 1, skipped: 0 }),
+  });
+
+  await screen.findByText('P-CNTT');
+  expect(
+    screen.getByRole('button', { name: 'Áp dụng (2 CTĐT)' }),
+  ).toBeEnabled();
+
+  await selectReleaseOption('Lọc theo khoa', 'Khoa CNTT');
+  // Without clicking "Chọn tất cả", default selection must narrow strictly to Khoa CNTT.
+  expect(
+    screen.getByRole('button', { name: 'Áp dụng (1 CTĐT)' }),
+  ).toBeEnabled();
+  expect(screen.queryByText('P-DIEN')).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Áp dụng (1 CTĐT)' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Xác nhận áp dụng' }),
+  );
+  await waitFor(() =>
+    expect(writes).toEqual([
+      {
+        method: 'POST',
+        url: '/api/cohorts/k1/bulk-assign',
+        body: { fromSemesterId: 's1', versionIds: ['v-cntt'] },
+      },
+    ]),
+  );
+});
+
+it('freezes confirmed versionIds snapshot and blocks confirmation when eligible programs change on refetch (P0-2)', async () => {
+  const activePrograms = [
+    {
+      ...sampleProgram,
+      programId: 'prog-a',
+      programCode: 'P-A',
+      facultyName: 'Khoa CNTT',
+      activeVersionId: 'v-a',
+      versionNumber: '1.0',
+    },
+  ];
+  const { client, writes } = renderReleasePage({
+    path: '/',
+    entry: '/',
+    element: <BulkAssignCohortProgramsModal open onClose={vi.fn()} />,
+    reads: {
+      '/api/cohorts': [COHORT],
+      '/api/semesters': [SEMESTER],
+      '/api/cohorts/k1/active-programs': activePrograms,
+    },
+    writeResponse: () => json({ assigned: 1, skipped: 0 }),
+  });
+
+  await screen.findByText('P-A');
+  fireEvent.click(screen.getByRole('button', { name: 'Áp dụng (1 CTĐT)' }));
+  const confirmButton = await screen.findByRole('button', {
+    name: 'Xác nhận áp dụng',
+  });
+  expect(confirmButton).toBeEnabled();
+
+  // Simulate background refetch adding a brand new eligible program C while on confirm step.
+  activePrograms.push({
+    ...sampleProgram,
+    programId: 'prog-c',
+    programCode: 'P-C',
+    facultyName: 'Khoa CNTT',
+    activeVersionId: 'v-c',
+    versionNumber: '1.0',
+  });
+  await client.refetchQueries({ type: 'active' });
+
+  expect(
+    await screen.findByText('Danh sách CTĐT hợp lệ vừa thay đổi'),
+  ).toBeVisible();
+  expect(confirmButton).toBeDisabled();
+  // Snapshot table must still show only the 1 captured CTĐT, never silently appending P-C.
+  expect(screen.queryByText('P-C')).not.toBeInTheDocument();
+  expect(writes).toEqual([]);
+});

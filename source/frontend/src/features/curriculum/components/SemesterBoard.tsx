@@ -7,6 +7,7 @@ import {
 import { CurriculumItemActions } from './CurriculumItemActions';
 import { itemElementId } from './CurriculumWarningsPanel';
 import { RequisiteTags } from './RequisiteTags';
+import { curriculumSyllabusTo } from '../utils/syllabusLink';
 import { generatePath, Link } from 'react-router';
 import { ROUTES } from '../../../routes';
 
@@ -52,9 +53,10 @@ export function SemesterBoard({
                           key="actions"
                           versionId={curriculum.version.id}
                           item={item}
-                          syllabusTo={generatePath(ROUTES.syllabus, {
-                            courseId: item.course.id,
-                          })}
+                          syllabusTo={curriculumSyllabusTo(
+                            item.course.id,
+                            curriculum.version,
+                          )}
                           onEdit={onEdit}
                           onRequisites={onRequisites}
                         />,

@@ -40,8 +40,11 @@ export class IntegrationClientsController {
 
   @Get()
   @ApiOkResponse({ type: IntegrationClientPageDto })
-  list(@Query() query: IntegrationClientQueryDto) {
-    return this.clients.list(query);
+  list(
+    @CurrentAccess() access: AccessContext,
+    @Query() query: IntegrationClientQueryDto,
+  ) {
+    return this.clients.list(access, query);
   }
 
   @Post()
@@ -56,21 +59,25 @@ export class IntegrationClientsController {
 
   @Patch(':id')
   @ApiOkResponse({ type: IntegrationClientDto })
-  update(@Param('id') id: string, @Body() body: UpdateIntegrationClientDto) {
-    return this.clients.update(id, body);
+  update(
+    @CurrentAccess() access: AccessContext,
+    @Param('id') id: string,
+    @Body() body: UpdateIntegrationClientDto,
+  ) {
+    return this.clients.update(access, id, body);
   }
 
   @Post(':id/lock')
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: IntegrationClientDto })
-  lock(@Param('id') id: string) {
-    return this.clients.setStatus(id, IntegrationClientStatus.LOCKED);
+  lock(@CurrentAccess() access: AccessContext, @Param('id') id: string) {
+    return this.clients.setStatus(access, id, IntegrationClientStatus.LOCKED);
   }
 
   @Post(':id/unlock')
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: IntegrationClientDto })
-  unlock(@Param('id') id: string) {
-    return this.clients.setStatus(id, IntegrationClientStatus.ACTIVE);
+  unlock(@CurrentAccess() access: AccessContext, @Param('id') id: string) {
+    return this.clients.setStatus(access, id, IntegrationClientStatus.ACTIVE);
   }
 }

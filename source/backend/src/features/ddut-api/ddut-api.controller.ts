@@ -10,6 +10,7 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiProduces,
+  ApiResponse,
   ApiSecurity,
   ApiTags,
 } from '@nestjs/swagger';
@@ -23,7 +24,7 @@ import {
   IntegrationInterceptor,
   IntegrationResourceOf,
 } from '../../shared/integration-access/integration.interceptor.js';
-import { VERSION_NUMBER_PATTERN } from '../../shared/releases/version-number.js';
+import { STORED_VERSION_NUMBER_PATTERN } from '../../shared/releases/version-number.js';
 import { DdutApiService } from './ddut-api.service.js';
 import {
   DdutCohortListDto,
@@ -114,7 +115,7 @@ export class DdutApiController {
   })
   @ApiOkResponse({ type: DdutProgramVersionDto })
   programVersion(@Param('maCT') maCT: string, @Param('soPB') soPB: string) {
-    if (!VERSION_NUMBER_PATTERN.test(soPB))
+    if (!STORED_VERSION_NUMBER_PATTERN.test(soPB))
       throw new AppException(INTEGRATION_ERRORS.PROGRAM_NOT_FOUND);
     return this.api.programVersion(maCT, soPB);
   }
@@ -137,6 +138,27 @@ export class DdutApiController {
     summary: 'Tải tệp đính kèm trong đề cương đã ghim của phiên bản chương trình',
   })
   @ApiProduces(...ATTACHMENT_MIMES)
+  @ApiOkResponse({
+    description: 'Tệp đính kèm đề cương (nhị phân)',
+    schema: { type: 'string', format: 'binary' },
+  })
+  @ApiResponse({ status: 400, description: 'Thiếu hoặc sai tham số truy vấn.' })
+  @ApiResponse({
+    status: 401,
+    description: 'Khóa API không hợp lệ hoặc đã bị khóa.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy phiên bản, đề cương hoặc tệp đính kèm.',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Có nhiều tệp đính kèm trùng tên trong đề cương.',
+  })
+  @ApiResponse({
+    status: 429,
+    description: 'Vượt giới hạn số lần gọi mỗi phút.',
+  })
   async syllabusAttachment(
     @Param('maHP') maHP: string,
     @Param('tenTep') tenTep: string,

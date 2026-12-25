@@ -52,6 +52,10 @@ interface CourseGraphCanvasProps {
   onSelect: (nodeId: string | null) => void;
   focus?: string;
   vertical?: boolean;
+  interactive?: boolean;
+  fitToView?: boolean;
+  zoom?: number;
+  resetToken?: number;
   ariaLabel?: string;
   onUnavailable?: () => void;
 }
@@ -131,6 +135,10 @@ export function CourseGraphCanvas({
   onSelect,
   focus,
   vertical = false,
+  interactive = false,
+  fitToView = false,
+  zoom,
+  resetToken = 0,
   ariaLabel = 'Cây chương trình đào tạo theo học kỳ. Danh sách phụ thuộc bên dưới có cùng nội dung.',
   onUnavailable,
 }: CourseGraphCanvasProps) {
@@ -200,8 +208,9 @@ export function CourseGraphCanvas({
             dimmed: { opacity: 0.12 },
           },
         },
-        // Fixed scale: semester columns line up with the headers above; the wrapper scrolls instead.
-        behaviors: [],
+        // Fixed scale for semester columns; interactive focus graphs support panning and zoom controls.
+        behaviors: interactive ? ['drag-canvas'] : [],
+        ...(interactive && { zoomRange: [0.1, 2.5] }),
       });
     } catch (error) {
       if (!onUnavailable) throw error;
@@ -236,7 +245,26 @@ export function CourseGraphCanvas({
       graph.current = null;
       void rendered.finally(() => instance.destroy());
     };
-  }, [nodes, edges, width, height, focus, vertical, onUnavailable]);
+  }, [nodes, edges, width, height, focus, vertical, interactive, onUnavailable]);
+
+  useEffect(() => {
+    const instance = graph.current;
+    if (!instance || !interactive) return;
+    if (fitToView && typeof instance.fitView === 'function') {
+      void instance.fitView({ when: 'always' }).catch(() => undefined);
+      return;
+    }
+    if (typeof zoom === 'number' && typeof instance.zoomTo === 'function') {
+      void instance
+        .zoomTo(zoom)
+        .then(() =>
+          typeof instance.fitCenter === 'function'
+            ? instance.fitCenter()
+            : undefined,
+        )
+        .catch(() => undefined);
+    }
+  }, [drawn, interactive, fitToView, zoom, resetToken]);
 
   useEffect(() => {
     const instance = graph.current;
