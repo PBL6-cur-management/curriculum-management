@@ -1,6 +1,149 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/api/v1/hoc-ky": {
+      "get": {
+        "operationId": "ddutV1ListSemesters",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DdutSemesterListDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "api-key": []
+          }
+        ],
+        "summary": "Danh sách học kỳ theo mã tự nhiên",
+        "tags": [
+          "dDUT v1"
+        ]
+      }
+    },
+    "/api/v1/khoa": {
+      "get": {
+        "operationId": "ddutV1ListCohorts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DdutCohortListDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "api-key": []
+          }
+        ],
+        "summary": "Danh sách khóa tuyển sinh theo mã tự nhiên",
+        "tags": [
+          "dDUT v1"
+        ]
+      }
+    },
+    "/api/v1/chuong-trinh": {
+      "get": {
+        "operationId": "ddutV1ListPrograms",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cohortCode",
+            "required": false,
+            "in": "query",
+            "description": "Mã khóa tuyển sinh (vd K2025, K2026) để lọc phiên bản áp dụng.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "semesterCode",
+            "required": false,
+            "in": "query",
+            "description": "Mã học kỳ (vd 2610) để xác định phiên bản CTĐT đang hiệu lực.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "facultyCode",
+            "required": false,
+            "in": "query",
+            "description": "Mã khoa quản lý chương trình đào tạo (unitCode).",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Từ khóa tìm theo mã/tên chương trình hoặc tên ngành.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DdutProgramCatalogPageDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "api-key": []
+          }
+        ],
+        "summary": "Danh mục chương trình đào tạo đã ban hành, hỗ trợ lọc theo khóa tuyển sinh và học kỳ hiệu lực",
+        "tags": [
+          "dDUT v1"
+        ]
+      }
+    },
     "/api/v1/hoc-phan": {
       "get": {
         "operationId": "ddutV1ListCourses",
@@ -220,6 +363,70 @@
           "dDUT v1"
         ]
       }
+    },
+    "/api/v1/hoc-phan/{maHP}/de-cuong/tep/{tenTep}": {
+      "get": {
+        "operationId": "ddutV1DownloadSyllabusAttachment",
+        "parameters": [
+          {
+            "name": "maHP",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tenTep",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "program",
+            "required": true,
+            "in": "query",
+            "description": "Mã chương trình (chọn theo phiên bản).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "programVersion",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "1.0",
+              "type": "string"
+            }
+          },
+          {
+            "name": "trackCode",
+            "required": false,
+            "in": "query",
+            "description": "Mã định hướng của học phần. Nếu bỏ trống, ưu tiên khung chung.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "api-key": []
+          }
+        ],
+        "summary": "Tải tệp đính kèm trong đề cương đã ghim của phiên bản chương trình",
+        "tags": [
+          "dDUT v1"
+        ]
+      }
     }
   },
   "info": {
@@ -239,14 +446,6 @@
       }
     },
     "schemas": {
-      "CourseStatus": {
-        "type": "string",
-        "enum": [
-          "ACTIVE",
-          "DISCONTINUED",
-          "CANCELLED"
-        ]
-      },
       "DdutMetaDto": {
         "type": "object",
         "properties": {
@@ -264,6 +463,204 @@
         "required": [
           "apiVersion",
           "evaluatedAt"
+        ]
+      },
+      "DdutSemesterItemDto": {
+        "type": "object",
+        "properties": {
+          "semesterCode": {
+            "type": "string"
+          },
+          "academicYear": {
+            "type": "string"
+          },
+          "termInYear": {
+            "type": "number"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "startDateEstimated": {
+            "type": "boolean"
+          },
+          "isStarted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "semesterCode",
+          "academicYear",
+          "termInYear",
+          "startDate",
+          "startDateEstimated",
+          "isStarted"
+        ]
+      },
+      "DdutSemesterListDto": {
+        "type": "object",
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/DdutMetaDto"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DdutSemesterItemDto"
+            }
+          }
+        },
+        "required": [
+          "meta",
+          "items"
+        ]
+      },
+      "DdutCohortItemDto": {
+        "type": "object",
+        "properties": {
+          "cohortCode": {
+            "type": "string"
+          },
+          "intakeYear": {
+            "type": "number"
+          },
+          "programCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "cohortCode",
+          "intakeYear",
+          "programCount"
+        ]
+      },
+      "DdutCohortListDto": {
+        "type": "object",
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/DdutMetaDto"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DdutCohortItemDto"
+            }
+          }
+        },
+        "required": [
+          "meta",
+          "items"
+        ]
+      },
+      "DdutProgramCatalogItemDto": {
+        "type": "object",
+        "properties": {
+          "programCode": {
+            "type": "string"
+          },
+          "programName": {
+            "type": "string"
+          },
+          "majorCode": {
+            "type": "string"
+          },
+          "majorName": {
+            "type": "string"
+          },
+          "facultyCode": {
+            "type": "string"
+          },
+          "facultyName": {
+            "type": "string"
+          },
+          "versionNumber": {
+            "type": "string"
+          },
+          "versionStatus": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "ACTIVE",
+              "HISTORICAL"
+            ]
+          },
+          "decisionNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "effectiveSemesterCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "totalCredits": {
+            "type": "string"
+          },
+          "trackCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "programCode",
+          "programName",
+          "majorCode",
+          "majorName",
+          "facultyCode",
+          "facultyName",
+          "versionNumber",
+          "versionStatus",
+          "decisionNumber",
+          "effectiveSemesterCode",
+          "totalCredits",
+          "trackCount"
+        ]
+      },
+      "DdutProgramCatalogPageDto": {
+        "type": "object",
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/DdutMetaDto"
+          },
+          "cohortCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "semesterCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DdutProgramCatalogItemDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "meta",
+          "cohortCode",
+          "semesterCode",
+          "items",
+          "total",
+          "page",
+          "pageSize"
+        ]
+      },
+      "CourseStatus": {
+        "type": "string",
+        "enum": [
+          "ACTIVE",
+          "DISCONTINUED",
+          "CANCELLED"
         ]
       },
       "CourseType": {
@@ -661,6 +1058,45 @@
           "relations"
         ]
       },
+      "DdutTrackDto": {
+        "type": "object",
+        "properties": {
+          "trackCode": {
+            "type": "string"
+          },
+          "trackName": {
+            "type": "string"
+          },
+          "englishName": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "sortOrder": {
+            "type": "number"
+          },
+          "compulsoryCredits": {
+            "type": "string",
+            "nullable": true
+          },
+          "electiveCredits": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "trackCode",
+          "trackName",
+          "englishName",
+          "description",
+          "sortOrder",
+          "compulsoryCredits",
+          "electiveCredits"
+        ]
+      },
       "DdutCourseRefDto": {
         "type": "object",
         "properties": {
@@ -708,6 +1144,10 @@
             "type": "string",
             "nullable": true
           },
+          "trackName": {
+            "type": "string",
+            "nullable": true
+          },
           "course": {
             "$ref": "#/components/schemas/DdutCourseRefDto"
           },
@@ -725,6 +1165,10 @@
             "type": "boolean"
           },
           "electiveGroupCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "electiveGroupName": {
             "type": "string",
             "nullable": true
           },
@@ -758,12 +1202,14 @@
         },
         "required": [
           "trackCode",
+          "trackName",
           "course",
           "credits",
           "sortOrder",
           "blockSymbol",
           "isElective",
           "electiveGroupCode",
+          "electiveGroupName",
           "htDa",
           "tqDa",
           "minStudiedScore",
@@ -893,6 +1339,12 @@
             "type": "string",
             "nullable": true
           },
+          "tracks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DdutTrackDto"
+            }
+          },
           "semesters": {
             "type": "array",
             "items": {
@@ -927,6 +1379,7 @@
           "electiveCredits",
           "publishedAt",
           "effectiveSemesterCode",
+          "tracks",
           "semesters",
           "electiveGroups",
           "plos"
@@ -946,6 +1399,31 @@
         "required": [
           "programCode",
           "versionNumber"
+        ]
+      },
+      "DdutSyllabusLecturerDto": {
+        "type": "object",
+        "properties": {
+          "fullName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "department": {
+            "type": "string",
+            "nullable": true
+          },
+          "isPrimary": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "fullName",
+          "email",
+          "department",
+          "isPrimary"
         ]
       },
       "DdutCloDto": {
@@ -1073,6 +1551,32 @@
             "type": "string",
             "nullable": true
           },
+          "primaryReferences": {
+            "type": "string",
+            "nullable": true
+          },
+          "studentDuties": {
+            "type": "string",
+            "nullable": true
+          },
+          "academicEthics": {
+            "type": "string",
+            "nullable": true
+          },
+          "otherContent": {
+            "type": "string",
+            "nullable": true
+          },
+          "timeAllocation": {
+            "type": "object",
+            "nullable": true
+          },
+          "lecturers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DdutSyllabusLecturerDto"
+            }
+          },
           "clos": {
             "type": "array",
             "items": {
@@ -1109,6 +1613,12 @@
           "teachingMethods",
           "assessmentMethods",
           "references",
+          "primaryReferences",
+          "studentDuties",
+          "academicEthics",
+          "otherContent",
+          "timeAllocation",
+          "lecturers",
           "clos",
           "weeks",
           "assessments",

@@ -1,12 +1,23 @@
-import { Controller, Get, Param, Query, UseInterceptors } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Param,
+  Query,
+  Res,
+  UseInterceptors,
+} from '@nestjs/common';
 import {
   ApiOkResponse,
   ApiOperation,
+  ApiProduces,
   ApiSecurity,
   ApiTags,
 } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { Public } from '../../shared/auth/public.decorator.js';
 import { AppException } from '../../shared/exception/app.exception.js';
+import { ATTACHMENT_MIMES } from '../../shared/files/attachment-types.js';
+import { sendFile } from '../../shared/files/send-file.js';
 import { INTEGRATION_ERRORS } from '../../shared/integration-access/integration.errors.js';
 import {
   IntegrationInterceptor,
@@ -15,10 +26,14 @@ import {
 import { VERSION_NUMBER_PATTERN } from '../../shared/releases/version-number.js';
 import { DdutApiService } from './ddut-api.service.js';
 import {
+  DdutCohortListDto,
   DdutCourseCatalogPageDto,
   DdutCourseCatalogQueryDto,
   DdutCourseDetailDto,
+  DdutProgramCatalogPageDto,
+  DdutProgramCatalogQueryDto,
   DdutProgramVersionDto,
+  DdutSemesterListDto,
   DdutSyllabusDto,
   DdutSyllabusQueryDto,
 } from './dto/ddut-api.dto.js';
@@ -33,6 +48,40 @@ export const DDUT_API_KEY_SCHEME = 'api-key';
 @Controller('v1')
 export class DdutApiController {
   constructor(private readonly api: DdutApiService) {}
+
+  @Get('hoc-ky')
+  @IntegrationResourceOf('PROGRAM_VERSION')
+  @ApiOperation({
+    operationId: 'ddutV1ListSemesters',
+    summary: 'Danh sách học kỳ theo mã tự nhiên',
+  })
+  @ApiOkResponse({ type: DdutSemesterListDto })
+  semesters() {
+    return this.api.listSemesters();
+  }
+
+  @Get('khoa')
+  @IntegrationResourceOf('PROGRAM_VERSION')
+  @ApiOperation({
+    operationId: 'ddutV1ListCohorts',
+    summary: 'Danh sách khóa tuyển sinh theo mã tự nhiên',
+  })
+  @ApiOkResponse({ type: DdutCohortListDto })
+  cohorts() {
+    return this.api.listCohorts();
+  }
+
+  @Get('chuong-trinh')
+  @IntegrationResourceOf('PROGRAM_VERSION')
+  @ApiOperation({
+    operationId: 'ddutV1ListPrograms',
+    summary:
+      'Danh mục chương trình đào tạo đã ban hành, hỗ trợ lọc theo khóa tuyển sinh và học kỳ hiệu lực',
+  })
+  @ApiOkResponse({ type: DdutProgramCatalogPageDto })
+  programCatalog(@Query() query: DdutProgramCatalogQueryDto) {
+    return this.api.programCatalog(query);
+  }
 
   @Get('hoc-phan')
   @IntegrationResourceOf('COURSE_CATALOG')
@@ -79,5 +128,22 @@ export class DdutApiController {
   @ApiOkResponse({ type: DdutSyllabusDto })
   syllabus(@Param('maHP') maHP: string, @Query() query: DdutSyllabusQueryDto) {
     return this.api.syllabus(maHP, query);
+  }
+
+  @Get('hoc-phan/:maHP/de-cuong/tep/:tenTep')
+  @IntegrationResourceOf('SYLLABUS')
+  @ApiOperation({
+    operationId: 'ddutV1DownloadSyllabusAttachment',
+    summary: 'Tải tệp đính kèm trong đề cương đã ghim của phiên bản chương trình',
+  })
+  @ApiProduces(...ATTACHMENT_MIMES)
+  async syllabusAttachment(
+    @Param('maHP') maHP: string,
+    @Param('tenTep') tenTep: string,
+    @Query() query: DdutSyllabusQueryDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const file = await this.api.openSyllabusAttachment(maHP, tenTep, query);
+    return sendFile(res, file.stream, file.fileName, file.mime);
   }
 }

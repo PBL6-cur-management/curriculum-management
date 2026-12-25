@@ -1,16 +1,22 @@
+import { Readable } from 'node:stream';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CourseRelationType,
   CourseStatus,
   CourseType,
   Prisma,
+  ProgramVersionStatus,
   SyllabusMaterialKind,
   SyllabusStatus,
 } from '../../generated/prisma/client.js';
+import type { FileStorageService } from '../../shared/files/file-storage.service.js';
 import type { PrismaService } from '../../shared/prisma/prisma.service.js';
 import { DdutApiService } from './ddut-api.service.js';
 import { DdutCoursesService } from './ddut-courses.service.js';
-import { DdutCourseCatalogQueryDto } from './dto/ddut-api.dto.js';
+import {
+  DdutCourseCatalogQueryDto,
+  DdutProgramCatalogQueryDto,
+} from './dto/ddut-api.dto.js';
 
 const FORBIDDEN_ID_KEYS = [
   'id',
@@ -19,10 +25,13 @@ const FORBIDDEN_ID_KEYS = [
   'programVersionId',
   'programId',
   'semesterId',
+  'cohortId',
+  'trackId',
   'curriculumItemId',
   'groupId',
   'equivalenceGroupId',
   'electiveGroupId',
+  'attachmentId',
 ];
 
 function collectObjectKeys(
@@ -44,15 +53,31 @@ describe('DdutApiService & DdutCoursesService (natural codes, CUID-free)', () =>
   let courseFindMany: ReturnType<typeof vi.fn>;
   let courseCount: ReturnType<typeof vi.fn>;
   let courseFindFirst: ReturnType<typeof vi.fn>;
+  let semesterFindMany: ReturnType<typeof vi.fn>;
+  let semesterFindFirst: ReturnType<typeof vi.fn>;
+  let cohortFindMany: ReturnType<typeof vi.fn>;
+  let cohortFindFirst: ReturnType<typeof vi.fn>;
+  let cohortVersionFindMany: ReturnType<typeof vi.fn>;
+  let programFindMany: ReturnType<typeof vi.fn>;
+  let programCount: ReturnType<typeof vi.fn>;
   let programVersionFindFirst: ReturnType<typeof vi.fn>;
   let curriculumItemFindFirst: ReturnType<typeof vi.fn>;
   let syllabusFindUniqueOrThrow: ReturnType<typeof vi.fn>;
+  let syllabusAttachmentFindFirst: ReturnType<typeof vi.fn>;
+  let fileOpen: ReturnType<typeof vi.fn>;
   let service: DdutApiService;
 
   beforeEach(() => {
     courseFindMany = vi.fn().mockResolvedValue([]);
     courseCount = vi.fn().mockResolvedValue(0);
     courseFindFirst = vi.fn().mockResolvedValue(null);
+    semesterFindMany = vi.fn().mockResolvedValue([]);
+    semesterFindFirst = vi.fn().mockResolvedValue(null);
+    cohortFindMany = vi.fn().mockResolvedValue([]);
+    cohortFindFirst = vi.fn().mockResolvedValue(null);
+    cohortVersionFindMany = vi.fn().mockResolvedValue([]);
+    programFindMany = vi.fn().mockResolvedValue([]);
+    programCount = vi.fn().mockResolvedValue(0);
     programVersionFindFirst = vi.fn().mockResolvedValue({
       id: 'cuid_version_internal',
       versionNumber: '1.0',
@@ -72,10 +97,25 @@ describe('DdutApiService & DdutCoursesService (natural codes, CUID-free)', () =>
       teachingMethods: null,
       assessmentMethods: null,
       references: null,
+      primaryReferences: 'Giáo trình chính',
+      studentDuties: 'Tham dự tối thiểu 80%',
+      academicEthics: 'Không đạo văn',
+      otherContent: null,
+      timeAllocation: { theory: 30, practice: 15 },
       course: {
         courseCode: 'IT1010',
         courseName: 'Nhập môn lập trình',
         credits: new Prisma.Decimal('3.00'),
+        lecturers: [
+          {
+            isPrimary: true,
+            lecturer: {
+              fullName: 'TS. Nguyễn Văn A',
+              email: 'nva@dut.udn.vn',
+              orgUnit: { unitName: 'Khoa CNTT' },
+            },
+          },
+        ],
       },
       clos: [{ cloCode: 'CLO1', description: 'Mô tả CLO' }],
       weeklyContents: [{ weekLabel: 'Tuần 1', content: 'Giới thiệu' }],
@@ -95,6 +135,8 @@ describe('DdutApiService & DdutCoursesService (natural codes, CUID-free)', () =>
         },
       ],
     });
+    syllabusAttachmentFindFirst = vi.fn().mockResolvedValue(null);
+    fileOpen = vi.fn().mockResolvedValue({ stream: Readable.from(['pdf']) });
 
     const prisma = {
       course: {
@@ -102,9 +144,25 @@ describe('DdutApiService & DdutCoursesService (natural codes, CUID-free)', () =>
         count: courseCount,
         findFirst: courseFindFirst,
       },
+      semester: {
+        findMany: semesterFindMany,
+        findFirst: semesterFindFirst,
+      },
+      cohort: {
+        findMany: cohortFindMany,
+        findFirst: cohortFindFirst,
+      },
+      cohortVersion: {
+        findMany: cohortVersionFindMany,
+      },
+      program: {
+        findMany: programFindMany,
+        count: programCount,
+      },
       programVersion: { findFirst: programVersionFindFirst },
       curriculumItem: { findFirst: curriculumItemFindFirst },
       syllabus: { findUniqueOrThrow: syllabusFindUniqueOrThrow },
+      syllabusAttachment: { findFirst: syllabusAttachmentFindFirst },
       $transaction: vi.fn(async (arg: unknown) => {
         if (Array.isArray(arg)) return Promise.all(arg);
         if (typeof arg === 'function') return arg(prisma);
@@ -112,8 +170,9 @@ describe('DdutApiService & DdutCoursesService (natural codes, CUID-free)', () =>
       }),
     } as unknown as PrismaService;
 
+    const files = { open: fileOpen } as unknown as FileStorageService;
     const coursesService = new DdutCoursesService(prisma);
-    service = new DdutApiService(prisma, coursesService);
+    service = new DdutApiService(prisma, coursesService, files);
   });
 
   it('lists course catalog keyed strictly by natural codes with no id fields', async () => {
@@ -348,5 +407,193 @@ describe('DdutApiService & DdutCoursesService (natural codes, CUID-free)', () =>
     ).rejects.toMatchObject({
       code: 'API_SYLLABUS_SELECTOR_REQUIRED',
     });
+  });
+
+  it('lists semesters and cohorts using natural codes without internal IDs', async () => {
+    semesterFindMany.mockResolvedValueOnce([
+      {
+        semesterCode: '2610',
+        academicYear: '2026-2027',
+        termInYear: 1,
+        startDate: new Date('2026-08-10T00:00:00.000Z'),
+        startDateEstimated: false,
+      },
+    ]);
+    cohortFindMany.mockResolvedValueOnce([
+      {
+        cohortCode: 'K2026',
+        intakeYear: 2026,
+        _count: { versions: 42 },
+      },
+    ]);
+
+    const semesters = await service.listSemesters();
+    const cohorts = await service.listCohorts();
+
+    expect(semesters.items).toEqual([
+      {
+        semesterCode: '2610',
+        academicYear: '2026-2027',
+        termInYear: 1,
+        startDate: '2026-08-10',
+        startDateEstimated: false,
+        isStarted: true,
+      },
+    ]);
+    expect(cohorts.items).toEqual([
+      { cohortCode: 'K2026', intakeYear: 2026, programCount: 42 },
+    ]);
+    for (const payload of [semesters, cohorts]) {
+      const keys = collectObjectKeys(payload);
+      for (const forbidden of FORBIDDEN_ID_KEYS) {
+        expect(keys.has(forbidden)).toBe(false);
+      }
+    }
+  });
+
+  it('resolves latest applicable program version per cohort and semester', async () => {
+    semesterFindFirst.mockResolvedValueOnce({
+      semesterCode: '2610',
+      startDate: new Date('2026-08-10T00:00:00.000Z'),
+    });
+    cohortFindFirst.mockResolvedValueOnce({
+      id: 'cuid_cohort',
+      cohortCode: 'K2025',
+    });
+    cohortVersionFindMany.mockResolvedValueOnce([
+      {
+        createdAt: new Date('2025-08-01T00:00:00.000Z'),
+        fromSemester: {
+          semesterCode: '2510',
+          startDate: new Date('2025-08-04T00:00:00.000Z'),
+        },
+        programVersion: {
+          programName: 'Kỹ sư CNTT',
+          majorCode: '7480201',
+          majorName: 'Công nghệ thông tin',
+          versionNumber: '2.0',
+          status: ProgramVersionStatus.HISTORICAL,
+          decisionNumber: '1500/QĐ-ĐHBK',
+          totalCredits: new Prisma.Decimal('150.00'),
+          effectiveSemester: { semesterCode: '2510' },
+          _count: { tracks: 2 },
+          program: {
+            programCode: 'CNTT-KS-CNPM',
+            faculty: { unitCode: '102', unitName: 'Khoa CNTT' },
+          },
+        },
+      },
+      {
+        createdAt: new Date('2026-07-01T00:00:00.000Z'),
+        fromSemester: {
+          semesterCode: '2610',
+          startDate: new Date('2026-08-10T00:00:00.000Z'),
+        },
+        programVersion: {
+          programName: 'Kỹ sư CNTT',
+          majorCode: '7480201',
+          majorName: 'Công nghệ thông tin',
+          versionNumber: '3.0',
+          status: ProgramVersionStatus.ACTIVE,
+          decisionNumber: '1620/QĐ-ĐHBK',
+          totalCredits: new Prisma.Decimal('155.00'),
+          effectiveSemester: { semesterCode: '2610' },
+          _count: { tracks: 3 },
+          program: {
+            programCode: 'CNTT-KS-CNPM',
+            faculty: { unitCode: '102', unitName: 'Khoa CNTT' },
+          },
+        },
+      },
+      {
+        createdAt: new Date('2026-12-01T00:00:00.000Z'),
+        fromSemester: {
+          semesterCode: '2710',
+          startDate: new Date('2027-08-02T00:00:00.000Z'),
+        },
+        programVersion: {
+          programName: 'Kỹ sư CNTT',
+          majorCode: '7480201',
+          majorName: 'Công nghệ thông tin',
+          versionNumber: '4.0',
+          status: ProgramVersionStatus.PENDING,
+          decisionNumber: '1700/QĐ-ĐHBK',
+          totalCredits: new Prisma.Decimal('155.00'),
+          effectiveSemester: { semesterCode: '2710' },
+          _count: { tracks: 3 },
+          program: {
+            programCode: 'CNTT-KS-CNPM',
+            faculty: { unitCode: '102', unitName: 'Khoa CNTT' },
+          },
+        },
+      },
+    ]);
+
+    const query = Object.assign(new DdutProgramCatalogQueryDto(), {
+      cohortCode: 'K2025',
+      semesterCode: '2610',
+      page: 1,
+      pageSize: 20,
+    });
+    const result = await service.programCatalog(query);
+
+    expect(result.cohortCode).toBe('K2025');
+    expect(result.semesterCode).toBe('2610');
+    expect(result.total).toBe(1);
+    expect(result.items[0]).toMatchObject({
+      programCode: 'CNTT-KS-CNPM',
+      versionNumber: '3.0',
+      effectiveSemesterCode: '2610',
+      totalCredits: '155',
+      trackCount: 3,
+    });
+    const keys = collectObjectKeys(result);
+    for (const forbidden of FORBIDDEN_ID_KEYS) {
+      expect(keys.has(forbidden)).toBe(false);
+    }
+  });
+
+  it('includes 2026 syllabus fields, lecturers, and streams pinned attachments by fileName', async () => {
+    const syllabusRes = await service.syllabus('IT1010', {
+      program: 'CNTT-KS',
+      programVersion: '1.0',
+    });
+    expect(syllabusRes.syllabus).toMatchObject({
+      primaryReferences: 'Giáo trình chính',
+      studentDuties: 'Tham dự tối thiểu 80%',
+      academicEthics: 'Không đạo văn',
+      timeAllocation: { theory: 30, practice: 15 },
+      lecturers: [
+        {
+          fullName: 'TS. Nguyễn Văn A',
+          email: 'nva@dut.udn.vn',
+          department: 'Khoa CNTT',
+          isPrimary: true,
+        },
+      ],
+    });
+
+    syllabusAttachmentFindFirst.mockResolvedValueOnce({
+      fileName: 'de-cuong-IT1010.pdf',
+      filePath: 'syllabi/cuid_syllabus_internal/abc.pdf',
+    });
+    const opened = await service.openSyllabusAttachment(
+      'IT1010',
+      'de-cuong-IT1010.pdf',
+      { program: 'CNTT-KS', programVersion: '1.0' },
+    );
+    expect(opened.fileName).toBe('de-cuong-IT1010.pdf');
+    expect(opened.mime).toBe('application/pdf');
+    expect(fileOpen).toHaveBeenCalledWith(
+      'syllabi/cuid_syllabus_internal/abc.pdf',
+    );
+
+    syllabusAttachmentFindFirst.mockResolvedValueOnce(null);
+    await expect(
+      service.openSyllabusAttachment('IT1010', 'missing.pdf', {
+        program: 'CNTT-KS',
+        programVersion: '1.0',
+      }),
+    ).rejects.toMatchObject({ code: 'API_ATTACHMENT_NOT_FOUND' });
   });
 });

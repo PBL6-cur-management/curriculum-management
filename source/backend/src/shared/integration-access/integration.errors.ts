@@ -32,6 +32,21 @@ export const INTEGRATION_ERRORS = {
     code: 'API_SYLLABUS_NOT_ISSUED',
     message: 'Học phần chưa có đề cương đã ban hành trong phiên bản này.',
   },
+  ATTACHMENT_NOT_FOUND: {
+    status: HttpStatus.NOT_FOUND,
+    code: 'API_ATTACHMENT_NOT_FOUND',
+    message: 'Không tìm thấy tệp đính kèm trong đề cương này.',
+  },
+  COHORT_NOT_FOUND: {
+    status: HttpStatus.NOT_FOUND,
+    code: 'API_COHORT_NOT_FOUND',
+    message: 'Không tìm thấy khóa tuyển sinh.',
+  },
+  SEMESTER_NOT_FOUND: {
+    status: HttpStatus.NOT_FOUND,
+    code: 'API_SEMESTER_NOT_FOUND',
+    message: 'Không tìm thấy học kỳ.',
+  },
   SELECTOR_REQUIRED: {
     status: HttpStatus.BAD_REQUEST,
     code: 'API_SYLLABUS_SELECTOR_REQUIRED',
