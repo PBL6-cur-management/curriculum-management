@@ -1,47 +1,34 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { it, expect, vi, afterEach } from 'vitest';
-import { HomePage } from './HomePage';
+import { afterEach, expect, it, vi } from 'vitest';
 import { meQueryKey } from '../../../shared/auth/me';
-import { NOTIFICATION_QUERY_KEYS } from '../../../shared/notifications/useNotifications';
+import { HomePage } from './HomePage';
 
 afterEach(() => vi.unstubAllGlobals());
 
-function renderHome(permissions: string[], canApprove = false) {
+function renderHome(options: {
+  fullName?: string;
+  permissions: string[];
+  canApprove?: boolean;
+  isPublicDemo?: boolean;
+  activeRoleCode?: string;
+  roles?: { roleCode: string; roleName: string }[];
+  availableRoles?: { roleCode: string; roleName: string }[];
+}) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: 30000 } },
   });
-  client.setQueryData(meQueryKey, { permissions, roles: [], canApprove });
-  client.setQueryData(NOTIFICATION_QUERY_KEYS.unreadCount, { count: 7 });
-  const api = vi.fn(async (input: string) => {
-    const url = new URL(input, 'http://localhost');
-    if (url.pathname === '/api/approval-queue')
-      return Response.json(
-        Array.from({ length: 6 }, (_, i) => ({
-          requestId: 'r' + i,
-          requestCode: 'DX' + i,
-          title: 'Nội dung ' + i,
-          daysWaiting: i,
-        })),
-      );
-    if (url.pathname === '/api/programs')
-      return Response.json({
-        total: 1,
-        items: [
-          {
-            id: 'p1',
-            releasedVersions: [
-              { id: 'old', status: 'ACTIVE' },
-              { id: 'new', status: 'PENDING' },
-            ],
-          },
-        ],
-      });
-    if (url.pathname === '/api/change-requests')
-      return Response.json({ total: 9, items: [] });
-    return Response.json({}, { status: 404 });
+  client.setQueryData(meQueryKey, {
+    fullName: options.fullName ?? 'Nguyễn Văn A',
+    permissions: options.permissions,
+    roles: options.roles ?? [],
+    availableRoles: options.availableRoles ?? [],
+    activeRoleCode: options.activeRoleCode ?? null,
+    canApprove: options.canApprove ?? false,
+    isPublicDemo: options.isPublicDemo ?? false,
   });
+  const api = vi.fn();
   vi.stubGlobal('fetch', api);
   render(
     <QueryClientProvider client={client}>
@@ -53,58 +40,65 @@ function renderHome(permissions: string[], canApprove = false) {
   return api;
 }
 
-it('uses existing filters and links the first five pending requests and first pending version', async () => {
-  const api = renderHome(
-    [
+it('renders greeting and 4-column shortcuts without extra dashboard requests', () => {
+  const api = renderHome({
+    fullName: 'Tài khoản demo',
+    permissions: [
       'program.view',
-      'changeRequest.view',
+      'course.view',
       'semester.manage',
-      'version.assignCohort',
+      'changeRequest.view',
+      'delegation.manage',
+      'report.benchmark',
+      'changeRequest.statistics',
+      'orgUnit.manage',
+      'subjectGroup.view',
+      'permission.view',
     ],
-    true,
-  );
+    canApprove: true,
+    isPublicDemo: true,
+    activeRoleCode: 'R1',
+    availableRoles: [{ roleCode: 'R1', roleName: 'Phòng Đào tạo & BĐCL' }],
+  });
+
   expect(
-    await screen.findByRole('link', { name: 'Đề xuất chờ tôi duyệt 6' }),
+    screen.getByRole('heading', { level: 1, name: 'Xin chào, Tài khoản demo' }),
+  ).toBeVisible();
+  expect(screen.getByText('Phòng Đào tạo & BĐCL')).toBeVisible();
+  expect(
+    screen.getByRole('link', { name: 'Chờ tôi duyệt' }),
   ).toHaveAttribute('href', '/approval-queue');
-  expect(screen.getAllByRole('link', { name: /DX\d/ })).toHaveLength(5);
-  expect(screen.getByRole('link', { name: /DX0/ })).toHaveAttribute(
-    'href',
-    '/change-requests/r0',
-  );
   expect(
-    await screen.findByRole('link', { name: 'Đề xuất nháp của tôi 9' }),
-  ).toHaveAttribute('href', '/change-requests?mine=true&status=DRAFT');
+    screen.getByRole('link', { name: 'Danh sách chương trình' }),
+  ).toHaveAttribute('href', '/programs');
   expect(
-    await screen.findByRole('link', {
-      name: 'Phiên bản chờ hiệu lực kỳ tới 1',
-    }),
-  ).toHaveAttribute('href', '/programs/p1/versions/new');
-  expect(screen.getByText('Nhân bản')).toBeVisible();
+    screen.getByRole('link', { name: 'Phân bổ tín chỉ' }),
+  ).toHaveAttribute('href', '/reports/credit-distribution');
   expect(
-    screen.getByRole('link', { name: 'chỉnh lịch gán từng ngành' }),
-  ).toHaveAttribute('href', '/cohort-versions');
-  const calls = api.mock.calls.map(([url]) => url);
-  expect(calls).toContain(
-    '/api/change-requests?mine=true&status=DRAFT&page=1&pageSize=1',
-  );
-  expect(calls).toContain('/api/programs?status=ACTIVE&page=1&pageSize=100');
+    screen.getByRole('link', { name: 'Khối kiến thức & Quy định duyệt' }),
+  ).toHaveAttribute('href', '/knowledge-blocks');
+  expect(
+    screen.queryByText(
+      /Việc cần làm hôm nay|Quy trình mở học kỳ|Dữ liệu & Tích hợp|Đơn vị/,
+    ),
+  ).toBeNull();
+  expect(api).not.toHaveBeenCalled();
 });
 
-it('reuses unread count without loading restricted data or exposing disabled shortcuts', () => {
-  const api = renderHome(['integrationClient.manage', 'backup.view'], true);
+it('hides restricted shortcuts and approval queue for non-approving lecturer', () => {
+  const api = renderHome({
+    permissions: ['changeRequest.view', 'program.view', 'integrationClient.manage'],
+    canApprove: false,
+  });
+
   expect(
-    screen.getByRole('link', { name: 'Thông báo chưa đọc 7' }),
-  ).toHaveAttribute('href', '/notifications');
-  expect(api).not.toHaveBeenCalled();
+    screen.getByRole('link', { name: 'Đề xuất thay đổi' }),
+  ).toHaveAttribute('href', '/change-requests');
   expect(
-    screen.queryByText(/Dữ liệu & Tích hợp|Nhân bản|Đề xuất chờ tôi duyệt/),
+    screen.getByRole('link', { name: 'Danh sách chương trình' }),
+  ).toHaveAttribute('href', '/programs');
+  expect(
+    screen.queryByText(/Chờ tôi duyệt|Dữ liệu & Tích hợp|Quản trị|Báo cáo/),
   ).toBeNull();
-});
-it('loads only drafts for a non-approving lecturer', async () => {
-  const api = renderHome(['changeRequest.view']);
-  expect(
-    await screen.findByRole('link', { name: 'Đề xuất nháp của tôi 9' }),
-  ).toBeVisible();
-  expect(api).toHaveBeenCalledTimes(1);
-  expect(screen.queryByText(/chờ tôi duyệt/i)).toBeNull();
+  expect(api).not.toHaveBeenCalled();
 });
