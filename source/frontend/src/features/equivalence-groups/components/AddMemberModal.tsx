@@ -64,8 +64,15 @@ export function AddMemberModal({
   return (
     <Modal
       open
+      centered
       title={`Thêm học phần vào nhóm ${group.groupCode}`}
-      onCancel={onClose}
+      closable={!add.isPending}
+      mask={{ closable: !add.isPending }}
+      keyboard={!add.isPending}
+      cancelButtonProps={{ disabled: add.isPending }}
+      onCancel={() => {
+        if (!add.isPending) onClose();
+      }}
       onOk={() => form.submit()}
       confirmLoading={add.isPending}
       okText="Thêm"

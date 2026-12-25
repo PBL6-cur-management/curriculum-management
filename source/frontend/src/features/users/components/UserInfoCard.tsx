@@ -1,3 +1,4 @@
+import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import { useState } from 'react';
 import { App, Button, Card, Descriptions, Popconfirm, Space, Tag } from 'antd';
 import { useMe } from '../../../shared/auth/useMe';
@@ -20,18 +21,39 @@ interface UserInfoCardProps {
 
 export function UserInfoCard({ user }: UserInfoCardProps) {
   const { data: me } = useMe();
-  const { modal } = App.useApp();
+  const { message, modal } = App.useApp();
   const [editing, setEditing] = useState(false);
   const [password, setPassword] = useState<string | null>(null);
   const disable = useDisableUser();
   const enable = useEnableUser();
   const reset = useResetUserPassword();
-  function confirmDisable() {
-    modal.confirm({
+  async function perform(
+    action: () => Promise<unknown>,
+    success: string,
+    failure: string,
+  ) {
+    try {
+      await action();
+      void message.success(success);
+    } catch (error) {
+      void message.error(errorMessage(error, failure));
+      throw error;
+    }
+  }
+  async function confirmDisable() {
+    await modal.confirm({
       title: 'Vô hiệu hóa tài khoản?',
       content:
         'Người này sẽ bị đăng xuất ở lần thao tác tiếp theo và không đăng nhập được nữa. Dữ liệu và lịch sử của họ vẫn giữ nguyên.',
-      onOk: () => disable.mutate(user.id),
+      okText: 'Vô hiệu hóa',
+      cancelText: 'Hủy',
+      okButtonProps: { danger: true },
+      onOk: () =>
+        perform(
+          () => disable.mutateAsync(user.id),
+          'Đã vô hiệu hóa tài khoản.',
+          'Không thể vô hiệu hóa tài khoản.',
+        ),
     });
   }
   return (
@@ -40,26 +62,44 @@ export function UserInfoCard({ user }: UserInfoCardProps) {
       extra={
         <Space>
           <Button onClick={() => setEditing(true)}>Sửa</Button>
-          <Button
-            onClick={() =>
-              reset.mutate(user.id, {
-                onSuccess: (result) => setPassword(result.temporaryPassword),
-              })
+          <Popconfirm
+            title="Đặt lại mật khẩu?"
+            description={`Mật khẩu hiện tại của ${user.username} sẽ mất hiệu lực ngay. Hãy lưu mật khẩu tạm thời để bàn giao cho người dùng.`}
+            okText="Đặt lại"
+            cancelText="Hủy"
+            okButtonProps={{ danger: true }}
+            onConfirm={() =>
+              perform(
+                async () => {
+                  const result = await reset.mutateAsync(user.id);
+                  setPassword(result.temporaryPassword);
+                },
+                'Đã đặt lại mật khẩu.',
+                'Không thể đặt lại mật khẩu.',
+              )
             }
           >
-            Đặt lại mật khẩu
-          </Button>
+            <Button loading={reset.isPending}>Đặt lại mật khẩu</Button>
+          </Popconfirm>
           {user.status === 'ACTIVE' && me?.id !== user.id && (
-            <Button danger onClick={confirmDisable}>
+            <Button danger loading={disable.isPending} onClick={confirmDisable}>
               Vô hiệu hóa
             </Button>
           )}
           {user.status === 'DISABLED' && (
             <Popconfirm
               title="Kích hoạt lại tài khoản?"
-              onConfirm={() => enable.mutate(user.id)}
+              okText="Kích hoạt lại"
+              cancelText="Hủy"
+              onConfirm={() =>
+                perform(
+                  () => enable.mutateAsync(user.id),
+                  'Đã kích hoạt lại tài khoản.',
+                  'Không thể kích hoạt lại tài khoản.',
+                )
+              }
             >
-              <Button>Kích hoạt lại</Button>
+              <Button loading={enable.isPending}>Kích hoạt lại</Button>
             </Popconfirm>
           )}
         </Space>

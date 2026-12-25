@@ -268,6 +268,7 @@ function FormulaEditor({
                   {
                     title: FORMULA_COLUMN_LABELS.code,
                     width: 110,
+                    fixed: 'left',
                     render: (_v, field) => (
                       <>
                         {/* Unregistered values are dropped from the form, so the id rides in a hidden field. */}
@@ -552,7 +553,8 @@ function FormulaEditor({
                   },
                   {
                     title: FORMULA_COLUMN_LABELS.actions,
-                    width: 70,
+                    width: 96,
+                    fixed: 'right',
                     render: (_v, field) => {
                       const persisted = Boolean(
                         form.getFieldValue(['components', field.name, 'id']),
@@ -566,7 +568,9 @@ function FormulaEditor({
                           onClick={
                             persisted ? undefined : () => remove(field.name)
                           }
-                        />
+                        >
+                          Xóa
+                        </Button>
                       );
                       return persisted ? (
                         <Popconfirm

@@ -1,4 +1,5 @@
 import { Alert, Form, Input, Modal, Radio } from 'antd';
+import { useEffect } from 'react';
 import type { OverrideAction } from '../api/changeRequests';
 import {
   OVERRIDE_ACTION_LABELS,
@@ -29,6 +30,9 @@ export function OverrideModal({
   onSubmit,
 }: OverrideModalProps) {
   const [form] = Form.useForm<OverrideValues>();
+  useEffect(() => {
+    if (!open) form.resetFields();
+  }, [open, form]);
   return (
     <Modal
       open={open}
@@ -36,13 +40,20 @@ export function OverrideModal({
       okText="Xác nhận"
       cancelText="Hủy"
       confirmLoading={pending}
-      onCancel={onCancel}
+      closable={!pending}
+      mask={{ closable: !pending }}
+      keyboard={!pending}
+      cancelButtonProps={{ disabled: pending }}
+      onCancel={() => {
+        if (!pending) onCancel();
+      }}
       onOk={() => form.submit()}
       destroyOnHidden
     >
       <Alert type="info" showIcon title={OVERRIDE_NOTE} />
       <Form
         form={form}
+        clearOnDestroy
         layout="vertical"
         initialValues={{ action: 'APPROVE' }}
         onFinish={({ action, reason }) =>

@@ -50,10 +50,12 @@ export function DroppedCloLinks({
   return (
     <Modal
       open
-      width={600}
+      centered
+      width={680}
       onCancel={onClose}
       footer={null}
       title={`${program.programCode} · ${program.droppedCloLinks} liên kết CLO–PLO sẽ mất`}
+      styles={{ body: { maxHeight: '65vh', overflowY: 'auto', paddingRight: 4 } }}
     >
       {loading ? (
         <Skeleton active />

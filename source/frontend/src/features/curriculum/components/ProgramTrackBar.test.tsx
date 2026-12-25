@@ -63,7 +63,7 @@ describe('ProgramTrackBar', () => {
     renderBar({}, fixture({ tracks: [] }));
     expect(
       screen.getByText(
-        'Chuyên ngành: Chưa tách chuyên ngành (dùng chung 1 khung)',
+        'Định hướng chuyên sâu: Chưa tách định hướng (dùng chung 1 khung)',
       ),
     ).toBeInTheDocument();
     expect(
@@ -105,7 +105,7 @@ describe('ProgramTrackBar', () => {
       }),
     ];
     renderBar({}, fixture({ tracks }));
-    expect(screen.getByText('Chuyên ngành:')).toBeInTheDocument();
+    expect(screen.getByText('Định hướng:')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /CNPM/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /ATTT/ })).toBeInTheDocument();
     // Full Vietnamese name is hidden from the compact pill text (shown in tooltip and selected info strip).
@@ -143,7 +143,7 @@ describe('ProgramTrackBar', () => {
     expect(screen.getByText(/BB: 8 TC · TC: 6 TC/)).toBeInTheDocument();
 
     fireEvent.click(
-      screen.getByRole('button', { name: 'Chỉ môn chuyên ngành' }),
+      screen.getByRole('button', { name: 'Chỉ môn định hướng' }),
     );
     expect(onToggleIncludeCommon).toHaveBeenCalledWith(false);
 

@@ -74,6 +74,9 @@ export function RescheduleEffectiveSemesterModal({
       !started
     ) {
       setToday(now);
+      void message.warning(
+        'Ngày hiện tại đã chuyển sang học kỳ bắt đầu, vui lòng xác nhận lại.',
+      );
       return;
     }
     try {
@@ -100,14 +103,28 @@ export function RescheduleEffectiveSemesterModal({
   return (
     <Modal
       open
+      centered
+      destroyOnHidden
       width={640}
       title="Đổi học kỳ hiệu lực"
       okText={started && !hasGradingChanges ? 'Áp dụng ngay' : 'Lưu thay đổi'}
-      okButtonProps={{ disabled: blocked }}
+      okButtonProps={{
+        disabled: blocked,
+        danger: started && !hasGradingChanges,
+      }}
       confirmLoading={pending}
       cancelText="Hủy"
       closable={!pending}
+      keyboard={!pending}
+      mask={{ closable: !pending }}
       cancelButtonProps={{ disabled: pending }}
+      styles={{
+        body: {
+          maxHeight: 'calc(100vh - 200px)',
+          overflowY: 'auto',
+          paddingInlineEnd: 4,
+        },
+      }}
       onCancel={() => !pending && onClose()}
       onOk={() => form.submit()}
     >
@@ -157,7 +174,7 @@ export function RescheduleEffectiveSemesterModal({
             <Alert
               type="error"
               showIcon
-              title="Nội dung có thay đổi công thức đánh giá/trọng số điểm nên không thể áp dụng cho học kỳ đã bắt đầu (theo quy định BR-16). Vui lòng chọn học kỳ sắp tới."
+              title="Nội dung có thay đổi công thức đánh giá/trọng số điểm nên không thể áp dụng cho học kỳ đã bắt đầu. Vui lòng chọn học kỳ sắp tới."
             />
           ) : (
             <>

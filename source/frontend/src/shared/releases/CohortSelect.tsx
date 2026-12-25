@@ -26,8 +26,7 @@ export function CohortSelect({
       loading={isPending}
       disabled={disabled}
       placeholder="Không gán khóa nào"
-      showSearch
-      optionFilterProp="label"
+      showSearch={{ optionFilterProp: 'label' }}
       options={(data ?? []).map((cohort) => ({
         value: cohort.id,
         label: `${cohort.cohortCode} (tuyển sinh ${cohort.intakeYear})`,

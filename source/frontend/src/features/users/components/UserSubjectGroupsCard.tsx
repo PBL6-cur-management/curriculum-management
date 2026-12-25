@@ -1,4 +1,6 @@
-import { Card, Table, Tag } from 'antd';
+import { useCan } from '../../../shared/auth/useCan';
+import { PERMISSIONS } from '../../../shared/auth/permissions';
+import { Alert, Button, Card, Table, Tag } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { Link, generatePath } from 'react-router';
 import { ROUTES } from '../../../routes';
@@ -15,19 +17,28 @@ interface UserSubjectGroupsCardProps {
   userId: string;
 }
 export function UserSubjectGroupsCard({ userId }: UserSubjectGroupsCardProps) {
-  const { data = [], isPending } = useSubjectGroupMemberships(userId);
+  const canViewGroups = useCan(PERMISSIONS.subjectGroupView);
+  const {
+    data = [],
+    isPending,
+    isError,
+    refetch,
+  } = useSubjectGroupMemberships(userId);
   const columns: TableColumnsType<UserSubjectGroupMembership> = [
     {
       title: 'Nhóm chuyên môn',
-      render: (_value, row) => (
-        <Link
-          to={generatePath(ROUTES.subjectGroupDetail, {
-            groupId: row.subjectGroup.id,
-          })}
-        >
-          {row.subjectGroup.groupName}
-        </Link>
-      ),
+      render: (_value, row) =>
+        canViewGroups ? (
+          <Link
+            to={generatePath(ROUTES.subjectGroupDetail, {
+              groupId: row.subjectGroup.id,
+            })}
+          >
+            {row.subjectGroup.groupName}
+          </Link>
+        ) : (
+          row.subjectGroup.groupName
+        ),
     },
     {
       title: 'Vai trò',
@@ -48,15 +59,24 @@ export function UserSubjectGroupsCard({ userId }: UserSubjectGroupsCardProps) {
   ];
   return (
     <Card title="Nhóm chuyên môn">
-      <Table
-        rowKey="id"
-        loading={isPending}
-        columns={columns}
-        dataSource={data}
-        pagination={false}
-        locale={{ emptyText: 'Chưa thuộc nhóm chuyên môn nào' }}
-      />
-      <div>Thay đổi ở màn hình Nhóm chuyên môn.</div>
+      {isError ? (
+        <Alert
+          type="error"
+          title="Không tải được nhóm chuyên môn"
+          action={<Button onClick={() => void refetch()}>Thử lại</Button>}
+        />
+      ) : (
+        <Table
+          scroll={{ x: 'max-content' }}
+          rowKey="id"
+          loading={isPending}
+          columns={columns}
+          dataSource={data}
+          pagination={false}
+          locale={{ emptyText: 'Chưa thuộc nhóm chuyên môn nào' }}
+        />
+      )}
+      {canViewGroups && <div>Thay đổi ở màn hình Nhóm chuyên môn.</div>}
     </Card>
   );
 }

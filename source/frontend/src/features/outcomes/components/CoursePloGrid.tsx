@@ -25,6 +25,7 @@ export function CoursePloGrid({ matrix }: CoursePloGridProps) {
       title: 'Học phần',
       fixed: 'left',
       width: 260,
+      ellipsis: { showTitle: true },
       render: (_value, row) =>
         `${courseLabel(row)} — ${row.course.courseName}`,
     },
@@ -32,7 +33,6 @@ export function CoursePloGrid({ matrix }: CoursePloGridProps) {
       title: 'Số TC',
       width: 68,
       align: 'right',
-      fixed: 'left',
       render: (_value, row) => row.course.credits,
     },
     ...matrix.plos.map((plo) => ({
@@ -58,7 +58,7 @@ export function CoursePloGrid({ matrix }: CoursePloGridProps) {
       pagination={false}
       columns={columns}
       dataSource={matrix.rows}
-      scroll={{ x: 'max-content' }}
+      scroll={{ x: 'max-content', y: 'calc(100vh - 300px)' }}
     />
   );
 }

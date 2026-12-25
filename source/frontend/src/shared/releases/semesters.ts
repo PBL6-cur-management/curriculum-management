@@ -62,6 +62,19 @@ export function resolveSemesterTimeStatus(startDate: string | null) {
     : { label: 'Đã bắt đầu', color: 'default' };
 }
 
+export function formatTermInYear(term: number): string {
+  switch (term) {
+    case 1:
+      return 'Học kỳ 1';
+    case 2:
+      return 'Học kỳ 2';
+    case 3:
+      return 'Học kỳ Hè';
+    default:
+      return `Học kỳ ${term}`;
+  }
+}
+
 // A January intake may fall in an academic year named for the previous year.
 export function isBeforeCohortIntake(
   startDate: string | null | undefined,

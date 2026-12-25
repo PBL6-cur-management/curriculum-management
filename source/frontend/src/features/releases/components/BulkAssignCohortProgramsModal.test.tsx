@@ -494,7 +494,7 @@ it('shows hidden selections and preserves them when toggling a visible row', asy
     expect(screen.getByText(/1 CTĐT đã chọn đang bị ẩn/)).toBeVisible(),
   );
   expect(screen.getByText('P2')).toBeVisible();
-  expect(screen.getByText('Vô hiệu hóa (⊘)')).toBeVisible();
+  expect(screen.getByText('Vô hiệu hóa')).toBeVisible();
 });
 
 it('keeps default selection within the reference year after changing cohorts (UAT2-10)', async () => {
@@ -586,4 +586,39 @@ it('warns instead of reporting a successful assignment when every CTĐT is skipp
   );
   expect(await screen.findByText(/Không áp dụng thêm CTĐT nào/)).toBeVisible();
   expect(onClose).not.toHaveBeenCalled();
+});
+
+it('filters programs by faculty and supports 2-step confirmation inside the same modal', async () => {
+  const { writes } = renderReleasePage({
+    path: '/',
+    entry: '/',
+    element: <BulkAssignCohortProgramsModal open onClose={vi.fn()} />,
+    reads: {
+      '/api/cohorts': [COHORT],
+      '/api/semesters': [SEMESTER],
+      '/api/cohorts/k1/active-programs': [
+        { ...sampleProgram, programCode: 'P1', facultyName: 'Khoa CNTT', activeVersionId: 'v1' },
+        { ...sampleProgram, programCode: 'P2', facultyName: 'Khoa Điện', activeVersionId: 'v2' },
+      ],
+    },
+    writeResponse: () => json({ assigned: 1, skipped: 0 }),
+  });
+  await screen.findByText('P1');
+  await selectReleaseOption('Lọc theo khoa', 'Khoa Điện');
+  expect(screen.queryByText('P1')).not.toBeInTheDocument();
+  expect(screen.getByText('P2')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Chọn tất cả chưa gán' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Áp dụng (1 CTĐT)' }));
+  expect(await screen.findByRole('button', { name: 'Quay lại' })).toBeVisible();
+  expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Xác nhận áp dụng' }));
+  await waitFor(() =>
+    expect(writes).toEqual([
+      {
+        method: 'POST',
+        url: '/api/cohorts/k1/bulk-assign',
+        body: { fromSemesterId: 's1', versionIds: ['v2'] },
+      },
+    ]),
+  );
 });

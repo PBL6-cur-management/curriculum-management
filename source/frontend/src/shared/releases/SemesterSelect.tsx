@@ -29,8 +29,7 @@ export function SemesterSelect({
       loading={isPending}
       disabled={disabled}
       placeholder="Chọn học kỳ"
-      showSearch
-      optionFilterProp="label"
+      showSearch={{ optionFilterProp: 'label' }}
       options={(data ?? []).map((semester) => ({
         value: semester.id,
         label: semesterLabel(semester),

@@ -1,5 +1,6 @@
 import { BellOutlined } from '@ant-design/icons';
-import { Badge, Button, Flex, List, Popover } from 'antd';
+import { palette } from '../design-system/tokens';
+import { App, Badge, Button, Flex, List, Popover } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { ROUTES } from '../../routes';
@@ -13,6 +14,7 @@ import {
 
 // Unread count in the header; the count polls, the preview loads only while the popover is open.
 export function NotificationBell() {
+  const { message } = App.useApp();
   const { pathname } = useLocation();
   const { data, refetch } = useUnreadCount();
   const markAll = useMarkAllNotificationsRead();
@@ -36,10 +38,15 @@ export function NotificationBell() {
       open={open}
       onOpenChange={setOpen}
       trigger="click"
-      placement="bottomRight"
+      placement="rightBottom"
       content={
         <List
-          style={{ width: 360, maxWidth: 'calc(100vw - 48px)' }}
+          style={{
+            width: 360,
+            maxHeight: 'calc(100dvh - 64px)',
+            overflowY: 'auto',
+            maxWidth: 'calc(100vw - 48px)',
+          }}
           loading={preview.isLoading}
           dataSource={preview.data?.items}
           locale={{ emptyText: 'Không có thông báo.' }}
@@ -59,7 +66,14 @@ export function NotificationBell() {
                 type="text"
                 disabled={count === 0}
                 loading={markAll.isPending}
-                onClick={() => markAll.mutate()}
+                onClick={() =>
+                  markAll.mutate(undefined, {
+                    onError: () =>
+                      void message.error(
+                        'Không thể đánh dấu tất cả đã đọc. Vui lòng thử lại.',
+                      ),
+                  })
+                }
               >
                 Đánh dấu tất cả đã đọc
               </Button>
@@ -72,7 +86,7 @@ export function NotificationBell() {
         <Button
           type="text"
           icon={<BellOutlined />}
-          style={{ color: '#fff' }}
+          style={{ color: palette.slate700 }}
           aria-label="Thông báo"
         />
       </Badge>

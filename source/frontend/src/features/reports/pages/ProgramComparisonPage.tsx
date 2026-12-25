@@ -134,6 +134,7 @@ function ComparisonResult({ data }: { data: ProgramComparison }) {
               label: `Tương đương (${data.equivalent.length})`,
               children: (
                 <Table
+                  scroll={{ x: 'max-content' }}
                   rowKey={(pair) =>
                     `${pair.left.courseCode}:${pair.right.courseCode}`
                   }
@@ -205,7 +206,7 @@ export default function ProgramComparisonPage() {
         subtitle="Đối chiếu học phần, tín chỉ và học kỳ giữa hai phiên bản đã ban hành của cùng một chương trình."
       />
       <FilterBar>
-        <Flex vertical gap={4} style={{ flexBasis: 320 }}>
+        <Flex vertical gap={4} style={{ flexBasis: 340 }}>
           <Typography.Text>Chương trình đào tạo</Typography.Text>
           <ReportProgramSelect
             label="Chương trình đào tạo"

@@ -40,6 +40,7 @@ export function DocumentsCard({ request }: DocumentsCardProps) {
         size="small"
         rowKey="id"
         pagination={false}
+        scroll={{ x: 'max-content' }}
         dataSource={request.documents}
         locale={{ emptyText: NO_DOCUMENTS }}
         columns={[
@@ -52,7 +53,17 @@ export function DocumentsCard({ request }: DocumentsCardProps) {
           {
             title: 'Tệp',
             render: (_value, document) => (
-              <Button type="link" onClick={() => download(document)}>
+              <Button
+                type="link"
+                onClick={() => download(document)}
+                style={{
+                  whiteSpace: 'normal',
+                  textAlign: 'left',
+                  height: 'auto',
+                  paddingInline: 0,
+                  overflowWrap: 'anywhere',
+                }}
+              >
                 {document.fileName}
               </Button>
             ),

@@ -347,13 +347,15 @@ describe('FinalApprovalPage', () => {
     renderPage(
       preview({ effectiveSemester: SEMESTER, canAllowPastSemester: true }),
     );
-    const checkbox = await screen.findByRole('checkbox');
+    await screen.findByLabelText('Học kỳ hiệu lực');
     expect(
       screen.queryByText('Học kỳ đã chọn đã bắt đầu'),
     ).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     fireEvent.mouseDown(screen.getByLabelText('Học kỳ hiệu lực'));
     fireEvent.click(await screen.findByText('2026-2027-1 · 2026-09-02'));
     await screen.findByText('Học kỳ đã chọn đã bắt đầu');
+    const checkbox = screen.getByRole('checkbox');
     expect(checkbox).not.toBeChecked();
     fireEvent.click(checkbox);
     expect(checkbox).toBeChecked();

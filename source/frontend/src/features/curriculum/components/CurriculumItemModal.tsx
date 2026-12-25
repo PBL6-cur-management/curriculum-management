@@ -2,12 +2,15 @@ import {
   App,
   AutoComplete,
   Checkbox,
+  Col,
+  Flex,
   Form,
   Input,
   Modal,
   Radio,
+  Row,
   Select,
-  Space,
+  Tooltip,
   Typography,
 } from 'antd';
 import { CourseSelect } from '../../../shared/courses/CourseSelect';
@@ -139,13 +142,29 @@ export function CurriculumItemModal({
   return (
     <Modal
       open
+      centered
+      width={620}
       title={item ? `Sửa ${item.course.courseCode}` : 'Thêm học phần vào khung'}
       okText="Lưu"
       cancelText="Hủy"
-      onCancel={onClose}
+      closable={!pending}
+      keyboard={!pending}
+      mask={{ closable: !pending }}
+      cancelButtonProps={{ disabled: pending }}
+      onCancel={() => {
+        if (!pending) onClose();
+      }}
       onOk={() => form.submit()}
       confirmLoading={pending}
       destroyOnHidden
+      styles={{
+        body: {
+          maxHeight: 'calc(100vh - 200px)',
+          overflowY: 'auto',
+          overflowX: 'hidden',
+          paddingInlineEnd: 4,
+        },
+      }}
     >
       <Form<CurriculumItemFormValues>
         form={form}
@@ -171,84 +190,115 @@ export function CurriculumItemModal({
             />
           </Form.Item>
         )}
-        <Form.Item
-          name="plannedSemester"
-          label="Học kỳ"
-          rules={[{ required: true, message: 'Chọn học kỳ.' }]}
-        >
-          <Select options={semesterOptions(curriculum.version.semesterCount)} />
-        </Form.Item>
-        <Form.Item name="trackId" label="Định hướng / Chuyên ngành">
-          <Select
-            allowClear
-            placeholder="Khung chung (tất cả định hướng)"
-            options={trackOptions}
-            onChange={(nextTrackId: string | undefined) => {
-              const courseId = form.getFieldValue('courseId');
-              if (
-                courseId &&
-                excludedCourseIds(
-                  curriculum.items,
-                  nextTrackId ?? null,
-                ).includes(courseId)
-              ) {
-                form.setFieldValue('courseId', undefined);
+        <Row gutter={16}>
+          <Col xs={24} sm={10}>
+            <Form.Item
+              name="plannedSemester"
+              label="Học kỳ"
+              rules={[{ required: true, message: 'Chọn học kỳ.' }]}
+            >
+              <Select
+                options={semesterOptions(curriculum.version.semesterCount)}
+              />
+            </Form.Item>
+          </Col>
+          <Col xs={24} sm={14}>
+            <Form.Item name="trackId" label="Định hướng chuyên sâu">
+              <Select
+                allowClear
+                placeholder="Khung chung (tất cả định hướng)"
+                options={trackOptions}
+                onChange={(nextTrackId: string | undefined) => {
+                  const courseId = form.getFieldValue('courseId');
+                  if (
+                    courseId &&
+                    excludedCourseIds(
+                      curriculum.items,
+                      nextTrackId ?? null,
+                    ).includes(courseId)
+                  ) {
+                    form.setFieldValue('courseId', undefined);
+                  }
+                }}
+              />
+            </Form.Item>
+          </Col>
+        </Row>
+        <Row gutter={16}>
+          <Col xs={24} sm={12}>
+            <Form.Item
+              name="blockSymbol"
+              label="Khối kiến thức"
+              rules={[
+                {
+                  max: CURRICULUM_FORM_LIMITS.BLOCK_SYMBOL_MAX,
+                  message: `Ký hiệu tối đa ${CURRICULUM_FORM_LIMITS.BLOCK_SYMBOL_MAX} ký tự.`,
+                },
+              ]}
+            >
+              <AutoComplete
+                allowClear
+                options={curriculum.knowledgeBlocks.map((block) => ({
+                  value: block.blockCode,
+                  label: `${block.blockCode} — ${block.blockName}`,
+                }))}
+                filterOption={(input, option) =>
+                  String(option?.label ?? option?.value ?? '')
+                    .toLocaleLowerCase('vi')
+                    .includes(input.toLocaleLowerCase('vi'))
+                }
+              />
+            </Form.Item>
+          </Col>
+          <Col xs={24} sm={12}>
+            <Form.Item
+              name="isElective"
+              label="Loại"
+              extra={
+                item?.electiveGroup &&
+                'Gỡ khỏi nhóm tự chọn trước khi đổi thành bắt buộc.'
               }
-            }}
-          />
-        </Form.Item>
-        <Form.Item
-          name="blockSymbol"
-          label="Khối kiến thức"
-          rules={[
-            {
-              max: CURRICULUM_FORM_LIMITS.BLOCK_SYMBOL_MAX,
-              message: `Ký hiệu tối đa ${CURRICULUM_FORM_LIMITS.BLOCK_SYMBOL_MAX} ký tự.`,
-            },
-          ]}
-        >
-          <AutoComplete
-            allowClear
-            options={curriculum.knowledgeBlocks.map((block) => ({
-              value: block.blockCode,
-              label: `${block.blockCode} — ${block.blockName}`,
-            }))}
-            filterOption={(input, option) =>
-              String(option?.value ?? '')
-                .toLocaleLowerCase('vi')
-                .includes(input.toLocaleLowerCase('vi'))
-            }
-          />
-        </Form.Item>
-        <Form.Item
-          name="isElective"
-          label="Loại"
-          extra={
-            item?.electiveGroup &&
-            'Gỡ khỏi nhóm tự chọn trước khi đổi thành bắt buộc.'
-          }
-        >
-          <Radio.Group
-            disabled={Boolean(item?.electiveGroup)}
-            options={[
-              { value: false, label: ELECTIVE_KIND_LABELS.compulsory },
-              { value: true, label: ELECTIVE_KIND_LABELS.elective },
-            ]}
-          />
-        </Form.Item>
-        <Space size="large">
-          <Form.Item name="htDa" valuePropName="checked">
-            <Checkbox>{HT_DA_LABEL}</Checkbox>
+            >
+              <Radio.Group
+                disabled={Boolean(item?.electiveGroup)}
+                options={[
+                  { value: false, label: ELECTIVE_KIND_LABELS.compulsory },
+                  { value: true, label: ELECTIVE_KIND_LABELS.elective },
+                ]}
+              />
+            </Form.Item>
+          </Col>
+        </Row>
+        <Flex wrap gap={16} style={{ minWidth: 0 }}>
+          <Form.Item
+            name="htDa"
+            valuePropName="checked"
+            style={{ minWidth: 0, marginBottom: 12 }}
+          >
+            <Checkbox>
+              <Tooltip title="Học phần phải học trước khi đăng ký Đồ án tốt nghiệp">
+                <span>Học trước Đồ án TN ({HT_DA_LABEL})</span>
+              </Tooltip>
+            </Checkbox>
           </Form.Item>
-          <Form.Item name="tqDa" valuePropName="checked">
-            <Checkbox>{TQ_DA_LABEL}</Checkbox>
+          <Form.Item
+            name="tqDa"
+            valuePropName="checked"
+            style={{ minWidth: 0, marginBottom: 12 }}
+          >
+            <Checkbox>
+              <Tooltip title="Học phần phải hoàn thành (đạt) trước khi đăng ký Đồ án tốt nghiệp">
+                <span>Tiên quyết Đồ án TN ({TQ_DA_LABEL})</span>
+              </Tooltip>
+            </Checkbox>
           </Form.Item>
-        </Space>
-        <Space align="start">
+        </Flex>
+        <Flex wrap gap={16} align="flex-start" style={{ minWidth: 0 }}>
           <Form.Item
             name="minStudiedScore"
             label="Điểm học"
             rules={CURRICULUM_SCORE_RULES}
+            style={{ flex: '1 1 200px', minWidth: 0 }}
           >
             <Input inputMode="decimal" placeholder="Ví dụ: 4.0" />
           </Form.Item>
@@ -256,10 +306,11 @@ export function CurriculumItemModal({
             name="minTransferScore"
             label="Điểm chuyển"
             rules={CURRICULUM_SCORE_RULES}
+            style={{ flex: '1 1 200px', minWidth: 0 }}
           >
             <Input inputMode="decimal" placeholder="Ví dụ: 5.5" />
           </Form.Item>
-        </Space>
+        </Flex>
         <Form.Item
           name="note"
           label="Ghi chú"

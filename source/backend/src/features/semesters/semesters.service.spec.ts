@@ -966,6 +966,7 @@ describe('SemestersService', () => {
             semesterCode: '2710',
             academicYear: '2027-2028',
             startDate: new Date('2027-08-02T00:00:00.000Z'),
+            startDateEstimated: false,
           },
           programVersion: {
             id: 'v1',
@@ -985,6 +986,7 @@ describe('SemestersService', () => {
             semesterCode: '2710',
             academicYear: '2027-2028',
             startDate: new Date('2027-08-02T00:00:00.000Z'),
+            startDateEstimated: false,
           },
           programVersion: {
             id: 'v2',
@@ -1030,6 +1032,11 @@ describe('SemestersService', () => {
       programCode: 'CNTT',
       disabledAt: null,
       fromSemesterStartDate: '2027-08-02',
+      fromSemesterStartDateEstimated: false,
+    });
+    expect(detail.semesters[0]).toMatchObject({
+      id: 's1',
+      startDateEstimated: false,
     });
     expect(detail.programVersions[1]).toMatchObject({
       id: 'cv-disabled',

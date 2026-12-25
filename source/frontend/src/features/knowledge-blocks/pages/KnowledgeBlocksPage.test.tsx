@@ -51,25 +51,31 @@ it('applies a course exemption then clears it back to the default for an unassig
     screen.getByRole('tab', { name: 'Cấu hình ngoại lệ theo Học phần' }),
   );
   const select = await screen.findByRole('combobox', {
-    name: 'Quy định duyệt Cấp 2 cho IT001',
+    name: 'Quy định Giám đốc CTĐT duyệt cho IT001',
   });
-  expect(screen.getByText('Mặc định (Qua Cấp 2)')).toBeVisible();
+  expect(screen.getByText('Mặc định (Giám đốc CTĐT duyệt)')).toBeVisible();
   fireEvent.mouseDown(select);
   fireEvent.click(
-    await screen.findByText('Bỏ qua GĐ CTĐT', {
+    await screen.findByText('Không qua Giám đốc CTĐT', {
       selector: '.ant-select-item-option-content',
     }),
   );
-  expect(await screen.findByText('Bỏ qua Cấp 2')).toBeVisible();
+  expect(
+    await screen.findByText('Không qua Giám đốc CTĐT', {
+      selector: '.ant-tag',
+    }),
+  ).toBeVisible();
   expect(client.getQueryState(detail)?.isInvalidated).toBe(true);
   await waitFor(() => expect(select).toBeEnabled());
   fireEvent.mouseDown(select);
   fireEvent.click(
-    await screen.findByText('Mặc định (Qua Cấp 2)', {
+    await screen.findByText('Mặc định (Giám đốc CTĐT duyệt)', {
       selector: '.ant-select-item-option-content',
     }),
   );
-  expect(await screen.findByText('Qua GĐ CTĐT (Cấp 2)')).toBeVisible();
+  expect(
+    await screen.findByText('Giám đốc CTĐT duyệt', { selector: '.ant-tag' }),
+  ).toBeVisible();
   const url = '/api/knowledge-blocks/director-routing/courses/c1';
   expect(writes).toEqual([
     { url, body: { requiresDirectorApprovalOverride: false } },

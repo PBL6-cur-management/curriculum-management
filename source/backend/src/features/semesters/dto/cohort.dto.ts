@@ -82,6 +82,7 @@ export class CohortProgramVersionDto {
   @ApiProperty() fromAcademicYear!: string;
   @ApiProperty({ format: 'date', type: String, nullable: true })
   fromSemesterStartDate!: string | null;
+  @ApiProperty() fromSemesterStartDateEstimated!: boolean;
   @ApiProperty({ format: 'date-time', type: String, nullable: true })
   disabledAt!: string | null;
   @ApiProperty() scheduleRevision!: string;
@@ -94,6 +95,7 @@ export class CohortSemesterItemDto {
   @ApiProperty() academicYear!: string;
   @ApiProperty() termInYear!: number;
   @ApiProperty({ type: String, nullable: true }) startDate!: string | null;
+  @ApiProperty() startDateEstimated!: boolean;
 }
 
 export class CohortChangeRequestDto {

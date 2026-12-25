@@ -230,7 +230,7 @@ export function RequestTypeScopeGuide({
           </Flex>
           <Typography.Text
             type="secondary"
-            style={{ fontSize: 13, lineHeight: 1.55 }}
+            style={{ fontSize: 14, lineHeight: 1.55 }}
           >
             Chọn một <strong>Loại đề xuất</strong> ở cột bên trái để xem chi
             tiết các nội dung được phép chỉnh sửa, phạm vi loại trừ và quy trình
@@ -246,7 +246,7 @@ export function RequestTypeScopeGuide({
           >
             <Typography.Text
               style={{
-                fontSize: 12,
+                fontSize: 13.5,
                 fontWeight: 600,
                 color: palette.slate600,
                 textTransform: 'uppercase',
@@ -255,17 +255,13 @@ export function RequestTypeScopeGuide({
             >
               Gợi ý chọn nhanh
             </Typography.Text>
-            <Typography.Text
-              style={{ fontSize: 12.5, color: palette.slate700 }}
-            >
+            <Typography.Text style={{ fontSize: 14, color: palette.slate700 }}>
               <strong>Cấp Chương trình:</strong> Đổi khung môn học, chuyên
               ngành, định mức tín chỉ hoặc số học kỳ (loại Khung CTĐT); đổi tên
               CTĐT hoặc ngành (loại Thông tin CTĐT); đổi PLO & ma trận (loại
               Chuẩn đầu ra).
             </Typography.Text>
-            <Typography.Text
-              style={{ fontSize: 12.5, color: palette.slate700 }}
-            >
+            <Typography.Text style={{ fontSize: 14, color: palette.slate700 }}>
               <strong>Cấp Học phần:</strong> Đổi nội dung đề cương, trọng số
               điểm, CLO hoặc quan hệ tiên quyết chọn đúng loại tương ứng.
             </Typography.Text>
@@ -293,7 +289,7 @@ export function RequestTypeScopeGuide({
           <Flex align="center" justify="space-between" wrap gap={8}>
             <Typography.Text
               style={{
-                fontSize: 11.5,
+                fontSize: 13.5,
                 fontWeight: 600,
                 color: palette.brandStrong,
                 textTransform: 'uppercase',
@@ -302,7 +298,7 @@ export function RequestTypeScopeGuide({
             >
               Phạm vi chỉnh sửa
             </Typography.Text>
-            <Tag color="blue" style={{ marginInlineEnd: 0, fontSize: 12 }}>
+            <Tag color="blue" style={{ marginInlineEnd: 0, fontSize: 13.5 }}>
               {guide.targetLabel}
             </Tag>
           </Flex>
@@ -314,7 +310,7 @@ export function RequestTypeScopeGuide({
           </Typography.Title>
           <Typography.Text
             type="secondary"
-            style={{ fontSize: 13, lineHeight: 1.55 }}
+            style={{ fontSize: 14, lineHeight: 1.55 }}
           >
             {guide.summary}
           </Typography.Text>
@@ -332,7 +328,7 @@ export function RequestTypeScopeGuide({
         >
           <Typography.Text
             strong
-            style={{ fontSize: 12.5, color: palette.passStrong }}
+            style={{ fontSize: 14, color: palette.passStrong }}
           >
             Có thể chỉnh sửa trong loại đề xuất này
           </Typography.Text>
@@ -342,14 +338,14 @@ export function RequestTypeScopeGuide({
                 <CheckCircleOutlined
                   style={{
                     color: palette.pass,
-                    fontSize: 13.5,
+                    fontSize: 14,
                     marginTop: 3,
                     flexShrink: 0,
                   }}
                 />
                 <Typography.Text
                   style={{
-                    fontSize: 13,
+                    fontSize: 14,
                     color: palette.slate800,
                     lineHeight: 1.45,
                   }}
@@ -365,7 +361,7 @@ export function RequestTypeScopeGuide({
           <Flex vertical gap={6}>
             <Typography.Text
               strong
-              style={{ fontSize: 12.5, color: palette.slate600 }}
+              style={{ fontSize: 14, color: palette.slate600 }}
             >
               Không thuộc phạm vi loại này
             </Typography.Text>
@@ -374,14 +370,14 @@ export function RequestTypeScopeGuide({
                 <CloseCircleOutlined
                   style={{
                     color: palette.slate400,
-                    fontSize: 13,
+                    fontSize: 14,
                     marginTop: 3,
                     flexShrink: 0,
                   }}
                 />
                 <Typography.Text
                   type="secondary"
-                  style={{ fontSize: 12.5, lineHeight: 1.45 }}
+                  style={{ fontSize: 14, lineHeight: 1.45 }}
                 >
                   {item}
                 </Typography.Text>
@@ -402,12 +398,12 @@ export function RequestTypeScopeGuide({
             <DeploymentUnitOutlined
               style={{
                 color: palette.brand,
-                fontSize: 13.5,
+                fontSize: 14,
                 marginTop: 3,
                 flexShrink: 0,
               }}
             />
-            <Typography.Text style={{ color: palette.slate700 }}>
+            <Typography.Text style={{ fontSize: 14, color: palette.slate700 }}>
               <strong>Luồng duyệt:</strong> {guide.approvalFlow}
             </Typography.Text>
           </Flex>
@@ -415,14 +411,12 @@ export function RequestTypeScopeGuide({
             <TagOutlined
               style={{
                 color: palette.brand,
-                fontSize: 13.5,
+                fontSize: 14,
                 marginTop: 3,
                 flexShrink: 0,
               }}
             />
-            <Typography.Text
-              style={{ fontSize: 12.5, color: palette.slate700 }}
-            >
+            <Typography.Text style={{ fontSize: 14, color: palette.slate700 }}>
               <strong>Hiệu lực sau duyệt:</strong> {guide.versionImpact}
             </Typography.Text>
           </Flex>
@@ -430,14 +424,14 @@ export function RequestTypeScopeGuide({
             <InfoCircleOutlined
               style={{
                 color: palette.slate400,
-                fontSize: 13,
+                fontSize: 14,
                 marginTop: 3,
                 flexShrink: 0,
               }}
             />
             <Typography.Text
               type="secondary"
-              style={{ fontSize: 12, lineHeight: 1.45 }}
+              style={{ fontSize: 13.5, lineHeight: 1.45 }}
             >
               Sau khi tạo nháp, hệ thống sẽ tạo bản sao riêng để soạn nội dung
               và tự động đối chiếu khác biệt trước khi gửi duyệt.

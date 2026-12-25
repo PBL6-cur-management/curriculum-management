@@ -128,10 +128,12 @@ export function FinalApprovalPreview({ preview }: FinalApprovalPreviewProps) {
       {detail && (
         <Modal
           open
+          centered
+          width={680}
           title={`Kiểm tra trước ban hành · ${detail.programCode}`}
           footer={null}
           onCancel={() => setDetailId(null)}
-          styles={{ body: { maxHeight: '60vh', overflowY: 'auto' } }}
+          styles={{ body: { maxHeight: '65vh', overflowY: 'auto', paddingRight: 4 } }}
         >
           <ImpactTable
             label="Tìm nội dung cần kiểm tra"

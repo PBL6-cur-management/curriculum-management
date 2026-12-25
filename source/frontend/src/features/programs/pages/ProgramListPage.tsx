@@ -1,6 +1,14 @@
 import './ProgramListPage.css';
 import { useEffect, useState } from 'react';
-import { DatePicker, Flex, Input, Result, Select, Typography } from 'antd';
+import {
+  DatePicker,
+  Flex,
+  Input,
+  Result,
+  Select,
+  Tooltip,
+  Typography,
+} from 'antd';
 import dayjs from 'dayjs';
 import type { TableColumnsType } from 'antd';
 import { Link, generatePath } from 'react-router';
@@ -110,21 +118,26 @@ export function ProgramListPage() {
     {
       title: 'Chương trình',
       key: 'program',
-      width: 180,
+      width: 200,
       ellipsis: { showTitle: false },
       render: (_value, row) => (
         <Link to={generatePath(ROUTES.programDetail, { programId: row.id })}>
-          <Flex vertical>
-            <Typography.Text
-              strong
-              ellipsis={{ tooltip: true }}
-              style={{ color: 'inherit' }}
-            >
-              {row.programName}
-            </Typography.Text>
+          <Flex vertical style={{ minWidth: 0 }}>
+            <Tooltip title={row.programName} trigger={['hover', 'focus']}>
+              <Typography.Text
+                strong
+                ellipsis
+                style={{ color: 'inherit', display: 'block', maxWidth: '100%' }}
+              >
+                {row.programName}
+              </Typography.Text>
+            </Tooltip>
             <Typography.Text
               type="secondary"
-              style={{ fontVariantNumeric: 'tabular-nums' }}
+              style={{
+                fontVariantNumeric: 'tabular-nums',
+                overflowWrap: 'anywhere',
+              }}
             >
               {row.programCode}
             </Typography.Text>
@@ -140,7 +153,9 @@ export function ProgramListPage() {
           title: PROGRAM_COLUMN_LABELS.MAJOR_CODE,
           dataIndex: 'majorCode',
           width: 115,
-          onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
+          onCell: () => ({
+            style: { whiteSpace: 'normal', overflowWrap: 'anywhere' },
+          }),
           render: (code: string) => (
             <span style={{ fontVariantNumeric: 'tabular-nums' }}>{code}</span>
           ),
@@ -154,7 +169,7 @@ export function ProgramListPage() {
         {
           title: PROGRAM_FILTER_LABELS.DEGREE_LEVEL,
           dataIndex: 'degreeLevel',
-          width: 70,
+          width: 75,
           render: (level: DegreeLevel) => (
             <span style={{ color: palette.slate600 }}>
               {DEGREE_LEVEL_LABELS[level]}
@@ -165,7 +180,7 @@ export function ProgramListPage() {
     },
     {
       title: 'Phiên bản',
-      width: 135,
+      width: 155,
       render: (_value, row) => (
         <ReleasedVersionLinks
           programId={row.id}
@@ -175,7 +190,7 @@ export function ProgramListPage() {
     },
     {
       title: PROGRAM_COLUMN_LABELS.COHORTS,
-      width: 84,
+      width: 88,
       render: (_value, row) => (
         <CohortLinks programId={row.id} versions={row.releasedVersions} />
       ),
@@ -210,7 +225,7 @@ export function ProgramListPage() {
     {
       title: 'Trạng thái',
       dataIndex: 'status',
-      width: 108,
+      width: 140,
       render: (status: ProgramStatus, row) => (
         <ProgramStatusTag
           status={status}
@@ -245,8 +260,7 @@ export function ProgramListPage() {
         <Select
           popupMatchSelectWidth={false}
           allowClear
-          showSearch
-          optionFilterProp="label"
+          showSearch={{ optionFilterProp: 'label' }}
           aria-label={PROGRAM_FILTER_LABELS.MAJOR}
           placeholder={PROGRAM_FILTER_LABELS.MAJOR}
           value={filters.majorId}
@@ -303,7 +317,7 @@ export function ProgramListPage() {
       <DataTable<ProgramSummary>
         className="program-list-table"
         tableLayout="fixed"
-        scroll={{ x: 1080 }}
+        scroll={{ x: 1160 }}
         rowKey="id"
         columns={columns}
         dataSource={data?.items ?? []}

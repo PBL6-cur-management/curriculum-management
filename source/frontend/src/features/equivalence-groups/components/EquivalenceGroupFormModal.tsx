@@ -40,13 +40,14 @@ export function EquivalenceGroupFormModal({
   const onFinish = (values: FormValues) => {
     setServerError(null);
     const manualCode = values.groupCode?.trim();
+    const trimmedNote = values.note?.trim() || null;
     if (group)
       update.mutate(
         {
           groupId: group.id,
           body: {
             ...(manualCode ? { groupCode: manualCode } : {}),
-            note: values.note ?? null,
+            note: trimmedNote,
           },
         },
         { onSuccess: onClose, onError: fail },
@@ -55,20 +56,29 @@ export function EquivalenceGroupFormModal({
       create.mutate(
         {
           ...(manualCode ? { groupCode: manualCode } : {}),
-          note: values.note ?? null,
+          note: trimmedNote,
           courseIds: values.courseIds ?? [],
         },
         { onSuccess: onClose, onError: fail },
       );
   };
 
+  const saving = create.isPending || update.isPending;
+
   return (
     <Modal
       open
+      centered
       title={group ? `Sửa nhóm ${group.groupCode}` : 'Tạo nhóm tương đương'}
-      onCancel={onClose}
+      closable={!saving}
+      mask={{ closable: !saving }}
+      keyboard={!saving}
+      cancelButtonProps={{ disabled: saving }}
+      onCancel={() => {
+        if (!saving) onClose();
+      }}
       onOk={() => form.submit()}
-      confirmLoading={create.isPending || update.isPending}
+      confirmLoading={saving}
       okText="Lưu"
       cancelText="Hủy"
     >
@@ -84,6 +94,7 @@ export function EquivalenceGroupFormModal({
         form={form}
         layout="vertical"
         onFinish={onFinish}
+        onValuesChange={() => setServerError(null)}
         initialValues={{ groupCode: group?.groupCode, note: group?.note }}
       >
         <Form.Item

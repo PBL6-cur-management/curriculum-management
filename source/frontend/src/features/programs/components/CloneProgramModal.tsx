@@ -46,6 +46,9 @@ export function CloneProgramModal({
       },
       {
         onSuccess: (created) => {
+          void message.success(
+            `Đã nhân bản chương trình ${created.programCode}.`,
+          );
           onClose();
           void navigate(
             generatePath(ROUTES.programDetail, { programId: created.id }),
@@ -63,9 +66,15 @@ export function CloneProgramModal({
   return (
     <Modal
       open
+      destroyOnHidden
       title={`Nhân bản ${program.programCode}`}
       okText="Nhân bản"
-      onCancel={onClose}
+      cancelText="Hủy"
+      closable={!clone.isPending}
+      keyboard={!clone.isPending}
+      mask={{ closable: !clone.isPending }}
+      cancelButtonProps={{ disabled: clone.isPending }}
+      onCancel={() => !clone.isPending && onClose()}
       onOk={() => form.submit()}
       confirmLoading={clone.isPending}
     >

@@ -182,7 +182,9 @@ describe('ChangeRequestFormPage', () => {
     fireEvent.mouseDown(
       await screen.findByRole('combobox', { name: 'Loại đề xuất' }),
     );
-    fireEvent.click(await screen.findByText('Chuẩn đầu ra (PLO/CLO)'));
+    fireEvent.click(
+      await screen.findByText('Chuẩn đầu ra chương trình (PLO & Ma trận)'),
+    );
     expect(
       await screen.findByText('1024034 — Kỹ thuật máy tính'),
     ).toBeInTheDocument();

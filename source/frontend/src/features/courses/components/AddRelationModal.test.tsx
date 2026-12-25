@@ -81,9 +81,9 @@ describe('AddRelationModal', () => {
   it('shows the threshold only for a prerequisite', async () => {
     renderModal();
     expect(screen.queryByLabelText('Ngưỡng điểm')).not.toBeInTheDocument();
-    await choose('IT001', 'Cần đạt tiên quyết học phần');
+    await choose('Loại quan hệ của học phần IT001', 'Cần đạt tiên quyết học phần');
     expect(await screen.findByLabelText('Ngưỡng điểm')).toBeInTheDocument();
-    await choose('IT001', 'Học song hành với');
+    await choose('Loại quan hệ của học phần IT001', 'Học song hành với');
     await waitFor(() =>
       expect(screen.queryByLabelText('Ngưỡng điểm')).not.toBeInTheDocument(),
     );
@@ -91,7 +91,7 @@ describe('AddRelationModal', () => {
 
   it('blocks a threshold above 10 before anything is sent', async () => {
     const { posts, onClose } = renderModal();
-    await choose('IT001', 'Cần đạt tiên quyết học phần');
+    await choose('Loại quan hệ của học phần IT001', 'Cần đạt tiên quyết học phần');
     await choose('Học phần', OTHER_LABEL);
     fireEvent.change(screen.getByLabelText('Ngưỡng điểm'), {
       target: { value: '10.5' },
@@ -104,7 +104,7 @@ describe('AddRelationModal', () => {
 
   it('sends the other course as the source of a requirement this course has, with the 0..10 threshold', async () => {
     const { posts, onClose } = renderModal();
-    await choose('IT001', 'Cần đạt tiên quyết học phần');
+    await choose('Loại quan hệ của học phần IT001', 'Cần đạt tiên quyết học phần');
     await choose('Học phần', OTHER_LABEL);
     fireEvent.change(screen.getByLabelText('Ngưỡng điểm'), {
       target: { value: '5.5' },
@@ -123,7 +123,7 @@ describe('AddRelationModal', () => {
 
   it('posts this course as the source of "Được thay thế bởi"', async () => {
     const { posts, onClose } = renderModal();
-    await choose('IT001', 'Được thay thế bởi');
+    await choose('Loại quan hệ của học phần IT001', 'Được thay thế bởi');
     await choose('Học phần', OTHER_LABEL);
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
@@ -143,7 +143,7 @@ describe('AddRelationModal', () => {
     const { onClose } = renderModal(() =>
       json({ code: 'REQUISITE_CYCLE', message }, 409),
     );
-    await choose('IT001', 'Cần học trước học phần');
+    await choose('Loại quan hệ của học phần IT001', 'Cần học trước học phần');
     await choose('Học phần', OTHER_LABEL);
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     expect(await screen.findByText(message)).toBeInTheDocument();

@@ -17,7 +17,10 @@ import {
   semesterLabel,
 } from '../../../shared/releases/semesters';
 import type { CohortVersionAssignment } from '../api/releases';
-import { ASSIGNMENT_REVISION_CHANGED } from '../constants/releaseLabels';
+import {
+  ASSIGNMENT_REVISION_CHANGED,
+  ASSIGNMENT_STATUS_LABELS,
+} from '../constants/releaseLabels';
 import {
   RELEASE_QUERY_ROOT,
   useUpdateCohortVersionStatus,
@@ -136,6 +139,7 @@ export function CohortVersionStatusModal({
           : `Xác nhận ${action}`
       }
       okButtonProps={{
+        danger: disabling && !(needsReload && !update.isPending),
         disabled: pending || ((conflict || forbidden) && !needsReload),
       }}
       cancelText="Hủy"
@@ -190,10 +194,17 @@ export function CohortVersionStatusModal({
               label: 'Thay đổi trạng thái',
               children: (
                 <Flex wrap gap={4}>
-                  <Tag>{disabling ? 'Trong lịch' : 'Đã vô hiệu hóa'}</Tag> →{' '}
+                  <Tag>
+                    {disabling
+                      ? ASSIGNMENT_STATUS_LABELS.ENABLED
+                      : ASSIGNMENT_STATUS_LABELS.DISABLED}
+                  </Tag>{' '}
+                  →{' '}
                   <Tag color={disabling ? 'red' : 'green'}>
                     <strong>
-                      {disabling ? 'Đã vô hiệu hóa' : 'Trong lịch'}
+                      {disabling
+                        ? ASSIGNMENT_STATUS_LABELS.DISABLED
+                        : ASSIGNMENT_STATUS_LABELS.ENABLED}
                     </strong>
                   </Tag>
                 </Flex>

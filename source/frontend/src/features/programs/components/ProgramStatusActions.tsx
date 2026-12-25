@@ -48,8 +48,9 @@ export function ProgramStatusActions({ program }: ProgramStatusActionsProps) {
           title: `${label} ${program.programCode}?`,
           content: active ? DEACTIVATE_TEXT : undefined,
           okText: label,
+          cancelText: 'Hủy',
           okButtonProps: { danger: active },
-          onOk: () => run().catch(() => undefined),
+          onOk: () => run(),
         })
       }
     >

@@ -78,14 +78,21 @@ export function ProgramTrackModal({
   return (
     <Modal
       open
+      centered
       title={
         track
           ? `Sửa định hướng ${track.trackCode}`
-          : 'Thêm định hướng / chuyên ngành con'
+          : 'Thêm định hướng chuyên sâu'
       }
       okText="Lưu"
       cancelText="Hủy"
-      onCancel={onClose}
+      closable={!pending}
+      keyboard={!pending}
+      mask={{ closable: !pending }}
+      cancelButtonProps={{ disabled: pending }}
+      onCancel={() => {
+        if (!pending) onClose();
+      }}
       onOk={() => form.submit()}
       confirmLoading={pending}
       destroyOnHidden

@@ -44,17 +44,19 @@ export function MemberTable({
   async function revokeRow(row: SubjectGroupMember) {
     try {
       await revoke.mutateAsync({ groupId, memberId: row.id });
+      void message.success('Đã thu hồi thành viên.');
     } catch (error) {
       void message.error(
         error instanceof ApiError
           ? error.message
           : 'Không thể thu hồi dòng thành viên',
       );
+      throw error;
     }
   }
 
-  function confirmPromote(row: SubjectGroupMember) {
-    modal.confirm({
+  async function confirmPromote(row: SubjectGroupMember) {
+    await modal.confirm({
       title: `Thăng cấp ${row.lecturer.fullName} làm Điều phối?`,
       content:
         'Giảng viên sẽ được gán vai trò Điều phối nhóm chuyên môn kể từ hôm nay.',
@@ -73,13 +75,14 @@ export function MemberTable({
               ? error.message
               : 'Không thể thăng cấp Điều phối',
           );
+          throw error;
         }
       },
     });
   }
 
-  function confirmDemote(row: SubjectGroupMember) {
-    modal.confirm({
+  async function confirmDemote(row: SubjectGroupMember) {
+    await modal.confirm({
       title: `Hạ quyền Điều phối của ${row.lecturer.fullName}?`,
       content:
         'Quyền Điều phối sẽ kết thúc hiệu lực; giảng viên vẫn giữ tư cách Thành viên nhóm.',
@@ -98,6 +101,7 @@ export function MemberTable({
               ? error.message
               : 'Không thể hạ quyền Điều phối',
           );
+          throw error;
         }
       },
     });
@@ -161,10 +165,7 @@ export function MemberTable({
                   onClick: () => confirmPromote(row),
                 });
               }
-              if (
-                row.state === 'ACTIVE' &&
-                row.memberRole === 'COORDINATOR'
-              ) {
+              if (row.state === 'ACTIVE' && row.memberRole === 'COORDINATOR') {
                 items.push({
                   key: 'demote',
                   icon: <ArrowDownOutlined />,
@@ -185,8 +186,8 @@ export function MemberTable({
                   icon: <DeleteOutlined />,
                   label: 'Thu hồi',
                   danger: true,
-                  onClick: () => {
-                    modal.confirm({
+                  onClick: async () => {
+                    await modal.confirm({
                       title: 'Thu hồi dòng thành viên?',
                       content:
                         'Dùng khi dòng này nhập nhầm. Lịch sử vẫn giữ dòng đã thu hồi.',
@@ -219,6 +220,7 @@ export function MemberTable({
         pagination={false}
       />
       <EndMemberModal
+        key={ending?.id ?? 'closed'}
         groupId={groupId}
         row={ending}
         onClose={() => setEnding(null)}

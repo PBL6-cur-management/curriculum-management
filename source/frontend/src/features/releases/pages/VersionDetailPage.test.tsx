@@ -113,7 +113,12 @@ describe('VersionDetailPage (MH-47)', () => {
       await screen.findByRole('button', { name: 'Đổi học kỳ hiệu lực' }),
     );
     await selectSemester('2010 · 2020-09-01 · Đã bắt đầu');
-    await waitFor(() => expect(screen.getByText(/BR-16/)).toBeVisible());
+    await waitFor(() =>
+      expect(
+        screen.getByText(/không thể áp dụng cho học kỳ đã bắt đầu/),
+      ).toBeVisible(),
+    );
+    expect(screen.queryByText(/BR-16/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Lưu thay đổi' })).toBeDisabled();
     expect(
       screen.queryByRole('checkbox', { name: /Áp dụng khẩn cấp/ }),
@@ -163,11 +168,26 @@ describe('VersionDetailPage (MH-47)', () => {
       versionDetail({
         originRequest: { id: 'r9', requestCode: 'DX-2026-0009' },
       }),
+      ['program.view', 'outcome.view', 'changeRequest.view'],
     );
 
     expect(
       await screen.findByRole('link', { name: 'DX-2026-0009' }),
     ).toHaveAttribute('href', '/change-requests/r9');
+  });
+
+  it('renders origin request code as plain text without changeRequest.view', async () => {
+    renderPage(
+      versionDetail({
+        originRequest: { id: 'r9', requestCode: 'DX-2026-0009' },
+      }),
+      ['program.view'],
+    );
+
+    expect(await screen.findByText('DX-2026-0009')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'DX-2026-0009' }),
+    ).not.toBeInTheDocument();
   });
 
   it('names a correction and what it corrects, and the one that corrected the version', async () => {

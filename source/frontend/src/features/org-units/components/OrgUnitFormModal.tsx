@@ -1,3 +1,4 @@
+import { modalLock } from '../../../shared/design-system/modalLock';
 import { App, Checkbox, Form, Input, Modal, Radio } from 'antd';
 import { useEffect } from 'react';
 import { ApiError } from '../../../shared/api/client';
@@ -31,8 +32,7 @@ export function OrgUnitFormModal({
   const create = useCreateOrgUnit();
   const update = useUpdateOrgUnit();
   const unitType = Form.useWatch('unitType', form) as
-    | OrgUnit['unitType']
-    | undefined;
+    OrgUnit['unitType'] | undefined;
   useEffect(() => {
     if (open)
       form.setFieldsValue({
@@ -42,7 +42,6 @@ export function OrgUnitFormModal({
         isExternal: Boolean(unit?.isExternal),
         parentUnitId: parent?.id ?? unit?.parentUnitId,
       });
-    else form.resetFields();
   }, [form, open, parent, unit]);
   async function submit(values: {
     unitCode?: string;
@@ -74,6 +73,7 @@ export function OrgUnitFormModal({
               : {}),
           },
         });
+      void message.success('Đã lưu đơn vị.');
       onClose();
     } catch (error) {
       if (error instanceof ApiError && error.code === 'UNIT_CODE_TAKEN')
@@ -87,8 +87,9 @@ export function OrgUnitFormModal({
   return (
     <Modal
       open={open}
+      afterClose={() => form.resetFields()}
       title={mode === 'create' ? 'Thêm đơn vị' : 'Sửa đơn vị'}
-      onCancel={onClose}
+      {...modalLock(create.isPending || update.isPending, onClose)}
       onOk={() => form.submit()}
       confirmLoading={create.isPending || update.isPending}
     >

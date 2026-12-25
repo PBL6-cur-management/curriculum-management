@@ -179,8 +179,7 @@ export function VersionInfoEditPage() {
               <Form.Item label="Ngành đào tạo">
                 <Select
                   allowClear
-                  showSearch
-                  optionFilterProp="label"
+                  showSearch={{ optionFilterProp: 'label' }}
                   placeholder="Chọn ngành đào tạo để tự động điền mã và tên ngành"
                   value={selectedMajorId}
                   options={majorOptions}

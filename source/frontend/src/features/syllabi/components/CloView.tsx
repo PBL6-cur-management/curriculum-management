@@ -27,8 +27,11 @@ export function CloView({ clos }: CloViewProps) {
     },
     {
       title: 'Chuẩn đầu ra học phần (1)',
-      minWidth: 320,
+      width: 340,
       dataIndex: 'description',
+      onCell: () => ({
+        style: { whiteSpace: 'normal', overflowWrap: 'anywhere' },
+      }),
     },
     ...(hasCognitiveLevel
       ? [
@@ -43,25 +46,25 @@ export function CloView({ clos }: CloViewProps) {
     {
       title: 'Kiến thức (2)',
       dataIndex: 'knowledgeLevel',
-      width: 130,
+      width: 120,
       render: (value: string | null) => value ?? '—',
     },
     {
       title: 'Kỹ năng (3)',
       dataIndex: 'skillLevel',
-      width: 130,
+      width: 120,
       render: (value: string | null) => value ?? '—',
     },
     {
       title: 'Mức tự chủ và trách nhiệm (4)',
       dataIndex: 'autonomyLevel',
-      width: 150,
+      width: 140,
       render: (value: string | null) => value ?? '—',
     },
     {
       title: 'Chỉ số PI (thuộc PLO) (5)',
       dataIndex: 'piIndicators',
-      width: 140,
+      width: 130,
       render: (value: string | null) => value ?? '—',
     },
   ];
@@ -73,9 +76,10 @@ export function CloView({ clos }: CloViewProps) {
       <Table<Clo>
         size="small"
         bordered
+        tableLayout="fixed"
         rowKey="id"
         pagination={false}
-        scroll={{ x: 'max-content' }}
+        scroll={{ x: 960 }}
         columns={columns}
         dataSource={clos}
       />

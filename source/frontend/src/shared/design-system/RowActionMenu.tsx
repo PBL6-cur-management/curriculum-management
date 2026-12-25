@@ -22,7 +22,8 @@ export function RowActionMenu({
     >
       <Button
         type="text"
-        size="small"
+        size="middle"
+        style={{ minWidth: 34, minHeight: 34 }}
         icon={<MoreOutlined />}
         aria-label={ariaLabel}
         disabled={disabled}

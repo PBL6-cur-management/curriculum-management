@@ -1,4 +1,5 @@
 import {
+  CloseOutlined,
   DeleteOutlined,
   EditOutlined,
   MergeCellsOutlined,
@@ -78,43 +79,98 @@ export function EquivalenceGroupsPage() {
 
   const confirmRemove = (group: EquivalenceGroup, courseId: string) => {
     const member = group.members.find((item) => item.id === courseId);
-    modal.confirm({
-      title: `Bỏ ${member?.courseCode ?? 'học phần'} khỏi nhóm ${group.groupCode}?`,
-      okText: 'Bỏ khỏi nhóm',
-      cancelText: 'Hủy',
-      onOk: () =>
-        removeMember
-          .mutateAsync({ groupId: group.id, courseId })
-          .catch((reason: unknown) => {
-            void message.error(
-              errorMessage(reason, 'Không bỏ được học phần khỏi nhóm.'),
-            );
-          }),
-    });
+    void modal
+      .confirm({
+        title: `Bỏ ${member?.courseCode ?? 'học phần'} khỏi nhóm ${group.groupCode}?`,
+        okText: 'Bỏ khỏi nhóm',
+        cancelText: 'Hủy',
+        onOk: () =>
+          removeMember
+            .mutateAsync({ groupId: group.id, courseId })
+            .catch((reason: unknown) => {
+              void message.error(
+                errorMessage(reason, 'Không bỏ được học phần khỏi nhóm.'),
+              );
+              throw reason;
+            }),
+      })
+      .then(
+        () => undefined,
+        () => undefined,
+      );
   };
-  const confirmDissolve = (group: EquivalenceGroup) =>
-    modal.confirm({
-      title: `Giải thể nhóm ${group.groupCode}?`,
-      content: DISSOLVE_CONFIRM_TEXT,
-      okText: 'Giải thể nhóm',
-      cancelText: 'Hủy',
-      okButtonProps: { danger: true },
-      onOk: () =>
-        dissolve.mutateAsync(group.id).catch((reason: unknown) => {
-          void message.error(errorMessage(reason, 'Không giải thể được nhóm.'));
-        }),
-    });
+  const confirmDissolve = (group: EquivalenceGroup) => {
+    void modal
+      .confirm({
+        title: `Giải thể nhóm ${group.groupCode}?`,
+        content: DISSOLVE_CONFIRM_TEXT,
+        okText: 'Giải thể nhóm',
+        cancelText: 'Hủy',
+        okButtonProps: { danger: true },
+        onOk: () =>
+          dissolve.mutateAsync(group.id).catch((reason: unknown) => {
+            void message.error(
+              errorMessage(reason, 'Không giải thể được nhóm.'),
+            );
+            throw reason;
+          }),
+      })
+      .then(
+        () => undefined,
+        () => undefined,
+      );
+  };
 
   const columns: TableColumnsType<EquivalenceGroup> = [
-    { title: 'Mã nhóm', dataIndex: 'groupCode' },
+    {
+      title: 'Mã nhóm',
+      dataIndex: 'groupCode',
+      width: 130,
+      onCell: () => ({
+        style: { whiteSpace: 'normal', overflowWrap: 'anywhere' },
+      }),
+    },
     {
       title: 'Học phần',
+      width: 400,
       render: (_value, group) => (
-        <Space size={[4, 4]} wrap>
+        <Space size={[6, 6]} wrap>
           {group.members.map((member) => (
             <Tooltip key={member.id} title={member.courseName}>
               <Tag
-                closable={canEdit}
+                closable={
+                  canEdit
+                    ? {
+                        closeIcon: (
+                          <Tooltip title={`Bỏ ${member.courseCode} khỏi nhóm`}>
+                            <button
+                              type="button"
+                              aria-label={`Bỏ ${member.courseCode} khỏi nhóm`}
+                              style={{
+                                border: 0,
+                                background: 'transparent',
+                                padding: '0 2px',
+                                marginInlineStart: 4,
+                                cursor: 'pointer',
+                                color: 'inherit',
+                                lineHeight: 1,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                              }}
+                            >
+                              <CloseOutlined />
+                            </button>
+                          </Tooltip>
+                        ),
+                      }
+                    : false
+                }
+                style={{
+                  fontSize: 14,
+                  padding: '2px 8px',
+                  marginInlineEnd: 0,
+                  lineHeight: 1.4,
+                }}
                 onClose={(event) => {
                   event.preventDefault();
                   confirmRemove(group, member.id);
@@ -136,6 +192,10 @@ export function EquivalenceGroupsPage() {
     {
       title: 'Ghi chú',
       dataIndex: 'note',
+      width: 260,
+      onCell: () => ({
+        style: { whiteSpace: 'normal', overflowWrap: 'anywhere' },
+      }),
       render: (note: string | null) => formatEmpty(note, 'Không có'),
     },
     ...(canEdit
@@ -214,10 +274,11 @@ export function EquivalenceGroupsPage() {
         />
         <Table
           rowKey="id"
+          tableLayout="fixed"
           loading={isFetching}
           columns={columns}
           dataSource={data?.items ?? []}
-          scroll={{ x: 'max-content' }}
+          scroll={{ x: 880 }}
           locale={{ emptyText: 'Chưa có nhóm tương đương' }}
           pagination={{
             current: query.page,

@@ -63,7 +63,8 @@ export const FORMULA_COLUMN_LABELS = {
 export const FORMULA_ERRORS = {
   codeRequired: 'Nhập mã thành phần.',
   codeDuplicate: 'Mã thành phần bị trùng.',
-  codeReserved: `Mã không được bắt đầu bằng ${FORMULA_VALUE_LIMITS.TEMPORARY_CODE_PREFIX}.`,
+  codeReserved:
+    'Mã thành phần sử dụng tiền tố dành riêng của hệ thống, vui lòng chọn mã khác.',
   codeMax: `Mã tối đa ${FORMULA_VALUE_LIMITS.CODE_MAX} ký tự.`,
   nameRequired: 'Nhập tên thành phần.',
   nameMax: `Tên tối đa ${FORMULA_VALUE_LIMITS.NAME_MAX} ký tự.`,
@@ -71,7 +72,7 @@ export const FORMULA_ERRORS = {
   weight:
     'Tỷ trọng là số lớn hơn 0 và không quá 100, tối đa 2 chữ số thập phân.',
   threshold:
-    'Ngưỡng là số không âm, tối đa 7 chữ số nguyên và 2 chữ số thập phân.',
+    'Nhập điểm hợp lệ (ví dụ 4 hoặc 5.5, tối đa 2 chữ số thập phân).',
   thresholdRequired: 'Thành phần điều kiện phải có ngưỡng điều kiện.',
   cloWeight:
     'Tỷ trọng là số lớn hơn 0 và không quá 100, tối đa 2 chữ số thập phân.',

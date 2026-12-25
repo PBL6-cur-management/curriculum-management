@@ -50,14 +50,14 @@ describe('SemestersPage (MH-10)', () => {
       reads: { '/api/semesters': [], '/api/cohorts': [] },
     });
     expect(
-      await screen.findByRole('link', { name: 'Gán phiên bản cho khóa' }),
+      await screen.findByRole('link', { name: 'Gán phiên bản từng CTĐT' }),
     ).toHaveAttribute('href', '/cohort-versions');
   });
   it('does not expose assignment navigation to a semester manager without assignment permission', async () => {
     renderPage();
     await screen.findByText('K2026');
     expect(
-      screen.queryByRole('link', { name: 'Gán phiên bản cho khóa' }),
+      screen.queryByRole('link', { name: 'Gán phiên bản từng CTĐT' }),
     ).not.toBeInTheDocument();
   });
   it('lists semesters with their start dates (or none yet) and the cohorts', async () => {

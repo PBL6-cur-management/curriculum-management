@@ -35,6 +35,7 @@ export function CoverageSection<T extends object>({
           size="small"
           rowKey={rowKey}
           pagination={false}
+          scroll={{ x: 'max-content' }}
           columns={columns}
           dataSource={[...rows]}
         />

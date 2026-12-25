@@ -12,6 +12,7 @@ interface PendingSyllabusBannerProps {
 
 export function PendingSyllabusBanner({ data }: PendingSyllabusBannerProps) {
   const canPublish = useCan(PERMISSIONS.versionPublish);
+  const canViewRequests = useCan(PERMISSIONS.changeRequestView);
   const pending = data.pendingRevisions ?? [];
   // Published copies no longer carry the draft request. History retains the origin.
   const history = useSyllabusHistory(data.course.id, pending.length > 0);
@@ -29,6 +30,7 @@ export function PendingSyllabusBanner({ data }: PendingSyllabusBannerProps) {
             style={{ marginBottom: 8 }}
             title={`Có phiên bản đề cương mới (Lần ${row.revisionNumber}) đã được duyệt, chờ có hiệu lực${row.effectiveSemester ? ` từ học kỳ ${row.effectiveSemester.semesterCode}` : ''}.`}
             action={
+              canViewRequests &&
               requestId && (
                 <Link
                   to={generatePath(ROUTES.changeRequestDetail, { requestId })}

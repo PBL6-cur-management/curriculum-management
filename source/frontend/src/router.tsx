@@ -7,11 +7,7 @@ import { RequireAuth } from './shared/auth/RequireAuth';
 import { AppLayout } from './shared/layout/AppLayout';
 import { RequireAnyPermission } from './shared/auth/RequireAnyPermission';
 import { RequirePermission } from './shared/auth/RequirePermission';
-import {
-  DATA_INTEGRATION_PERMISSIONS,
-  PERMISSIONS,
-} from './shared/auth/permissions';
-import { ComingSoonPage } from './shared/components/ComingSoon';
+import { PERMISSIONS } from './shared/auth/permissions';
 
 const UserListPage = lazy(() =>
   import('./features/users/pages/UserListPage').then((module) => ({
@@ -324,17 +320,13 @@ export const router = createBrowserRouter([
               </RequirePermission>
             ),
           },
-          {
-            path: ROUTES.dataIntegration,
-            element: (
-              <RequireAnyPermission codes={DATA_INTEGRATION_PERMISSIONS}>
-                <ComingSoonPage />
-              </RequireAnyPermission>
-            ),
-          },
-          ...[ROUTES.integrationClients, ROUTES.backups].map((path) => ({
+          ...[
+            ROUTES.dataIntegration,
+            ROUTES.integrationClients,
+            ROUTES.backups,
+          ].map((path) => ({
             path,
-            element: <Navigate to={ROUTES.dataIntegration} replace />,
+            element: <Navigate to={ROUTES.home} replace />,
           })),
           ...[
             ROUTES.imports,

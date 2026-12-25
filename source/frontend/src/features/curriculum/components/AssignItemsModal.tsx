@@ -1,4 +1,4 @@
-import { Alert, App, Flex, Modal, Transfer } from 'antd';
+import { Alert, App, Flex, Modal, Tooltip, Transfer } from 'antd';
 import { useState } from 'react';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import type { Curriculum, ElectiveGroup } from '../api/curriculum';
@@ -36,7 +36,10 @@ export function AssignItemsModal({
     assign.mutate(
       { groupId: group.id, itemIds: targetKeys },
       {
-        onSuccess: onClose,
+        onSuccess: () => {
+          void message.success('Đã lưu danh sách học phần của nhóm.');
+          onClose();
+        },
         onError: (reason) =>
           void message.error(
             errorMessage(reason, 'Không lưu được danh sách học phần.'),
@@ -46,11 +49,18 @@ export function AssignItemsModal({
   return (
     <Modal
       open
-      width={760}
+      centered
+      width={840}
       title={`Chọn học phần cho nhóm ${group.groupCode}`}
       okText="Lưu"
       cancelText="Hủy"
-      onCancel={onClose}
+      closable={!assign.isPending}
+      keyboard={!assign.isPending}
+      mask={{ closable: !assign.isPending }}
+      cancelButtonProps={{ disabled: assign.isPending }}
+      onCancel={() => {
+        if (!assign.isPending) onClose();
+      }}
       onOk={submit}
       confirmLoading={assign.isPending}
       destroyOnHidden
@@ -62,7 +72,7 @@ export function AssignItemsModal({
             showIcon
             title={
               group.trackId
-                ? 'Chỉ hiển thị học phần tự chọn cùng chuyên ngành hoặc định hướng với nhóm.'
+                ? 'Chỉ hiển thị học phần tự chọn cùng định hướng chuyên sâu với nhóm.'
                 : 'Chỉ hiển thị học phần tự chọn thuộc khung chung.'
             }
             description={
@@ -81,13 +91,17 @@ export function AssignItemsModal({
           titles={['Tự chọn chưa thuộc nhóm', `Trong nhóm ${group.groupCode}`]}
           targetKeys={targetKeys}
           onChange={(keys) => setSelected(keys as string[])}
-          render={(entry) => entry.title ?? ''}
+          render={(entry) => (
+            <Tooltip title={entry.title}>
+              <span>{entry.title}</span>
+            </Tooltip>
+          )}
           filterOption={(input, entry) =>
             (entry.title ?? '')
               .toLocaleLowerCase('vi')
               .includes(input.toLocaleLowerCase('vi'))
           }
-          listStyle={{ width: 320, height: 320 }}
+          styles={{ section: { width: 356, height: 320 } }}
           locale={{ itemUnit: 'học phần', itemsUnit: 'học phần' }}
         />
       </Flex>

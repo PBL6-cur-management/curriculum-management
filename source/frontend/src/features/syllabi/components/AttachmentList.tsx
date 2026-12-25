@@ -16,7 +16,7 @@ import { SectionEmptyState } from './SectionEmptyState';
 interface AttachmentListProps {
   attachments: SyllabusAttachment[];
   // Given by the editor only; the delete button also needs the row's own canDelete.
-  onDelete?: (attachment: SyllabusAttachment) => void;
+  onDelete?: (attachment: SyllabusAttachment) => Promise<unknown> | void;
 }
 
 export function AttachmentList({ attachments, onDelete }: AttachmentListProps) {
@@ -60,7 +60,9 @@ export function AttachmentList({ attachments, onDelete }: AttachmentListProps) {
                               danger
                               icon={<DeleteOutlined />}
                               aria-label={`Gỡ tệp ${attachment.fileName}`}
-                            />
+                            >
+                              Gỡ tệp
+                            </Button>
                           </Popconfirm>,
                         ]
                       : undefined

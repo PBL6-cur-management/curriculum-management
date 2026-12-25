@@ -1,5 +1,5 @@
 import { App, Button, Card, Descriptions, Flex, Form, Tag } from 'antd';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import { semesterLabel } from '../../../shared/releases/semesters';
 import type { ChangeRequestDetail } from '../api/changeRequests';
@@ -24,6 +24,19 @@ export function RequestHeaderCard({ request }: RequestHeaderCardProps) {
   const [form] = Form.useForm<RequestHeaderValues>();
   const update = useUpdateChangeRequest(request.id);
   const targetLabel = `${request.target.code} — ${request.target.name}`;
+  const isOrg = request.requestType === 'ORGANIZATION';
+  useEffect(() => {
+    if (editing) {
+      form.resetFields();
+    }
+  }, [editing, form]);
+  const startEditing = () => {
+    setEditing(true);
+  };
+  const cancelEditing = () => {
+    form.resetFields();
+    setEditing(false);
+  };
   const onFinish = (values: RequestHeaderValues) =>
     update.mutate(
       {
@@ -31,14 +44,17 @@ export function RequestHeaderCard({ request }: RequestHeaderCardProps) {
         reason: values.reason,
         origin: values.origin,
         basisDocumentNumber: values.basisDocumentNumber ?? null,
-        effectiveSemesterId: values.effectiveSemesterId ?? null,
+        effectiveSemesterId: isOrg ? null : (values.effectiveSemesterId ?? null),
         cohortIds:
-          request.requestType === 'COURSE_RELATION'
+          isOrg || request.requestType === 'COURSE_RELATION'
             ? []
             : (values.cohortIds ?? []),
       },
       {
-        onSuccess: () => setEditing(false),
+        onSuccess: () => {
+          form.resetFields();
+          setEditing(false);
+        },
         onError: (error) => {
           if (!applyRequestError(form, error))
             void message.error(errorMessage(error, 'Không lưu được đề xuất.'));
@@ -48,7 +64,7 @@ export function RequestHeaderCard({ request }: RequestHeaderCardProps) {
   return (
     <Card
       title="Thông tin đề xuất"
-      extra={!editing && <Button onClick={() => setEditing(true)}>Sửa</Button>}
+      extra={!editing && <Button onClick={startEditing}>Sửa</Button>}
     >
       {editing ? (
         <RequestHeaderForm
@@ -68,7 +84,7 @@ export function RequestHeaderCard({ request }: RequestHeaderCardProps) {
           }}
           targetLabel={targetLabel}
           onFinish={onFinish}
-          onCancel={() => setEditing(false)}
+          onCancel={cancelEditing}
           submitting={update.isPending}
         />
       ) : (
@@ -91,12 +107,12 @@ export function RequestHeaderCard({ request }: RequestHeaderCardProps) {
               {request.basisDocumentNumber}
             </Descriptions.Item>
           )}
-          {request.effectiveSemester && (
+          {!isOrg && request.effectiveSemester && (
             <Descriptions.Item label="Học kỳ hiệu lực dự kiến">
               {semesterLabel(request.effectiveSemester)}
             </Descriptions.Item>
           )}
-          {request.targetCohorts.length > 0 && (
+          {!isOrg && request.targetCohorts.length > 0 && (
             <Descriptions.Item label="Các khóa áp dụng dự kiến">
               <Flex gap={4} wrap>
                 {request.targetCohorts.map((cohort) => (

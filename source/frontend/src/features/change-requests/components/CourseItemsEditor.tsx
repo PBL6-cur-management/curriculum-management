@@ -118,6 +118,7 @@ function ItemsForm({ request, course, relations }: ItemsFormProps) {
     setItemsState(next);
   };
   const [adding, setAdding] = useState(false);
+  const [courseLabels, setCourseLabels] = useState<Record<string, string>>({});
   const canPickGroup = useCan(PERMISSIONS.subjectGroupView);
   const { data: groups = [] } = useSubjectGroups(
     { facultyId: course.ownerFaculty.id, status: 'ACTIVE' },
@@ -153,7 +154,15 @@ function ItemsForm({ request, course, relations }: ItemsFormProps) {
       return { ...current, fields: next };
     });
 
+  const creditsInvalid = Boolean(
+    state.fields.credits && !CREDITS_PATTERN.test(state.fields.credits),
+  );
+
   const onSave = () => {
+    if (creditsInvalid) {
+      void message.error(CREDITS_MESSAGE);
+      return;
+    }
     const { items, keys } = itemsFromState(state);
     save.mutate(items, {
       onSuccess: () => void message.success(SAVED),
@@ -229,6 +238,7 @@ function ItemsForm({ request, course, relations }: ItemsFormProps) {
           relations={relations}
           state={state}
           setState={setState}
+          courseLabels={courseLabels}
           errorKey={errorKey}
           editable={editable}
         />
@@ -242,7 +252,12 @@ function ItemsForm({ request, course, relations }: ItemsFormProps) {
       )}
       {editable && (
         <Flex>
-          <Button type="primary" onClick={onSave} loading={save.isPending}>
+          <Button
+            type="primary"
+            onClick={onSave}
+            loading={save.isPending}
+            disabled={creditsInvalid}
+          >
             Lưu thay đổi{changes > 0 ? ` (${changes})` : ''}
           </Button>
         </Flex>
@@ -250,8 +265,25 @@ function ItemsForm({ request, course, relations }: ItemsFormProps) {
       {adding && (
         <AddRelationModal
           currentId={course.id}
+          existingKeys={
+            new Set([
+              ...relations
+                .filter((rel) => state.relationEdits[rel.id]?.kind !== 'remove')
+                .map(
+                  (rel) =>
+                    `${rel.sourceCourse.id}:${rel.targetCourse.id}:${rel.relationType}`,
+                ),
+              ...state.additions.map(
+                (add) =>
+                  `${add.sourceCourseId}:${add.targetCourseId}:${add.relationType}`,
+              ),
+            ])
+          }
           onClose={() => setAdding(false)}
-          onAdd={(addition) => {
+          onAdd={(addition, otherId, otherLabel) => {
+            if (otherLabel) {
+              setCourseLabels((prev) => ({ ...prev, [otherId]: otherLabel }));
+            }
             setState((current) => ({
               ...current,
               additions: [...current.additions, addition],
@@ -332,8 +364,51 @@ interface RelationTableProps {
   relations: CourseRelationRow[];
   state: CourseItemsState;
   setState: React.Dispatch<React.SetStateAction<CourseItemsState>>;
+  courseLabels: Readonly<Record<string, string>>;
   errorKey: string | null;
   editable: boolean;
+}
+
+function additionKey(addition: CourseItemsState['additions'][number]) {
+  return `${addition.sourceCourseId}:${addition.targetCourseId}:${addition.relationType}`;
+}
+
+function AdditionRelationText({
+  courseId,
+  addition,
+  knownLabel,
+}: {
+  courseId: string;
+  addition: CourseItemsState['additions'][number];
+  knownLabel?: string;
+}) {
+  const currentIs = addition.sourceCourseId === courseId ? 'source' : 'target';
+  const otherId =
+    currentIs === 'source' ? addition.targetCourseId : addition.sourceCourseId;
+  const { data: fetched } = useCourseInfo(knownLabel ? '' : otherId);
+  const choice = RELATION_CHOICES.find(
+    (candidate) =>
+      candidate.type === addition.relationType &&
+      candidate.currentIs === currentIs,
+  );
+  const otherLabel =
+    knownLabel ??
+    (fetched ? `${fetched.courseCode} — ${fetched.courseName}` : 'Đang tải…');
+  return (
+    <Tag
+      color="success"
+      style={{
+        maxWidth: '100%',
+        whiteSpace: 'normal',
+        overflowWrap: 'anywhere',
+        height: 'auto',
+        lineHeight: 1.4,
+      }}
+    >
+      {choice?.label ?? addition.relationType} {otherLabel}
+      {addition.minScore ? ` (ngưỡng ${addition.minScore})` : ''}
+    </Tag>
+  );
 }
 
 function RelationTable({
@@ -341,6 +416,7 @@ function RelationTable({
   relations,
   state,
   setState,
+  courseLabels,
   errorKey,
   editable,
 }: RelationTableProps) {
@@ -430,44 +506,54 @@ function RelationTable({
         <Table
           style={{ marginTop: 12 }}
           size="small"
-          rowKey={(_row, index) => String(index)}
+          rowKey={additionKey}
           pagination={false}
           dataSource={state.additions}
-          onRow={(_row, index) => ({
-            style:
-              errorKey === `add:${index}`
-                ? { background: token.colorErrorBg }
-                : undefined,
-          })}
+          onRow={(addition) => {
+            const index = state.additions.findIndex(
+              (item) => additionKey(item) === additionKey(addition),
+            );
+            return {
+              style:
+                errorKey === `add:${index}`
+                  ? { background: token.colorErrorBg }
+                  : undefined,
+            };
+          }}
           columns={[
             {
               title: 'Quan hệ thêm mới',
-              render: (_v, addition) => (
-                <Tag color="success">
-                  {addition.sourceCourseId === course.id
-                    ? 'Là nguồn'
-                    : 'Là đích'}{' '}
-                  · {addition.relationType}
-                  {addition.minScore ? ` · ngưỡng ${addition.minScore}` : ''}
-                </Tag>
-              ),
+              render: (_v, addition) => {
+                const otherId =
+                  addition.sourceCourseId === course.id
+                    ? addition.targetCourseId
+                    : addition.sourceCourseId;
+                return (
+                  <AdditionRelationText
+                    courseId={course.id}
+                    addition={addition}
+                    knownLabel={courseLabels[otherId]}
+                  />
+                );
+              },
             },
             {
               title: 'Thao tác',
-              render: (_v, _addition, index) =>
+              render: (_v, addition) =>
                 editable && (
                   <Button
                     type="link"
                     danger
                     size="small"
-                    onClick={() =>
+                    onClick={() => {
+                      const key = additionKey(addition);
                       setState((current) => ({
                         ...current,
                         additions: current.additions.filter(
-                          (_x, at) => at !== index,
+                          (item) => additionKey(item) !== key,
                         ),
-                      }))
-                    }
+                      }));
+                    }}
                   >
                     Bỏ
                   </Button>
@@ -535,8 +621,13 @@ function MinScoreModal({ relation, onClose, onSave }: MinScoreModalProps) {
 
 interface AddRelationModalProps {
   currentId: string;
+  existingKeys: ReadonlySet<string>;
   onClose: () => void;
-  onAdd: (addition: ReturnType<typeof additionFor>) => void;
+  onAdd: (
+    addition: ReturnType<typeof additionFor>,
+    otherId: string,
+    otherLabel?: string,
+  ) => void;
 }
 
 interface AddValues {
@@ -547,11 +638,15 @@ interface AddValues {
 
 function AddRelationModal({
   currentId,
+  existingKeys,
   onClose,
   onAdd,
 }: AddRelationModalProps) {
   const [form] = Form.useForm<AddValues>();
+  const [duplicateError, setDuplicateError] = useState<string | null>(null);
   const choiceKey = Form.useWatch('choice', form);
+  const otherId = Form.useWatch('otherId', form);
+  const { data: pickedCourse } = useCourseInfo(otherId ?? '');
   // The score threshold only applies to a prerequisite; a PRIOR relation is rejected by the server with one.
   const allowsMinScore =
     RELATION_CHOICES.find((item) => item.key === choiceKey)?.type ===
@@ -559,6 +654,7 @@ function AddRelationModal({
   return (
     <Modal
       open
+      centered
       title="Thêm quan hệ"
       okText="Thêm"
       cancelText="Hủy"
@@ -568,18 +664,27 @@ function AddRelationModal({
       <Form<AddValues>
         form={form}
         layout="vertical"
-        onFinish={(values) =>
-          onAdd(
-            additionFor(
-              values.choice,
-              currentId,
-              values.otherId,
-              allowsMinScore && values.minScore?.trim()
-                ? values.minScore.trim()
-                : null,
-            ),
-          )
-        }
+        onValuesChange={() => setDuplicateError(null)}
+        onFinish={(values) => {
+          const next = additionFor(
+            values.choice,
+            currentId,
+            values.otherId,
+            allowsMinScore && values.minScore?.trim()
+              ? values.minScore.trim()
+              : null,
+          );
+          if (existingKeys.has(additionKey(next))) {
+            setDuplicateError(
+              'Quan hệ này đã tồn tại trong danh sách hiện tại hoặc danh sách thêm mới.',
+            );
+            return;
+          }
+          const label = pickedCourse
+            ? `${pickedCourse.courseCode} — ${pickedCourse.courseName}`
+            : undefined;
+          onAdd(next, values.otherId, label);
+        }}
       >
         <Form.Item
           name="choice"
@@ -596,7 +701,7 @@ function AddRelationModal({
         </Form.Item>
         <Form.Item
           name="otherId"
-          label="Học phần kia"
+          label="Học phần liên quan"
           rules={[{ required: true, message: 'Chọn học phần.' }]}
         >
           <CourseSelect excludeIds={[currentId]} />
@@ -615,6 +720,9 @@ function AddRelationModal({
           >
             <Input inputMode="decimal" />
           </Form.Item>
+        )}
+        {duplicateError && (
+          <Alert type="error" showIcon title={duplicateError} />
         )}
       </Form>
     </Modal>

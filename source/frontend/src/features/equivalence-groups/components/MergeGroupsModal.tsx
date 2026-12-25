@@ -1,6 +1,7 @@
-import { Alert, Form, Modal, Radio, Select, Typography } from 'antd';
+import { Alert, Button, Form, Modal, Radio, Select, Typography } from 'antd';
 import { useState } from 'react';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
+import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
 import type { EquivalenceGroup } from '../api/equivalenceGroups';
 import {
   useEquivalenceGroupList,
@@ -11,6 +12,7 @@ import type { OtherGroupRef } from './AddMemberModal';
 export const MERGE_CONFIRM_TEXT =
   'Nhóm còn lại sẽ bị xóa; các học phần của nó chuyển sang nhóm được giữ.';
 const GROUP_OPTIONS_PAGE_SIZE = 100;
+const SEARCH_DEBOUNCE_MS = 300;
 
 interface MergeGroupsModalProps {
   group: EquivalenceGroup;
@@ -33,11 +35,28 @@ export function MergeGroupsModal({
   const otherGroupId = Form.useWatch('otherGroupId', form);
   const merge = useMergeEquivalenceGroups();
   const [error, setError] = useState<string | null>(null);
-  const { data } = useEquivalenceGroupList({
+  const [searchTerm, setSearchTerm] = useState('');
+  const debouncedQuery = useDebouncedValue(
+    searchTerm.trim(),
+    SEARCH_DEBOUNCE_MS,
+  );
+  const [knownGroups, setKnownGroups] = useState<Record<string, string>>(() =>
+    otherGroup ? { [otherGroup.id]: otherGroup.groupCode } : {},
+  );
+  const { data, isFetching, isError, refetch } = useEquivalenceGroupList({
     page: 1,
     pageSize: GROUP_OPTIONS_PAGE_SIZE,
+    ...(debouncedQuery ? { q: debouncedQuery } : {}),
   });
-  const choices = [...(otherGroup ? [otherGroup] : []), ...(data?.items ?? [])]
+  const extraSelected =
+    otherGroupId && knownGroups[otherGroupId]
+      ? [{ id: otherGroupId, groupCode: knownGroups[otherGroupId] }]
+      : [];
+  const choices = [
+    ...(otherGroup ? [otherGroup] : []),
+    ...extraSelected,
+    ...(data?.items ?? []),
+  ]
     .filter(
       (item, index, all) =>
         item.id !== group.id &&
@@ -64,13 +83,37 @@ export function MergeGroupsModal({
   return (
     <Modal
       open
+      centered
       title={`Gộp nhóm ${group.groupCode}`}
-      onCancel={onClose}
+      closable={!merge.isPending}
+      mask={{ closable: !merge.isPending }}
+      keyboard={!merge.isPending}
+      cancelButtonProps={{ disabled: merge.isPending }}
+      onCancel={() => {
+        if (!merge.isPending) onClose();
+      }}
       onOk={() => form.submit()}
       confirmLoading={merge.isPending}
       okText="Gộp nhóm"
       cancelText="Hủy"
     >
+      {isError && (
+        <Alert
+          type="error"
+          showIcon
+          title="Không tải được danh sách nhóm tương đương."
+          action={
+            <Button
+              size="small"
+              loading={isFetching}
+              onClick={() => void refetch()}
+            >
+              Thử lại
+            </Button>
+          }
+          style={{ marginBottom: 16 }}
+        />
+      )}
       {error && (
         <Alert
           type="error"
@@ -92,13 +135,27 @@ export function MergeGroupsModal({
           rules={[{ required: true, message: 'Chọn nhóm cần gộp.' }]}
         >
           <Select
-            showSearch
-            optionFilterProp="label"
-            placeholder="Chọn nhóm"
+            showSearch={{
+              onSearch: setSearchTerm,
+              filterOption: false,
+            }}
+            loading={isFetching}
+            placeholder="Tìm và chọn nhóm"
             options={choices.map((item) => ({
               value: item.id,
               label: item.groupCode,
             }))}
+            onChange={(nextId, option) => {
+              form.setFieldValue('keptId', group.id);
+              if (
+                nextId &&
+                option &&
+                !Array.isArray(option) &&
+                typeof option.label === 'string'
+              ) {
+                setKnownGroups((prev) => ({ ...prev, [nextId]: option.label }));
+              }
+            }}
           />
         </Form.Item>
         {other && (

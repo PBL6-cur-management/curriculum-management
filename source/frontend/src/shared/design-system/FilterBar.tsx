@@ -9,7 +9,7 @@ interface FilterBarProps {
   extra?: ReactNode;
 }
 
-const filterTheme: ThemeConfig = { token: { controlHeight: 32 } };
+const filterTheme: ThemeConfig = { token: { controlHeight: 36 } };
 
 export function FilterBar({ children, className, extra }: FilterBarProps) {
   return (

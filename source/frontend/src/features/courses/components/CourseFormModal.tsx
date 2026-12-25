@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { App, Col, Form, Input, Modal, Row, Select, Switch } from 'antd';
 import { PERMISSIONS } from '../../../shared/auth/permissions';
 import { useCan } from '../../../shared/auth/useCan';
@@ -61,10 +60,6 @@ export function CourseFormModal({
   );
   const create = useCreateCourse();
 
-  useEffect(() => {
-    if (!open) form.resetFields();
-  }, [open, form]);
-
   const selectedFaculty = orgUnits.find((unit) => unit.id === facultyId);
   const codePrefix = facultyCodePrefix(selectedFaculty?.unitCode);
 
@@ -106,13 +101,29 @@ export function CourseFormModal({
   return (
     <Modal
       open={open}
+      centered
       title="Thêm học phần"
       okText="Lưu"
       cancelText="Hủy"
       width={600}
       confirmLoading={create.isPending}
+      closable={!create.isPending}
+      mask={{ closable: !create.isPending }}
+      keyboard={!create.isPending}
+      cancelButtonProps={{ disabled: create.isPending }}
       onOk={() => form.submit()}
-      onCancel={onClose}
+      onCancel={() => {
+        if (!create.isPending) onClose();
+      }}
+      afterClose={() => form.resetFields()}
+      styles={{
+        body: {
+          maxHeight: 'calc(100vh - 200px)',
+          overflowY: 'auto',
+          overflowX: 'hidden',
+          paddingInline: 6,
+        },
+      }}
       destroyOnHidden
     >
       <Form<CourseModalValues>

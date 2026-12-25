@@ -57,7 +57,7 @@ export const STUDENT_ASSIGNMENT_NOTE =
 export const ASSIGNMENT_REVISION_CHANGED =
   'Lịch gán hoặc lịch học kỳ đã thay đổi. Nạp lại dữ liệu, kiểm tra lựa chọn và xác nhận lại.';
 export const ASSIGNMENT_STATUS_LABELS = {
-  ENABLED: 'Trong lịch',
+  ENABLED: 'Đang áp dụng',
   DISABLED: 'Đã vô hiệu hóa',
 } as const;
 export const ASSIGNMENT_STATUS_COLORS = {

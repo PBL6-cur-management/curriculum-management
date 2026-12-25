@@ -33,15 +33,19 @@ type Count = ChangeRequestStatistics['byStatus'][number];
 function CountCard({
   title,
   rows,
+  loading,
   labels,
 }: {
   title: string;
   rows: Count[];
+  loading: boolean;
   labels: Record<string, string>;
 }) {
   return (
     <Card title={title} size="small">
       <Table
+        loading={loading}
+        scroll={{ x: 'max-content' }}
         rowKey="key"
         size="small"
         pagination={false}
@@ -152,34 +156,42 @@ export default function ChangeRequestStatisticsPage() {
           ) : null}
           <Card title="Thời gian xử lý theo cấp" size="small">
             <Table
+              loading={statistics.isFetching}
+              scroll={{ x: 'max-content' }}
               rowKey="approvalLevel"
               size="small"
               pagination={false}
               columns={LEVEL_COLUMNS}
               dataSource={data.levels}
             />
-            <Typography.Text type="secondary">
+            <Typography.Text
+              type="secondary"
+              style={{ display: 'block', marginTop: 12 }}
+            >
               Tính từ khi đề xuất đến cấp đó tới khi cấp đó ra quyết định; cấp
               được bỏ qua và lượt còn chờ không tính.
             </Typography.Text>
           </Card>
           <Row gutter={[16, 16]}>
-            <Col xs={24} lg={8}>
+            <Col xs={24} md={12} xl={8}>
               <CountCard
+                loading={statistics.isFetching}
                 title="Theo trạng thái"
                 rows={data.byStatus}
                 labels={REQUEST_STATUS_LABELS}
               />
             </Col>
-            <Col xs={24} lg={8}>
+            <Col xs={24} md={12} xl={8}>
               <CountCard
+                loading={statistics.isFetching}
                 title="Theo loại"
                 rows={data.byType}
                 labels={REQUEST_TYPE_LABELS}
               />
             </Col>
-            <Col xs={24} lg={8}>
+            <Col xs={24} md={12} xl={8}>
               <CountCard
+                loading={statistics.isFetching}
                 title="Theo nguồn"
                 rows={data.byOrigin}
                 labels={ORIGIN_LABELS}

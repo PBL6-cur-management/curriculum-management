@@ -471,6 +471,7 @@ export class SemestersService {
                 semesterCode: true,
                 academicYear: true,
                 startDate: true,
+                startDateEstimated: true,
               },
             },
             programVersion: {
@@ -584,6 +585,8 @@ export class SemestersService {
       fromSemesterCode: assignment.fromSemester.semesterCode,
       fromAcademicYear: assignment.fromSemester.academicYear,
       fromSemesterStartDate: dayOrNull(assignment.fromSemester.startDate),
+      fromSemesterStartDateEstimated:
+        assignment.fromSemester.startDateEstimated,
       disabledAt: assignment.disabledAt?.toISOString() ?? null,
       scheduleRevision:
         revisionByProgram.get(assignment.programVersion.programId) ?? '',
@@ -607,6 +610,7 @@ export class SemestersService {
         academicYear: semester.academicYear,
         termInYear: semester.termInYear,
         startDate: dayOrNull(semester.startDate),
+        startDateEstimated: semester.startDateEstimated,
       })),
       changeRequests: changeRequests.map((request) => ({
         id: request.id,

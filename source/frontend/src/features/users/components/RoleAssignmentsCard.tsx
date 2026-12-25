@@ -1,3 +1,5 @@
+import { useCan } from '../../../shared/auth/useCan';
+import { PERMISSIONS } from '../../../shared/auth/permissions';
 import { useState } from 'react';
 import {
   Alert,
@@ -32,6 +34,9 @@ interface RoleAssignmentsCardProps {
 export function RoleAssignmentsCard({ userId }: RoleAssignmentsCardProps) {
   const { data: me } = useMe();
   const { message } = App.useApp();
+  const canManageUnits = useCan(PERMISSIONS.orgUnitManage, {
+    excludePublicDemo: true,
+  });
   const canChange = Boolean(me && me.id !== userId);
   const { data = [], isPending, isError, refetch } = useRoleAssignments(userId);
   const revoke = useRevokeRole(userId);
@@ -39,7 +44,7 @@ export function RoleAssignmentsCard({ userId }: RoleAssignmentsCardProps) {
   const columns: TableColumnsType<RoleAssignment> = [
     {
       title: 'Vai trò',
-      render: (_, row) => `${row.role.roleCode} — ${row.role.roleName}`,
+      render: (_, row) => row.role.roleName,
     },
     {
       title: 'Phạm vi',
@@ -98,6 +103,7 @@ export function RoleAssignmentsCard({ userId }: RoleAssignmentsCardProps) {
                     'Không thu hồi được vai trò. Vui lòng thử lại.',
                   ),
                 );
+
               }
             }}
           >
@@ -128,7 +134,11 @@ export function RoleAssignmentsCard({ userId }: RoleAssignmentsCardProps) {
         />
       ) : (
         <Table<RoleAssignment>
-          rowKey={(row) => row.id ?? `${row.role.roleCode}-${row.scopeType}`}
+          scroll={{ x: 'max-content' }}
+          rowKey={(row) =>
+            row.id ??
+            `${row.role.roleCode}-${row.scopeType}-${row.scopeUnit?.id ?? ''}`
+          }
           columns={columns}
           dataSource={data}
           loading={isPending}
@@ -139,7 +149,7 @@ export function RoleAssignmentsCard({ userId }: RoleAssignmentsCardProps) {
         Đổi phạm vi bằng cách thu hồi dòng cũ rồi gán dòng mới; lịch sử giữ cả
         hai.
       </Typography.Paragraph>
-      {data.some((row) => row.role.roleCode === 'R2') && (
+      {canManageUnits && data.some((row) => row.role.roleCode === 'R2') && (
         <Typography.Paragraph>
           <Link to={ROUTES.orgUnits}>
             Quản lý bổ nhiệm LĐ Khoa tại Đơn vị →

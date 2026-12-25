@@ -101,7 +101,10 @@ export function CorrectionIssueForm({
               whitespace: true,
               message: CORRECTION_REASON_REQUIRED,
             },
-            { max: REASON_MAX },
+            {
+              max: REASON_MAX,
+              message: `Lý do đính chính tối đa ${REASON_MAX} ký tự.`,
+            },
           ]}
         >
           <Input.TextArea rows={3} maxLength={REASON_MAX} showCount />
@@ -138,7 +141,7 @@ export function CorrectionIssueForm({
             okText="Hủy bản nháp"
             cancelText="Giữ lại"
             okButtonProps={{ danger: true }}
-            onConfirm={() => void onDiscard()}
+            onConfirm={() => onDiscard()}
           >
             <Button danger loading={discarding}>
               Hủy bản nháp
@@ -154,8 +157,12 @@ export function CorrectionIssueForm({
         okText="Ban hành"
         cancelText="Hủy"
         confirmLoading={issuing}
+        closable={!issuing}
+        keyboard={!issuing}
+        mask={{ closable: !issuing }}
+        cancelButtonProps={{ disabled: issuing }}
         onOk={() => confirming && void issue(confirming)}
-        onCancel={() => setConfirming(null)}
+        onCancel={() => !issuing && setConfirming(null)}
       >
         {confirming && (
           <ReleaseImpact

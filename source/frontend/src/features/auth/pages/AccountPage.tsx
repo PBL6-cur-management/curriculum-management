@@ -25,7 +25,7 @@ export function AccountPage() {
   const { data: me } = useMe();
   if (!me) return null;
   return (
-    <Flex vertical gap="large">
+    <Flex vertical gap="large" style={{ maxWidth: 720 }}>
       <PageHeader title="Tài khoản của tôi" />
       {me.isPublicDemo ? (
         <Alert
@@ -87,7 +87,12 @@ function PasswordForm({ required }: PasswordFormProps) {
   return (
     <Card title="Đổi mật khẩu">
       {changeMutation.isError && (
-        <Alert type="error" showIcon title={changeMutation.error.message} />
+        <Alert
+          style={{ marginBottom: 16 }}
+          type="error"
+          showIcon
+          title={changeMutation.error.message}
+        />
       )}
       <Form<ChangePasswordForm>
         form={form}

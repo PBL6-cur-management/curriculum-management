@@ -3,7 +3,7 @@ import { Alert, Button, Card, Flex, Table, Tag, Typography } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { generatePath, Link } from 'react-router';
 import { ROUTES } from '../../../routes';
-import { REQUEST_TYPE_LABELS } from '../../change-requests/constants/changeRequestLabels';
+import { REQUEST_TYPE_SHORT_LABELS } from '../../change-requests/constants/changeRequestLabels';
 import {
   REQUEST_STATUS_COLORS,
   REQUEST_STATUS_LABELS,
@@ -131,9 +131,9 @@ export function CourseHistorySection({
     {
       title: 'Loại thay đổi',
       dataIndex: 'requestType',
-      width: 125,
+      width: 140,
       render: (type: RequestItem['requestType']) =>
-        REQUEST_TYPE_LABELS[type] ?? type,
+        REQUEST_TYPE_SHORT_LABELS[type] ?? type,
     },
     {
       title: 'Tiêu đề',
@@ -143,9 +143,19 @@ export function CourseHistorySection({
     {
       title: 'Trạng thái',
       dataIndex: 'status',
-      width: 145,
+      width: 170,
       render: (status: RequestItem['status']) => (
-        <Tag color={REQUEST_STATUS_COLORS[status]}>
+        <Tag
+          color={REQUEST_STATUS_COLORS[status]}
+          style={{
+            maxWidth: '100%',
+            whiteSpace: 'normal',
+            overflowWrap: 'anywhere',
+            marginInlineEnd: 0,
+            height: 'auto',
+            lineHeight: 1.35,
+          }}
+        >
           {REQUEST_STATUS_LABELS[status]}
         </Tag>
       ),

@@ -116,6 +116,7 @@ export interface CohortProgramVersion {
   fromSemesterCode: string;
   fromAcademicYear: string;
   fromSemesterStartDate: string | null;
+  fromSemesterStartDateEstimated?: boolean;
   disabledAt: string | null;
   scheduleRevision: string;
   supersededByVersion?: CohortVersionAssignment['supersededByVersion'];
@@ -127,6 +128,7 @@ export interface CohortSemesterItem {
   academicYear: string;
   termInYear: number;
   startDate: string | null;
+  startDateEstimated: boolean;
 }
 
 export interface CohortDetail {

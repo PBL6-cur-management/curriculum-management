@@ -41,7 +41,7 @@ export function AcceptMismatchModal({
   async function submit({ reason }: Values) {
     try {
       await accept.mutateAsync({
-        reason,
+        reason: reason.trim(),
         compulsoryGap: gap.compulsory,
         electiveGap: gap.elective,
       });
@@ -60,20 +60,36 @@ export function AcceptMismatchModal({
   return (
     <Modal
       open
+      centered
       title={ACCEPT_LABEL}
       okText="Chấp nhận"
       cancelText="Hủy"
+      closable={!accept.isPending}
+      keyboard={!accept.isPending}
+      mask={{ closable: !accept.isPending }}
+      cancelButtonProps={{ disabled: accept.isPending }}
       confirmLoading={accept.isPending}
       okButtonProps={{ disabled: staleNote !== null }}
       onOk={() => form.submit()}
-      onCancel={onClose}
+      onCancel={() => {
+        if (!accept.isPending) onClose();
+      }}
+      destroyOnHidden
     >
       <Alert
         type="warning"
         showIcon
+        style={{ marginBottom: 16 }}
         title={`Chênh lệch: bắt buộc ${formatGap(gap.compulsory)}, tự chọn ${formatGap(gap.elective)}, tổng ${formatGap(gap.total)} tín chỉ.`}
       />
-      {staleNote && <Alert type="error" showIcon title={staleNote} />}
+      {staleNote && (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 16 }}
+          title={staleNote}
+        />
+      )}
       <Form<Values> form={form} layout="vertical" onFinish={submit}>
         <Form.Item
           name="reason"
@@ -84,7 +100,10 @@ export function AcceptMismatchModal({
               whitespace: true,
               message: REASON_REQUIRED_MESSAGE,
             },
-            { max: REASON_MAX },
+            {
+              max: REASON_MAX,
+              message: `Lý do tối đa ${REASON_MAX} ký tự.`,
+            },
           ]}
         >
           <Input.TextArea rows={3} maxLength={REASON_MAX} showCount />

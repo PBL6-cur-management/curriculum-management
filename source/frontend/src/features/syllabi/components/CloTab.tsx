@@ -35,7 +35,14 @@ export function CloTab({ courseId, syllabus }: EditorTabProps) {
   const columns: TableColumnsType<Clo> = [
     { key: 'drag', width: 40, render: () => <DragHandle /> },
     { title: 'Mã', dataIndex: 'cloCode', width: 90 },
-    { title: 'Mô tả', dataIndex: 'description' },
+    {
+      title: 'Mô tả',
+      dataIndex: 'description',
+      width: 340,
+      onCell: () => ({
+        style: { whiteSpace: 'normal', overflowWrap: 'anywhere' },
+      }),
+    },
     {
       title: 'Mức nhận thức',
       dataIndex: 'cognitiveLevel',
@@ -68,7 +75,8 @@ export function CloTab({ courseId, syllabus }: EditorTabProps) {
     },
     {
       title: 'Thao tác',
-      width: 130,
+      width: 120,
+      fixed: 'right',
       render: (_value, clo) => (
         <Flex gap={4}>
           <Button type="link" size="small" onClick={() => setEditing(clo)}>
@@ -115,8 +123,10 @@ export function CloTab({ courseId, syllabus }: EditorTabProps) {
         >
           <Table<Clo>
             size="small"
+            tableLayout="fixed"
             rowKey="id"
             pagination={false}
+            scroll={{ x: 960 }}
             loading={isSaving}
             columns={columns}
             dataSource={shown}

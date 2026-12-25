@@ -49,15 +49,24 @@ export function PloFormModal({ versionId, plo, onClose }: PloFormModalProps) {
     else create.mutate(body, options);
   };
 
+  const saving = create.isPending || update.isPending;
+
   return (
     <Modal
       open
+      centered
       title={plo ? `Sửa ${plo.ploCode}` : 'Thêm PLO'}
       okText="Lưu"
       cancelText="Hủy"
-      onCancel={onClose}
+      closable={!saving}
+      mask={{ closable: !saving }}
+      keyboard={!saving}
+      cancelButtonProps={{ disabled: saving }}
+      onCancel={() => {
+        if (!saving) onClose();
+      }}
       onOk={() => form.submit()}
-      confirmLoading={create.isPending || update.isPending}
+      confirmLoading={saving}
       destroyOnHidden
     >
       <Form<PloFormValues>

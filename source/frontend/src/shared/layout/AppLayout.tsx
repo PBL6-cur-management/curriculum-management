@@ -4,6 +4,7 @@ import {
   LogoutOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
+  SafetyCertificateOutlined,
   SwapOutlined,
   UserOutlined,
 } from '@ant-design/icons';
@@ -70,8 +71,6 @@ export function AppLayout() {
     availableRoles.find((r) => r.roleCode === activeRoleCode)?.roleName ??
     me?.roles[0]?.roleName ??
     null;
-  const activeRoleTriggerLabel =
-    activeRoleCode === 'R1' ? 'Phòng Đào tạo & BĐCL' : activeRoleLabel;
   const toggleLabel = collapsed
     ? 'Mở thanh điều hướng'
     : 'Thu gọn thanh điều hướng';
@@ -84,7 +83,7 @@ export function AppLayout() {
           (r) => r.roleCode === roleCode,
         );
         void message.success(
-          `Đã chuyển sang vai trò ${picked?.roleName ?? roleCode}.`,
+          `Đã chuyển sang vai trò ${picked?.roleName ?? 'đã chọn'}.`,
         );
         void navigate(ROUTES.home, { replace: true });
       },
@@ -105,11 +104,10 @@ export function AppLayout() {
           onClick: () => handleSwitchRole(role.roleCode),
           label: (
             <div className={styles.roleMenuOption}>
-              <span
-                className={`${styles.roleMenuCode} ${isActive ? styles.roleMenuCodeActive : ''}`}
-              >
-                {role.roleCode}
-              </span>
+              <SafetyCertificateOutlined
+                className={styles.roleBadge}
+                aria-hidden
+              />
               <span className={styles.roleMenuName}>{role.roleName}</span>
               {isActive && <CheckOutlined className={styles.roleMenuCheck} />}
             </div>
@@ -236,7 +234,7 @@ export function AppLayout() {
                 <Tooltip
                   title={
                     collapsed
-                      ? `Đổi vai trò · ${activeRoleLabel ?? activeRoleCode}`
+                      ? `Đổi vai trò · ${activeRoleLabel}`
                       : activeRoleLabel
                   }
                   placement="right"
@@ -250,11 +248,14 @@ export function AppLayout() {
                     aria-expanded={roleMenuOpen}
                     aria-haspopup="menu"
                   >
-                    <span className={styles.roleBadge}>{activeRoleCode}</span>
+                    <SafetyCertificateOutlined
+                      className={styles.roleBadge}
+                      aria-hidden
+                    />
                     {!collapsed && (
                       <>
                         <span className={styles.roleLabel}>
-                          {activeRoleTriggerLabel ?? activeRoleCode}
+                          {activeRoleLabel}
                         </span>
                         <SwapOutlined className={styles.roleSwapIcon} />
                       </>
@@ -275,12 +276,13 @@ export function AppLayout() {
                   aria-label={activeRoleLabel}
                 >
                   {activeRoleCode && (
-                    <span className={styles.roleBadge}>{activeRoleCode}</span>
+                    <SafetyCertificateOutlined
+                      className={styles.roleBadge}
+                      aria-hidden
+                    />
                   )}
                   {!collapsed && (
-                    <span className={styles.roleLabel}>
-                      {activeRoleTriggerLabel}
-                    </span>
+                    <span className={styles.roleLabel}>{activeRoleLabel}</span>
                   )}
                 </div>
               </Tooltip>

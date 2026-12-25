@@ -44,7 +44,7 @@ export function ProgramCreditsLine({
         <Typography.Text strong>Khung chung + {trackCode}</Typography.Text>
       )}
       <Flex wrap align="center" gap={10}>
-        <Typography.Text style={{ fontSize: 13 }}>
+        <Typography.Text style={{ fontSize: 14 }}>
           <Typography.Text type="secondary">Tổng TC: </Typography.Text>
           <Typography.Text strong>
             {computed.total} / {declared.total}
@@ -53,11 +53,11 @@ export function ProgramCreditsLine({
         <Typography.Text
           type="secondary"
           aria-hidden="true"
-          style={{ fontSize: 12 }}
+          style={{ fontSize: 14 }}
         >
           ·
         </Typography.Text>
-        <Typography.Text style={{ fontSize: 13 }}>
+        <Typography.Text style={{ fontSize: 14 }}>
           <Typography.Text type="secondary">Bắt buộc: </Typography.Text>
           <Typography.Text strong>
             {computed.compulsory} / {declared.compulsory}
@@ -66,11 +66,11 @@ export function ProgramCreditsLine({
         <Typography.Text
           type="secondary"
           aria-hidden="true"
-          style={{ fontSize: 12 }}
+          style={{ fontSize: 14 }}
         >
           ·
         </Typography.Text>
-        <Typography.Text style={{ fontSize: 13 }}>
+        <Typography.Text style={{ fontSize: 14 }}>
           <Typography.Text type="secondary">Tự chọn: </Typography.Text>
           <Typography.Text strong>
             {computed.elective} / {declared.elective}
@@ -81,11 +81,11 @@ export function ProgramCreditsLine({
             <Typography.Text
               type="secondary"
               aria-hidden="true"
-              style={{ fontSize: 12 }}
+              style={{ fontSize: 14 }}
             >
               ·
             </Typography.Text>
-            <Typography.Text style={{ fontSize: 13 }}>
+            <Typography.Text style={{ fontSize: 14 }}>
               <Typography.Text type="secondary">Số HK: </Typography.Text>
               <Typography.Text strong>{semesterCount}</Typography.Text>
             </Typography.Text>
@@ -113,7 +113,7 @@ export function ProgramCreditsLine({
         <Tooltip title="Tổng tín chỉ tính từ khung / khai báo (nhóm tự chọn tính theo mức tối thiểu)">
           <InfoCircleOutlined
             aria-label="Giải thích cách tính tín chỉ"
-            style={{ color: palette.slate400, fontSize: 13, cursor: 'help' }}
+            style={{ color: palette.slate400, fontSize: 14, cursor: 'help' }}
           />
         </Tooltip>
         {action}

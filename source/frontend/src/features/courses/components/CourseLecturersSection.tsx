@@ -36,6 +36,7 @@ export function CourseLecturersSection({ course }: { course: CourseDetail }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [pickedUserId, setPickedUserId] = useState<string | undefined>();
+  const [knownLabels, setKnownLabels] = useState<Record<string, string>>({});
   const [asPrimary, setAsPrimary] = useState(false);
 
   const addMutation = useAddCourseLecturer(course.id);
@@ -54,12 +55,21 @@ export function CourseLecturersSection({ course }: { course: CourseDetail }) {
 
   const lecturers = course.lecturers ?? [];
   const existingIds = new Set(lecturers.map((l) => l.lecturerId));
-  const options = (candidates.data ?? [])
+  const candidateOptions = (candidates.data ?? [])
     .filter((u) => !existingIds.has(u.id))
     .map((u) => ({
       value: u.id,
       label: `${u.fullName} (${u.userCode}${u.orgUnit ? ` · ${u.orgUnit.unitName}` : ''})`,
     }));
+  const options =
+    pickedUserId &&
+    !candidateOptions.some((option) => option.value === pickedUserId) &&
+    knownLabels[pickedUserId]
+      ? [
+          { value: pickedUserId, label: knownLabels[pickedUserId] },
+          ...candidateOptions,
+        ]
+      : candidateOptions;
 
   const closeModal = () => {
     setOpen(false);
@@ -119,7 +129,7 @@ export function CourseLecturersSection({ course }: { course: CourseDetail }) {
       ? [
           {
             title: 'Thao tác',
-            width: 210,
+            width: 240,
             render: (_v: unknown, row: CourseLecturer) => (
               <Space size="small">
                 {!row.isPrimary && (
@@ -147,7 +157,7 @@ export function CourseLecturersSection({ course }: { course: CourseDetail }) {
                       )
                     }
                   >
-                    Đặt chính
+                    Đặt làm GV chính
                   </Button>
                 )}
                 <Popconfirm
@@ -156,12 +166,15 @@ export function CourseLecturersSection({ course }: { course: CourseDetail }) {
                   okText="Gỡ"
                   cancelText="Hủy"
                   onConfirm={() =>
-                    removeMutation.mutate(row.lecturerId, {
-                      onSuccess: () =>
-                        void message.success('Đã gỡ giảng viên khỏi học phần.'),
-                      onError: (err) =>
-                        void message.error(errorMessage(err, 'Không gỡ được.')),
-                    })
+                    removeMutation
+                      .mutateAsync(row.lecturerId)
+                      .then(() => {
+                        void message.success('Đã gỡ giảng viên khỏi học phần.');
+                      })
+                      .catch((err: unknown) => {
+                        void message.error(errorMessage(err, 'Không gỡ được.'));
+                        throw err;
+                      })
                   }
                 >
                   <Button
@@ -174,7 +187,9 @@ export function CourseLecturersSection({ course }: { course: CourseDetail }) {
                     }
                     icon={<DeleteOutlined />}
                     aria-label={`Gỡ giảng viên ${row.fullName}`}
-                  />
+                  >
+                    Gỡ
+                  </Button>
                 </Popconfirm>
               </Space>
             ),
@@ -213,13 +228,20 @@ export function CourseLecturersSection({ course }: { course: CourseDetail }) {
       />
       <Modal
         open={open && course.canManageLecturers}
+        centered
         title="Phân công giảng viên giảng dạy học phần"
         okText="Lưu"
         cancelText="Hủy"
         confirmLoading={addMutation.isPending}
+        closable={!addMutation.isPending}
+        mask={{ closable: !addMutation.isPending }}
+        keyboard={!addMutation.isPending}
+        cancelButtonProps={{ disabled: addMutation.isPending }}
         okButtonProps={{ disabled: candidates.isError }}
         onOk={() => void handleAdd()}
-        onCancel={closeModal}
+        onCancel={() => {
+          if (!addMutation.isPending) closeModal();
+        }}
         destroyOnHidden
       >
         <Flex vertical gap="middle">
@@ -245,8 +267,13 @@ export function CourseLecturersSection({ course }: { course: CourseDetail }) {
           )}
           <Select
             aria-label="Giảng viên cần phân công"
-            showSearch
-            filterOption={false}
+            showSearch={{
+              onSearch: (text) => {
+                setSearch(text);
+                if (text) setPickedUserId(undefined);
+              },
+              filterOption: false,
+            }}
             allowClear
             disabled={addMutation.isPending}
             notFoundContent={
@@ -256,11 +283,17 @@ export function CourseLecturersSection({ course }: { course: CourseDetail }) {
             }
             placeholder="Tìm theo tên hoặc mã cán bộ..."
             value={pickedUserId}
-            onSearch={(text) => {
-              setSearch(text);
-              if (text) setPickedUserId(undefined);
+            onChange={(val, option) => {
+              setPickedUserId(val);
+              if (
+                val &&
+                option &&
+                !Array.isArray(option) &&
+                typeof option.label === 'string'
+              ) {
+                setKnownLabels((prev) => ({ ...prev, [val]: option.label }));
+              }
             }}
-            onChange={(val) => setPickedUserId(val)}
             loading={candidates.isFetching}
             options={options}
           />

@@ -1,12 +1,9 @@
-import { DownloadOutlined } from '@ant-design/icons';
 import { useCallback, useState } from 'react';
 import { useUrlQuery } from '../../../shared/hooks/useUrlQuery';
-import { App, Button, Flex, Grid, Result, Table, Tag } from 'antd';
+import { Button, Flex, Grid, Result, Table, Tag } from 'antd';
 import type { TableColumnsType, TableProps } from 'antd';
 import { Link, generatePath } from 'react-router';
 import { ROUTES } from '../../../routes';
-import { downloadCoursesSummary } from '../../reports/api/reports';
-import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import {
   DEFAULT_PAGE_SIZE,
   PAGE_SIZE_OPTIONS,
@@ -83,22 +80,7 @@ export function CourseListPage() {
   const hasRoles = Array.isArray(me?.roles) && me.roles.length > 0;
   const canCreateCourse =
     canEdit && (!hasRoles || me.roles.some((role) => role.roleCode === 'R1'));
-  const { message } = App.useApp();
   const [createOpen, setCreateOpen] = useState(false);
-  const [exporting, setExporting] = useState(false);
-  const handleExport = async () => {
-    setExporting(true);
-    try {
-      await downloadCoursesSummary(query.ownerFacultyId);
-      void message.success('Đã xuất tệp Excel thống kê học phần.');
-    } catch (reason) {
-      void message.error(
-        errorMessage(reason, 'Không thể xuất tệp Excel thống kê học phần.'),
-      );
-    } finally {
-      setExporting(false);
-    }
-  };
   const applyFilters = useCallback(
     (filters: Partial<CourseQuery>) =>
       setQuery((current) => ({ ...current, ...filters, page: 1 })),
@@ -109,9 +91,11 @@ export function CourseListPage() {
       title: 'Mã',
       dataIndex: 'courseCode',
       key: 'courseCode',
-      width: 96,
+      width: 100,
       fixed: 'left',
-      onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
+      onCell: () => ({
+        style: { whiteSpace: 'normal', overflowWrap: 'anywhere' },
+      }),
       sorter: true,
       sortOrder: sortOrderOf(query, 'courseCode'),
       render: (code: string, course) => (
@@ -137,7 +121,7 @@ export function CourseListPage() {
       title: 'Tín chỉ',
       dataIndex: 'credits',
       key: 'credits',
-      width: 72,
+      width: 86,
       sorter: true,
       sortOrder: sortOrderOf(query, 'credits'),
       align: 'right',
@@ -145,14 +129,14 @@ export function CourseListPage() {
     {
       title: 'Loại',
       dataIndex: 'courseType',
-      width: 96,
+      width: 120,
       responsive: ['lg'],
       render: (type: CourseType) => COURSE_TYPE_LABELS[type],
     },
     {
       title: 'Khối kiến thức',
       dataIndex: ['knowledgeBlock', 'blockName'],
-      width: lg ? 170 : 120,
+      width: lg ? 150 : 120,
       ellipsis: true,
       render: (name?: string) => formatEmpty(name, '—'),
     },
@@ -163,13 +147,13 @@ export function CourseListPage() {
         {
           title: 'Khoa',
           dataIndex: ['ownerFaculty', 'unitName'],
-          width: lg ? 155 : 115,
+          width: lg ? 140 : 115,
           ellipsis: true,
         },
         {
           title: 'Nhóm chuyên môn',
           dataIndex: ['ownerGroup', 'groupName'],
-          width: 165,
+          width: 145,
           responsive: ['lg'],
           hidden: !lg,
           ellipsis: true,
@@ -180,7 +164,7 @@ export function CourseListPage() {
     {
       title: 'Trạng thái',
       dataIndex: 'status',
-      width: 112,
+      width: 138,
       render: (status: CourseStatus) => <CourseStatusTag status={status} />,
     },
   ];
@@ -207,22 +191,12 @@ export function CourseListPage() {
     <Flex vertical gap="middle">
       <PageHeader
         title="Danh mục học phần"
-        subtitle="Excel gồm các học phần chưa hủy trong phạm vi của bạn. Chỉ bộ lọc khoa áp dụng cho tệp xuất."
         actions={
-          <Flex gap="small" wrap>
-            <Button
-              icon={<DownloadOutlined />}
-              loading={exporting}
-              onClick={() => void handleExport()}
-            >
-              Xuất Excel thống kê
+          canCreateCourse ? (
+            <Button type="primary" onClick={() => setCreateOpen(true)}>
+              Thêm học phần
             </Button>
-            {canCreateCourse && (
-              <Button type="primary" onClick={() => setCreateOpen(true)}>
-                Thêm học phần
-              </Button>
-            )}
-          </Flex>
+          ) : undefined
         }
       />
       <SectionNav section="courses" />
@@ -233,7 +207,7 @@ export function CourseListPage() {
         columns={columns}
         dataSource={data?.items ?? []}
         loading={isFetching}
-        scroll={{ x: lg ? 1106 : 690 }}
+        scroll={{ x: lg ? 1050 : 690 }}
         locale={{ emptyText: 'Chưa có học phần' }}
         pagination={{
           current: query.page,

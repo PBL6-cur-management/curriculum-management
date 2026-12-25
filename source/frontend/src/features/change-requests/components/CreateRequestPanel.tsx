@@ -31,7 +31,8 @@ export function CreateRequestPanel({
   const targetType = Form.useWatch('targetType', form) ?? defaults.targetType;
   const targetId = Form.useWatch('targetId', form);
   const conflicts = useConflicts(targetType, targetId || undefined);
-  const onFinish = (values: RequestHeaderValues) =>
+  const onFinish = (values: RequestHeaderValues) => {
+    const isOrg = values.requestType === 'ORGANIZATION';
     create.mutate(
       {
         requestType: values.requestType,
@@ -41,9 +42,9 @@ export function CreateRequestPanel({
         reason: values.reason,
         origin: values.origin,
         basisDocumentNumber: values.basisDocumentNumber?.trim() || null,
-        effectiveSemesterId: values.effectiveSemesterId ?? null,
+        effectiveSemesterId: isOrg ? null : (values.effectiveSemesterId ?? null),
         cohortIds:
-          values.requestType === 'COURSE_RELATION'
+          isOrg || values.requestType === 'COURSE_RELATION'
             ? []
             : (values.cohortIds ?? []),
       },
@@ -59,6 +60,7 @@ export function CreateRequestPanel({
         },
       },
     );
+  };
   return (
     <Flex vertical gap="middle">
       <ConflictAlert conflicts={conflicts.data ?? []} />

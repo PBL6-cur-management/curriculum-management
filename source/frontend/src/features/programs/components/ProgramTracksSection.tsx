@@ -63,7 +63,6 @@ function formatTrackMetadata(track: ProgramTrackSummary): string[] {
 export function ProgramTracksSection({ program }: ProgramTracksSectionProps) {
   const { token } = theme.useToken();
   const { data: me } = useMe();
-  const canEditCurriculum = useCan(PERMISSIONS.curriculumEdit);
   const canCreateRequest = useCan(PERMISSIONS.changeRequestCreate);
   const isProgramProposer = Boolean(
     me?.roles?.some((role) => role.roleCode === 'R1' || role.roleCode === 'R3'),
@@ -95,9 +94,7 @@ export function ProgramTracksSection({ program }: ProgramTracksSectionProps) {
 
   const isLockedActive = version?.status === 'ACTIVE';
   const canProposeChange =
-    isLockedActive &&
-    isProgramProposer &&
-    (canCreateRequest || canEditCurriculum);
+    isLockedActive && isProgramProposer && canCreateRequest;
 
   // The empty state carries its own proposal link; avoid a duplicate in the header.
   const hasTracks = (tracksQuery.data?.length ?? 0) > 0;
@@ -113,7 +110,7 @@ export function ProgramTracksSection({ program }: ProgramTracksSectionProps) {
   ) : undefined;
 
   return (
-    <Card title="Định hướng / Chuyên ngành con" extra={extra}>
+    <Card title="Định hướng chuyên sâu" extra={extra}>
       {!version ? (
         <Typography.Text type="secondary">
           Chương trình chưa có phiên bản khung chương trình.
@@ -126,14 +123,14 @@ export function ProgramTracksSection({ program }: ProgramTracksSectionProps) {
           showIcon
           title={errorMessage(
             tracksQuery.error,
-            'Không tải được danh sách định hướng / chuyên ngành con.',
+            'Không tải được danh sách định hướng chuyên sâu.',
           )}
         />
       ) : tracksQuery.data.length === 0 ? (
         <Flex wrap align="center" justify="space-between" gap="small">
           <Typography.Text type="secondary">
-            Phiên bản hiện tại chưa phân tách chuyên ngành con (dùng chung toàn
-            bộ khung chương trình).
+            Phiên bản hiện tại chưa phân tách định hướng chuyên sâu (dùng chung
+            toàn bộ khung chương trình).
           </Typography.Text>
           {version.status === 'DRAFT' && curriculumUrl ? (
             <Link to={curriculumUrl}>Khung chương trình</Link>
@@ -186,7 +183,7 @@ export function ProgramTracksSection({ program }: ProgramTracksSectionProps) {
                   <Flex vertical gap={6}>
                     <Typography.Text
                       type="secondary"
-                      style={{ fontSize: token.fontSizeSM }}
+                      style={{ fontSize: 13 }}
                     >
                       {meta.join(' · ')}
                     </Typography.Text>

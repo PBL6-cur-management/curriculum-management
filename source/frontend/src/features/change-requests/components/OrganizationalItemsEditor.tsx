@@ -13,7 +13,7 @@ import {
   Table,
   Tag,
 } from 'antd';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import { UserSelect } from '../../../shared/users/UserSelect';
 import { DATE_FORMAT, ISO_DAY_FORMAT } from '../../../shared/validity/validity';
@@ -44,6 +44,7 @@ type Addition = Extract<
   { operation: 'ADD_MEMBER' | 'ASSIGN_DIRECTOR' }
 >;
 interface PendingAddition {
+  key: string;
   input: Addition;
   // What the list shows: the picked person's "CODE — name", or the stored item's own label after a reload.
   text: string;
@@ -116,7 +117,11 @@ function initialState(request: ChangeRequestDetail) {
       payload?.operation === 'ADD_MEMBER' ||
       payload?.operation === 'ASSIGN_DIRECTOR'
     )
-      additions.push({ input: payload, text: item.label });
+      additions.push({
+        key: item.id,
+        input: payload,
+        text: item.label,
+      });
   }
   return { endings, additions };
 }
@@ -127,6 +132,7 @@ function Editor({ request, isGroup, rows }: EditorProps) {
   const [{ endings, additions }, setState] = useState(() =>
     initialState(request),
   );
+  const nextLocalId = useRef(0);
   const [ending, setEnding] = useState<Row | null>(null);
   const [adding, setAdding] = useState(false);
   const editable = request.permissions.canEdit;
@@ -214,7 +220,7 @@ function Editor({ request, isGroup, rows }: EditorProps) {
         <Card title="Thêm mới">
           <Table<PendingAddition>
             size="small"
-            rowKey={(entry) => JSON.stringify(entry.input)}
+            rowKey="key"
             pagination={false}
             dataSource={additions}
             columns={[
@@ -237,7 +243,7 @@ function Editor({ request, isGroup, rows }: EditorProps) {
               },
               {
                 title: 'Thao tác',
-                render: (_v, _entry, index) =>
+                render: (_v, entry) =>
                   editable && (
                     <Button
                       type="link"
@@ -247,7 +253,7 @@ function Editor({ request, isGroup, rows }: EditorProps) {
                         setState((current) => ({
                           ...current,
                           additions: current.additions.filter(
-                            (_x, at) => at !== index,
+                            (item) => item.key !== entry.key,
                           ),
                         }))
                       }
@@ -282,9 +288,14 @@ function Editor({ request, isGroup, rows }: EditorProps) {
           isGroup={isGroup}
           onClose={() => setAdding(false)}
           onAdd={(addition) => {
+            nextLocalId.current += 1;
+            const entry: PendingAddition = {
+              ...addition,
+              key: `local-${nextLocalId.current}`,
+            };
             setState((current) => ({
               ...current,
-              additions: [...current.additions, addition],
+              additions: [...current.additions, entry],
             }));
             setAdding(false);
           }}
@@ -302,9 +313,14 @@ interface EndModalProps {
 
 function EndModal({ row, onClose, onEnd }: EndModalProps) {
   const [form] = Form.useForm<{ validTo: dayjs.Dayjs }>();
+  const minValidTo = dayjs(row.validFrom);
+  const defaultValidTo = dayjs().isBefore(minValidTo, 'day')
+    ? minValidTo
+    : dayjs();
   return (
     <Modal
       open
+      centered
       title={`Kết thúc — ${row.name}`}
       okText="Đồng ý"
       cancelText="Hủy"
@@ -314,17 +330,29 @@ function EndModal({ row, onClose, onEnd }: EndModalProps) {
       <Form
         form={form}
         layout="vertical"
-        initialValues={{ validTo: dayjs() }}
+        initialValues={{ validTo: defaultValidTo }}
         onFinish={({ validTo }) => onEnd(validTo.format(ISO_DAY_FORMAT))}
       >
         <Form.Item
           name="validTo"
           label="Ngày kết thúc"
-          rules={[{ required: true, message: 'Chọn ngày kết thúc.' }]}
+          rules={[
+            { required: true, message: 'Chọn ngày kết thúc.' },
+            {
+              validator: (_, value: dayjs.Dayjs | undefined) =>
+                !value || !value.isBefore(minValidTo, 'day')
+                  ? Promise.resolve()
+                  : Promise.reject(
+                      new Error(
+                        `Ngày kết thúc không được trước ngày bắt đầu (${formatDay(row.validFrom)}).`,
+                      ),
+                    ),
+            },
+          ]}
         >
           <DatePicker
-            format={ISO_DAY_FORMAT}
-            disabledDate={(date) => date.isBefore(dayjs(row.validFrom), 'day')}
+            format={DATE_FORMAT}
+            disabledDate={(date) => date.isBefore(minValidTo, 'day')}
           />
         </Form.Item>
       </Form>
@@ -335,7 +363,7 @@ function EndModal({ row, onClose, onEnd }: EndModalProps) {
 interface AddModalProps {
   isGroup: boolean;
   onClose: () => void;
-  onAdd: (addition: PendingAddition) => void;
+  onAdd: (addition: Omit<PendingAddition, 'key'>) => void;
 }
 
 interface AddValues {
@@ -348,9 +376,10 @@ interface AddValues {
 
 function AddModal({ isGroup, onClose, onAdd }: AddModalProps) {
   const [form] = Form.useForm<AddValues>();
+  const validFrom = Form.useWatch('validFrom', form);
   const onFinish = (values: AddValues) => {
-    const validFrom = values.validFrom.format(ISO_DAY_FORMAT);
-    const validTo = values.validTo
+    const validFromStr = values.validFrom.format(ISO_DAY_FORMAT);
+    const validToStr = values.validTo
       ? values.validTo.format(ISO_DAY_FORMAT)
       : null;
     const input: Addition = isGroup
@@ -358,20 +387,21 @@ function AddModal({ isGroup, onClose, onAdd }: AddModalProps) {
           operation: 'ADD_MEMBER',
           lecturerId: values.userId,
           memberRole: values.memberRole,
-          validFrom,
-          validTo,
+          validFrom: validFromStr,
+          validTo: validToStr,
         }
       : {
           operation: 'ASSIGN_DIRECTOR',
           directorId: values.userId,
-          validFrom,
-          validTo,
+          validFrom: validFromStr,
+          validTo: validToStr,
         };
     onAdd({ input, text: values.userText ?? values.userId });
   };
   return (
     <Modal
       open
+      centered
       title={isGroup ? 'Thêm thành viên' : 'Phân công Giám đốc CTĐT'}
       okText="Thêm"
       cancelText="Hủy"
@@ -411,10 +441,33 @@ function AddModal({ isGroup, onClose, onAdd }: AddModalProps) {
           label="Từ ngày"
           rules={[{ required: true, message: 'Chọn ngày bắt đầu.' }]}
         >
-          <DatePicker format={ISO_DAY_FORMAT} />
+          <DatePicker format={DATE_FORMAT} />
         </Form.Item>
-        <Form.Item name="validTo" label="Đến ngày (không bắt buộc)">
-          <DatePicker format={ISO_DAY_FORMAT} />
+        <Form.Item
+          name="validTo"
+          label="Đến ngày (không bắt buộc)"
+          dependencies={['validFrom']}
+          rules={[
+            {
+              validator: (_, value: dayjs.Dayjs | null | undefined) => {
+                const start = form.getFieldValue('validFrom') as
+                  | dayjs.Dayjs
+                  | undefined;
+                if (!value || !start || !value.isBefore(start, 'day'))
+                  return Promise.resolve();
+                return Promise.reject(
+                  new Error('Ngày kết thúc không được trước ngày bắt đầu.'),
+                );
+              },
+            },
+          ]}
+        >
+          <DatePicker
+            format={DATE_FORMAT}
+            disabledDate={(date) =>
+              validFrom ? date.isBefore(validFrom, 'day') : false
+            }
+          />
         </Form.Item>
       </Form>
     </Modal>

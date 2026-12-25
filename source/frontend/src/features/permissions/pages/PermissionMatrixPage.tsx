@@ -40,6 +40,7 @@ export function PermissionMatrixPage() {
   const { message, modal } = App.useApp();
   const editable = useCan(PERMISSIONS.permissionManage);
   const index = useMatrixIndex(data);
+  const [activeKey, setActiveKey] = useState<string[]>();
   const [search, setSearch] = useState('');
   const [onlyDifferent, setOnlyDifferent] = useState(false);
   const [editingRole, setEditingRole] = useState<string>();
@@ -96,7 +97,7 @@ export function PermissionMatrixPage() {
       render: (_, item) => (
         <Flex vertical title={item.source ?? undefined}>
           <Typography.Text>{item.permissionName}</Typography.Text>
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 13 }}>
             {item.permissionCode}
           </Typography.Text>
         </Flex>
@@ -107,7 +108,8 @@ export function PermissionMatrixPage() {
         <Flex vertical gap={2} className="permission-matrix-role-header">
           <Flex align="flex-start" gap={2}>
             <span className="permission-matrix-role-title">
-              {role.roleCode} {role.roleName}
+              {!role.isSystemRole && role.roleCode + ' · '}
+              {role.roleName}
             </span>
             {editable && !role.isSystemRole && (
               <Dropdown
@@ -123,8 +125,8 @@ export function PermissionMatrixPage() {
                       key: 'delete',
                       label: 'Xóa',
                       danger: true,
-                      onClick: () => {
-                        modal.confirm({
+                      onClick: async () => {
+                        await modal.confirm({
                           title: `Xóa vai trò ${role.roleCode}?`,
                           content:
                             'Chỉ xóa được khi không còn người dùng đang giữ vai trò này.',
@@ -145,6 +147,7 @@ export function PermissionMatrixPage() {
                               );
                               setDeleteError(friendly);
                               void message.error(friendly);
+                              throw error;
                             }
                           },
                         });
@@ -175,7 +178,7 @@ export function PermissionMatrixPage() {
         </Flex>
       ),
       key: role.roleCode,
-      width: 110,
+      width: 148,
       render: (_: unknown, permission: PermissionRow) => (
         <MatrixCell
           cellKey={cellKeyOf(
@@ -224,19 +227,31 @@ export function PermissionMatrixPage() {
             placeholder="Tìm theo tên hoặc mã quyền"
             style={{ width: 300 }}
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setActiveKey(undefined);
+            }}
           />
-          <Flex align="center" gap={8}>
+          <label
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              cursor: 'pointer',
+            }}
+          >
             <Switch
-              size="small"
               checked={onlyDifferent}
-              onChange={setOnlyDifferent}
+              onChange={(value) => {
+                setOnlyDifferent(value);
+                setActiveKey(undefined);
+              }}
               aria-label="Chỉ hiện quyền khác nhau giữa các vai trò"
             />
             <Typography.Text>
               Chỉ hiện quyền khác nhau giữa các vai trò
             </Typography.Text>
-          </Flex>
+          </label>
         </Flex>
         <MatrixLegend />
       </Flex>
@@ -251,6 +266,7 @@ export function PermissionMatrixPage() {
               onClick={() => {
                 setSearch('');
                 setOnlyDifferent(false);
+                setActiveKey(undefined);
               }}
             >
               Xóa bộ lọc
@@ -259,10 +275,10 @@ export function PermissionMatrixPage() {
         />
       ) : (
         <Collapse
-          key={`${search}|${onlyDifferent}`}
-          defaultActiveKey={
-            search || onlyDifferent ? groups : groups.slice(0, 1)
+          activeKey={
+            activeKey ?? (search || onlyDifferent ? groups : groups.slice(0, 1))
           }
+          onChange={setActiveKey}
           items={groups.map((group) => {
             const rows = visible.filter((item) => item.functionGroup === group);
             return {
@@ -287,7 +303,7 @@ export function PermissionMatrixPage() {
                   dataSource={rows}
                   pagination={false}
                   tableLayout="fixed"
-                  scroll={{ x: 230 + roles.length * 110 }}
+                  scroll={{ x: 230 + roles.length * 148 }}
                 />
               ),
             };

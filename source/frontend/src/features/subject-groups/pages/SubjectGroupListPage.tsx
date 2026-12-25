@@ -52,6 +52,7 @@ export function SubjectGroupListPage() {
   async function activateGroup(group: SubjectGroupSummary) {
     try {
       await activate.mutateAsync(group.id);
+      void message.success('Đã kích hoạt nhóm.');
     } catch (error) {
       message.error(
         error instanceof Error ? error.message : 'Không thể kích hoạt nhóm',
@@ -148,6 +149,7 @@ export function SubjectGroupListPage() {
                     }
                   : {
                       key: 'activate',
+                      disabled: activate.isPending,
                       icon: <PlayCircleOutlined />,
                       label: 'Kích hoạt lại',
                       onClick: () => void activateGroup(group),
@@ -227,6 +229,7 @@ export function SubjectGroupListPage() {
         onClose={() => setFormOpen(false)}
       />
       <DeactivateGroupModal
+        key={deactivating?.id ?? 'closed'}
         group={deactivating}
         onClose={() => setDeactivating(null)}
       />

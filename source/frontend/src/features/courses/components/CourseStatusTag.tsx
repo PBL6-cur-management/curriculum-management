@@ -11,7 +11,17 @@ interface CourseStatusTagProps {
 
 export function CourseStatusTag({ status }: CourseStatusTagProps) {
   return (
-    <Tag color={COURSE_STATUS_COLORS[status]}>
+    <Tag
+      color={COURSE_STATUS_COLORS[status]}
+      style={{
+        maxWidth: '100%',
+        whiteSpace: 'normal',
+        overflowWrap: 'anywhere',
+        marginInlineEnd: 0,
+        height: 'auto',
+        lineHeight: 1.35,
+      }}
+    >
       {COURSE_STATUS_LABELS[status]}
     </Tag>
   );

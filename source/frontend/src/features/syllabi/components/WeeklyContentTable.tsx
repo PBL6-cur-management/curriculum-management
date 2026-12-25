@@ -43,25 +43,30 @@ export function WeeklyContentTable({ courseId, syllabus }: EditorTabProps) {
       index + 1;
     return `Tuần ${weekNumber}`;
   };
+  const wrappedCell = {
+    style: { whiteSpace: 'normal' as const, overflowWrap: 'anywhere' as const },
+  };
   const columns: TableColumnsType<WeeklyContent> = [
     { key: 'drag', width: 40, render: () => <DragHandle /> },
     {
       title: 'Tuần/ Buổi (... tiết)',
       dataIndex: 'weekLabel',
-      width: 140,
-      onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
+      width: 120,
+      onCell: () => wrappedCell,
       render: (_value, week, index) => formatWeekLabel(week, index),
     },
     {
       title: 'Nội dung chi tiết',
-      minWidth: 320,
+      width: 340,
+      onCell: () => wrappedCell,
       render: (_value, week) => (
         <RichTextView html={week.content} emptyText={EMPTY_SECTION} />
       ),
     },
     {
       title: 'Hoạt động dạy và học',
-      minWidth: 280,
+      width: 240,
+      onCell: () => wrappedCell,
       render: (_value, week) => (
         <RichTextView html={week.teachingActivities} emptyText="—" />
       ),
@@ -69,14 +74,14 @@ export function WeeklyContentTable({ courseId, syllabus }: EditorTabProps) {
     {
       title: 'Bài đánh giá',
       dataIndex: 'assessmentRefs',
-      onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
-      width: 130,
+      width: 180,
+      onCell: () => wrappedCell,
       render: (value: string | null) => value ?? '—',
     },
     {
       title: WEEKLY_CLO_COLUMN,
-      onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
-      width: 120,
+      width: 130,
+      onCell: () => wrappedCell,
       render: (_value, week) => (
         <CloCodes cloIds={week.cloIds} clos={syllabus.clos} />
       ),
@@ -84,6 +89,7 @@ export function WeeklyContentTable({ courseId, syllabus }: EditorTabProps) {
     {
       title: 'Thao tác',
       width: 130,
+      fixed: 'right',
       render: (_value, week, index) => (
         <Flex gap={4}>
           <Button type="link" size="small" onClick={() => setEditing(week)}>
@@ -128,9 +134,10 @@ export function WeeklyContentTable({ courseId, syllabus }: EditorTabProps) {
         >
           <Table<WeeklyContent>
             size="small"
+            tableLayout="fixed"
             rowKey="id"
             pagination={false}
-            scroll={{ x: 'max-content' }}
+            scroll={{ x: 1080 }}
             loading={isSaving}
             columns={columns}
             dataSource={shown}

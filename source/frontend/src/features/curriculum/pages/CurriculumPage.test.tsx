@@ -328,6 +328,12 @@ describe('CurriculumPage', () => {
     expect(screen.getByText(/Học kỳ 2 — 0 TC/)).toBeInTheDocument();
     expect(screen.getByText(/Học kỳ 4 — 0 TC/)).toBeInTheDocument();
     expect(screen.getAllByText('Chưa có học phần')).toHaveLength(2);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Thao tác học phần MAT101' }),
+    );
+    expect(
+      await screen.findByRole('link', { name: 'Đề cương' }),
+    ).toHaveAttribute('href', '/courses/c-MAT101/syllabus');
   });
 
   it('highlights the row named by ?focus and shows errors before warnings', async () => {
@@ -437,7 +443,7 @@ describe('CurriculumPage', () => {
     expect(courseCodes()).toEqual(['MAT101', 'IT301']);
 
     fireEvent.click(
-      screen.getByRole('button', { name: 'Chỉ môn chuyên ngành' }),
+      screen.getByRole('button', { name: 'Chỉ môn định hướng' }),
     );
     expect(courseCodes()).toEqual(['IT301']);
 
@@ -564,7 +570,7 @@ describe('CurriculumPage', () => {
     // Shows common-frame + CNPM by default, excluding HTTT.
     expect(courseCodes()).toEqual(['MAT101', 'IT301']);
     fireEvent.click(
-      screen.getByRole('button', { name: 'Chỉ môn chuyên ngành' }),
+      screen.getByRole('button', { name: 'Chỉ môn định hướng' }),
     );
     expect(courseCodes()).toEqual(['IT301']);
   });
@@ -596,7 +602,7 @@ describe('CurriculumPage', () => {
     fireEvent.click(within(rows[1]).getByRole('checkbox'));
     expect(within(dialog).getByText('Đã chọn 1 học phần')).toBeInTheDocument();
     expect(within(dialog).getByText('3 TC')).toBeInTheDocument();
-    fireEvent.mouseDown(within(dialog).getByLabelText('Chuyên ngành đích'));
+    fireEvent.mouseDown(within(dialog).getByLabelText('Định hướng đích'));
     const options = await screen.findAllByText('CNPM — Công nghệ phần mềm');
     fireEvent.click(options[options.length - 1]);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Gán' }));
@@ -620,20 +626,22 @@ describe('CurriculumPage', () => {
     const dialog = await screen.findByRole('dialog');
     const rows = within(dialog).getAllByRole('row');
     fireEvent.click(within(rows[1]).getByRole('checkbox'));
-    fireEvent.mouseDown(within(dialog).getByLabelText('Chuyên ngành đích'));
+    fireEvent.mouseDown(within(dialog).getByLabelText('Định hướng đích'));
     const options = await screen.findAllByText('CNPM — Công nghệ phần mềm');
     fireEvent.click(options[options.length - 1]);
     expect(
       await within(dialog).findByText(
-        /Chuyên ngành CNPM vượt định mức tín chỉ bắt buộc \(3 \/ 2 TC\)/,
+        /Định hướng CNPM vượt định mức tín chỉ bắt buộc \(3 \/ 2 TC\)/,
       ),
     ).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Gán' })).toBeDisabled();
   });
 
-  it('edits credits and semesterCount inside curriculum via Sửa TC & HK modal', async () => {
+  it('edits credits and semesterCount inside curriculum via Sửa tín chỉ & học kỳ modal', async () => {
     renderPage(fixture());
-    fireEvent.click(await screen.findByRole('button', { name: /Sửa TC & HK/ }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Sửa tín chỉ & học kỳ/ }),
+    );
     const dialog = await screen.findByRole('dialog');
     const fetchMock = vi.mocked(fetch);
     const original = fetchMock.getMockImplementation()!;

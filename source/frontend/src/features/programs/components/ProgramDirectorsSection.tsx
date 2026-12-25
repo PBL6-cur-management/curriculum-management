@@ -39,9 +39,11 @@ export function ProgramDirectorsSection({
     (left, right) => STATE_ORDER[left.state] - STATE_ORDER[right.state],
   );
   const revokeRow = (row: ProgramDirector) =>
-    revoke.mutate(
+    revoke.mutateAsync(
       { programId: program.id, assignmentId: row.id },
       {
+        onSuccess: () =>
+          void message.success('Đã thu hồi phân công Giám đốc CTĐT.'),
         onError: (error) =>
           void message.error(
             error instanceof Error
@@ -81,6 +83,8 @@ export function ProgramDirectorsSection({
                   <Popconfirm
                     title={REVOKE_DIRECTOR_CONFIRM}
                     okText="Thu hồi"
+                    cancelText="Hủy"
+                    okButtonProps={{ danger: true }}
                     onConfirm={() => revokeRow(row)}
                   >
                     <Button type="link" danger>

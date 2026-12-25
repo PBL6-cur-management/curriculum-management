@@ -49,7 +49,7 @@ export function hasPermission(
   me: Me | null | undefined,
   code: PermissionCode,
 ): boolean {
-  return me?.permissions.includes(code) ?? false;
+  return Array.isArray(me?.permissions) && me.permissions.includes(code);
 }
 
 export const DATA_INTEGRATION_PERMISSIONS = [

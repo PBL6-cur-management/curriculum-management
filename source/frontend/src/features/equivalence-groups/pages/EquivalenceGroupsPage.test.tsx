@@ -165,7 +165,7 @@ describe('EquivalenceGroupsPage', () => {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
     }
     expect(
-      screen.queryByRole('button', { name: 'Close' }),
+      screen.queryByRole('button', { name: /Bỏ .* khỏi nhóm/ }),
     ).not.toBeInTheDocument();
   });
 
@@ -289,7 +289,9 @@ describe('EquivalenceGroupsPage', () => {
           : undefined,
     });
     await screen.findByText('EQ1');
-    fireEvent.click(screen.getAllByRole('button', { name: 'Close' })[0]);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Bỏ IT001 khỏi nhóm' }),
+    );
     fireEvent.click(
       await screen.findByRole('button', { name: 'Bỏ khỏi nhóm' }),
     );

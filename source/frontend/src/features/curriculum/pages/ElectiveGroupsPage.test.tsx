@@ -304,7 +304,7 @@ describe('ElectiveGroupsPage', () => {
       target: { value: 'Tự chọn CNPM' },
     });
     fireEvent.mouseDown(
-      within(dialog).getByLabelText('Định hướng / Chuyên ngành'),
+      within(dialog).getByLabelText('Định hướng chuyên sâu'),
     );
     fireEvent.click(await screen.findByText('CNPM — Công nghệ phần mềm'));
     fireEvent.change(within(dialog).getByLabelText('Số tín chỉ tối thiểu'), {

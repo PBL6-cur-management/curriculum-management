@@ -32,6 +32,7 @@ function makeDetail(
         fromSemesterCode: '2610',
         fromAcademicYear: '2026-2027',
         fromSemesterStartDate: '2026-08-10',
+        fromSemesterStartDateEstimated: false,
         disabledAt,
         scheduleRevision: revision,
       },
@@ -43,6 +44,15 @@ function makeDetail(
         academicYear: '2026-2027',
         termInYear: 1,
         startDate: '2026-08-10',
+        startDateEstimated: false,
+      },
+      {
+        id: 's2620',
+        semesterCode: '2620',
+        academicYear: '2026-2027',
+        termInYear: 3,
+        startDate: '2027-06-01',
+        startDateEstimated: true,
       },
     ],
     changeRequests: [],
@@ -83,7 +93,7 @@ describe('CohortDetailPage', () => {
       await screen.findByText('Khóa tuyển sinh K2026'),
     ).toBeInTheDocument();
     expect(screen.queryByText('Sinh viên của khóa')).toBeNull();
-    expect(screen.getByText('Trong lịch')).toBeInTheDocument();
+    expect(screen.getByText('Đang áp dụng')).toBeInTheDocument();
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Vô hiệu hóa CNTT-KS-DT v5.0' }),
@@ -108,7 +118,7 @@ describe('CohortDetailPage', () => {
     );
 
     expect(
-      await screen.findByRole('row', { name: /CNTT-KS-DT.*Trong lịch/ }),
+      await screen.findByRole('row', { name: /CNTT-KS-DT.*Đang áp dụng/ }),
     ).toBeInTheDocument();
     expect(writes).toEqual([
       {
@@ -136,6 +146,27 @@ describe('CohortDetailPage', () => {
     expect(await screen.findByText('CNTT-KS-DT')).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: /Vô hiệu hóa/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('renders official vs estimated semester dates accurately without false unknown-date tags', async () => {
+    renderReleasePage({
+      path: '/cohorts/:cohortId',
+      entry: '/cohorts/c26',
+      element: <CohortDetailPage />,
+      permissions: ['semester.manage'],
+      reads: { '/api/cohorts/c26/detail': makeDetail(null, REV_A) },
+    });
+
+    await screen.findByText('Khóa tuyển sinh K2026');
+    fireEvent.click(screen.getByRole('tab', { name: /Các học kỳ của khóa/ }));
+    expect(await screen.findByText('Học kỳ 1')).toBeInTheDocument();
+    expect(screen.getByText('Học kỳ Hè')).toBeInTheDocument();
+    expect(screen.getByText('10/08/2026')).toBeInTheDocument();
+    expect(screen.getByText('01/06/2027')).toBeInTheDocument();
+    expect(screen.getByText('Ngày ước lượng')).toBeInTheDocument();
+    expect(
+      screen.queryByText('Chưa rõ ngày chính thức'),
     ).not.toBeInTheDocument();
   });
 });

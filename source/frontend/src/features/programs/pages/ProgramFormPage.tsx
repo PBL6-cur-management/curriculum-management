@@ -198,8 +198,7 @@ export function ProgramFormPage() {
             <Form.Item name="majorId" label="Ngành đào tạo">
               <Select
                 allowClear
-                showSearch
-                optionFilterProp="label"
+                showSearch={{ optionFilterProp: 'label' }}
                 placeholder="Chọn ngành đào tạo"
                 options={majorOptions}
                 onChange={handleMajorChange}

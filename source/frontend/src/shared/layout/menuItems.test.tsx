@@ -68,7 +68,7 @@ describe('app menu', () => {
       APPROVALS,
     ]);
     expect(everything).toEqual(
-      expect.arrayContaining(['group:Báo cáo', ROUTES.dataIntegration, ADMIN]),
+      expect.arrayContaining(['group:Báo cáo', ADMIN]),
     );
   });
 
@@ -128,11 +128,12 @@ describe('app menu', () => {
     const without = toMenuItems(APP_MENU, ['course.view']);
     expect(without.map((item) => item.key)).toContain(ROUTES.notifications);
     expect(leafKeys(without)).not.toContain(ROUTES.approvalQueue);
-    const withView = toMenuItems(APP_MENU, ['changeRequest.view']);
+    const withView = toMenuItems(APP_MENU, ['changeRequest.view'], [], true);
     expect(childKeys(withView, APPROVALS)).toEqual([
       ROUTES.approvalQueue,
       ROUTES.changeRequests,
       ROUTES.approvalWorkflow,
+      ROUTES.approvalDelegations,
     ]);
   });
 
@@ -144,22 +145,20 @@ describe('app menu', () => {
     expect(selectedMenuPath(APP_MENU, '/semesters/s1')).toBe(ROUTES.semesters);
   });
 
-  it.each([
-    'backup.view',
-    'integrationClient.manage',
-  ] as const)('shows one data integration entry with %s', (permission) => {
-    const menu = toMenuItems(APP_MENU, [permission]);
-    expect(
-      menu.filter((item) => item.key === ROUTES.dataIntegration),
-    ).toHaveLength(1);
-    const keys = leafKeys(menu);
-    for (const path of [ROUTES.integrationClients, ROUTES.backups]) {
-      expect(keys).not.toContain(path);
-    }
-    expect(leafKeys(toMenuItems(APP_MENU, ['course.view']))).not.toContain(
-      ROUTES.dataIntegration,
-    );
-  });
+  it.each(['backup.view', 'integrationClient.manage'] as const)(
+    'hides data integration with %s',
+    (permission) => {
+      const menu = toMenuItems(APP_MENU, [permission]);
+      expect(leafKeys(menu)).not.toContain(ROUTES.dataIntegration);
+      const keys = leafKeys(menu);
+      for (const path of [ROUTES.integrationClients, ROUTES.backups]) {
+        expect(keys).not.toContain(path);
+      }
+      expect(leafKeys(toMenuItems(APP_MENU, ['course.view']))).not.toContain(
+        ROUTES.dataIntegration,
+      );
+    },
+  );
 
   it('hides "Chờ tôi duyệt" from a lecturer who cannot approve but keeps the proposals list', () => {
     const lecturer = toMenuItems(
@@ -179,6 +178,12 @@ describe('app menu', () => {
       true,
     );
     expect(childKeys(delegate, APPROVALS)).toContain(ROUTES.approvalQueue);
+    expect(childKeys(delegate, APPROVALS)).toContain(
+      ROUTES.approvalDelegations,
+    );
+    expect(
+      leafKeys(toMenuItems(APP_MENU, ['delegation.manage'], [], false)),
+    ).toContain(ROUTES.approvalDelegations);
   });
 
   it('keeps the Quản trị group from a lecturer', () => {

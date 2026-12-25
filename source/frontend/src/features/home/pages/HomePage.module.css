@@ -1,0 +1,124 @@
+.dashboard {
+  max-width: 1180px;
+  color: var(--ctdt-color-text);
+  line-height: 1.5;
+}
+.dashboard h1 {
+  font-size: 24px;
+  line-height: 1.3;
+  margin: 0 0 14px;
+}
+.dashboard h2 {
+  font-size: 18px;
+  line-height: 1.4;
+  margin: 0 0 10px;
+}
+.dashboard a:focus-visible {
+  outline: 2px solid var(--ctdt-color-primary);
+  outline-offset: -2px;
+}
+.dashboard a:hover,
+.dashboard a:focus-visible {
+  text-decoration: underline;
+}
+.metrics,
+.preview,
+.guide {
+  background: var(--ctdt-color-bg-container);
+  border: 1px solid var(--ctdt-color-border-secondary);
+  border-radius: 8px;
+}
+.metrics,
+.directory,
+.guide ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 212px), 1fr));
+}
+.metrics {
+  gap: 1px;
+  overflow: hidden;
+  background: var(--ctdt-color-border-secondary);
+}
+.metric {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 16px;
+  background: var(--ctdt-color-bg-container);
+  color: var(--ctdt-color-text);
+  font-weight: 500;
+}
+.metric strong {
+  font-size: 32px;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.metric:hover,
+.request:hover,
+.directory a:hover {
+  background: var(--ctdt-color-fill-quaternary);
+}
+.metric:hover {
+  background: var(--ctdt-color-primary-bg);
+}
+.preview {
+  padding: 16px 20px 6px;
+}
+.request {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 0;
+  border-top: 1px solid var(--ctdt-color-border-secondary);
+  overflow-wrap: anywhere;
+}
+.request span {
+  color: var(--ctdt-color-text);
+}
+.request span:last-child {
+  font-size: 14px;
+  color: var(--ctdt-color-text-secondary);
+}
+.guide {
+  padding: 20px 22px;
+}
+.guide ol {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0 0;
+  gap: 24px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 248px), 1fr));
+}
+.guide b {
+  display: block;
+  margin-bottom: 6px;
+}
+.guide a {
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.directory {
+  gap: 20px;
+  padding: 4px 0;
+}
+.directory h2 {
+  font-size: 16px;
+  margin-bottom: 6px;
+}
+.directory a {
+  display: flex;
+  align-items: center;
+  min-height: 38px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+@media (max-width: 600px) {
+  .request {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}

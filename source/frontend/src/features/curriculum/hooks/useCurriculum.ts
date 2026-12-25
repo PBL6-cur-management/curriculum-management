@@ -12,7 +12,6 @@ import {
   deleteGroup,
   deleteItem,
   deleteTrack,
-  exportCurriculum,
   fetchCurriculum,
   fetchTracks,
   reorderSemester,
@@ -53,10 +52,6 @@ export function useProgramTracks(versionId: string) {
     queryFn: () => fetchTracks(versionId),
     enabled: Boolean(versionId),
   });
-}
-
-export function useExportCurriculum(versionId: string) {
-  return useMutation({ mutationFn: () => exportCurriculum(versionId) });
 }
 
 // A row write changes totals, warnings and group credits; one refetch of the version is simpler than patching the cache.

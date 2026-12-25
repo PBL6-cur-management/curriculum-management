@@ -61,8 +61,13 @@ describe('ApprovalWorkflowPage', () => {
       'Nếu chưa có cấu hình, học phần vẫn cần Giám đốc CTĐT duyệt',
     );
     expect(
-      screen.getByText(/Giám đốc Chương trình đào tạo \(R3\)/),
+      screen.getByText('Giám đốc Chương trình đào tạo'),
     ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', {
+        name: 'Cấu hình Cấp 2 theo khối kiến thức',
+      }),
+    ).not.toBeInTheDocument();
     expect(
       screen.getAllByRole('link', { name: /Tạo đề xuất mới/ }).length,
     ).toBeGreaterThan(0);
@@ -79,7 +84,7 @@ describe('ApprovalWorkflowPage', () => {
 
     fireEvent.click(screen.getByText('Trường hợp đặc biệt & Cơ chế bảo vệ'));
     const atomicBtn = screen.getByRole('button', {
-      name: /Cập nhật nguyên tử \(All-or-Nothing\)/,
+      name: /Cập nhật đồng bộ/,
     });
     fireEvent.click(atomicBtn);
     expect(

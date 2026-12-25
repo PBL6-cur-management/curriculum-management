@@ -96,8 +96,7 @@ export const SAVE_SECTIONS = 'Lưu nội dung';
 export const NOTHING_CHANGED = 'Chưa có thay đổi để lưu.';
 export const SAVED = 'Đã lưu.';
 export const ATTACHED = 'Đã đính kèm tệp.';
-export const UPLOAD_PROMPT =
-  'Kéo tệp vào đây hoặc bấm để chọn tệp (bản đề cương đã ký)';
+export const UPLOAD_PROMPT = 'Kéo tệp vào đây hoặc bấm để chọn tệp';
 export const ADD_WEEK = 'Thêm tuần';
 export const CONTENT_REQUIRED = 'Nội dung tuần không được để trống.';
 export const WEEK_LABEL_REQUIRED = 'Nhập nhãn tuần.';

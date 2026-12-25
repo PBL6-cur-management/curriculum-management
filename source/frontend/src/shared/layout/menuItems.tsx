@@ -3,7 +3,6 @@
   BarChartOutlined,
   BellOutlined,
   BookOutlined,
-  DatabaseOutlined,
   HomeOutlined,
   SettingOutlined,
 } from '@ant-design/icons';
@@ -11,19 +10,13 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ROUTES } from '../../routes';
 import { prefetchRoute } from './prefetchRoute';
-import {
-  DATA_INTEGRATION_PERMISSIONS,
-  PERMISSIONS,
-  type PermissionCode,
-} from '../auth/permissions';
+import { PERMISSIONS, type PermissionCode } from '../auth/permissions';
 
 // A leaf has a `path`; a group has `children` and no path of its own.
 export interface AppMenuItem {
   path?: string;
   label: string;
   permission?: PermissionCode;
-  anyPermissions?: readonly PermissionCode[];
-  // Hidden when every role the caller holds is listed (display only; the server refuses anyway).
   // Shown only to someone who can approve: an approver role or a usable delegation (MeDto.canApprove).
   requiresApprover?: boolean;
   // Other pages that belong to this leaf (its section tabs), selected with it.
@@ -128,12 +121,6 @@ export const APP_MENU: readonly AppMenuItem[] = [
     ],
   },
   {
-    path: ROUTES.dataIntegration,
-    label: 'Dữ liệu & Tích hợp',
-    icon: <DatabaseOutlined />,
-    anyPermissions: DATA_INTEGRATION_PERMISSIONS,
-  },
-  {
     label: 'Quản trị',
     icon: <SettingOutlined />,
     children: [
@@ -154,7 +141,7 @@ export const APP_MENU: readonly AppMenuItem[] = [
       },
       {
         path: ROUTES.knowledgeBlocks,
-        label: 'Khối kiến thức & Duyệt C2',
+        label: 'Khối kiến thức & Quy định duyệt',
         permission: PERMISSIONS.orgUnitManage,
       },
       {
@@ -195,11 +182,7 @@ function isVisible(
   canApprove: boolean,
 ): boolean {
   if (item.requiresApprover && !canApprove) return false;
-  if (
-    item.anyPermissions &&
-    !item.anyPermissions.some((code) => permissions.includes(code))
-  )
-    return false;
+  if (item.path === ROUTES.approvalDelegations && canApprove) return true;
   return item.children
     ? item.children.some((child) => isVisible(child, permissions, canApprove))
     : !item.permission || permissions.includes(item.permission);
@@ -209,7 +192,7 @@ export function toMenuItems(
   items: readonly AppMenuItem[],
   permissions: readonly PermissionCode[],
   _roleCodes: readonly string[] = [],
-  canApprove = true,
+  canApprove = false,
 ): MenuEntry[] {
   const build = (entries: readonly AppMenuItem[]): MenuEntry[] =>
     entries
@@ -282,7 +265,7 @@ export function visibleLeaves(
   items: readonly AppMenuItem[],
   permissions: readonly PermissionCode[],
   _roleCodes: readonly string[] = [],
-  canApprove = true,
+  canApprove = false,
 ): AppMenuItem[] {
   const collect = (entries: readonly AppMenuItem[]): AppMenuItem[] =>
     entries

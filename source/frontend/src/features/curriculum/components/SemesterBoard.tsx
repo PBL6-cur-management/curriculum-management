@@ -1,4 +1,4 @@
-import { Card, Col, List, Row, Space, Tag, Typography } from 'antd';
+import { Card, Col, Flex, List, Row, Tag, Typography } from 'antd';
 import type { Curriculum, CurriculumItem } from '../api/curriculum';
 import {
   ELECTIVE_KIND_LABELS,
@@ -52,12 +52,15 @@ export function SemesterBoard({
                           key="actions"
                           versionId={curriculum.version.id}
                           item={item}
+                          syllabusTo={generatePath(ROUTES.syllabus, {
+                            courseId: item.course.id,
+                          })}
                           onEdit={onEdit}
                           onRequisites={onRequisites}
                         />,
                       ]}
                     >
-                      <Space direction="vertical" size={2}>
+                      <Flex vertical gap={2} style={{ minWidth: 0 }}>
                         <span>
                           <Link
                             to={generatePath(ROUTES.courseDetail, {
@@ -78,7 +81,7 @@ export function SemesterBoard({
                           )}
                         </span>
                         <RequisiteTags item={item} />
-                      </Space>
+                      </Flex>
                     </List.Item>
                   )}
                 />

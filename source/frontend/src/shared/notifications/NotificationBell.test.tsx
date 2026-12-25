@@ -16,6 +16,7 @@ const PAGE = { items: [NOTE], total: 1, page: 1, pageSize: 5 };
 
 function renderBell() {
   const reads = {
+    '/api/auth/me': { permissions: ['changeRequest.view'] },
     '/api/notifications/unread-count': { count: 3 },
     '/api/notifications?page=1&pageSize=5': PAGE,
   };
@@ -128,6 +129,28 @@ describe('NotificationBell', () => {
     expect(countCalls()).toBe(1);
     await router.navigate('/elsewhere');
     await waitFor(() => expect(countCalls()).toBe(2));
+  });
+
+  it('supports keyboard activation without navigating to a denied request', async () => {
+    const { router } = renderWithNotifications({
+      element: <NotificationBell />,
+      reads: {
+        '/api/auth/me': { permissions: [] },
+        '/api/notifications/unread-count': { count: 1 },
+        '/api/notifications?page=1&pageSize=5': PAGE,
+      },
+      writes: {
+        '/api/notifications/n1/read': { ...NOTE, readStatus: 'READ' },
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Thông báo' }));
+    const item = await screen.findByRole('button', { name: /DX-2026/ });
+    expect(item.tabIndex).toBe(0);
+    fireEvent.keyDown(item, { key: ' ' });
+    expect(
+      await screen.findByText(/không có quyền mở nội dung/),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
   });
 
   it('marks an unread item read and opens its request (US-068 AC4)', async () => {

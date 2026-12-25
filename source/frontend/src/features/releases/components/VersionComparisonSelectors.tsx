@@ -40,7 +40,7 @@ export function VersionComparisonSelectors({
           rules={[{ required: true, message: 'Chọn phiên bản trước.' }]}
           style={{ flex: '1 1 260px' }}
         >
-          <Select showSearch optionFilterProp="label" options={options} />
+          <Select showSearch={{ optionFilterProp: 'label' }} options={options} />
         </Form.Item>
         <Form.Item
           name="after"
@@ -48,7 +48,7 @@ export function VersionComparisonSelectors({
           rules={[{ required: true, message: 'Chọn phiên bản sau.' }]}
           style={{ flex: '1 1 260px' }}
         >
-          <Select showSearch optionFilterProp="label" options={options} />
+          <Select showSearch={{ optionFilterProp: 'label' }} options={options} />
         </Form.Item>
       </Flex>
       <Flex gap="small" wrap>

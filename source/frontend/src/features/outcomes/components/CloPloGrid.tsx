@@ -29,14 +29,18 @@ export function CloPloGrid({
     },
     ...matrix.plos.map((plo) => {
       const mapped = plo.weight !== null;
+      const formattedWeight = mapped ? formatWeight(plo.weight!) : null;
       return {
         key: plo.id,
         width: 100,
+        align: 'center' as const,
         title: (
           <Tooltip title={mapped ? plo.description : PLO_NOT_MAPPED_HINT}>
             <span>
               {plo.ploCode}
-              {mapped && ` (${formatWeight(plo.weight!)})`}
+              {formattedWeight &&
+                formattedWeight !== '1' &&
+                ` (${formattedWeight})`}
             </span>
           </Tooltip>
         ),

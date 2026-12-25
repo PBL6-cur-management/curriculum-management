@@ -1,3 +1,4 @@
+import { modalLock } from '../../../shared/design-system/modalLock';
 import { App, DatePicker, Form, Modal, Radio, Select } from 'antd';
 import dayjs from 'dayjs';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
@@ -56,7 +57,7 @@ export function AssignRoleModal({
       open={open}
       title="Gán vai trò"
       afterClose={() => form.resetFields()}
-      onCancel={onClose}
+      {...modalLock(assign.isPending, onClose)}
       onOk={() => form.submit()}
       confirmLoading={assign.isPending}
     >
@@ -77,7 +78,7 @@ export function AssignRoleModal({
             placeholder="Chọn vai trò cần gán"
             options={assignableRoles.map((role) => ({
               value: role.id,
-              label: `${role.roleCode} — ${role.roleName}`,
+              label: role.roleName,
             }))}
           />
         </Form.Item>
@@ -103,7 +104,7 @@ export function AssignRoleModal({
           label="Có hiệu lực từ"
           rules={[{ required: true }]}
         >
-          <DatePicker />
+          <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} />
         </Form.Item>
         <Form.Item
           name="validTo"
@@ -123,7 +124,7 @@ export function AssignRoleModal({
             }),
           ]}
         >
-          <DatePicker />
+          <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} />
         </Form.Item>
       </Form>
     </Modal>

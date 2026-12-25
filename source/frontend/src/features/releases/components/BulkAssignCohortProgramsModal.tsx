@@ -3,15 +3,14 @@ import {
   Alert,
   App,
   Button,
-  Col,
   Flex,
   Input,
   Modal,
-  Row,
   Select,
   Space,
   Table,
   Tag,
+  Tooltip,
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
@@ -60,7 +59,7 @@ export function BulkAssignCohortProgramsModal({
   lockCohort = false,
   onClose,
 }: BulkAssignCohortProgramsModalProps) {
-  const { message, modal } = App.useApp();
+  const { message } = App.useApp();
   const cohorts = useCohorts();
   const semesters = useSemesters();
   const [selectedCohortId, setSelectedCohortId] = useState<string>(
@@ -68,8 +67,10 @@ export function BulkAssignCohortProgramsModal({
   );
   const [selectedSemesterId, setSelectedSemesterId] = useState<string>('');
   const [referenceYear, setReferenceYear] = useState<number | undefined>();
+  const [selectedFaculty, setSelectedFaculty] = useState<string | undefined>();
   const [attemptedSubmit, setAttemptedSubmit] = useState(false);
   const [searchText, setSearchText] = useState('');
+  const [step, setStep] = useState<'select' | 'confirm'>('select');
   const [userSelection, setUserSelection] = useState<{
     cohortId: string;
     keys: string[];
@@ -153,9 +154,18 @@ export function BulkAssignCohortProgramsModal({
     return [...set].sort((a, b) => b - a);
   }, [items]);
 
+  const availableFaculties = useMemo(() => {
+    const set = new Set<string>();
+    for (const item of items) {
+      if (item.facultyName) set.add(item.facultyName);
+    }
+    return [...set].sort((a, b) => a.localeCompare(b, 'vi'));
+  }, [items]);
+
   const filteredItems = useMemo(() => {
     const q = searchText.trim().toLowerCase();
     return yearItems.filter((item) => {
+      if (selectedFaculty && item.facultyName !== selectedFaculty) return false;
       if (!q) return true;
       return (
         item.programCode.toLowerCase().includes(q) ||
@@ -163,7 +173,7 @@ export function BulkAssignCohortProgramsModal({
         item.facultyName.toLowerCase().includes(q)
       );
     });
-  }, [yearItems, searchText]);
+  }, [yearItems, selectedFaculty, searchText]);
 
   const eligibleIdSet = new Set(eligibleIds);
   const filteredEligibleIds = filteredItems
@@ -185,8 +195,21 @@ export function BulkAssignCohortProgramsModal({
   const handleCohortChange = (nextId: string) => {
     setSelectedCohortId(nextId);
     setSelectedSemesterId('');
+    setSelectedFaculty(undefined);
     setUserSelection(null);
     setAttemptedSubmit(false);
+    setStep('select');
+  };
+
+  const resetLocalState = () => {
+    setSelectedCohortId(initialCohortId ?? '');
+    setSelectedSemesterId('');
+    setReferenceYear(undefined);
+    setSelectedFaculty(undefined);
+    setSearchText('');
+    setUserSelection(null);
+    setAttemptedSubmit(false);
+    setStep('select');
   };
 
   const missingFields = [
@@ -196,7 +219,7 @@ export function BulkAssignCohortProgramsModal({
       'Chọn ít nhất 1 chương trình đào tạo để áp dụng.',
   ].filter(Boolean);
 
-  const handleSubmit = async () => {
+  const handleProceedToConfirm = () => {
     if (
       loading ||
       optionsFailed ||
@@ -210,88 +233,20 @@ export function BulkAssignCohortProgramsModal({
       setAttemptedSubmit(true);
       return;
     }
-    const selected = new Set(selectedKeys);
-    const confirmed = await modal.confirm({
-      width: 700,
-      title: `Xác nhận áp dụng ${selectedKeys.length} CTĐT cho khóa ${selectedCohort?.cohortCode}?`,
-      content: (
-        <Flex vertical gap={12}>
-          <Flex wrap gap={6}>
-            <Tag color="green">
-              <strong>{selectedKeys.length} CTĐT được áp dụng</strong>
-            </Tag>
-            <Tag color="blue">
-              <strong>Khóa {selectedCohort?.cohortCode}</strong>
-            </Tag>
-            <Tag color="blue">Từ học kỳ {selectedSemester?.semesterCode}</Tag>
-          </Flex>
-          {hiddenSelectedCount > 0 && (
-            <Alert
-              showIcon
-              type="warning"
-              title={
-                <Typography.Text strong type="danger">
-                  {hiddenSelectedCount} CTĐT đã chọn đang bị ẩn bởi bộ lọc tìm
-                  kiếm và vẫn sẽ được áp dụng.
-                </Typography.Text>
-              }
-            />
-          )}
-          <ImpactTable
-            label="Tìm CTĐT đã chọn"
-            height={200}
-            width={520}
-            rows={items.filter((row) => selected.has(row.activeVersionId))}
-            searchText={(row) =>
-              [row.programCode, row.programName, row.facultyName].join(' ')
-            }
-            rowKey="activeVersionId"
-            columns={[
-              {
-                title: 'CTĐT',
-                render: (_, row) => (
-                  <>
-                    <strong>{row.programCode}</strong> {row.programName}{' '}
-                    {!visibleIds.has(row.activeVersionId) && (
-                      <Tag color="orange">Đang ẩn</Tag>
-                    )}
-                  </>
-                ),
-              },
-              {
-                title: 'Trước → Sau',
-                width: '36%',
-                render: (_, row) => (
-                  <>
-                    {row.assignedVersionNumber
-                      ? 'v' + row.assignedVersionNumber
-                      : 'Chưa gán'}{' '}
-                    →{' '}
-                    <Tag color="green">
-                      {row.versionNumber
-                        ? 'v' + row.versionNumber
-                        : 'Chưa có số'}
-                    </Tag>
-                  </>
-                ),
-              },
-            ]}
-          />
-          {semStart && semStart <= todayInVietnam() && (
-            <Typography.Text type="danger" strong>
-              Học kỳ đã bắt đầu. Kết quả tra cứu của khóa có thể thay đổi ngay.
-            </Typography.Text>
-          )}
-          <span>
-            Nếu có CTĐT gán nhầm, có thể chọn <strong>Vô hiệu hóa (⊘)</strong>{' '}
-            ngay trên trang Chi tiết Khóa.
-          </span>
-        </Flex>
-      ),
-      okText: 'Xác nhận áp dụng',
-      cancelText: 'Kiểm tra lại',
-    });
-    if (!confirmed) return;
+    setStep('confirm');
+  };
+
+  const handleConfirmAssign = async () => {
+    if (
+      bulkAssign.isPending ||
+      !effectiveSemesterId ||
+      selectedKeys.length === 0 ||
+      selectedKeys.length > MAX_ASSIGNMENTS ||
+      beforeIntake
+    ) {
+      if (selectedKeys.length === 0) setStep('select');
+      return;
+    }
     try {
       const result = await bulkAssign.mutateAsync({
         cohortId: effectiveCohortId,
@@ -308,6 +263,7 @@ export function BulkAssignCohortProgramsModal({
         void message.warning(
           `Không áp dụng thêm CTĐT nào. Đã bỏ qua ${result.skipped} CTĐT. Hãy kiểm tra lại lịch áp dụng.`,
         );
+        setStep('select');
         return;
       }
       void message.success(
@@ -391,261 +347,405 @@ export function BulkAssignCohortProgramsModal({
     },
   ];
 
+  const selectedIdSet = new Set(selectedKeys);
+  const selectedRows = items.filter((row) =>
+    selectedIdSet.has(row.activeVersionId),
+  );
+  const pending = bulkAssign.isPending;
+
   return (
     <Modal
       open={open}
-      title="Áp dụng nhanh CTĐT hiện hành cho khóa"
+      centered
+      title={
+        step === 'confirm'
+          ? `Xác nhận áp dụng ${selectedKeys.length} CTĐT cho khóa ${selectedCohort?.cohortCode}?`
+          : 'Áp dụng nhanh CTĐT hiện hành cho khóa'
+      }
       width={920}
-      okText={`Áp dụng (${selectedKeys.length.toLocaleString('vi-VN')} CTĐT)`}
-      cancelText="Hủy"
-      afterClose={() => setAttemptedSubmit(false)}
-      confirmLoading={bulkAssign.isPending}
-      okButtonProps={{
-        disabled:
-          loading ||
-          optionsFailed ||
-          preview.isError ||
-          selectedKeys.length > MAX_ASSIGNMENTS ||
-          Boolean(beforeIntake) ||
-          Boolean(
-            selectedCohort && (!effectiveSemesterId || !selectedKeys.length),
-          ),
+      styles={{
+        body: {
+          maxHeight: 'calc(100vh - 200px)',
+          overflowY: 'auto',
+          overflowX: 'hidden',
+          paddingInlineEnd: 4,
+        },
       }}
-      onOk={() => void handleSubmit()}
-      onCancel={onClose}
+      afterClose={resetLocalState}
+      closable={!pending}
+      keyboard={!pending}
+      mask={{ closable: !pending }}
+      onCancel={() => !pending && onClose()}
+      footer={
+        step === 'confirm' ? (
+          <Space>
+            <Button disabled={pending} onClick={() => setStep('select')}>
+              Quay lại
+            </Button>
+            <Button
+              type="primary"
+              loading={pending}
+              disabled={selectedKeys.length === 0}
+              onClick={() => void handleConfirmAssign()}
+            >
+              Xác nhận áp dụng
+            </Button>
+          </Space>
+        ) : (
+          <Space>
+            <Button disabled={pending} onClick={() => !pending && onClose()}>
+              Hủy
+            </Button>
+            <Button
+              type="primary"
+              loading={pending}
+              disabled={
+                loading ||
+                optionsFailed ||
+                preview.isError ||
+                selectedKeys.length > MAX_ASSIGNMENTS ||
+                Boolean(beforeIntake) ||
+                Boolean(
+                  selectedCohort &&
+                    (!effectiveSemesterId || !selectedKeys.length),
+                )
+              }
+              onClick={handleProceedToConfirm}
+            >
+              {`Áp dụng (${selectedKeys.length.toLocaleString('vi-VN')} CTĐT)`}
+            </Button>
+          </Space>
+        )
+      }
       destroyOnHidden
     >
-      <Flex vertical gap={12}>
-        {optionsFailed ? (
-          <Alert
-            type="error"
-            showIcon
-            title="Không tải được khóa tuyển sinh hoặc học kỳ."
-            action={
-              <Button
-                onClick={() => {
-                  void cohorts.refetch();
-                  void semesters.refetch();
-                }}
-              >
-                Tải lại
-              </Button>
+      {step === 'confirm' ? (
+        <Flex vertical gap={12}>
+          <Flex wrap gap={6}>
+            <Tag color="green">
+              <strong>{selectedKeys.length} CTĐT được áp dụng</strong>
+            </Tag>
+            <Tag color="blue">
+              <strong>Khóa {selectedCohort?.cohortCode}</strong>
+            </Tag>
+            <Tag color="blue">Từ học kỳ {selectedSemester?.semesterCode}</Tag>
+          </Flex>
+          {hiddenSelectedCount > 0 && (
+            <Alert
+              showIcon
+              type="warning"
+              title={
+                <Typography.Text strong type="danger">
+                  {hiddenSelectedCount} CTĐT đã chọn đang bị ẩn bởi bộ lọc tìm
+                  kiếm và vẫn sẽ được áp dụng.
+                </Typography.Text>
+              }
+            />
+          )}
+          <ImpactTable
+            label="Tìm CTĐT đã chọn"
+            height={240}
+            width={520}
+            rows={selectedRows}
+            searchText={(row) =>
+              [row.programCode, row.programName, row.facultyName].join(' ')
             }
+            rowKey="activeVersionId"
+            columns={[
+              {
+                title: 'CTĐT',
+                render: (_, row) => (
+                  <>
+                    <strong>{row.programCode}</strong> {row.programName}{' '}
+                    {!visibleIds.has(row.activeVersionId) && (
+                      <Tag color="orange">Đang ẩn</Tag>
+                    )}
+                  </>
+                ),
+              },
+              {
+                title: 'Trước → Sau',
+                width: '36%',
+                render: (_, row) => (
+                  <>
+                    {row.assignedVersionNumber
+                      ? 'v' + row.assignedVersionNumber
+                      : 'Chưa gán'}{' '}
+                    →{' '}
+                    <Tag color="green">
+                      {row.versionNumber
+                        ? 'v' + row.versionNumber
+                        : 'Chưa có số'}
+                    </Tag>
+                  </>
+                ),
+              },
+            ]}
           />
-        ) : beforeIntake ? (
-          <Alert
-            type="warning"
-            showIcon
-            title={`Học kỳ đã chọn trước năm tuyển sinh của ${selectedCohort?.cohortCode}. Hãy chọn học kỳ từ năm tuyển sinh trở đi để có thể áp dụng.`}
-          />
-        ) : !loading && selectedCohort && !effectiveSemesterId ? (
-          <Alert
-            type="warning"
-            showIcon
-            title={`Chưa có lịch học cho khóa ${selectedCohort.intakeYear}. Hãy cập nhật ngày bắt đầu hoặc chọn học kỳ khác.`}
-          />
-        ) : !loading && !selectedCohort && !latestCohort ? (
-          <Alert
-            type="warning"
-            showIcon
-            title="Chưa có khóa tuyển sinh khớp với lịch học. Hãy kiểm tra khóa và ngày bắt đầu học kỳ."
-          />
-        ) : (
-          <Alert
-            type="info"
-            showIcon
-            title="Lọc theo năm để chọn các CTĐT khóa trước đã áp dụng. Mỗi CTĐT được gán theo phiên bản hiện hành."
-          />
-        )}
-        {attemptedSubmit && missingFields.length > 0 && (
-          <Alert
-            type="warning"
-            showIcon
-            role="alert"
-            title={missingFields.join(' ')}
-          />
-        )}
-        <Row gutter={12}>
-          <Col xs={24} sm={10}>
-            <Typography.Text
-              strong
-              style={{ display: 'block', marginBottom: 4 }}
-            >
-              Khóa tuyển sinh
-            </Typography.Text>
-            <Select
-              aria-label="Khóa tuyển sinh"
-              style={{ width: '100%' }}
-              showSearch
-              optionFilterProp="label"
-              disabled={lockCohort}
-              loading={cohorts.isPending}
-              value={effectiveCohortId || undefined}
-              onChange={handleCohortChange}
-              placeholder="Chọn khóa tuyển sinh"
-              options={(cohorts.data ?? []).map((cohort) => ({
-                value: cohort.id,
-                label: `${cohort.cohortCode} (năm ${cohort.intakeYear})`,
-              }))}
-            />
-          </Col>
-          <Col xs={24} sm={14}>
-            <Typography.Text
-              strong
-              style={{ display: 'block', marginBottom: 4 }}
-            >
-              Áp dụng từ học kỳ
-            </Typography.Text>
-            <Select
-              aria-label="Áp dụng từ học kỳ"
-              style={{ width: '100%' }}
-              showSearch
-              optionFilterProp="label"
-              loading={semesters.isPending}
-              status={
-                !loading &&
-                selectedCohort &&
-                (!effectiveSemesterId || beforeIntake)
-                  ? 'warning'
-                  : undefined
-              }
-              value={effectiveSemesterId || undefined}
-              onChange={setSelectedSemesterId}
-              placeholder="Chọn học kỳ đã có ngày bắt đầu"
-              options={startedSemesters.map((semester) => ({
-                value: semester.id,
-                label: `${semester.semesterCode} · ${semester.academicYear} (bắt đầu ${semester.startDate}${semester.startDateEstimated ? ', ước lượng' : ''})`,
-              }))}
-            />
-          </Col>
-        </Row>
-
-        <Flex justify="space-between" align="center" wrap gap={8}>
-          <Space wrap size="small">
-            <Select<number>
-              aria-label="Lọc theo năm áp dụng trước"
-              allowClear
-              style={{ width: 220 }}
-              placeholder="Lọc theo năm áp dụng trước"
-              value={referenceYear}
-              onChange={(year) => {
-                setReferenceYear(year);
-                setUserSelection(null);
-              }}
-              options={availableYears.map((y) => ({
-                value: y,
-                label: `Áp dụng năm ${y} (K${y})`,
-              }))}
-            />
-            <Input.Search
-              allowClear
-              style={{ width: 260 }}
-              placeholder="Tìm theo mã CTĐT, tên hoặc khoa..."
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-            />
-          </Space>
-          <Space size="small" wrap>
-            <Typography.Text type="secondary" className="tabular">
-              Đã chọn{' '}
-              <strong>{selectedKeys.length.toLocaleString('vi-VN')}</strong>{' '}
-              CTĐT
-              {hiddenSelectedCount > 0 &&
-                ` (${hiddenSelectedCount.toLocaleString('vi-VN')} đang ẩn bởi bộ lọc)`}
-            </Typography.Text>
-            <Button
-              size="small"
-              disabled={
-                filteredEligibleIds.length === 0 ||
-                filteredEligibleIds.length > MAX_ASSIGNMENTS
-              }
-              onClick={() =>
-                setUserSelection({
-                  cohortId: effectiveCohortId,
-                  keys: filteredEligibleIds,
-                })
-              }
-            >
-              Chọn tất cả chưa gán
-            </Button>
-            <Button
-              size="small"
-              disabled={!selectedKeys.length}
-              onClick={() =>
-                setUserSelection({ cohortId: effectiveCohortId, keys: [] })
-              }
-            >
-              Bỏ chọn tất cả
-            </Button>
-          </Space>
-        </Flex>
-
-        {loading && (
-          <Typography.Text role="status">
-            Đang tải dữ liệu gán CTĐT…
-          </Typography.Text>
-        )}
-        {eligibleIds.length > MAX_ASSIGNMENTS && (
-          <Alert
-            showIcon
-            type={selectedKeys.length > MAX_ASSIGNMENTS ? 'error' : 'info'}
-            title={`Tối đa ${MAX_ASSIGNMENTS} CTĐT mỗi lần. Lọc theo năm hoặc chọn từng chương trình trong danh sách.`}
-          />
-        )}
-        {!preview.isError &&
-          filteredItems.some((row) => row.assignmentDisabled) && (
-            <Typography.Text>
-              Dòng gán đã vô hiệu hóa không thể chọn hàng loạt. Để dùng lại,
-              chọn “Khôi phục” trên đúng dòng khóa và phiên bản trong lịch sử
-              gán.
+          {semStart && semStart <= todayInVietnam() && (
+            <Typography.Text type="danger" strong>
+              Học kỳ đã bắt đầu. Kết quả tra cứu của khóa có thể thay đổi ngay.
             </Typography.Text>
           )}
-        <Table<CohortBulkAssignPreviewItem>
-          rowKey="activeVersionId"
-          size="small"
-          loading={loading}
-          dataSource={preview.isError ? [] : filteredItems}
-          columns={columns}
-          pagination={{
-            pageSize: 25,
-            showSizeChanger: false,
-            hideOnSinglePage: true,
-            showTotal: (total) => `${total.toLocaleString('vi-VN')} CTĐT`,
-          }}
-          scroll={{ y: 340, x: 760 }}
-          locale={{
-            emptyText:
-              loading || optionsFailed ? null : preview.isError ? (
-                <Alert
-                  type="error"
-                  showIcon
-                  title="Không tải được danh sách CTĐT hiện hành."
-                  action={
-                    <Button onClick={() => void preview.refetch()}>
-                      Tải lại danh sách CTĐT
-                    </Button>
-                  }
-                />
-              ) : selectedCohort ? (
-                'Không có CTĐT hiện hành nào phù hợp.'
-              ) : (
-                'Chọn khóa tuyển sinh để xem danh sách CTĐT.'
-              ),
-          }}
-          rowSelection={{
-            preserveSelectedRowKeys: true,
-            selectedRowKeys: selectedKeys,
-            onChange: (keys) =>
-              setUserSelection({
-                cohortId: effectiveCohortId,
-                keys: keys.map(String),
+          <span>
+            Nếu có CTĐT gán nhầm, có thể chọn <strong>Vô hiệu hóa</strong> ngay
+            trên trang Chi tiết Khóa.
+          </span>
+        </Flex>
+      ) : (
+        <Flex vertical gap={12}>
+          {optionsFailed ? (
+            <Alert
+              type="error"
+              showIcon
+              title="Không tải được khóa tuyển sinh hoặc học kỳ."
+              action={
+                <Button
+                  onClick={() => {
+                    void cohorts.refetch();
+                    void semesters.refetch();
+                  }}
+                >
+                  Tải lại
+                </Button>
+              }
+            />
+          ) : beforeIntake ? (
+            <Alert
+              type="warning"
+              showIcon
+              title={`Học kỳ đã chọn trước năm tuyển sinh của ${selectedCohort?.cohortCode}. Hãy chọn học kỳ từ năm tuyển sinh trở đi để có thể áp dụng.`}
+            />
+          ) : !loading && selectedCohort && !effectiveSemesterId ? (
+            <Alert
+              type="warning"
+              showIcon
+              title={`Chưa có lịch học cho khóa ${selectedCohort.intakeYear}. Hãy cập nhật ngày bắt đầu hoặc chọn học kỳ khác.`}
+            />
+          ) : !loading && !selectedCohort && !latestCohort ? (
+            <Alert
+              type="warning"
+              showIcon
+              title="Chưa có khóa tuyển sinh khớp với lịch học. Hãy kiểm tra khóa và ngày bắt đầu học kỳ."
+            />
+          ) : (
+            <Alert
+              type="info"
+              showIcon
+              title="Lọc theo năm hoặc khoa để chọn các CTĐT cần áp dụng. Mỗi CTĐT được gán theo phiên bản hiện hành."
+            />
+          )}
+          {attemptedSubmit && missingFields.length > 0 && (
+            <Alert
+              type="warning"
+              showIcon
+              role="alert"
+              title={missingFields.join(' ')}
+            />
+          )}
+          <Flex gap={12} wrap>
+            <div style={{ flex: '1 1 260px', minWidth: 0 }}>
+              <Typography.Text
+                strong
+                style={{ display: 'block', marginBottom: 4 }}
+              >
+                Khóa tuyển sinh
+              </Typography.Text>
+              <Select
+                aria-label="Khóa tuyển sinh"
+                style={{ width: '100%' }}
+                showSearch={{ optionFilterProp: 'label' }}
+                disabled={lockCohort}
+                loading={cohorts.isPending}
+                value={effectiveCohortId || undefined}
+                onChange={handleCohortChange}
+                placeholder="Chọn khóa tuyển sinh"
+                options={(cohorts.data ?? []).map((cohort) => ({
+                  value: cohort.id,
+                  label: `${cohort.cohortCode} (năm ${cohort.intakeYear})`,
+                }))}
+              />
+            </div>
+            <div style={{ flex: '1.4 1 320px', minWidth: 0 }}>
+              <Typography.Text
+                strong
+                style={{ display: 'block', marginBottom: 4 }}
+              >
+                Áp dụng từ học kỳ
+              </Typography.Text>
+              <Select
+                aria-label="Áp dụng từ học kỳ"
+                style={{ width: '100%' }}
+                showSearch={{ optionFilterProp: 'label' }}
+                loading={semesters.isPending}
+                status={
+                  !loading &&
+                  selectedCohort &&
+                  (!effectiveSemesterId || beforeIntake)
+                    ? 'warning'
+                    : undefined
+                }
+                value={effectiveSemesterId || undefined}
+                onChange={setSelectedSemesterId}
+                placeholder="Chọn học kỳ đã có ngày bắt đầu"
+                options={startedSemesters.map((semester) => ({
+                  value: semester.id,
+                  label: `${semester.semesterCode} · ${semester.academicYear} (bắt đầu ${semester.startDate}${semester.startDateEstimated ? ', ước lượng' : ''})`,
+                }))}
+              />
+            </div>
+          </Flex>
+
+          <Flex justify="space-between" align="center" wrap gap={8}>
+            <Space wrap size="small">
+              <Select<number>
+                aria-label="Lọc theo năm áp dụng trước"
+                allowClear
+                style={{ width: 210 }}
+                placeholder="Lọc theo năm áp dụng trước"
+                value={referenceYear}
+                onChange={(year) => {
+                  setReferenceYear(year);
+                  setUserSelection(null);
+                }}
+                options={availableYears.map((y) => ({
+                  value: y,
+                  label: `Áp dụng năm ${y} (K${y})`,
+                }))}
+              />
+              <Select<string>
+                aria-label="Lọc theo khoa"
+                allowClear
+                showSearch={{ optionFilterProp: 'label' }}
+                style={{ width: 210 }}
+                placeholder="Lọc theo khoa"
+                value={selectedFaculty}
+                onChange={setSelectedFaculty}
+                options={availableFaculties.map((faculty) => ({
+                  value: faculty,
+                  label: faculty,
+                }))}
+              />
+              <Input.Search
+                allowClear
+                style={{ width: 240 }}
+                placeholder="Tìm theo mã CTĐT, tên hoặc khoa..."
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+              />
+            </Space>
+            <Space size="small" wrap>
+              <Typography.Text type="secondary" className="tabular">
+                Đã chọn{' '}
+                <strong>{selectedKeys.length.toLocaleString('vi-VN')}</strong>{' '}
+                CTĐT
+                {hiddenSelectedCount > 0 &&
+                  ` (${hiddenSelectedCount.toLocaleString('vi-VN')} đang ẩn bởi bộ lọc)`}
+              </Typography.Text>
+              <Tooltip
+                title={
+                  filteredEligibleIds.length > MAX_ASSIGNMENTS
+                    ? `Đang có ${filteredEligibleIds.length.toLocaleString('vi-VN')} CTĐT — hãy lọc theo Khoa hoặc Năm xuống ≤ ${MAX_ASSIGNMENTS} để chọn tất cả.`
+                    : undefined
+                }
+              >
+                <span>
+                  <Button
+                    size="small"
+                    disabled={
+                      filteredEligibleIds.length === 0 ||
+                      filteredEligibleIds.length > MAX_ASSIGNMENTS
+                    }
+                    onClick={() =>
+                      setUserSelection({
+                        cohortId: effectiveCohortId,
+                        keys: filteredEligibleIds,
+                      })
+                    }
+                  >
+                    Chọn tất cả chưa gán
+                  </Button>
+                </span>
+              </Tooltip>
+              <Button
+                size="small"
+                disabled={!selectedKeys.length}
+                onClick={() =>
+                  setUserSelection({ cohortId: effectiveCohortId, keys: [] })
+                }
+              >
+                Bỏ chọn tất cả
+              </Button>
+            </Space>
+          </Flex>
+
+          {loading && (
+            <Typography.Text role="status">
+              Đang tải dữ liệu gán CTĐT…
+            </Typography.Text>
+          )}
+          {eligibleIds.length > MAX_ASSIGNMENTS && (
+            <Alert
+              showIcon
+              type={selectedKeys.length > MAX_ASSIGNMENTS ? 'error' : 'info'}
+              title={`Tối đa ${MAX_ASSIGNMENTS} CTĐT mỗi lần. Lọc theo khoa, năm hoặc chọn từng chương trình trong danh sách.`}
+            />
+          )}
+          {!preview.isError &&
+            filteredItems.some((row) => row.assignmentDisabled) && (
+              <Typography.Text>
+                Dòng gán đã vô hiệu hóa không thể chọn hàng loạt. Để dùng lại,
+                chọn “Khôi phục” trên đúng dòng khóa và phiên bản trong lịch sử
+                gán.
+              </Typography.Text>
+            )}
+          <Table<CohortBulkAssignPreviewItem>
+            rowKey="activeVersionId"
+            size="small"
+            loading={loading}
+            dataSource={preview.isError ? [] : filteredItems}
+            columns={columns}
+            pagination={{
+              pageSize: 25,
+              showSizeChanger: false,
+              hideOnSinglePage: true,
+              showTotal: (total) => `${total.toLocaleString('vi-VN')} CTĐT`,
+            }}
+            scroll={{ y: 260, x: 760 }}
+            locale={{
+              emptyText:
+                loading || optionsFailed ? null : preview.isError ? (
+                  <Alert
+                    type="error"
+                    showIcon
+                    title="Không tải được danh sách CTĐT hiện hành."
+                    action={
+                      <Button onClick={() => void preview.refetch()}>
+                        Tải lại danh sách CTĐT
+                      </Button>
+                    }
+                  />
+                ) : selectedCohort ? (
+                  'Không có CTĐT hiện hành nào phù hợp.'
+                ) : (
+                  'Chọn khóa tuyển sinh để xem danh sách CTĐT.'
+                ),
+            }}
+            rowSelection={{
+              preserveSelectedRowKeys: true,
+              selectedRowKeys: selectedKeys,
+              onChange: (keys) =>
+                setUserSelection({
+                  cohortId: effectiveCohortId,
+                  keys: keys.map(String),
+                }),
+              getCheckboxProps: (record) => ({
+                disabled: !eligibleIdSet.has(record.activeVersionId),
               }),
-            getCheckboxProps: (record) => ({
-              disabled: !eligibleIdSet.has(record.activeVersionId),
-            }),
-          }}
-        />
-      </Flex>
+            }}
+          />
+        </Flex>
+      )}
     </Modal>
   );
 }

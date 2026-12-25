@@ -1,5 +1,6 @@
+import { modalLock } from '../../../shared/design-system/modalLock';
 import dayjs from 'dayjs';
-import { Alert, DatePicker, Form, Modal, Select } from 'antd';
+import { App, Alert, DatePicker, Form, Modal, Select } from 'antd';
 import { useState } from 'react';
 import { ApiError } from '../../../shared/api/client';
 import { UserSelect } from '../../../shared/users/UserSelect';
@@ -20,6 +21,7 @@ export function AddMemberModal({
   onClose,
 }: AddMemberModalProps) {
   const [form] = Form.useForm();
+  const { message } = App.useApp();
   const add = useAddMember();
   const [error, setError] = useState('');
   const eligibleMembers = members.filter(
@@ -45,6 +47,11 @@ export function AddMemberModal({
             : {}),
         },
       });
+      void message.success(
+        memberRole === 'COORDINATOR'
+          ? 'Đã chỉ định điều phối viên.'
+          : 'Đã thêm thành viên.',
+      );
       onClose();
     } catch (reason) {
       setError(
@@ -57,10 +64,12 @@ export function AddMemberModal({
   return (
     <Modal
       open={memberRole !== null}
+      okText={memberRole === 'COORDINATOR' ? 'Chỉ định' : 'Thêm thành viên'}
+      cancelText="Hủy"
       title={
         memberRole === 'COORDINATOR' ? 'Chỉ định Điều phối' : 'Thêm thành viên'
       }
-      onCancel={onClose}
+      {...modalLock(add.isPending, onClose)}
       onOk={() => form.submit()}
       confirmLoading={add.isPending}
     >
@@ -77,8 +86,7 @@ export function AddMemberModal({
         >
           {memberRole === 'COORDINATOR' ? (
             <Select
-              showSearch
-              optionFilterProp="label"
+              showSearch={{ optionFilterProp: 'label' }}
               placeholder="Chỉ chọn được thành viên của nhóm"
               options={[
                 ...new Map(
@@ -101,7 +109,7 @@ export function AddMemberModal({
           label="Có hiệu lực từ"
           rules={[{ required: true, message: 'Chọn ngày bắt đầu' }]}
         >
-          <DatePicker format={ISO_DAY_FORMAT} />
+          <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} />
         </Form.Item>
         <Form.Item
           name="validTo"
@@ -123,7 +131,7 @@ export function AddMemberModal({
             }),
           ]}
         >
-          <DatePicker format={ISO_DAY_FORMAT} />
+          <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} />
         </Form.Item>
         {error && <Alert type="error" title={error} />}
       </Form>

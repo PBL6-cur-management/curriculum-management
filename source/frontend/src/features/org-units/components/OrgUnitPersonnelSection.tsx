@@ -1,12 +1,15 @@
+import { modalLock } from '../../../shared/design-system/modalLock';
+import { useCan } from '../../../shared/auth/useCan';
+import { PERMISSIONS } from '../../../shared/auth/permissions';
+import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
 import {
   CrownOutlined,
-  DeleteOutlined,
-  EditOutlined,
   PlusOutlined,
   UserAddOutlined,
 } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import {
+  Alert,
   App,
   Button,
   Card,
@@ -70,6 +73,7 @@ export function OrgUnitPersonnelSection({
   unit,
 }: OrgUnitPersonnelSectionProps) {
   const { message } = App.useApp();
+  const canManageUsers = useCan(PERMISSIONS.userManage);
   const personnelQuery = useOrgUnitPersonnel(unit.id);
   const addMember = useAddOrgUnitMember(unit.id);
   const updateMember = useUpdateOrgUnitMember(unit.id);
@@ -97,13 +101,14 @@ export function OrgUnitPersonnelSection({
   const [editMemberForm] = Form.useForm();
   const [leaderForm] = Form.useForm();
 
+  const debouncedSearch = useDebouncedValue(existingSearch.trim(), 300);
   const existingUsersQuery = useQuery({
-    queryKey: ['users', 'org-unit-picker', existingSearch],
+    queryKey: ['users', 'org-unit-picker', debouncedSearch],
     queryFn: () =>
       getJson<UserSearchPage>(
         withQuery('/users', {
           status: 'ACTIVE',
-          q: existingSearch || undefined,
+          q: debouncedSearch || undefined,
           page: 1,
           pageSize: 30,
         }),
@@ -154,7 +159,6 @@ export function OrgUnitPersonnelSection({
           : { fullName: values.fullName, email: values.email },
       );
       setAddMemberOpen(false);
-      addMemberForm.resetFields();
       if (result.temporaryPassword) {
         setCreatedInfo(result);
       } else {
@@ -217,7 +221,6 @@ export function OrgUnitPersonnelSection({
         setAppointOpen(false);
         void message.success('Đã bổ nhiệm lãnh đạo đơn vị.');
       }
-      leaderForm.resetFields();
     } catch (error) {
       notifyError(error, 'Không lưu được phân công lãnh đạo.');
     }
@@ -270,8 +273,24 @@ export function OrgUnitPersonnelSection({
     });
   }
 
+  if (personnelQuery.isError)
+    return (
+      <Alert
+        type="error"
+        showIcon
+        title="Không tải được danh sách nhân sự."
+        action={
+          <Button
+            loading={personnelQuery.isFetching}
+            onClick={() => void personnelQuery.refetch()}
+          >
+            Thử lại
+          </Button>
+        }
+      />
+    );
   return (
-    <Flex vertical gap="middle">
+    <Flex vertical gap={14}>
       {/* Phần trên: Lãnh đạo đơn vị (chỉ bổ nhiệm từ danh sách giảng viên thuộc đơn vị) */}
       <Card
         size="small"
@@ -279,7 +298,6 @@ export function OrgUnitPersonnelSection({
           <Space size={6}>
             <CrownOutlined style={{ color: palette.brand }} />
             <span>{leaderSectionTitle}</span>
-            <Tag color="blue">{leaderRoleCode}</Tag>
           </Space>
         }
         extra={
@@ -303,6 +321,7 @@ export function OrgUnitPersonnelSection({
         }
       >
         <Table<OrgUnitLeader>
+          scroll={{ x: 'max-content' }}
           rowKey="assignmentId"
           size="small"
           loading={personnelQuery.isPending}
@@ -328,13 +347,16 @@ export function OrgUnitPersonnelSection({
             {
               title: 'Họ tên',
               key: 'fullName',
-              render: (_: unknown, row) => (
-                <Link
-                  to={generatePath(ROUTES.userDetail, { userId: row.userId })}
-                >
-                  <Typography.Text strong>{row.fullName}</Typography.Text>
-                </Link>
-              ),
+              render: (_: unknown, row) =>
+                canManageUsers ? (
+                  <Link
+                    to={generatePath(ROUTES.userDetail, { userId: row.userId })}
+                  >
+                    <Typography.Text strong>{row.fullName}</Typography.Text>
+                  </Link>
+                ) : (
+                  row.fullName
+                ),
             },
             {
               title: 'Thời hạn',
@@ -346,38 +368,29 @@ export function OrgUnitPersonnelSection({
             {
               title: 'Thao tác',
               key: 'actions',
-              width: 112,
+              width: 208,
               align: 'right',
               render: (_: unknown, row) => (
-                <Space size={4}>
-                  <Tooltip title="Sửa thời hạn">
-                    <Button
-                      size="small"
-                      type="text"
-                      icon={<EditOutlined />}
-                      aria-label={`Sửa lãnh đạo ${row.fullName}`}
-                      onClick={() => openEditLeaderModal(row)}
-                    />
-                  </Tooltip>
+                <Flex gap={8} justify="end">
+                  <Button
+                    aria-label={`Sửa lãnh đạo ${row.fullName}`}
+                    onClick={() => openEditLeaderModal(row)}
+                  >
+                    Sửa
+                  </Button>
                   <Popconfirm
                     title={`Miễn nhiệm lãnh đạo ${row.fullName}?`}
                     description="Giảng viên vẫn tiếp tục ở trong danh sách đơn vị."
                     okText="Miễn nhiệm"
                     cancelText="Hủy"
                     okButtonProps={{ danger: true }}
-                    onConfirm={() => void handleRemoveLeader(row)}
+                    onConfirm={() => handleRemoveLeader(row)}
                   >
-                    <Tooltip title="Miễn nhiệm">
-                      <Button
-                        size="small"
-                        type="text"
-                        danger
-                        icon={<DeleteOutlined />}
-                        aria-label={`Miễn nhiệm ${row.fullName}`}
-                      />
-                    </Tooltip>
+                    <Button danger aria-label={`Miễn nhiệm ${row.fullName}`}>
+                      Miễn nhiệm
+                    </Button>
                   </Popconfirm>
-                </Space>
+                </Flex>
               ),
             },
           ]}
@@ -394,7 +407,7 @@ export function OrgUnitPersonnelSection({
             icon={<UserAddOutlined />}
             onClick={() => {
               setAddMode('existing');
-              addMemberForm.resetFields();
+              setExistingSearch('');
               setAddMemberOpen(true);
             }}
           >
@@ -413,6 +426,7 @@ export function OrgUnitPersonnelSection({
             />
           )}
           <Table<OrgUnitMember>
+            scroll={{ x: 'max-content' }}
             rowKey="id"
             size="small"
             loading={personnelQuery.isPending}
@@ -444,11 +458,15 @@ export function OrgUnitPersonnelSection({
                 key: 'fullName',
                 render: (_: unknown, row) => (
                   <Space size={6} wrap>
-                    <Link
-                      to={generatePath(ROUTES.userDetail, { userId: row.id })}
-                    >
-                      {row.fullName}
-                    </Link>
+                    {canManageUsers ? (
+                      <Link
+                        to={generatePath(ROUTES.userDetail, { userId: row.id })}
+                      >
+                        {row.fullName}
+                      </Link>
+                    ) : (
+                      row.fullName
+                    )}
                     {row.isLeader && (
                       <Tag color="blue" style={{ marginInlineEnd: 0 }}>
                         Lãnh đạo
@@ -469,48 +487,37 @@ export function OrgUnitPersonnelSection({
               {
                 title: 'Thao tác',
                 key: 'actions',
-                width: 132,
+                width: 244,
                 align: 'right',
                 render: (_: unknown, row) => (
-                  <Space size={2}>
+                  <Flex gap={8} justify="end">
                     {!row.isLeader && row.status === 'ACTIVE' && (
                       <Popconfirm
                         title={`Bổ nhiệm ${row.fullName} làm lãnh đạo đơn vị?`}
                         okText="Bổ nhiệm"
                         cancelText="Hủy"
-                        onConfirm={() => void handleQuickPromote(row)}
+                        onConfirm={() => handleQuickPromote(row)}
                       >
-                        <Tooltip title="Bổ nhiệm làm lãnh đạo">
-                          <Button
-                            size="small"
-                            type="text"
-                            icon={
-                              <CrownOutlined style={{ color: palette.brand }} />
-                            }
-                            aria-label={`Bổ nhiệm ${row.fullName}`}
-                          />
-                        </Tooltip>
+                        <Button aria-label={`Bổ nhiệm ${row.fullName}`}>
+                          Bổ nhiệm
+                        </Button>
                       </Popconfirm>
                     )}
-                    <Tooltip title="Sửa thông tin">
-                      <Button
-                        size="small"
-                        type="text"
-                        icon={<EditOutlined />}
-                        aria-label={`Sửa ${row.fullName}`}
-                        onClick={() => openEditMemberModal(row)}
-                      />
-                    </Tooltip>
+                    <Button
+                      aria-label={`Sửa ${row.fullName}`}
+                      onClick={() => openEditMemberModal(row)}
+                    >
+                      Sửa
+                    </Button>
                     {row.isLeader ? (
                       <Tooltip title="Cần miễn nhiệm lãnh đạo trước khi gỡ khỏi đơn vị">
                         <Button
-                          size="small"
-                          type="text"
                           danger
                           disabled
-                          icon={<DeleteOutlined />}
                           aria-label={`Gỡ ${row.fullName}`}
-                        />
+                        >
+                          Gỡ
+                        </Button>
                       </Tooltip>
                     ) : (
                       <Popconfirm
@@ -519,20 +526,14 @@ export function OrgUnitPersonnelSection({
                         okText="Gỡ khỏi đơn vị"
                         cancelText="Hủy"
                         okButtonProps={{ danger: true }}
-                        onConfirm={() => void handleRemoveMember(row)}
+                        onConfirm={() => handleRemoveMember(row)}
                       >
-                        <Tooltip title="Gỡ khỏi đơn vị">
-                          <Button
-                            size="small"
-                            type="text"
-                            danger
-                            icon={<DeleteOutlined />}
-                            aria-label={`Gỡ ${row.fullName}`}
-                          />
-                        </Tooltip>
+                        <Button danger aria-label={`Gỡ ${row.fullName}`}>
+                          Gỡ
+                        </Button>
                       </Popconfirm>
                     )}
-                  </Space>
+                  </Flex>
                 ),
               },
             ]}
@@ -547,7 +548,11 @@ export function OrgUnitPersonnelSection({
         okText={addMode === 'existing' ? 'Thêm vào đơn vị' : 'Tạo & thêm'}
         cancelText="Hủy"
         confirmLoading={addMember.isPending}
-        onCancel={() => setAddMemberOpen(false)}
+        {...modalLock(addMember.isPending, () => setAddMemberOpen(false))}
+        afterClose={() => {
+          addMemberForm.resetFields();
+          setExistingSearch('');
+        }}
         onOk={() => addMemberForm.submit()}
       >
         <Flex vertical gap="middle">
@@ -575,11 +580,13 @@ export function OrgUnitPersonnelSection({
                 rules={[{ required: true, message: 'Chọn một tài khoản' }]}
               >
                 <Select
-                  showSearch
-                  filterOption={false}
+                  showSearch={{
+                    filterOption: false,
+                    onSearch: setExistingSearch,
+                  }}
                   loading={existingUsersQuery.isFetching}
                   placeholder="Tìm theo mã, tên hoặc tài khoản..."
-                  onSearch={setExistingSearch}
+
                   options={(existingUsersQuery.data?.items ?? [])
                     .filter((u) => !memberIds.has(u.id))
                     .map((u) => ({
@@ -594,7 +601,7 @@ export function OrgUnitPersonnelSection({
                   name="fullName"
                   label="Họ tên giảng viên"
                   rules={[{ required: true, message: 'Nhập họ tên' }]}
-                  extra="Hệ thống tự sinh mã người dùng, tên đăng nhập và cấp vai trò Giảng viên (R5)."
+                  extra="Hệ thống tự sinh mã người dùng, tên đăng nhập và cấp vai trò Giảng viên."
                 >
                   <Input placeholder="Ví dụ: Nguyễn Văn Minh" />
                 </Form.Item>
@@ -613,12 +620,14 @@ export function OrgUnitPersonnelSection({
 
       {/* Modal sửa thông tin giảng viên */}
       <Modal
+        forceRender
         open={editingMember !== null}
         title={`Sửa thông tin — ${editingMember?.fullName ?? ''}`}
         okText="Lưu"
         cancelText="Hủy"
         confirmLoading={updateMember.isPending}
-        onCancel={() => setEditingMember(null)}
+        {...modalLock(updateMember.isPending, () => setEditingMember(null))}
+        afterClose={() => editMemberForm.resetFields()}
         onOk={() => editMemberForm.submit()}
       >
         <Form
@@ -645,6 +654,7 @@ export function OrgUnitPersonnelSection({
 
       {/* Modal bổ nhiệm / sửa thời hạn lãnh đạo */}
       <Modal
+        forceRender
         open={appointOpen || editingLeader !== null}
         title={
           editingLeader
@@ -654,10 +664,11 @@ export function OrgUnitPersonnelSection({
         okText={editingLeader ? 'Lưu thay đổi' : 'Bổ nhiệm'}
         cancelText="Hủy"
         confirmLoading={appointLeader.isPending || updateLeader.isPending}
-        onCancel={() => {
+        {...modalLock(appointLeader.isPending || updateLeader.isPending, () => {
           setAppointOpen(false);
           setEditingLeader(null);
-        }}
+        })}
+        afterClose={() => leaderForm.resetFields()}
         onOk={() => leaderForm.submit()}
       >
         <Form
@@ -672,8 +683,7 @@ export function OrgUnitPersonnelSection({
               rules={[{ required: true, message: 'Chọn một giảng viên' }]}
             >
               <Select
-                showSearch
-                optionFilterProp="label"
+                showSearch={{ optionFilterProp: 'label' }}
                 placeholder="Chọn giảng viên trong đơn vị này"
                 options={eligibleLeaderCandidates.map((m) => ({
                   value: m.id,
@@ -687,13 +697,25 @@ export function OrgUnitPersonnelSection({
             label="Có hiệu lực từ"
             rules={[{ required: true, message: 'Chọn ngày hiệu lực' }]}
           >
-            <DatePicker style={{ width: '100%' }} />
+            <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item
             name="validTo"
+            dependencies={['validFrom']}
+            rules={[
+              ({ getFieldValue }) => ({
+                async validator(_, value: dayjs.Dayjs | undefined) {
+                  const start = getFieldValue('validFrom');
+                  if (start && value?.isBefore(start, 'day'))
+                    throw new Error(
+                      'Ngày kết thúc không được trước ngày bắt đầu',
+                    );
+                },
+              }),
+            ]}
             label="Có hiệu lực đến (để trống nếu không thời hạn)"
           >
-            <DatePicker style={{ width: '100%' }} />
+            <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} />
           </Form.Item>
         </Form>
       </Modal>

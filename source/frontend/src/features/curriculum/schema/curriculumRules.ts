@@ -37,7 +37,7 @@ export const TRACK_NAME_RULES: Rule[] = [
   {
     required: true,
     whitespace: true,
-    message: 'Nhập tên định hướng / chuyên ngành con.',
+    message: 'Nhập tên định hướng chuyên sâu.',
   },
   {
     max: CURRICULUM_FORM_LIMITS.TRACK_NAME_MAX,

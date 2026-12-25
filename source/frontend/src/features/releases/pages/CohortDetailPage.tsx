@@ -1,4 +1,7 @@
-import { resolveSemesterTimeStatus } from '../../../shared/releases/semesters';
+import {
+  formatTermInYear,
+  resolveSemesterTimeStatus,
+} from '../../../shared/releases/semesters';
 import {
   StopOutlined,
   ThunderboltOutlined,
@@ -70,6 +73,7 @@ function toStatusAssignment(
     fromSemester: {
       semesterCode: row.fromSemesterCode,
       startDate: row.fromSemesterStartDate,
+      startDateEstimated: row.fromSemesterStartDateEstimated,
     },
     disabledAt: row.disabledAt,
     supersededByVersion: row.supersededByVersion,
@@ -80,6 +84,8 @@ export function CohortDetailPage() {
   const { cohortId = '' } = useParams();
   const query = useCohortDetail(cohortId);
   const canAssign = useCan(PERMISSIONS.versionAssignCohort);
+  const canViewPrograms = useCan(PERMISSIONS.programView);
+  const canViewChangeRequests = useCan(PERMISSIONS.changeRequestView);
   const [bulkAssignOpen, setBulkAssignOpen] = useState(false);
   const [statusTarget, setStatusTarget] = useState<{
     row: CohortProgramVersion;
@@ -126,33 +132,44 @@ export function CohortDetailPage() {
     {
       title: 'Chương trình đào tạo',
       key: 'program',
-      render: (_: unknown, row) => (
-        <Link
-          to={generatePath(ROUTES.programDetail, {
-            programId: row.programId,
-          })}
-        >
-          <Typography.Text strong>{row.programCode}</Typography.Text> —{' '}
-          {row.programName}
-        </Link>
-      ),
+      render: (_: unknown, row) =>
+        canViewPrograms ? (
+          <Link
+            to={generatePath(ROUTES.programDetail, {
+              programId: row.programId,
+            })}
+          >
+            <Typography.Text strong>{row.programCode}</Typography.Text> —{' '}
+            {row.programName}
+          </Link>
+        ) : (
+          <span>
+            <Typography.Text strong>{row.programCode}</Typography.Text> —{' '}
+            {row.programName}
+          </span>
+        ),
     },
     {
       title: 'Phiên bản',
       dataIndex: 'versionNumber',
       width: 110,
-      render: (_: unknown, row) => (
-        <Link
-          to={generatePath(ROUTES.versionDetail, {
-            programId: row.programId,
-            versionId: row.versionId,
-          })}
-        >
+      render: (_: unknown, row) =>
+        canViewPrograms ? (
+          <Link
+            to={generatePath(ROUTES.versionDetail, {
+              programId: row.programId,
+              versionId: row.versionId,
+            })}
+          >
+            <Tag color="blue" style={{ marginInlineEnd: 0 }}>
+              v{versionLabel(row)}
+            </Tag>
+          </Link>
+        ) : (
           <Tag color="blue" style={{ marginInlineEnd: 0 }}>
             v{versionLabel(row)}
           </Tag>
-        </Link>
-      ),
+        ),
     },
     {
       title: 'Văn bản phê duyệt',
@@ -189,38 +206,35 @@ export function CohortDetailPage() {
     ...(canAssign
       ? [
           {
-            title: '',
+            title: 'Thao tác',
             key: 'actions',
-            width: 56,
-            align: 'center' as const,
+            width: 152,
             render: (_: unknown, row: CohortProgramVersion) =>
               row.disabledAt ? (
-                <Tooltip title="Khôi phục dòng gán">
-                  <Button
-                    type="text"
-                    size="small"
-                    icon={<UndoOutlined />}
-                    aria-label={`Khôi phục ${row.programCode} v${versionLabel(row)}`}
-                    disabled={Boolean(statusTarget)}
-                    onClick={() =>
-                      setStatusTarget({ row, revision: row.scheduleRevision })
-                    }
-                  />
-                </Tooltip>
+                <Button
+                  size="small"
+                  icon={<UndoOutlined />}
+                  aria-label={`Khôi phục ${row.programCode} v${versionLabel(row)}`}
+                  disabled={Boolean(statusTarget)}
+                  onClick={() =>
+                    setStatusTarget({ row, revision: row.scheduleRevision })
+                  }
+                >
+                  Khôi phục
+                </Button>
               ) : (
-                <Tooltip title="Vô hiệu hóa dòng gán">
-                  <Button
-                    type="text"
-                    danger
-                    size="small"
-                    icon={<StopOutlined />}
-                    aria-label={`Vô hiệu hóa ${row.programCode} v${versionLabel(row)}`}
-                    disabled={Boolean(statusTarget)}
-                    onClick={() =>
-                      setStatusTarget({ row, revision: row.scheduleRevision })
-                    }
-                  />
-                </Tooltip>
+                <Button
+                  danger
+                  size="small"
+                  icon={<StopOutlined />}
+                  aria-label={`Vô hiệu hóa ${row.programCode} v${versionLabel(row)}`}
+                  disabled={Boolean(statusTarget)}
+                  onClick={() =>
+                    setStatusTarget({ row, revision: row.scheduleRevision })
+                  }
+                >
+                  Vô hiệu hóa
+                </Button>
               ),
           },
         ]
@@ -343,13 +357,17 @@ export function CohortDetailPage() {
                       title: 'Học kỳ trong năm',
                       dataIndex: 'termInYear',
                       width: 150,
+                      render: (term: number) => formatTermInYear(term),
                     },
                     {
                       title: 'Ngày bắt đầu',
                       dataIndex: 'startDate',
-                      width: 160,
-                      render: (startDate: string | null) => (
-                        <SemesterStartDate startDate={startDate} />
+                      width: 180,
+                      render: (startDate: string | null, row) => (
+                        <SemesterStartDate
+                          startDate={startDate}
+                          estimated={row.startDateEstimated}
+                        />
                       ),
                     },
                     {
@@ -385,16 +403,19 @@ export function CohortDetailPage() {
                       title: 'Mã đề xuất',
                       dataIndex: 'requestCode',
                       width: 150,
-                      render: (code: string, row) => (
-                        <Link
-                          to={generatePath(ROUTES.changeRequestDetail, {
-                            requestId: row.id,
-                          })}
-                          style={{ fontWeight: 600 }}
-                        >
-                          {code}
-                        </Link>
-                      ),
+                      render: (code: string, row) =>
+                        canViewChangeRequests ? (
+                          <Link
+                            to={generatePath(ROUTES.changeRequestDetail, {
+                              requestId: row.id,
+                            })}
+                            style={{ fontWeight: 600 }}
+                          >
+                            {code}
+                          </Link>
+                        ) : (
+                          <Typography.Text strong>{code}</Typography.Text>
+                        ),
                     },
                     {
                       title: 'Tiêu đề',

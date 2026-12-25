@@ -44,13 +44,18 @@ export function CourseStatusActions({ course }: CourseStatusActionsProps) {
   const confirm = (action: CourseAction) =>
     action === 'discontinue'
       ? setDiscontinuing(true)
-      : modal.confirm({
-          title: `${COURSE_ACTION_LABELS[action]} ${course.courseCode}?`,
-          content: action === 'cancel' ? CANCEL_CONFIRM_TEXT : undefined,
-          okButtonProps: { danger: action === 'cancel' },
-          okText: COURSE_ACTION_LABELS[action],
-          onOk: () => run(action).catch(() => undefined),
-        });
+      : void modal
+          .confirm({
+            title: `${COURSE_ACTION_LABELS[action]} ${course.courseCode}?`,
+            content: action === 'cancel' ? CANCEL_CONFIRM_TEXT : undefined,
+            okButtonProps: { danger: action === 'cancel' },
+            okText: COURSE_ACTION_LABELS[action],
+            onOk: () => run(action),
+          })
+          .then(
+            () => undefined,
+            () => undefined,
+          );
   const actions = ACTIONS_BY_STATUS[course.status];
   if (actions.length === 0) return null;
   return (

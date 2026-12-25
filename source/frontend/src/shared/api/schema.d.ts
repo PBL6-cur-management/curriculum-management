@@ -5676,6 +5676,7 @@ export interface components {
             fromAcademicYear: string;
             /** Format: date */
             fromSemesterStartDate: string | null;
+            fromSemesterStartDateEstimated: boolean;
             /** Format: date-time */
             disabledAt: string | null;
             scheduleRevision: string;
@@ -5687,6 +5688,7 @@ export interface components {
             academicYear: string;
             termInYear: number;
             startDate: string | null;
+            startDateEstimated: boolean;
         };
         CohortChangeRequestDto: {
             id: string;

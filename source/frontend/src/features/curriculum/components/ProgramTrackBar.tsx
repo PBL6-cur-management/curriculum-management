@@ -40,8 +40,8 @@ function pillStyle(active: boolean): CSSProperties {
     background: active ? palette.brandSoft : palette.white,
     color: active ? palette.brandStrong : palette.slate700,
     fontWeight: active ? 600 : 400,
-    fontSize: 12.5,
-    lineHeight: '19px',
+    fontSize: 14,
+    lineHeight: '20px',
     cursor: 'pointer',
     fontFamily: 'inherit',
     transition: PILL_TRANSITION,
@@ -55,8 +55,8 @@ function toggleOptionStyle(active: boolean): CSSProperties {
     background: active ? palette.brandSoft : 'transparent',
     color: active ? palette.brandStrong : palette.slate600,
     fontWeight: active ? 600 : 400,
-    fontSize: 12,
-    lineHeight: '18px',
+    fontSize: 13.5,
+    lineHeight: '20px',
     padding: '2px 8px',
     borderRadius: radius.sm,
     cursor: 'pointer',
@@ -87,7 +87,7 @@ function TrackPill({
       <span
         className="tabular"
         style={{
-          fontSize: 11.5,
+          fontSize: 13.5,
           fontWeight: 400,
           color: active ? palette.brandStrong : palette.slate500,
         }}
@@ -124,17 +124,17 @@ export function ProgramTrackBar({
   const { message } = App.useApp();
   const remove = useDeleteTrack(curriculum.version.id);
 
-  const handleDelete = (track: ProgramTrack) => {
-    remove.mutate(track.id, {
-      onSuccess: () => {
+  const handleDelete = (track: ProgramTrack) =>
+    remove
+      .mutateAsync(track.id)
+      .then(() => {
         void message.success(`Đã xóa định hướng ${track.trackCode}.`);
         if (value === track.id) onChange('ALL');
-      },
-      onError: (reason) => {
+      })
+      .catch((reason: unknown) => {
         void message.error(errorMessage(reason, 'Không xóa được định hướng.'));
-      },
-    });
-  };
+        throw reason;
+      });
 
   if (curriculum.tracks.length === 0 && !canEdit) {
     return null;
@@ -158,8 +158,8 @@ export function ProgramTrackBar({
         justify="space-between"
         style={wrapperStyle}
       >
-        <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>
-          Chuyên ngành: Chưa tách chuyên ngành (dùng chung 1 khung)
+        <Typography.Text type="secondary" style={{ fontSize: 14 }}>
+          Định hướng chuyên sâu: Chưa tách định hướng (dùng chung 1 khung)
         </Typography.Text>
         <Button size="small" icon={<PlusOutlined />} onClick={onAdd}>
           Thêm định hướng
@@ -198,9 +198,9 @@ export function ProgramTrackBar({
         >
           <Typography.Text
             type="secondary"
-            style={{ fontSize: 12.5, fontWeight: 500, marginInlineEnd: 2 }}
+            style={{ fontSize: 14, fontWeight: 500, marginInlineEnd: 2 }}
           >
-            Chuyên ngành:
+            Định hướng:
           </Typography.Text>
           <TrackPill
             active={validValue === 'ALL'}
@@ -268,13 +268,13 @@ export function ProgramTrackBar({
           }}
         >
           <Flex wrap align="center" gap={6} className="tabular">
-            <Typography.Text style={{ fontSize: 12.5 }}>
+            <Typography.Text style={{ fontSize: 14 }}>
               <Typography.Text strong>
                 {selectedTrack.trackName}
               </Typography.Text>
             </Typography.Text>
             {creditSummary && (
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              <Typography.Text type="secondary" style={{ fontSize: 13.5 }}>
                 · {creditSummary}
               </Typography.Text>
             )}
@@ -285,7 +285,7 @@ export function ProgramTrackBar({
                 align="center"
                 gap={2}
                 role="group"
-                aria-label="Phạm vi hiển thị chuyên ngành"
+                aria-label="Phạm vi hiển thị định hướng"
                 style={{
                   border: `1px solid ${palette.slate200}`,
                   borderRadius: radius.md,
@@ -307,7 +307,7 @@ export function ProgramTrackBar({
                   onClick={() => onToggleIncludeCommon(false)}
                   style={toggleOptionStyle(!includeCommon)}
                 >
-                  Chỉ môn chuyên ngành
+                  Chỉ môn định hướng
                 </button>
               </Flex>
             )}

@@ -102,6 +102,10 @@ export function CurriculumPage() {
     (entry) => entry.trackId === creditTrack?.id,
   );
   const canSelect = curriculum.canEditStructure;
+  const itemIdSet = new Set(curriculum.items.map((item) => item.id));
+  const validSelectedItemIds = selectedItemIds.filter((id) =>
+    itemIdSet.has(id),
+  );
   const includeCommon = filters.trackIncludeCommon ?? true;
   const showTrackSection =
     curriculum.tracks.length > 0 || curriculum.canEditStructure;
@@ -136,7 +140,7 @@ export function CurriculumPage() {
                 icon={<EditOutlined />}
                 onClick={() => setEditingStructure(true)}
               >
-                Sửa TC & HK
+                Sửa tín chỉ & học kỳ
               </Button>
             ) : undefined
           }
@@ -210,15 +214,15 @@ export function CurriculumPage() {
         />
       </Flex>
 
-      {canSelect && selectedItemIds.length > 0 && (
+      {canSelect && validSelectedItemIds.length > 0 && (
         <Flex align="center" gap="small" wrap>
-          <span>Đã chọn {selectedItemIds.length} học phần</span>
+          <span>Đã chọn {validSelectedItemIds.length} học phần</span>
           <Button
             size="small"
             type="primary"
             onClick={() => setBulkAssignOpen(true)}
           >
-            Gán chuyên ngành
+            Gán định hướng
           </Button>
           <Button size="small" onClick={() => setSelectedItemIds([])}>
             Bỏ chọn
@@ -227,7 +231,7 @@ export function CurriculumPage() {
       )}
       {view === CURRICULUM_VIEW.rows ? (
         <CurriculumTable
-          selectedItemIds={canSelect ? selectedItemIds : undefined}
+          selectedItemIds={canSelect ? validSelectedItemIds : undefined}
           onSelectItems={canSelect ? setSelectedItemIds : undefined}
           curriculum={curriculum}
           items={visible}
@@ -265,7 +269,7 @@ export function CurriculumPage() {
       {bulkAssignOpen && (
         <BulkAssignTrackModal
           curriculum={curriculum}
-          initialItemIds={selectedItemIds}
+          initialItemIds={validSelectedItemIds}
           defaultTrackId={
             filters.trackFilter &&
             filters.trackFilter !== 'ALL' &&

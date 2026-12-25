@@ -8,6 +8,7 @@ import type {
   ProgramDetail,
   ProgramVersionRef,
 } from '../api/programs';
+import { VERSION_STATUS_COLORS } from '../../../shared/constants/versionLabels';
 import {
   VERSION_STATUS_LABELS,
   versionWithDecision,
@@ -30,6 +31,7 @@ export function ProgramVersionsSection({
   program,
 }: ProgramVersionsSectionProps) {
   const canPublish = useCan(PERMISSIONS.versionPublish);
+  const canManageSemesters = useCan(PERMISSIONS.semesterManage);
   const neverReleased = program.versions.every(
     (version) => version.status === 'DRAFT',
   );
@@ -84,7 +86,9 @@ export function ProgramVersionsSection({
             title: 'Trạng thái',
             key: 'status',
             render: (_: unknown, version) => (
-              <Tag>{VERSION_STATUS_LABELS[version.status]}</Tag>
+              <Tag color={VERSION_STATUS_COLORS[version.status]}>
+                {VERSION_STATUS_LABELS[version.status]}
+              </Tag>
             ),
           },
           {
@@ -104,13 +108,17 @@ export function ProgramVersionsSection({
                 <Flex wrap gap={4} className="tabular">
                   {cohorts.map((cohort) => (
                     <Tag key={cohort.id} style={{ marginInlineEnd: 0 }}>
-                      <Link
-                        to={generatePath(ROUTES.cohortDetail, {
-                          cohortId: cohort.id,
-                        })}
-                      >
-                        {cohort.cohortCode}
-                      </Link>
+                      {canManageSemesters ? (
+                        <Link
+                          to={generatePath(ROUTES.cohortDetail, {
+                            cohortId: cohort.id,
+                          })}
+                        >
+                          {cohort.cohortCode}
+                        </Link>
+                      ) : (
+                        cohort.cohortCode
+                      )}
                     </Tag>
                   ))}
                 </Flex>
