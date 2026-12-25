@@ -126,7 +126,13 @@ export class VersionPublisher {
         }
       }
     }
-    await this.freezeRows(tx, source.id, input.now, input.preserveSnapshots);
+    await this.freezeRows(
+      tx,
+      source.id,
+      input.now,
+      input.effectiveStart,
+      input.preserveSnapshots,
+    );
     const status: ReleasedStatus =
       input.statusOverride ??
       (toIsoDay(input.effectiveStart) <= toIsoDay(input.today)
@@ -186,6 +192,7 @@ export class VersionPublisher {
     tx: Prisma.TransactionClient,
     versionId: string,
     now: Date,
+    effectiveStart: Date,
     preserveSnapshots = false,
   ): Promise<void> {
     const items = await tx.curriculumItem.findMany({
@@ -224,6 +231,7 @@ export class VersionPublisher {
             tx,
             item.courseId,
             now,
+            effectiveStart,
           );
           pinned.set(item.courseId, syllabusId);
         }

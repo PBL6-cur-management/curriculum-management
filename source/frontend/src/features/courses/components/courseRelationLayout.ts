@@ -133,6 +133,22 @@ const NODE_HEIGHT = 88;
 const ROW_STEP = NODE_HEIGHT + 12;
 const MOBILE_STEP = NODE_HEIGHT + 44;
 
+export const MAX_INLINE_GRAPH_HEIGHT = 720;
+export const MIN_GRAPH_ZOOM = 0.2;
+export const MAX_GRAPH_ZOOM = 2;
+export const GRAPH_ZOOM_STEP = 0.2;
+
+export function computeFitScale(
+  graphHeight: number,
+  viewportHeight = MAX_INLINE_GRAPH_HEIGHT,
+): number {
+  if (graphHeight <= viewportHeight || graphHeight <= 0) return 1;
+  return Math.max(
+    MIN_GRAPH_ZOOM,
+    Math.min(1, Number((viewportHeight / graphHeight).toFixed(2))),
+  );
+}
+
 // Show up to 48 relations on desktop in one single page (24 on mobile), keeping
 // canvas height safely within browser pixel limits even on high-DPR displays.
 export const RELATIONS_PER_PAGE = 48;
@@ -225,5 +241,18 @@ export function layoutCourseRelations(
   }
   place(left, true);
   place(right, false);
-  return { nodes, edges, width, height, vertical, total, current, pageSize };
+  const viewportHeight = Math.min(height, MAX_INLINE_GRAPH_HEIGHT);
+  const fitScale = computeFitScale(height, viewportHeight);
+  return {
+    nodes,
+    edges,
+    width,
+    height,
+    viewportHeight,
+    fitScale,
+    vertical,
+    total,
+    current,
+    pageSize,
+  };
 }

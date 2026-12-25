@@ -51,11 +51,53 @@ export function syllabusPublishIssues(
   return issues;
 }
 
+export interface PinCandidateRevision {
+  id: string;
+  status: SyllabusStatus;
+  revisionNumber?: number | null;
+  effectiveSemester?: { startDate: Date | null } | null;
+}
+
+// Picks the newest issued syllabus revision applicable at effectiveStart
+// (or the currently PUBLISHED revision when effectiveStart is omitted).
+export function pickIssuedSyllabusForEffectiveDate<
+  T extends PinCandidateRevision,
+>(revisions: readonly T[], effectiveStart?: Date | null): T | null {
+  const eligible = revisions.filter((row) => {
+    if (row.status === SyllabusStatus.PUBLISHED) {
+      if (!effectiveStart) return true;
+      const start = row.effectiveSemester?.startDate ?? null;
+      return start === null || start.getTime() <= effectiveStart.getTime();
+    }
+    if (row.status === SyllabusStatus.PENDING) {
+      if (!effectiveStart) return false;
+      const start = row.effectiveSemester?.startDate ?? null;
+      return start !== null && start.getTime() <= effectiveStart.getTime();
+    }
+    return false;
+  });
+  if (eligible.length === 0) return null;
+  const sorted = [...eligible].sort((a, b) => {
+    const aStart = a.effectiveSemester?.startDate?.getTime() ?? -1;
+    const bStart = b.effectiveSemester?.startDate?.getTime() ?? -1;
+    if (aStart !== bStart) return bStart - aStart;
+    const aRev = a.revisionNumber ?? 0;
+    const bRev = b.revisionNumber ?? 0;
+    if (aRev !== bRev) return bRev - aRev;
+    if (a.status !== b.status) {
+      return a.status === SyllabusStatus.PENDING ? -1 : 1;
+    }
+    return b.id.localeCompare(a.id);
+  });
+  return sorted[0] ?? null;
+}
+
 // Use the same first-pin rule as VersionPublisher.freezeRows. A legacy row
 // copied without a pin remains missing, even if the course now has a syllabus.
 export async function collectSyllabusIssues(
   db: Db,
   versionId: string,
+  effectiveStart?: Date | null,
 ): Promise<SyllabusReleaseIssueDto[]> {
   const items = await db.curriculumItem.findMany({
     where: { versionId },
@@ -83,12 +125,22 @@ export async function collectSyllabusIssues(
           courseId: {
             in: items.filter(needsFirstPin).map((item) => item.courseId),
           },
-          status: { in: [SyllabusStatus.PUBLISHED, SyllabusStatus.DRAFT] },
+          status: {
+            in: [
+              SyllabusStatus.PUBLISHED,
+              SyllabusStatus.PENDING,
+              SyllabusStatus.DRAFT,
+            ],
+          },
           sourceRequestId: null,
         },
       ],
     },
-    select: PUBLISHABLE_SYLLABUS_SELECT,
+    select: {
+      ...PUBLISHABLE_SYLLABUS_SELECT,
+      revisionNumber: true,
+      effectiveSemester: { select: { startDate: true } },
+    },
   });
   const issues: SyllabusReleaseIssueDto[] = [];
   const reported = new Set<string>();
@@ -100,7 +152,7 @@ export async function collectSyllabusIssues(
     };
     const own = revisions.filter((row) => row.courseId === item.courseId);
     const candidate = needsFirstPin(item)
-      ? (own.find((row) => row.status === SyllabusStatus.PUBLISHED) ??
+      ? (pickIssuedSyllabusForEffectiveDate(own, effectiveStart) ??
         own.find((row) => row.status === SyllabusStatus.DRAFT))
       : own.find((row) => row.id === item.syllabusId);
     if (!candidate) {
@@ -129,8 +181,9 @@ export async function collectSyllabusIssues(
 export async function assertNoSyllabusIssues(
   db: Db,
   versionId: string,
+  effectiveStart?: Date | null,
 ): Promise<void> {
-  const issues = await collectSyllabusIssues(db, versionId);
+  const issues = await collectSyllabusIssues(db, versionId, effectiveStart);
   if (issues.length > 0) {
     throw new AppException(
       RELEASE_ERRORS.SYLLABUS_INCOMPLETE,

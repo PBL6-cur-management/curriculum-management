@@ -5,7 +5,7 @@ import { SyllabusMaterialKind } from '../../../generated/prisma/client.js';
 import { trimString } from '../../../shared/dtos/transforms.js';
 import { INTEGRATION } from '../../../shared/integration-access/integration.constants.js';
 import { PageQueryDto } from '../../../shared/pagination/page-query.dto.js';
-import { VERSION_NUMBER_PATTERN } from '../../../shared/releases/version-number.js';
+import { STORED_VERSION_NUMBER_PATTERN } from '../../../shared/releases/version-number.js';
 import { DdutCourseRefDto, DdutMetaDto } from './ddut-course.dto.js';
 
 export * from './ddut-course.dto.js';
@@ -117,7 +117,7 @@ export class DdutSyllabusQueryDto {
   program!: string;
 
   @ApiProperty({ example: '1.0' })
-  @Matches(VERSION_NUMBER_PATTERN)
+  @Matches(STORED_VERSION_NUMBER_PATTERN)
   programVersion!: string;
 
   @ApiPropertyOptional({
@@ -255,6 +255,31 @@ export class DdutSyllabusLecturerDto {
   @ApiProperty() isPrimary!: boolean;
 }
 
+const TIME_ALLOCATION_FIELD_SCHEMA = {
+  oneOf: [{ type: 'string' }, { type: 'number' }],
+  nullable: true,
+};
+
+export class TimeAllocationDto {
+  @ApiPropertyOptional(TIME_ALLOCATION_FIELD_SCHEMA)
+  theory?: string | number | null;
+
+  @ApiPropertyOptional(TIME_ALLOCATION_FIELD_SCHEMA)
+  pbl?: string | number | null;
+
+  @ApiPropertyOptional(TIME_ALLOCATION_FIELD_SCHEMA)
+  practice?: string | number | null;
+
+  @ApiPropertyOptional(TIME_ALLOCATION_FIELD_SCHEMA)
+  internship?: string | number | null;
+
+  @ApiPropertyOptional(TIME_ALLOCATION_FIELD_SCHEMA)
+  project?: string | number | null;
+
+  @ApiPropertyOptional(TIME_ALLOCATION_FIELD_SCHEMA)
+  selfStudy?: string | number | null;
+}
+
 export class DdutSyllabusContentDto {
   @ApiProperty() courseCode!: string;
   @ApiProperty() courseName!: string;
@@ -274,7 +299,8 @@ export class DdutSyllabusContentDto {
   @ApiProperty({ type: String, nullable: true }) studentDuties!: string | null;
   @ApiProperty({ type: String, nullable: true }) academicEthics!: string | null;
   @ApiProperty({ type: String, nullable: true }) otherContent!: string | null;
-  @ApiProperty({ type: Object, nullable: true }) timeAllocation!: unknown;
+  @ApiProperty({ type: TimeAllocationDto, nullable: true })
+  timeAllocation!: TimeAllocationDto | null;
   @ApiProperty({ type: [DdutSyllabusLecturerDto] })
   lecturers!: DdutSyllabusLecturerDto[];
   @ApiProperty({ type: [DdutCloDto] }) clos!: DdutCloDto[];

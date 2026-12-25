@@ -228,7 +228,7 @@ describe('MajorDetailPage', () => {
       'href',
       '/programs/p1',
     );
-    expect(screen.getByText('3 chuyên ngành')).toBeInTheDocument();
+    expect(screen.getByText('3 định hướng')).toBeInTheDocument();
     expect(screen.getByText('TS. Nguyễn Văn A')).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Sửa ngành' }),

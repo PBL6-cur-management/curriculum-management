@@ -41,18 +41,50 @@ function mocks(...steps: unknown[]) {
   return { db, findMany };
 }
 describe('scope of final syllabus approval', () => {
-  it('binds confirmation to request, round and editions independently of query order', () => {
-    const token = impactRevision(request, targets);
-    expect(impactRevision(request, targets.toReversed())).toBe(token);
+  it('binds confirmation to request, round, editions, and active cohort assignments independently of query order', () => {
+    const assignments = [
+      {
+        id: 'cv-2',
+        cohortId: 'k26',
+        programId: 'B',
+        programVersionId: 'vB',
+        fromSemesterId: 's1',
+        statusRevision: 0,
+      },
+      {
+        id: 'cv-1',
+        cohortId: 'k25',
+        programId: 'A',
+        programVersionId: 'vA',
+        fromSemesterId: 's1',
+        statusRevision: 1,
+      },
+    ];
+    const token = impactRevision(request, targets, assignments);
     expect(
-      impactRevision({ ...request, submissionRound: 3 }, targets),
-    ).not.toBe(token);
-    expect(impactRevision({ ...request, id: 'other' }, targets)).not.toBe(
-      token,
-    );
+      impactRevision(request, targets.toReversed(), assignments.toReversed()),
+    ).toBe(token);
     expect(
-      impactRevision(request, [targets[0], { ...targets[1], id: 'next' }]),
+      impactRevision({ ...request, submissionRound: 3 }, targets, assignments),
     ).not.toBe(token);
+    expect(
+      impactRevision({ ...request, id: 'other' }, targets, assignments),
+    ).not.toBe(token);
+    expect(
+      impactRevision(
+        request,
+        [targets[0], { ...targets[1], id: 'next' }],
+        assignments,
+      ),
+    ).not.toBe(token);
+    // Changing statusRevision or cohort schedule invalidates impactRevision (P0-4 / P1-5)
+    expect(
+      impactRevision(request, targets, [
+        { ...assignments[0], statusRevision: 1 },
+        assignments[1],
+      ]),
+    ).not.toBe(token);
+    expect(impactRevision(request, targets, [assignments[0]])).not.toBe(token);
   });
   it('checks each program, all parallel decisions and the current submission round', async () => {
     const { db, findMany } = mocks(

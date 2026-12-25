@@ -219,6 +219,7 @@ describe('FinalApprovalPreviewReader', () => {
     expect(consistency.check).toHaveBeenCalledWith('v-cntt');
     expect(consistency.check).toHaveBeenCalledWith('v-dtvt');
     expect(preview.kind).toBe('SYLLABUS');
+    expect(preview.impactRevision).toMatch(/^[a-f0-9]{64}$/);
     expect(preview.affectedPrograms).toEqual([
       expect.objectContaining({
         programId: 'p-cntt',
@@ -231,6 +232,62 @@ describe('FinalApprovalPreviewReader', () => {
         programCode: 'DTVT',
         nextVersionNumber: '2.1',
         consistencyIssues: [dtvtIssue],
+      }),
+    ]);
+  });
+
+  it('returns impactRevision and assignmentStarts.statusRevision for PROGRAM_VERSION preview (P0-4, P1-5)', async () => {
+    const pv = {
+      id: 'copy-1',
+      programId: 'p1',
+      baseVersionId: 'base-1',
+      program: { programCode: 'CNTT' },
+    };
+    const prismaWithCopy = prisma as unknown as Record<
+      string,
+      Record<string, ReturnType<typeof vi.fn>>
+    >;
+    prismaWithCopy.programVersion.findUniqueOrThrow = vi
+      .fn()
+      .mockResolvedValue(pv);
+    prismaWithCopy.programVersion.findFirst = vi
+      .fn()
+      .mockResolvedValue({ id: 'base-1', versionNumber: '1.0' });
+    prismaWithCopy.programVersion.findMany.mockResolvedValue([
+      { versionNumber: '1.0', effectiveSemester: { startDate: new Date('2026-08-10') } },
+    ]);
+    prismaWithCopy.curriculumItem = {
+      findMany: vi.fn().mockResolvedValue([]),
+    };
+    prisma.cohortVersion.findMany.mockResolvedValue([
+      {
+        id: 'cv-1',
+        fromSemesterId: 's1',
+        cohortId: 'k26',
+        programVersionId: 'base-1',
+        statusRevision: 3,
+        programVersion: { programId: 'p1' },
+        fromSemester: { startDate: new Date('2026-08-10T00:00:00.000Z') },
+      },
+    ]);
+
+    const preview = await reader.read({
+      id: 'r-prog',
+      requestCode: 'DX-2026-0010',
+      requestType: ChangeRequestType.CURRICULUM,
+      targetType: 'PROGRAM',
+      programId: 'p1',
+      courseId: null,
+      effectiveSemesterId: null,
+      submissionRound: 1,
+    } as ChangeRequest);
+
+    expect(preview.kind).toBe('PROGRAM_VERSION');
+    expect(preview.impactRevision).toMatch(/^[a-f0-9]{64}$/);
+    expect(preview.assignmentStarts).toEqual([
+      expect.objectContaining({
+        assignmentId: 'cv-1',
+        statusRevision: 3,
       }),
     ]);
   });

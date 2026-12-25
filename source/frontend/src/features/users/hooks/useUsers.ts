@@ -5,6 +5,10 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import {
+  getRoleGeneration,
+  isSameRoleGeneration,
+} from '../../../shared/auth/roleSession';
+import {
   createUser,
   disableUser,
   enableUser,
@@ -52,7 +56,9 @@ function useUserMutation(mutationFn: (userId: string) => Promise<UserDetail>) {
   const client = useQueryClient();
   return useMutation({
     mutationFn,
-    onSuccess: (user) => {
+    onMutate: () => getRoleGeneration(),
+    onSuccess: (user, _variables, startedGeneration) => {
+      if (!isSameRoleGeneration(startedGeneration)) return;
       client.setQueryData(USER_QUERY_KEYS.detail(user.id), user);
       return client.invalidateQueries({ queryKey: USER_QUERY_KEYS.all });
     },
@@ -69,7 +75,9 @@ export function useUpdateUser() {
       userId: string;
       body: Parameters<typeof updateUser>[1];
     }) => updateUser(userId, body),
-    onSuccess: (user) => {
+    onMutate: () => getRoleGeneration(),
+    onSuccess: (user, _variables, startedGeneration) => {
+      if (!isSameRoleGeneration(startedGeneration)) return;
       client.setQueryData(USER_QUERY_KEYS.detail(user.id), user);
       return client.invalidateQueries({ queryKey: USER_QUERY_KEYS.all });
     },

@@ -39,6 +39,10 @@ import {
   PageHeader,
   PageSkeleton,
 } from '../../../shared/design-system';
+import {
+  isUnsavedGuardBypassed,
+  registerUnsavedGuard,
+} from '../../../shared/layout/unsavedChangesGuard';
 
 // The order users see. Each tab is enabled by the right that writes it: text, weekly rows and files by syllabus.edit,
 // CLOs by clo.edit, formula and mappings by gradingFormula.edit.
@@ -105,9 +109,22 @@ export function SyllabusEditorPage() {
   const requestedTab = searchParams.get(TAB_PARAM) ?? EDITOR_TABS[0].key;
   const [chosenTab, setChosenTab] = useState(requestedTab);
   const [dirty, setDirty] = useState(false);
-  const blocker = useBlocker(dirty);
+  const blocker = useBlocker(() => dirty && !isUnsavedGuardBypassed());
   const onDirtyChange = useCallback((value: boolean) => setDirty(value), []);
   const { data, isPending, error } = useCourseSyllabus(courseId, requestId);
+  useEffect(() => {
+    if (!dirty) return;
+    return registerUnsavedGuard({
+      isDirty: () => true,
+      prompt: {
+        title: LEAVE_TAB_TITLE,
+        content: LEAVE_PAGE_BODY,
+        okText: LEAVE_TAB_OK,
+        cancelText: LEAVE_TAB_CANCEL,
+      },
+      onDiscard: () => setDirty(false),
+    });
+  }, [dirty]);
   useEffect(() => {
     if (blocker.state !== 'blocked') return;
     const confirmation = modal.confirm({

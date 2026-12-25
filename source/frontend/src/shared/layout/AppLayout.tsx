@@ -36,13 +36,17 @@ import {
   toMenuItems,
 } from './menuItems';
 import { rememberLocation } from './navigationMemory';
+import {
+  getActiveUnsavedGuards,
+  runWithUnsavedGuardBypassed,
+} from './unsavedChangesGuard';
 
 export function AppLayout() {
   const [collapsed, setCollapsed] = useState(false);
   const [roleMenuOpen, setRoleMenuOpen] = useState(false);
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   // Back links return to the list as the user left it (filters, page).
   useEffect(() => rememberLocation(pathname, search), [pathname, search]);
   const { data: me } = useMe();
@@ -75,21 +79,49 @@ export function AppLayout() {
     ? 'Mở thanh điều hướng'
     : 'Thu gọn thanh điều hướng';
 
-  const handleSwitchRole = (roleCode: string) => {
-    if (roleCode === activeRoleCode) return;
+  const performSwitchRole = (
+    roleCode: string,
+    onBeforeNavigate?: () => void,
+  ) => {
     selectRole.mutate(roleCode, {
       onSuccess: (updated) => {
         const picked = updated.availableRoles.find(
           (r) => r.roleCode === roleCode,
         );
+        onBeforeNavigate?.();
         void message.success(
           `Đã chuyển sang vai trò ${picked?.roleName ?? 'đã chọn'}.`,
         );
-        void navigate(ROUTES.home, { replace: true });
+        runWithUnsavedGuardBypassed(() => {
+          void navigate(ROUTES.home, { replace: true });
+        });
       },
       onError: (err) => {
         void message.error(errorMessage(err, 'Không chuyển được vai trò.'));
       },
+    });
+  };
+
+  const handleSwitchRole = (roleCode: string) => {
+    if (roleCode === activeRoleCode) return;
+    const activeGuards = getActiveUnsavedGuards();
+    if (activeGuards.length === 0) {
+      performSwitchRole(roleCode);
+      return;
+    }
+    const primary = activeGuards[0].prompt;
+    modal.confirm({
+      title: primary.title,
+      content: primary.content,
+      okText: primary.okText ?? 'Rời đi',
+      cancelText: primary.cancelText ?? 'Ở lại',
+      okButtonProps: { danger: true },
+      onOk: () =>
+        performSwitchRole(roleCode, () => {
+          for (const guard of activeGuards) {
+            guard.onDiscard?.();
+          }
+        }),
     });
   };
 

@@ -37,6 +37,12 @@ export const INTEGRATION_ERRORS = {
     code: 'API_ATTACHMENT_NOT_FOUND',
     message: 'Không tìm thấy tệp đính kèm trong đề cương này.',
   },
+  ATTACHMENT_NAME_AMBIGUOUS: {
+    status: HttpStatus.CONFLICT,
+    code: 'API_ATTACHMENT_NAME_AMBIGUOUS',
+    message:
+      'Có nhiều tệp đính kèm trùng tên trong đề cương này nên không thể xác định tệp cần tải.',
+  },
   COHORT_NOT_FOUND: {
     status: HttpStatus.NOT_FOUND,
     code: 'API_COHORT_NOT_FOUND',

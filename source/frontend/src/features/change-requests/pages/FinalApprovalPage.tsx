@@ -15,7 +15,7 @@ import {
 } from 'antd';
 import type { UploadFile } from 'antd';
 import type { Dayjs } from 'dayjs';
-import { useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { generatePath, Link, useNavigate, useParams } from 'react-router';
 import { ROUTES } from '../../../routes';
 import { ApiError } from '../../../shared/api/client';
@@ -57,15 +57,29 @@ import {
 } from '../../../shared/design-system';
 
 interface Values {
-  expectedImpactRevision?: string;
   decisionNumber?: string;
   signedDate: Dayjs;
   effectiveSemesterId: string;
   cohortIds?: string[];
   remark?: string;
   allowPastSemester?: boolean;
+}
+
+interface ConfirmSnapshot {
+  decisionNumber?: string;
+  signedDate: Dayjs;
+  effectiveSemesterId: string;
+  cohortIds: string[];
+  remark?: string;
+  allowPastSemester?: boolean;
+  expectedImpactRevision?: string;
   expectedReplacedAssignmentIds?: string[];
-  assignmentSignature?: string;
+  assignmentSignature: string;
+}
+
+interface AcceptedConflictScope {
+  impactRevision: string | undefined;
+  conflictSignature: string;
 }
 
 const API_DATE_FORMAT = 'YYYY-MM-DD';
@@ -95,11 +109,10 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
   const [cohortIds, setCohortIds] = useState<string[]>();
   const { data: cohorts = [] } = useCohorts();
   const allowPastSemester = Form.useWatch('allowPastSemester', form);
-  const [acceptedConflicts, setAcceptedConflicts] = useState<string | null>(
-    null,
-  );
+  const [acceptedConflicts, setAcceptedConflicts] =
+    useState<AcceptedConflictScope | null>(null);
   const [todayVN, setTodayVN] = useState(() => todayInVietnam());
-  const [confirming, setConfirming] = useState<Values | null>(null);
+  const [confirming, setConfirming] = useState<ConfirmSnapshot | null>(null);
   const [approvalFile, setApprovalFile] = useState<UploadFile | null>(null);
   const submitting = useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -108,6 +121,30 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
   const { data: semesters = [] } = useSemesters();
   const approve = useFinalApprove(requestId);
   const back = generatePath(ROUTES.changeRequestDetail, { requestId });
+  const previewData = preview.data;
+  const defaultSemesterId = previewData?.effectiveSemester?.id;
+  const defaultCohortIds = useMemo(
+    () =>
+      previewData?.canAssignCohorts
+        ? previewData.targetCohorts.map((row) => row.id)
+        : [],
+    [previewData],
+  );
+
+  // Keep AntD Form inputs synchronized with refetched preview defaults when the user has not edited them.
+  useEffect(() => {
+    if (!previewData) return;
+    if (effectiveSemesterId === undefined) {
+      form.setFieldValue('effectiveSemesterId', defaultSemesterId ?? undefined);
+    }
+  }, [previewData, effectiveSemesterId, defaultSemesterId, form]);
+
+  useEffect(() => {
+    if (!previewData) return;
+    if (cohortIds === undefined) {
+      form.setFieldValue('cohortIds', defaultCohortIds);
+    }
+  }, [previewData, cohortIds, defaultCohortIds, form]);
 
   if (preview.isPending)
     return (
@@ -155,7 +192,7 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
   );
   const unreviewed = data.unreviewedProgramCodes ?? [];
   const selectedIds = data.canAssignCohorts
-    ? (cohortIds ?? data.targetCohorts.map((row) => row.id))
+    ? (cohortIds ?? defaultCohortIds)
     : [];
   const cohortById = new Map(
     [...data.targetCohorts, ...cohorts].map((row) => [row.id, row]),
@@ -220,9 +257,27 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
     .sort();
   const hasAllIds = conflictIds.length === conflicts.length;
   const conflictSignature = JSON.stringify(conflictIds);
+  if (
+    acceptedConflicts !== null &&
+    (acceptedConflicts.conflictSignature !== conflictSignature ||
+      acceptedConflicts.impactRevision !== data.impactRevision)
+  ) {
+    setAcceptedConflicts(null);
+  }
+  const assignmentStartsSignature = starts
+    .map((row) => [
+      row.assignmentId ?? '',
+      row.programId,
+      row.cohortId,
+      row.fromSemesterId,
+      row.startDate,
+      row.statusRevision ?? null,
+    ])
+    .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
   const assignmentSignature = JSON.stringify([
     selectedSemesterId,
     startDate,
+    [...selectedIds].sort(),
     data.affectedPrograms.map((p) => [
       p.programId,
       p.baseVersionNumber,
@@ -231,11 +286,14 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
     ]),
     [...pairKeys].sort(),
     conflictIds,
+    assignmentStartsSignature,
   ]);
   const replaceSameSemester =
     hasAllIds &&
     conflicts.length > 0 &&
-    acceptedConflicts === conflictSignature;
+    acceptedConflicts !== null &&
+    acceptedConflicts.conflictSignature === conflictSignature &&
+    acceptedConflicts.impactRevision === data.impactRevision;
   const canAllowPast = data.canAllowPastSemester && !data.hasGradingChanges;
   const summary =
     selectedSemester?.startDate && (programCount || data.canAssignCohorts) ? (
@@ -256,7 +314,9 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
     confirming !== null &&
     (confirming.expectedImpactRevision !== data.impactRevision ||
       confirming.assignmentSignature !== assignmentSignature);
+  const previewBlocked = preview.isError || preview.isFetching;
   const approvalBlocked =
+    previewBlocked ||
     previewChanged ||
     unreviewed.length > 0 ||
     startsBeforeBase ||
@@ -266,7 +326,7 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
     missingStartDate ||
     (semesterStarted && (!canAllowPast || !allowPastSemester));
 
-  async function submit(values: Values) {
+  async function submit(snapshot: ConfirmSnapshot) {
     if (submitting.current || approvalBlocked) return;
     submitting.current = true;
     setIsSubmitting(true);
@@ -276,26 +336,25 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
         setApprovalFile({ ...approvalFile, uid: uploaded.id, status: 'done' });
       }
       await approve.mutateAsync({
-        decisionNumber: values.decisionNumber?.trim() || null,
-        signedDate: values.signedDate.format(API_DATE_FORMAT),
-        effectiveSemesterId: values.effectiveSemesterId,
-        remark: values.remark,
+        decisionNumber: snapshot.decisionNumber?.trim() || null,
+        signedDate: snapshot.signedDate.format(API_DATE_FORMAT),
+        effectiveSemesterId: snapshot.effectiveSemesterId,
+        remark: snapshot.remark,
         allowPastSemester: canAllowPast
-          ? Boolean(values.allowPastSemester)
+          ? Boolean(snapshot.allowPastSemester)
           : undefined,
-        expectedImpactRevision: values.expectedImpactRevision,
-        // Omitting the field would reuse proposed cohorts even if there is no target left.
-        cohortIds: (values.cohortIds ?? []).filter((id) => matchedIds.has(id)),
-        replaceSameSemesterAssignments: values.expectedReplacedAssignmentIds
+        expectedImpactRevision: snapshot.expectedImpactRevision,
+        // Always send the exact cohort scope captured at confirmation time.
+        cohortIds: snapshot.cohortIds,
+        replaceSameSemesterAssignments: snapshot.expectedReplacedAssignmentIds
           ?.length
           ? true
           : undefined,
-        expectedReplacedAssignmentIds: values.expectedReplacedAssignmentIds,
+        expectedReplacedAssignmentIds: snapshot.expectedReplacedAssignmentIds,
       });
       void message.success('Đã phê duyệt cuối và ban hành.');
       void navigate(back);
     } catch (error) {
-      void preview.refetch();
       const labels =
         error instanceof ApiError
           ? (error.details ?? []).map((detail) => detail.field).join('; ')
@@ -305,6 +364,7 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
           .filter(Boolean)
           .join(' — '),
       );
+      await preview.refetch();
     } finally {
       submitting.current = false;
       setIsSubmitting(false);
@@ -316,6 +376,26 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
     <Flex vertical gap="middle">
       <BackLink to={back}>Đề xuất {data.requestCode}</BackLink>
       <PageHeader title={FINAL_APPROVAL_TITLE} />
+      {preview.isError && (
+        <Alert
+          type="error"
+          showIcon
+          title="Không thể tải lại bản xem trước phê duyệt cuối"
+          description={errorMessage(
+            preview.error,
+            'Dữ liệu xem trước có thể đã cũ. Hãy tải lại trước khi phê duyệt.',
+          )}
+          action={
+            <Button
+              size="small"
+              loading={preview.isFetching}
+              onClick={() => void preview.refetch()}
+            >
+              Tải lại bản xem trước
+            </Button>
+          }
+        />
+      )}
       {unreviewed.length > 0 && (
         <Alert
           type="error"
@@ -341,20 +421,26 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
         layout="vertical"
         style={{ maxWidth: 880 }}
         initialValues={{
-          effectiveSemesterId: data.effectiveSemester?.id ?? undefined,
-          cohortIds: data.targetCohorts.map((cohort) => cohort.id),
+          effectiveSemesterId: defaultSemesterId ?? undefined,
+          cohortIds: defaultCohortIds,
           allowPastSemester: false,
         }}
         onFinish={(values) => {
-          if (!approvalBlocked && !submitting.current)
-            setConfirming({
-              ...values,
-              expectedImpactRevision: data.impactRevision,
-              assignmentSignature,
-              expectedReplacedAssignmentIds: replaceSameSemester
-                ? conflictIds
-                : undefined,
-            });
+          if (approvalBlocked || submitting.current || !selectedSemesterId)
+            return;
+          setConfirming({
+            decisionNumber: values.decisionNumber,
+            signedDate: values.signedDate,
+            effectiveSemesterId: selectedSemesterId,
+            cohortIds: selectedIds.filter((id) => matchedIds.has(id)),
+            remark: values.remark,
+            allowPastSemester: values.allowPastSemester,
+            expectedImpactRevision: data.impactRevision,
+            assignmentSignature,
+            expectedReplacedAssignmentIds: replaceSameSemester
+              ? conflictIds
+              : undefined,
+          });
         }}
       >
         <Form.Item
@@ -497,7 +583,12 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
                       checked={replaceSameSemester}
                       onChange={(event) =>
                         setAcceptedConflicts(
-                          event.target.checked ? conflictSignature : null,
+                          event.target.checked
+                            ? {
+                                impactRevision: data.impactRevision,
+                                conflictSignature,
+                              }
+                            : null,
                         )
                       }
                     >
@@ -587,6 +678,13 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
         <Typography.Paragraph>
           {FINAL_APPROVE_CONFIRM_BODY}
         </Typography.Paragraph>
+        {preview.isError && (
+          <Alert
+            type="error"
+            showIcon
+            title="Không thể tải lại bản xem trước phê duyệt cuối. Hãy đóng hộp thoại và tải lại trước khi duyệt."
+          />
+        )}
         {previewChanged && (
           <Alert
             type="error"

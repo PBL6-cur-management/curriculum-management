@@ -52,23 +52,73 @@ export async function assertVersionOrder(
   versionId: string,
   semester: StartedSemester,
 ) {
-  const row = await tx.programVersion.findUniqueOrThrow({
-    where: { id: versionId },
+  const visited = new Set<string>();
+  let cursor: string | null = versionId;
+  while (cursor && !visited.has(cursor)) {
+    visited.add(cursor);
+    const row: {
+      correctionOfId?: string | null;
+      previousVersion: { effectiveSemester: { startDate: Date | null } | null } | null;
+      nextVersions: {
+        id?: string;
+        effectiveSemester: { startDate: Date | null } | null;
+      }[];
+    } = await tx.programVersion.findUniqueOrThrow({
+      where: { id: cursor },
+      select: {
+        correctionOfId: true,
+        previousVersion: effective,
+        nextVersions: {
+          where: { status: { not: 'DRAFT' } },
+          select: {
+            id: true,
+            effectiveSemester: { select: { startDate: true } },
+          },
+        },
+      },
+    });
+    const start = row.previousVersion?.effectiveSemester?.startDate;
+    if (
+      (start && start > semester.startDate) ||
+      row.nextVersions.some(
+        (next) =>
+          (!next.id || !visited.has(next.id)) &&
+          next.effectiveSemester?.startDate &&
+          next.effectiveSemester.startDate < semester.startDate,
+      )
+    )
+      throw new AppException(RELEASE_ERRORS.EFFECTIVE_BEFORE_BASE);
+    cursor = row.correctionOfId ?? null;
+  }
+}
+
+// Guard BR-16: a version cannot take effect before any pinned syllabus revision that does not move with it.
+export async function assertPinnedSyllabiEffective(
+  tx: Tx,
+  versionId: string,
+  semester: StartedSemester,
+  movingSyllabusIds?: ReadonlySet<string>,
+) {
+  if (!tx.curriculumItem) return;
+  const pinned = await tx.curriculumItem.findMany({
+    where: { versionId, syllabusId: { not: null } },
     select: {
-      previousVersion: effective,
-      nextVersions: { ...effective, where: { status: { not: 'DRAFT' } } },
+      syllabus: {
+        select: {
+          id: true,
+          effectiveSemester: { select: { startDate: true } },
+        },
+      },
     },
   });
-  const start = row.previousVersion?.effectiveSemester?.startDate;
-  if (
-    (start && start > semester.startDate) ||
-    row.nextVersions.some(
-      (next) =>
-        next.effectiveSemester?.startDate &&
-        next.effectiveSemester.startDate < semester.startDate,
-    )
-  )
-    throw new AppException(RELEASE_ERRORS.EFFECTIVE_BEFORE_BASE);
+  for (const item of pinned) {
+    const pin = item.syllabus;
+    if (!pin || movingSyllabusIds?.has(pin.id)) continue;
+    const pinStart = pin.effectiveSemester?.startDate;
+    if (pinStart && pinStart > semester.startDate) {
+      throw new AppException(RELEASE_ERRORS.EFFECTIVE_BEFORE_BASE);
+    }
+  }
 }
 
 async function syncPendingSyllabi(
@@ -199,8 +249,10 @@ export async function reschedule(
     dto.allowPastSemester === true,
   );
 
+  const movingSyllabusIds = new Set(syllabi.map((row) => row.id));
   for (const row of versions) {
     await assertVersionOrder(tx, row.id, semester);
+    await assertPinnedSyllabiEffective(tx, row.id, semester, movingSyllabusIds);
     if (row.effectiveSemesterId !== semester.id) {
       if ((dto.moveCohorts ?? true) && row.effectiveSemesterId)
         await moveAssignments(tx, row, semester, actorId);

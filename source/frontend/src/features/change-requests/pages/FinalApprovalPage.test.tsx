@@ -814,4 +814,219 @@ describe('FinalApprovalPage', () => {
       ),
     );
   });
+
+  it('uses refetched targetCohorts instead of stale AntD Form initialValues when approving (P0-1)', async () => {
+    const initial = preview({
+      canAssignCohorts: true,
+      kind: 'PROGRAM_VERSION',
+      affectedPrograms: [PROGRAM],
+      effectiveSemester: SEMESTER,
+      targetCohorts: [],
+      impactRevision: 'rev-1',
+    });
+    const { writes, client } = renderPage(initial);
+    await screen.findByText('Chỉ ban hành phiên bản, chưa gán khóa');
+
+    act(() => {
+      client.setQueryData(CHANGE_REQUEST_QUERY_KEYS.finalApproval('r1'), {
+        ...initial,
+        targetCohorts: [COHORT],
+        impactRevision: 'rev-2',
+      });
+    });
+
+    await screen.findByText('1 cặp CTĐT – Khóa áp dụng');
+    const date = screen.getByLabelText('Ngày phê duyệt');
+    fireEvent.mouseDown(date);
+    fireEvent.change(date, { target: { value: '01/09/2026' } });
+    fireEvent.keyDown(date, { key: 'Enter' });
+    fireEvent.click(screen.getByRole('button', { name: 'Phê duyệt cuối' }));
+
+    const dialog = within(await screen.findByRole('dialog'));
+    fireEvent.click(
+      dialog.getByRole('button', { name: 'Phê duyệt cuối' }),
+    );
+    await screen.findByText('Chi tiết đề xuất');
+    expect(writes).toHaveLength(1);
+    expect(writes[0].body).toMatchObject({
+      effectiveSemesterId: 's1',
+      cohortIds: ['k25'],
+      expectedImpactRevision: 'rev-2',
+    });
+  });
+
+  it('detects assignmentStarts schedule changes (fromSemesterId/startDate/statusRevision) while confirmation modal is open (P0-4)', async () => {
+    const baseData = preview({
+      canAssignCohorts: true,
+      kind: 'SYLLABUS',
+      affectedPrograms: [PROGRAM],
+      effectiveSemester: SEMESTER,
+      targetCohorts: [COHORT],
+      impactRevision: 'rev-1',
+      assignmentStarts: [
+        {
+          assignmentId: 'a1',
+          fromSemesterId: 's0',
+          programId: PROGRAM.programId,
+          cohortId: COHORT.id,
+          programCode: 'CT01',
+          startDate: '2026-09-01',
+          statusRevision: 1,
+        } as FinalApprovalPreview['assignmentStarts'] extends
+          | (infer U)[]
+          | undefined
+          ? U & { statusRevision: number }
+          : never,
+      ],
+    });
+    const { client, writes } = renderPage(baseData);
+    await screen.findByText('1 cặp CTĐT – Khóa áp dụng');
+
+    const date = screen.getByLabelText('Ngày phê duyệt');
+    fireEvent.mouseDown(date);
+    fireEvent.change(date, { target: { value: '01/09/2026' } });
+    fireEvent.keyDown(date, { key: 'Enter' });
+    fireEvent.click(screen.getByRole('button', { name: 'Phê duyệt cuối' }));
+
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(
+      dialog.getByRole('button', { name: 'Phê duyệt cuối' }),
+    ).toBeEnabled();
+
+    act(() => {
+      client.setQueryData(CHANGE_REQUEST_QUERY_KEYS.finalApproval('r1'), {
+        ...baseData,
+        assignmentStarts: [
+          {
+            ...baseData.assignmentStarts![0],
+            statusRevision: 2,
+          },
+        ],
+      });
+    });
+
+    await waitFor(() =>
+      expect(
+        dialog.getByRole('button', { name: 'Phê duyệt cuối' }),
+      ).toBeDisabled(),
+    );
+    expect(
+      dialog.getByText(/Danh sách CTĐT bị ảnh hưởng vừa thay đổi/),
+    ).toBeVisible();
+    expect(writes).toEqual([]);
+  });
+
+  it('resets conflict replacement consent when conflict disappears and reappears or impactRevision changes (P1-1)', async () => {
+    const conflictData = preview({
+      canAssignCohorts: true,
+      kind: 'PROGRAM_VERSION',
+      affectedPrograms: [PROGRAM],
+      effectiveSemester: SEMESTER,
+      targetCohorts: [COHORT],
+      impactRevision: 'rev-1',
+      assignmentStarts: [
+        {
+          assignmentId: 'a1',
+          fromSemesterId: SEMESTER.id,
+          programId: PROGRAM.programId,
+          cohortId: COHORT.id,
+          programCode: 'CT01',
+          startDate: SEMESTER.startDate,
+        },
+      ],
+    });
+    const { client } = renderPage(conflictData);
+    const checkbox = await screen.findByRole('checkbox', {
+      name: /Thay thế phiên bản cũ/,
+    });
+    fireEvent.click(checkbox);
+    expect(checkbox).toBeChecked();
+
+    // Conflict disappears
+    act(() => {
+      client.setQueryData(CHANGE_REQUEST_QUERY_KEYS.finalApproval('r1'), {
+        ...conflictData,
+        assignmentStarts: [],
+      });
+    });
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('checkbox', { name: /Thay thế phiên bản cũ/ }),
+      ).not.toBeInTheDocument(),
+    );
+
+    // Same conflict reappears with same assignmentId and same impactRevision -> must NOT auto-check
+    act(() => {
+      client.setQueryData(
+        CHANGE_REQUEST_QUERY_KEYS.finalApproval('r1'),
+        conflictData,
+      );
+    });
+    const reappearedCheckbox = await screen.findByRole('checkbox', {
+      name: /Thay thế phiên bản cũ/,
+    });
+    expect(reappearedCheckbox).not.toBeChecked();
+
+    // Check again, then bump impactRevision -> must reset consent
+    fireEvent.click(reappearedCheckbox);
+    expect(reappearedCheckbox).toBeChecked();
+    act(() => {
+      client.setQueryData(CHANGE_REQUEST_QUERY_KEYS.finalApproval('r1'), {
+        ...conflictData,
+        impactRevision: 'rev-2',
+      });
+    });
+    await waitFor(() => expect(reappearedCheckbox).not.toBeChecked());
+  });
+
+  it('blocks approval and shows retry alert when preview refetch fails after a 409 error (P1-2)', async () => {
+    const { writes } = renderPage(
+      preview({ effectiveSemester: SEMESTER, impactRevision: 'rev-1' }),
+      () => Response.json({ message: 'Xung đột trạng thái' }, { status: 409 }),
+    );
+    const date = await screen.findByLabelText('Ngày phê duyệt');
+    fireEvent.mouseDown(date);
+    fireEvent.change(date, { target: { value: '01/09/2026' } });
+    fireEvent.keyDown(date, { key: 'Enter' });
+
+    const approveButton = screen.getByRole('button', {
+      name: 'Phê duyệt cuối',
+    });
+    fireEvent.click(approveButton);
+    const dialog = await screen.findByRole('dialog');
+
+    // Make the next preview refetch fail with 403 while stale preview data remains on screen.
+    const originalFetch = vi.mocked(fetch).getMockImplementation()!;
+    let failPreview = true;
+    vi.mocked(fetch).mockImplementation((input, init) => {
+      if (String(input) === PREVIEW_URL && failPreview) {
+        return Promise.resolve(
+          Response.json(
+            { message: 'Phiên bản xem trước đã hết hiệu lực' },
+            { status: 403 },
+          ),
+        );
+      }
+      return originalFetch(input, init);
+    });
+
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Phê duyệt cuối' }),
+    );
+
+    expect(
+      await screen.findByText('Không thể tải lại bản xem trước phê duyệt cuối'),
+    ).toBeVisible();
+    expect(
+      screen.getByText('Phiên bản xem trước đã hết hiệu lực'),
+    ).toBeVisible();
+    expect(approveButton).toBeDisabled();
+    expect(writes).toHaveLength(1);
+
+    failPreview = false;
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Tải lại bản xem trước' }),
+    );
+    await waitFor(() => expect(approveButton).toBeEnabled());
+  });
 });

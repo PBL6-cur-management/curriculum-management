@@ -220,6 +220,47 @@ describe('FinalApprovalApplier', () => {
       ).rejects.toMatchObject({ code: 'APPROVAL_PREVIEW_CHANGED' });
       expect(publisher.promote).not.toHaveBeenCalled();
     });
+    it('rejects replaceSameSemesterAssignments when conflicts exist but expectedReplacedAssignmentIds is omitted (P1-5)', async () => {
+      tx.cohortVersion = {
+        findMany: vi.fn().mockResolvedValue([{ id: 'conflict-1' }]),
+      };
+      db.cohort.count.mockResolvedValue(1);
+      await expect(
+        run(requestOf({}), {
+          dto: {
+            ...context.dto,
+            cohortIds: ['k'],
+            replaceSameSemesterAssignments: true,
+          },
+        }),
+      ).rejects.toMatchObject({ code: 'APPROVAL_PREVIEW_CHANGED' });
+      expect(publisher.promote).not.toHaveBeenCalled();
+    });
+
+    it('rejects a stale expectedImpactRevision on PROGRAM_VERSION approval when cohort assignments change (P0-4)', async () => {
+      tx.cohortVersion = {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: 'cv-1',
+            cohortId: 'k26',
+            programVersionId: 'base',
+            fromSemesterId: 'sem',
+            statusRevision: 2,
+            programVersion: { programId: 'p1' },
+          },
+        ]),
+      };
+      await expect(
+        run(requestOf({}), {
+          dto: {
+            ...context.dto,
+            expectedImpactRevision: '0'.repeat(64),
+          },
+        }),
+      ).rejects.toMatchObject({ code: 'APPROVAL_PREVIEW_CHANGED' });
+      expect(publisher.promote).not.toHaveBeenCalled();
+    });
+
     it('takes a minor number for program info', async () => {
       await run(requestOf({ requestType: ChangeRequestType.PROGRAM_INFO }));
 
@@ -405,10 +446,27 @@ describe('FinalApprovalApplier', () => {
       };
       db.cohort.count.mockResolvedValue(1);
       tx.cohortVersion = {
-        findMany: vi.fn().mockResolvedValue([
-          { cohortId: 'k26', programVersion: { programId: 'pa' } },
-          { cohortId: 'k26', programVersion: { programId: 'other-program' } },
-        ]),
+        findMany: vi.fn((args?: { where?: { OR?: unknown } }) => {
+          if (args?.where?.OR) return Promise.resolve([]);
+          return Promise.resolve([
+            {
+              id: 'cv-pa',
+              cohortId: 'k26',
+              programVersionId: 'base-pa',
+              fromSemesterId: 'sem0',
+              statusRevision: 0,
+              programVersion: { programId: 'pa' },
+            },
+            {
+              id: 'cv-other',
+              cohortId: 'k26',
+              programVersionId: 'base-other',
+              fromSemesterId: 'sem0',
+              statusRevision: 0,
+              programVersion: { programId: 'other-program' },
+            },
+          ]);
+        }),
       };
       db.programVersion.findMany.mockImplementation(
         (args: { where: { sourceRequestId?: null } }) =>
@@ -430,6 +488,37 @@ describe('FinalApprovalApplier', () => {
         cohortIds: [],
         replaceSameSemesterAssignments: true,
       });
+    });
+
+    it('blocks syllabus fan-out when another frozen course in an affected program lacks a pinned syllabus (P1-1)', async () => {
+      db.programVersion.findMany.mockImplementation(
+        (args: { where: { sourceRequestId?: null } }) =>
+          Promise.resolve(
+            args.where.sourceRequestId === null
+              ? [target('pa')]
+              : [{ versionNumber: '1.0' }],
+          ),
+      );
+      (
+        db.curriculumItem as unknown as {
+          findMany: ReturnType<typeof vi.fn>;
+        }
+      ).findMany.mockResolvedValue([
+        {
+          courseId: 'c-missing',
+          syllabusId: null,
+          courseNameSnapshot: 'Môn Y',
+          creditsSnapshot: 3,
+          course: { courseCode: 'IT9999' },
+        },
+      ]);
+      db.syllabus.findMany = vi.fn().mockResolvedValue([]);
+
+      await expect(run(syllabusRequest)).rejects.toMatchObject({
+        code: 'SYLLABUS_INCOMPLETE',
+        message: expect.stringContaining('pa'),
+      });
+      expect(publisher.promote).not.toHaveBeenCalled();
     });
 
     it('rolls everything back when the third program fails its consistency check', async () => {

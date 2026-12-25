@@ -212,4 +212,46 @@ describe('collectSyllabusIssues', () => {
       details: [{ field: 'NONE', constraints: ['MISSING_SYLLABUS'] }],
     });
   });
+
+  it('evaluates a PENDING revision effective at or before target semester when checking first-pin issues (P1-2)', async () => {
+    const db = dbWith(
+      [{ courseId: 'c1', code: 'IT101' }],
+      [
+        {
+          id: 'rev1',
+          courseId: 'c1',
+          status: 'PUBLISHED',
+          revisionNumber: 1,
+          effectiveSemester: { startDate: new Date('2026-08-01T00:00:00.000Z') },
+          ...FULL,
+          courseDescription: null,
+        },
+        {
+          id: 'rev2',
+          courseId: 'c1',
+          status: 'PENDING',
+          revisionNumber: 2,
+          effectiveSemester: { startDate: new Date('2027-01-01T00:00:00.000Z') },
+          ...FULL,
+        },
+      ],
+    );
+
+    // At HK3 (2027-08-01), complete PENDING rev2 is chosen -> 0 issues
+    expect(
+      await collectSyllabusIssues(
+        db,
+        'v1',
+        new Date('2027-08-01T00:00:00.000Z'),
+      ),
+    ).toEqual([]);
+    // At HK1 (2026-09-01), rev2 is in the future, incomplete rev1 is chosen -> issue reported
+    expect(
+      await collectSyllabusIssues(
+        db,
+        'v1',
+        new Date('2026-09-01T00:00:00.000Z'),
+      ),
+    ).toHaveLength(1);
+  });
 });

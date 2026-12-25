@@ -49,7 +49,11 @@ import {
   type VersionBump,
 } from '../../shared/releases/version-number.js';
 import { fromIsoDay } from '../../shared/time/today.js';
-import { approvalScope, impactRevision } from './final-approval-scope.js';
+import {
+  approvalScope,
+  impactRevision,
+  readActiveAssignmentsForImpact,
+} from './final-approval-scope.js';
 import { SUBMISSION_ERRORS } from './change-request-feature.errors.js';
 import type { FinalApproveDto } from './final-approval.dto.js';
 
@@ -108,6 +112,19 @@ export class FinalApprovalApplier {
     if (copy.baseVersionId !== base.id) {
       throw new AppException(SUBMISSION_ERRORS.STALE_BASE);
     }
+    if (context.dto.expectedImpactRevision !== undefined) {
+      const activeAssignments = await readActiveAssignmentsForImpact(tx, [
+        copy.programId,
+      ]);
+      const currentRevision = impactRevision(
+        request,
+        [{ id: base.id, programId: copy.programId }],
+        activeAssignments,
+      );
+      if (context.dto.expectedImpactRevision !== currentRevision) {
+        throw new AppException(RELEASE_ERRORS.APPROVAL_PREVIEW_CHANGED);
+      }
+    }
     await assertNotBeforeBase(tx, base, context.semester);
     await verifyReplacements(tx, context, [copy.programId]);
     return this.promote(
@@ -154,7 +171,7 @@ export class FinalApprovalApplier {
       );
     }
     if (
-      scope.impactRevision !== impactRevision(request, known) ||
+      impactRevision(request, targets) !== impactRevision(request, known) ||
       (context.dto.expectedImpactRevision !== undefined &&
         context.dto.expectedImpactRevision !== scope.impactRevision)
     ) {
@@ -281,10 +298,8 @@ export class FinalApprovalApplier {
     const isSyllabusFanOut =
       workspaceKindFor(request.requestType, request.targetType) ===
       WORKSPACE_KIND.SYLLABUS;
-    if (!isSyllabusFanOut) {
-      await this.consistency.assertPasses(versionId, tx);
-      await assertNoSyllabusIssues(tx, versionId);
-    }
+    await this.consistency.assertPasses(versionId, tx);
+    await assertNoSyllabusIssues(tx, versionId, context.semester.startDate);
     const promoted = await this.publisher.promote(tx, {
       versionId,
       programId: base.programId,
@@ -392,8 +407,8 @@ async function verifyReplacements(
   { dto, semester }: ApplyContext,
   programIds: string[],
 ) {
+  if (!dto.replaceSameSemesterAssignments || !tx.cohortVersion) return;
   const expected = dto.expectedReplacedAssignmentIds;
-  if (!dto.replaceSameSemesterAssignments || !expected) return;
   const rows = await tx.cohortVersion.findMany({
     where: {
       disabledAt: null,
@@ -406,6 +421,12 @@ async function verifyReplacements(
     },
     select: { id: true },
   });
+  if (!expected) {
+    if (rows.length > 0) {
+      throw new AppException(RELEASE_ERRORS.APPROVAL_PREVIEW_CHANGED);
+    }
+    return;
+  }
   const ids = new Set(expected);
   if (rows.length !== ids.size || rows.some((row) => !ids.has(row.id)))
     throw new AppException(RELEASE_ERRORS.APPROVAL_PREVIEW_CHANGED);

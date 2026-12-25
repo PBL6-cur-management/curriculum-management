@@ -5,6 +5,10 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import {
+  getRoleGeneration,
+  isSameRoleGeneration,
+} from '../auth/roleSession';
+import {
   NOTIFICATION_POLL_MS,
   NOTIFICATION_QUERY_ROOT,
 } from './notificationConstants';
@@ -58,7 +62,9 @@ function useReadMutation<TVariables, TResult>(
     mutationKey: MARK_READ_KEY,
     scope: { id: 'notification-read' },
     onMutate: async (variables) => {
+      const startedGeneration = getRoleGeneration();
       await queryClient.cancelQueries({ queryKey: NOTIFICATION_QUERY_ROOT });
+      if (!isSameRoleGeneration(startedGeneration)) return startedGeneration;
       const id = notificationId?.(variables);
       const alreadyRead =
         id !== undefined &&
@@ -92,16 +98,24 @@ function useReadMutation<TVariables, TResult>(
             ),
           },
       );
+      return startedGeneration;
     },
-    onSettled: () =>
-      queryClient.invalidateQueries({
+    onSettled: (_data, _error, _variables, startedGeneration) => {
+      if (
+        startedGeneration !== undefined &&
+        !isSameRoleGeneration(startedGeneration)
+      ) {
+        return;
+      }
+      return queryClient.invalidateQueries({
         queryKey: NOTIFICATION_QUERY_ROOT,
         // Wait for the last queued write before refetching over optimistic changes.
         refetchType:
           queryClient.isMutating({ mutationKey: MARK_READ_KEY }) > 1
             ? 'none'
             : 'active',
-      }),
+      });
+    },
   });
 }
 

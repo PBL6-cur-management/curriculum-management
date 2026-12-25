@@ -1,6 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { meQueryKey } from '../../../shared/auth/me';
 import {
+  getRoleGeneration,
+  isSameRoleGeneration,
+} from '../../../shared/auth/roleSession';
+import {
   clearMatrixCell,
   createRole,
   deleteRole,
@@ -114,7 +118,11 @@ export function useMatrixMutations() {
       permissionCode: string;
       body: SetRolePermissionRequest;
     }) => setMatrixCell(roleCode, permissionCode, body),
-    onSuccess: (cell) => update(cell.roleCode, cell.permissionCode, cell),
+    onMutate: () => getRoleGeneration(),
+    onSuccess: (cell, _variables, startedGeneration) => {
+      if (!isSameRoleGeneration(startedGeneration)) return;
+      update(cell.roleCode, cell.permissionCode, cell);
+    },
   });
   const clear = useMutation({
     mutationFn: ({
@@ -124,8 +132,11 @@ export function useMatrixMutations() {
       roleCode: string;
       permissionCode: string;
     }) => clearMatrixCell(roleCode, permissionCode),
-    onSuccess: (_, variables) =>
-      update(variables.roleCode, variables.permissionCode, undefined),
+    onMutate: () => getRoleGeneration(),
+    onSuccess: (_data, variables, startedGeneration) => {
+      if (!isSameRoleGeneration(startedGeneration)) return;
+      update(variables.roleCode, variables.permissionCode, undefined);
+    },
   });
   return { set, clear, refresh };
 }

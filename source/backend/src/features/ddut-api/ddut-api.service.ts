@@ -13,6 +13,10 @@ import { FileStorageService } from '../../shared/files/file-storage.service.js';
 import { INTEGRATION_ERRORS } from '../../shared/integration-access/integration.errors.js';
 import { toSkipTake } from '../../shared/pagination/page.js';
 import { PrismaService } from '../../shared/prisma/prisma.service.js';
+import { compareAssignmentsNewestFirst } from '../../shared/releases/cohort-version-schedule.js';
+import { RELEASE_ERRORS } from '../../shared/releases/release.errors.js';
+import { compareHeldVersionsDesc } from '../../shared/releases/version-number.js';
+import { todayDate } from '../../shared/time/today.js';
 import { DdutCoursesService } from './ddut-courses.service.js';
 import type {
   DdutCohortListDto,
@@ -28,6 +32,7 @@ import type {
   DdutSyllabusContentDto,
   DdutSyllabusDto,
   DdutSyllabusQueryDto,
+  TimeAllocationDto,
 } from './dto/ddut-api.dto.js';
 
 const ISSUED: ProgramVersionStatus[] = [
@@ -53,6 +58,15 @@ const MATERIAL_ORDER = [
 const REQUISITE_TYPES = ['PRIOR', 'PREREQUISITE', 'COREQUISITE'] as const;
 type RequisiteType = (typeof REQUISITE_TYPES)[number];
 
+const TIME_ALLOCATION_KEYS = [
+  'theory',
+  'pbl',
+  'practice',
+  'internship',
+  'project',
+  'selfStudy',
+] as const;
+
 const meta = (): DdutMetaDto => ({
   apiVersion: 'v1',
   evaluatedAt: new Date().toISOString(),
@@ -61,18 +75,61 @@ const meta = (): DdutMetaDto => ({
 function issuedPin(
   syllabus: {
     id: string;
+    courseId: string;
     status: SyllabusStatus;
     revisionNumber: number | null;
+    sourceRequestId: string | null;
   } | null,
+  courseId: string,
 ): string | null {
   if (
     !syllabus ||
+    syllabus.courseId !== courseId ||
     syllabus.status === SyllabusStatus.DRAFT ||
-    syllabus.revisionNumber === null
+    syllabus.revisionNumber === null ||
+    syllabus.sourceRequestId !== null
   ) {
     return null;
   }
   return syllabus.id;
+}
+
+function matchesCatalogSearch(
+  item: Pick<
+    DdutProgramCatalogItemDto,
+    'programCode' | 'programName' | 'majorName'
+  >,
+  search?: string,
+): boolean {
+  const needle = search?.trim().toLowerCase();
+  if (!needle) return true;
+  return (
+    item.programCode.toLowerCase().includes(needle) ||
+    item.programName.toLowerCase().includes(needle) ||
+    item.majorName.toLowerCase().includes(needle)
+  );
+}
+
+function sanitizeTimeAllocation(value: unknown): TimeAllocationDto | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return null;
+  }
+  const source = value as Record<string, unknown>;
+  const out: TimeAllocationDto = {};
+  let hasAny = false;
+  for (const key of TIME_ALLOCATION_KEYS) {
+    if (!Object.hasOwn(source, key)) continue;
+    const raw = source[key];
+    if (
+      raw === null ||
+      typeof raw === 'string' ||
+      (typeof raw === 'number' && Number.isFinite(raw))
+    ) {
+      out[key] = raw;
+      hasAny = true;
+    }
+  }
+  return hasAny ? out : null;
 }
 
 // Read-only partner API for dDUT: semesters, cohorts, programs, courses, versions, and pinned syllabi.
@@ -85,7 +142,7 @@ export class DdutApiService {
   ) {}
 
   async listSemesters(): Promise<DdutSemesterListDto> {
-    const today = new Date();
+    const today = todayDate();
     const rows = await this.prisma.semester.findMany({
       orderBy: [
         { startDate: { sort: 'desc', nulls: 'last' } },
@@ -105,9 +162,12 @@ export class DdutApiService {
         semesterCode: row.semesterCode,
         academicYear: row.academicYear,
         termInYear: row.termInYear,
-        startDate: row.startDate ? row.startDate.toISOString().slice(0, 10) : null,
+        startDate: row.startDate
+          ? row.startDate.toISOString().slice(0, 10)
+          : null,
         startDateEstimated: row.startDateEstimated,
-        isStarted: row.startDate !== null && row.startDate.getTime() <= today.getTime(),
+        isStarted:
+          row.startDate !== null && row.startDate.getTime() <= today.getTime(),
       })),
     };
   }
@@ -118,111 +178,135 @@ export class DdutApiService {
       select: {
         cohortCode: true,
         intakeYear: true,
-        _count: { select: { versions: { where: { disabledAt: null } } } },
+        versions: {
+          where: {
+            disabledAt: null,
+            programVersion: {
+              status: { in: ISSUED },
+              publishedAt: { not: null },
+              versionNumber: { not: null },
+              program: { status: ProgramStatus.ACTIVE },
+            },
+          },
+          select: {
+            programVersion: { select: { programId: true } },
+          },
+        },
       },
     });
     return {
       meta: meta(),
-      items: rows.map((row) => ({
-        cohortCode: row.cohortCode,
-        intakeYear: row.intakeYear,
-        programCount: row._count.versions,
-      })),
+      items: rows.map((row) => {
+        const distinctProgramIds = new Set(
+          row.versions.map((entry) => entry.programVersion.programId),
+        );
+        return {
+          cohortCode: row.cohortCode,
+          intakeYear: row.intakeYear,
+          programCount: distinctProgramIds.size,
+        };
+      }),
     };
   }
 
   async programCatalog(
     query: DdutProgramCatalogQueryDto,
   ): Promise<DdutProgramCatalogPageDto> {
-    const targetSemester = await this.resolveTargetSemester(query.semesterCode);
+    const explicitSemesterCode = query.semesterCode?.trim() || undefined;
+    const targetSemester =
+      await this.resolveTargetSemester(explicitSemesterCode);
 
     if (query.cohortCode) {
       return this.programCatalogForCohort(query, targetSemester);
     }
 
+    if (explicitSemesterCode && !targetSemester?.startDate) {
+      throw new AppException(RELEASE_ERRORS.SEMESTER_START_UNKNOWN);
+    }
+
+    const semesterFilterDate = explicitSemesterCode
+      ? targetSemester!.startDate!
+      : null;
+
+    const versionWhere: Prisma.ProgramVersionWhereInput = {
+      status: { in: ISSUED },
+      publishedAt: { not: null },
+      versionNumber: { not: null },
+      ...(semesterFilterDate
+        ? {
+            effectiveSemester: {
+              startDate: { lte: semesterFilterDate },
+            },
+          }
+        : {}),
+    };
+
     const where: Prisma.ProgramWhereInput = {
       status: ProgramStatus.ACTIVE,
-      versions: {
-        some: {
-          status: { in: ISSUED },
-          publishedAt: { not: null },
-          versionNumber: { not: null },
-        },
-      },
+      versions: { some: versionWhere },
       ...(query.facultyCode && {
         faculty: {
           unitCode: { equals: query.facultyCode, mode: 'insensitive' },
         },
       }),
-      ...(query.search && {
-        OR: [
-          { programCode: { contains: query.search, mode: 'insensitive' } },
-          {
-            versions: {
-              some: {
-                status: { in: ISSUED },
-                publishedAt: { not: null },
-                OR: [
-                  {
-                    programName: {
-                      contains: query.search,
-                      mode: 'insensitive',
-                    },
-                  },
-                  {
-                    majorName: { contains: query.search, mode: 'insensitive' },
-                  },
-                ],
-              },
-            },
-          },
-        ],
-      }),
     };
 
-    const [rows, total] = await this.prisma.$transaction([
-      this.prisma.program.findMany({
-        where,
-        orderBy: { programCode: 'asc' },
-        ...toSkipTake(query),
-        select: {
-          programCode: true,
-          faculty: { select: { unitCode: true, unitName: true } },
-          versions: {
-            where: {
-              status: { in: ISSUED },
-              publishedAt: { not: null },
-              versionNumber: { not: null },
+    const rows = await this.prisma.program.findMany({
+      where,
+      orderBy: { programCode: 'asc' },
+      select: {
+        programCode: true,
+        faculty: { select: { unitCode: true, unitName: true } },
+        versions: {
+          where: versionWhere,
+          select: {
+            id: true,
+            programName: true,
+            majorCode: true,
+            majorName: true,
+            versionNumber: true,
+            status: true,
+            decisionNumber: true,
+            totalCredits: true,
+            publishedAt: true,
+            effectiveSemester: {
+              select: { semesterCode: true, startDate: true },
             },
-            orderBy: [{ publishedAt: 'desc' }],
-            select: {
-              programName: true,
-              majorCode: true,
-              majorName: true,
-              versionNumber: true,
-              status: true,
-              decisionNumber: true,
-              totalCredits: true,
-              publishedAt: true,
-              effectiveSemester: { select: { semesterCode: true } },
-              _count: { select: { tracks: true } },
-            },
+            _count: { select: { tracks: true } },
           },
         },
-      }),
-      this.prisma.program.count({ where }),
-    ]);
+      },
+    });
 
-    const items: DdutProgramCatalogItemDto[] = [];
+    const resolvedItems: DdutProgramCatalogItemDto[] = [];
     for (const row of rows) {
-      const sorted = [...row.versions].sort((a, b) => {
-        const diff = VERSION_PRIORITY[a.status] - VERSION_PRIORITY[b.status];
-        if (diff !== 0) return diff;
-        return (b.publishedAt?.getTime() ?? 0) - (a.publishedAt?.getTime() ?? 0);
+      const candidates = row.versions.filter((version) => {
+        if (!version.versionNumber) return false;
+        if (!semesterFilterDate) return true;
+        return (
+          version.effectiveSemester?.startDate != null &&
+          version.effectiveSemester.startDate.getTime() <=
+            semesterFilterDate.getTime()
+        );
       });
+
+      const sorted = [...candidates].sort((a, b) => {
+        if (semesterFilterDate) {
+          const dateDiff =
+            b.effectiveSemester!.startDate!.getTime() -
+            a.effectiveSemester!.startDate!.getTime();
+          if (dateDiff !== 0) return dateDiff;
+          return compareHeldVersionsDesc(a, b);
+        }
+        const priorityDiff =
+          VERSION_PRIORITY[a.status] - VERSION_PRIORITY[b.status];
+        if (priorityDiff !== 0) return priorityDiff;
+        return compareHeldVersionsDesc(a, b);
+      });
+
       const chosen = sorted[0];
       if (!chosen || !chosen.versionNumber) continue;
-      items.push({
+      resolvedItems.push({
         programCode: row.programCode,
         programName: chosen.programName,
         majorCode: chosen.majorCode,
@@ -239,12 +323,17 @@ export class DdutApiService {
       });
     }
 
+    const filtered = resolvedItems
+      .filter((item) => matchesCatalogSearch(item, query.search))
+      .sort((a, b) => a.programCode.localeCompare(b.programCode));
+
+    const { skip, take } = toSkipTake(query);
     return {
       meta: meta(),
       cohortCode: null,
       semesterCode: targetSemester?.semesterCode ?? null,
-      items,
-      total,
+      items: filtered.slice(skip, skip + take),
+      total: filtered.length,
       page: query.page,
       pageSize: query.pageSize,
     };
@@ -261,7 +350,7 @@ export class DdutApiService {
       if (!found) throw new AppException(INTEGRATION_ERRORS.SEMESTER_NOT_FOUND);
       return found;
     }
-    const today = new Date();
+    const today = todayDate();
     return (
       (await this.prisma.semester.findFirst({
         where: { startDate: { lte: today } },
@@ -280,6 +369,10 @@ export class DdutApiService {
     query: DdutProgramCatalogQueryDto,
     targetSemester: { semesterCode: string; startDate: Date | null } | null,
   ): Promise<DdutProgramCatalogPageDto> {
+    if (targetSemester && !targetSemester.startDate) {
+      throw new AppException(RELEASE_ERRORS.SEMESTER_START_UNKNOWN);
+    }
+
     const cohort = await this.prisma.cohort.findFirst({
       where: {
         cohortCode: { equals: query.cohortCode!.trim(), mode: 'insensitive' },
@@ -304,20 +397,10 @@ export class DdutApiService {
               },
             }),
           },
-          ...(query.search && {
-            OR: [
-              {
-                program: {
-                  programCode: { contains: query.search, mode: 'insensitive' },
-                },
-              },
-              { programName: { contains: query.search, mode: 'insensitive' } },
-              { majorName: { contains: query.search, mode: 'insensitive' } },
-            ],
-          }),
         },
       },
       select: {
+        id: true,
         createdAt: true,
         fromSemester: { select: { semesterCode: true, startDate: true } },
         programVersion: {
@@ -342,33 +425,42 @@ export class DdutApiService {
       },
     });
 
-    const eligible = assignments.filter((row) => {
-      if (!row.programVersion.versionNumber) return false;
-      if (!targetSemester) return true;
-      if (targetSemester.startDate && row.fromSemester.startDate) {
-        return (
-          row.fromSemester.startDate.getTime() <=
-          targetSemester.startDate.getTime()
-        );
-      }
-      return row.fromSemester.semesterCode <= targetSemester.semesterCode;
-    });
+    type StartedAssignment = Omit<(typeof assignments)[number], 'fromSemester'> & {
+      fromSemester: { semesterCode: string; startDate: Date };
+    };
 
-    const latestByProgram = new Map<string, (typeof eligible)[number]>();
+    const eligible: StartedAssignment[] = [];
+    for (const row of assignments) {
+      if (!row.programVersion.versionNumber) continue;
+      if (!row.fromSemester.startDate) {
+        throw new AppException(RELEASE_ERRORS.SEMESTER_START_UNKNOWN);
+      }
+      if (
+        targetSemester?.startDate &&
+        row.fromSemester.startDate.getTime() >
+          targetSemester.startDate.getTime()
+      ) {
+        continue;
+      }
+      eligible.push({
+        ...row,
+        fromSemester: {
+          semesterCode: row.fromSemester.semesterCode,
+          startDate: row.fromSemester.startDate,
+        },
+      });
+    }
+
+    const latestByProgram = new Map<string, StartedAssignment>();
     for (const row of eligible) {
       const code = row.programVersion.program.programCode;
       const existing = latestByProgram.get(code);
-      if (!existing || compareAssignmentRecency(row, existing) > 0) {
+      if (!existing || compareAssignmentsNewestFirst(row, existing) < 0) {
         latestByProgram.set(code, row);
       }
     }
 
     const allItems: DdutProgramCatalogItemDto[] = [...latestByProgram.values()]
-      .sort((a, b) =>
-        a.programVersion.program.programCode.localeCompare(
-          b.programVersion.program.programCode,
-        ),
-      )
       .map((row) => {
         const version = row.programVersion;
         return {
@@ -389,7 +481,9 @@ export class DdutApiService {
           totalCredits: toWireDecimal(version.totalCredits),
           trackCount: version._count.tracks,
         };
-      });
+      })
+      .filter((item) => matchesCatalogSearch(item, query.search))
+      .sort((a, b) => a.programCode.localeCompare(b.programCode));
 
     const { skip, take } = toSkipTake(query);
     return {
@@ -471,6 +565,7 @@ export class DdutApiService {
         curriculumItems: {
           orderBy: [{ plannedSemester: 'asc' }, { sortOrder: 'asc' }],
           select: {
+            courseId: true,
             track: { select: { trackCode: true, trackName: true } },
             plannedSemester: true,
             sortOrder: true,
@@ -484,7 +579,13 @@ export class DdutApiService {
             courseNameSnapshot: true,
             creditsSnapshot: true,
             syllabus: {
-              select: { id: true, status: true, revisionNumber: true },
+              select: {
+                id: true,
+                courseId: true,
+                status: true,
+                revisionNumber: true,
+                sourceRequestId: true,
+              },
             },
             electiveGroup: { select: { groupCode: true, groupName: true } },
             course: {
@@ -530,7 +631,7 @@ export class DdutApiService {
         minStudiedScore: decimalOrNull(item.minStudiedScore),
         minTransferScore: decimalOrNull(item.minTransferScore),
         note: item.note,
-        hasSyllabus: issuedPin(item.syllabus) !== null,
+        hasSyllabus: issuedPin(item.syllabus, item.courseId) !== null,
         requisites: item.requisites.map((requisite) => ({
           sourceCourse: requisite.sourceCourse,
           relationType: requisite.relationType as RequisiteType,
@@ -593,10 +694,15 @@ export class DdutApiService {
     query: Partial<DdutSyllabusQueryDto>,
   ): Promise<{ stream: Readable; fileName: string; mime: string }> {
     const resolved = await this.resolvePinnedSyllabus(courseCode, query);
-    const row = await this.prisma.syllabusAttachment.findFirst({
+    const matches = await this.prisma.syllabusAttachment.findMany({
       where: { syllabusId: resolved.pin, fileName },
+      take: 2,
       select: { fileName: true, filePath: true },
     });
+    if (matches.length > 1) {
+      throw new AppException(INTEGRATION_ERRORS.ATTACHMENT_NAME_AMBIGUOUS);
+    }
+    const row = matches[0];
     if (!row || !this.files) {
       throw new AppException(INTEGRATION_ERRORS.ATTACHMENT_NOT_FOUND);
     }
@@ -638,13 +744,22 @@ export class DdutApiService {
         { id: 'asc' },
       ],
       select: {
+        courseId: true,
         courseNameSnapshot: true,
         creditsSnapshot: true,
-        syllabus: { select: { id: true, status: true, revisionNumber: true } },
+        syllabus: {
+          select: {
+            id: true,
+            courseId: true,
+            status: true,
+            revisionNumber: true,
+            sourceRequestId: true,
+          },
+        },
       },
     });
     if (!item) throw new AppException(INTEGRATION_ERRORS.COURSE_NOT_IN_PROGRAM);
-    const pin = issuedPin(item.syllabus);
+    const pin = issuedPin(item.syllabus, item.courseId);
     if (!pin) throw new AppException(INTEGRATION_ERRORS.SYLLABUS_NOT_ISSUED);
     return {
       programCode,
@@ -741,7 +856,7 @@ export class DdutApiService {
       studentDuties: syllabus.studentDuties ?? null,
       academicEthics: syllabus.academicEthics ?? null,
       otherContent: syllabus.otherContent ?? null,
-      timeAllocation: syllabus.timeAllocation ?? null,
+      timeAllocation: sanitizeTimeAllocation(syllabus.timeAllocation),
       lecturers: (syllabus.course.lecturers ?? []).map((entry) => ({
         fullName: entry.lecturer.fullName,
         email: entry.lecturer.email,
@@ -763,26 +878,6 @@ export class DdutApiService {
       ),
     };
   }
-}
-
-function compareAssignmentRecency(
-  a: {
-    fromSemester: { semesterCode: string; startDate: Date | null };
-    createdAt: Date;
-  },
-  b: {
-    fromSemester: { semesterCode: string; startDate: Date | null };
-    createdAt: Date;
-  },
-): number {
-  const aStart = a.fromSemester.startDate?.getTime() ?? 0;
-  const bStart = b.fromSemester.startDate?.getTime() ?? 0;
-  if (aStart !== bStart) return aStart - bStart;
-  const codeDiff = a.fromSemester.semesterCode.localeCompare(
-    b.fromSemester.semesterCode,
-  );
-  if (codeDiff !== 0) return codeDiff;
-  return a.createdAt.getTime() - b.createdAt.getTime();
 }
 
 function decimalOrNull(value: Prisma.Decimal | null): string | null {

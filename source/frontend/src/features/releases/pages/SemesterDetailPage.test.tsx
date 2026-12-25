@@ -11,6 +11,7 @@ const DETAIL: SemesterDetail = {
     academicYear: '2026-2027',
     term: 1,
     startDate: '2026-09-07',
+    startDateEstimated: false,
   },
   counts: {
     releasedVersions: 1,

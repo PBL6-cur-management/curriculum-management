@@ -1,4 +1,4 @@
-import { App, Col, Flex, Form, Row } from 'antd';
+import { Alert, App, Button, Col, Flex, Form, Row } from 'antd';
 import { generatePath, useNavigate } from 'react-router';
 import { ROUTES } from '../../../routes';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
@@ -63,7 +63,28 @@ export function CreateRequestPanel({
   };
   return (
     <Flex vertical gap="middle">
-      <ConflictAlert conflicts={conflicts.data ?? []} />
+      {conflicts.isError ? (
+        <Alert
+          type="warning"
+          showIcon
+          title="Không kiểm tra được đề xuất đang xử lý cùng đối tượng"
+          description={errorMessage(
+            conflicts.error,
+            'Không thể kiểm tra xung đột đề xuất (BR-30). Hãy thử kiểm tra lại trước khi tạo đề xuất.',
+          )}
+          action={
+            <Button
+              size="small"
+              loading={conflicts.isFetching}
+              onClick={() => void conflicts.refetch()}
+            >
+              Thử kiểm tra lại
+            </Button>
+          }
+        />
+      ) : (
+        <ConflictAlert conflicts={conflicts.data ?? []} />
+      )}
       <Row gutter={[24, 16]} align="top">
         <Col xs={24} lg={14}>
           <RequestHeaderForm

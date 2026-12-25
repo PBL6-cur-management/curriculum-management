@@ -9,6 +9,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
 } from 'class-validator';
 import { IntegrationClientStatus } from '../../../generated/prisma/client.js';
 import { INTEGRATION } from '../../../shared/integration-access/integration.constants.js';
@@ -57,7 +58,7 @@ export class CreateIntegrationClientDto {
 
 export class UpdateIntegrationClientDto {
   @ApiPropertyOptional({ maxLength: INTEGRATION.CLIENT_NAME_MAX })
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @Transform(trim)
   @IsString()
   @IsNotEmpty()
@@ -65,7 +66,7 @@ export class UpdateIntegrationClientDto {
   clientName?: string;
 
   @ApiPropertyOptional({ minimum: 1, maximum: INTEGRATION.MAX_POSTGRES_INT })
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @Type(() => Number)
   @IsInt()
   @Min(1)

@@ -1,4 +1,8 @@
-import { approvalScope } from './final-approval-scope.js';
+import {
+  approvalScope,
+  impactRevision,
+  readActiveAssignmentsForImpact,
+} from './final-approval-scope.js';
 import { toIsoDay } from '../../shared/time/today.js';
 import { Injectable } from '@nestjs/common';
 import type { ChangeRequest } from '../../generated/prisma/client.js';
@@ -72,11 +76,27 @@ export class FinalApprovalPreviewReader {
       targetCohorts: proposedCohorts.map((row) => toCohortDto(row.cohort)),
     };
     if (workspace === WORKSPACE_KIND.PROGRAM_VERSION) {
-      const affected = await this.programCopy(request);
+      const affected = await this.programCopy(
+        request,
+        proposedSemester?.startDate,
+      );
+      const activeAssignments = await readActiveAssignmentsForImpact(
+        this.prisma,
+        affected.map((row) => row.programId),
+      );
+      const revision = impactRevision(
+        request,
+        affected.map((row) => ({
+          id: row.baseVersionId,
+          programId: row.programId,
+        })),
+        activeAssignments,
+      );
       return {
         ...base,
         kind: 'PROGRAM_VERSION',
         ...(await this.calendar(affected, false)),
+        impactRevision: revision,
         affectedPrograms: affected,
         copyIssues: [],
         authoredLabels: [],
@@ -143,6 +163,7 @@ export class FinalApprovalPreviewReader {
           id: true,
           fromSemesterId: true,
           cohortId: true,
+          statusRevision: true,
           programVersion: { select: { programId: true } },
           fromSemester: { select: { startDate: true } },
         },
@@ -168,6 +189,7 @@ export class FinalApprovalPreviewReader {
       programCode: codes.get(row.programVersion.programId)!,
       cohortId: row.cohortId,
       startDate: toIsoDay(row.fromSemester.startDate!),
+      statusRevision: row.statusRevision,
     }));
     if (!includeCohortLinks) {
       return { assignmentStarts, earliestStartDate };
@@ -203,6 +225,7 @@ export class FinalApprovalPreviewReader {
 
   private async programCopy(
     request: ChangeRequest,
+    effectiveStart?: Date | null,
   ): Promise<FinalApprovalProgramDto[]> {
     const copy = await this.prisma.programVersion.findUniqueOrThrow({
       where: { sourceRequestId: request.id },
@@ -222,7 +245,11 @@ export class FinalApprovalPreviewReader {
           bumpForRequest(request),
         ),
         consistencyIssues: issues,
-        syllabusIssues: await collectSyllabusIssues(this.prisma, copy.id),
+        syllabusIssues: await collectSyllabusIssues(
+          this.prisma,
+          copy.id,
+          effectiveStart,
+        ),
         droppedCloLinks: 0,
       },
     ];

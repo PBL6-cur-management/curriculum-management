@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -7,11 +8,24 @@ import {
   within,
 } from '@testing-library/react';
 import { App, ConfigProvider } from 'antd';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import {
+  createMemoryRouter,
+  MemoryRouter,
+  Route,
+  RouterProvider,
+  Routes,
+} from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ROUTES } from '../../../routes';
 import { meQueryKey } from '../../../shared/auth/me';
+import { useSelectActiveRole } from '../../../shared/auth/useSelectActiveRole';
 import { AppLayout } from '../../../shared/layout/AppLayout';
+import { registerUnsavedGuard } from '../../../shared/layout/unsavedChangesGuard';
+import {
+  CHANGE_REQUEST_QUERY_KEYS,
+  useRequestMutation,
+} from '../../change-requests/hooks/useChangeRequests';
+import type { ChangeRequestDetail } from '../../change-requests/api/changeRequests';
 
 const admin = {
   roleCode: 'R1',
@@ -116,4 +130,182 @@ describe('Active role', () => {
       expect(nav.queryByText('Chờ tôi duyệt')).toBeNull();
     },
   );
+
+  it('ignores late-resolving R1 mutation setQueryData after switching active role to R5 (P0-3)', async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    client.setQueryData(meQueryKey, account);
+    let resolveR1Mutation!: (value: ChangeRequestDetail) => void;
+    const r1MutationPromise = new Promise<ChangeRequestDetail>((resolve) => {
+      resolveR1Mutation = resolve;
+    });
+    const fetchMock = vi.fn(async (url: RequestInfo | URL) => {
+      if (String(url) === '/api/auth/active-role') {
+        return Response.json({
+          ...account,
+          roles: [lecturer],
+          activeRoleCode: 'R5',
+          permissions: ['course.view', 'changeRequest.view'],
+          canApprove: false,
+        });
+      }
+      return Response.json({});
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    function Harness() {
+      const requestMutation = useRequestMutation(() => r1MutationPromise);
+      const selectRole = useSelectActiveRole();
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => requestMutation.mutate(undefined)}
+          >
+            Start R1 Mutation
+          </button>
+          <button type="button" onClick={() => selectRole.mutate('R5')}>
+            Switch to R5
+          </button>
+        </>
+      );
+    }
+
+    render(
+      <QueryClientProvider client={client}>
+        <Harness />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start R1 Mutation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to R5' }));
+    await waitFor(() =>
+      expect(
+        (client.getQueryData(meQueryKey) as typeof account)?.activeRoleCode,
+      ).toBe('R5'),
+    );
+
+    // Now the stale R1 mutation resolves after role has switched to R5.
+    await act(async () => {
+      resolveR1Mutation({ id: 'req-r1-secret' } as ChangeRequestDetail);
+      await r1MutationPromise;
+    });
+
+    // R5 cache must NOT receive R1's detail payload.
+    expect(
+      client.getQueryData(CHANGE_REQUEST_QUERY_KEYS.detail('req-r1-secret')),
+    ).toBeUndefined();
+  });
+
+  it('prompts before switching role when an editor has unsaved changes and keeps role on cancel (P1-3)', async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    client.setQueryData(meQueryKey, account);
+    const fetchMock = vi.fn(async (url: RequestInfo | URL) => {
+      if (String(url) === '/api/auth/active-role') {
+        return Response.json({
+          ...account,
+          roles: [lecturer],
+          activeRoleCode: 'R5',
+          permissions: ['course.view'],
+          canApprove: false,
+        });
+      }
+      if (String(url) === '/api/auth/me') return Response.json(account);
+      return Response.json({ count: 0 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const onDiscard = vi.fn();
+    const unregister = registerUnsavedGuard({
+      isDirty: () => true,
+      prompt: {
+        title: 'Có thay đổi chưa lưu',
+        content: 'Rời trang sẽ bỏ các thay đổi chưa lưu.',
+        okText: 'Bỏ thay đổi',
+        cancelText: 'Ở lại',
+      },
+      onDiscard,
+    });
+
+    try {
+      const router = createMemoryRouter(
+        [
+          {
+            element: <AppLayout />,
+            children: [
+              { path: ROUTES.home, element: <div>Trang chủ mới</div> },
+              {
+                path: '/courses/c1/syllabus/edit',
+                element: <div>Đang soạn đề cương</div>,
+              },
+            ],
+          },
+        ],
+        { initialEntries: ['/courses/c1/syllabus/edit'] },
+      );
+
+      render(
+        <QueryClientProvider client={client}>
+          <ConfigProvider theme={{ token: { motion: false } }}>
+            <App>
+              <RouterProvider router={router} />
+            </App>
+          </ConfigProvider>
+        </QueryClientProvider>,
+      );
+
+      expect(await screen.findByText('Đang soạn đề cương')).toBeVisible();
+      const switcher = screen.getByRole('button', {
+        name: 'Chuyển đổi vai trò',
+      });
+      fireEvent.click(switcher);
+      fireEvent.click(
+        await screen.findByRole('menuitem', { name: /Giảng viên/ }),
+      );
+
+      // Must prompt BEFORE calling /api/auth/active-role
+      const dialog = await screen.findByRole('dialog', {
+        name: 'Có thay đổi chưa lưu',
+      });
+      expect(fetchMock).not.toHaveBeenCalledWith(
+        '/api/auth/active-role',
+        expect.anything(),
+      );
+
+      // Choosing "Ở lại" keeps role R1 and editor content intact
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Ở lại' }));
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      );
+      expect(fetchMock).not.toHaveBeenCalledWith(
+        '/api/auth/active-role',
+        expect.anything(),
+      );
+      expect(screen.getByText('Đang soạn đề cương')).toBeVisible();
+      expect(onDiscard).not.toHaveBeenCalled();
+
+      // Now switch again and confirm discard
+      fireEvent.click(switcher);
+      fireEvent.click(
+        await screen.findByRole('menuitem', { name: /Giảng viên/ }),
+      );
+      const confirmDialog = await screen.findByRole('dialog', {
+        name: 'Có thay đổi chưa lưu',
+      });
+      fireEvent.click(
+        within(confirmDialog).getByRole('button', { name: 'Bỏ thay đổi' }),
+      );
+      expect(await screen.findByText('Trang chủ mới')).toBeVisible();
+      expect(onDiscard).toHaveBeenCalledOnce();
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/auth/active-role',
+        expect.objectContaining({ method: 'POST' }),
+      );
+    } finally {
+      unregister();
+    }
+  });
 });

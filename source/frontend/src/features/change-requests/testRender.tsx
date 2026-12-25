@@ -49,8 +49,10 @@ export function renderRequestPage(options: RenderOptions) {
       reads.push(url);
       if (url === '/api/auth/me')
         return Promise.resolve(json(options.me ?? ME));
-      if (options.reads && url in options.reads)
-        return Promise.resolve(json(options.reads[url]));
+      if (options.reads && url in options.reads) {
+        const hit = options.reads[url];
+        return Promise.resolve(hit instanceof Response ? hit.clone() : json(hit));
+      }
       return Promise.resolve(json({ message: 'Not found' }, 404));
     }),
   );

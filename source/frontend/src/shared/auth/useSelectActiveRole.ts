@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { meQueryKey, selectActiveRole, type Me } from './me';
+import { bumpRoleGeneration } from './roleSession';
 import { clearNavigationMemory } from '../layout/navigationMemory';
 
 export function useSelectActiveRole() {
@@ -7,9 +8,10 @@ export function useSelectActiveRole() {
   return useMutation<Me, Error, string>({
     mutationFn: selectActiveRole,
     onSuccess: async (nextMe) => {
-      // Invalidating would refetch the previous screen under the new role
-      // and keep its rows visible until a new list request completes.
-      await queryClient.cancelQueries({ queryKey: meQueryKey, exact: true });
+      // Advance the role generation before cancelling/clearing so any in-flight
+      // mutation from the previous role skips writing to the cache when it settles.
+      bumpRoleGeneration();
+      await queryClient.cancelQueries();
       const session = queryClient
         .getQueryCache()
         .find({ queryKey: meQueryKey });

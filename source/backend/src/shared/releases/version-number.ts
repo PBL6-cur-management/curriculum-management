@@ -11,6 +11,8 @@ import {
 } from './version-sort.js';
 
 export const VERSION_NUMBER_PATTERN = /^\d{1,3}\.\d{1,3}$/;
+export const STORED_VERSION_NUMBER_PATTERN =
+  /^(?:\d{1,3}\.\d{1,3}(?:\.\d{1,3})?|0\.\d{4,10})$/;
 export const FIRST_VERSION_NUMBER = '1.0';
 
 // Historical 0.<MaKhung> references use the seven-digit FRAME_CODE from

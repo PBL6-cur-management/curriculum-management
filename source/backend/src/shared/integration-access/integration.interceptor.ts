@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   SetMetadata,
+  StreamableFile,
   type CallHandler,
   type ExecutionContext,
   type NestInterceptor,
@@ -12,6 +13,7 @@ import { Reflector } from '@nestjs/core';
 import type { Request, Response } from 'express';
 import { catchError, from, mergeMap, throwError, type Observable } from 'rxjs';
 import { AppException } from '../exception/app.exception.js';
+import { FILE_ERRORS } from '../files/file.errors.js';
 import { toErrorBody } from '../filter/all-exceptions.filter.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
@@ -85,8 +87,21 @@ export class IntegrationInterceptor implements NestInterceptor {
     }
     return next.handle().pipe(
       mergeMap(async (body: unknown) => {
-        await this.record(call, response.statusCode, null);
-        return body;
+        try {
+          if (body instanceof StreamableFile) {
+            const stream = body.getStream();
+            if (stream.errored || stream.destroyed) {
+              throw new AppException(FILE_ERRORS.FILE_READ_FAILED);
+            }
+          }
+          await this.record(call, response.statusCode, null);
+          return body;
+        } catch (error) {
+          if (body instanceof StreamableFile) {
+            body.getStream().destroy();
+          }
+          throw error;
+        }
       }),
       catchError((error: unknown) =>
         from(this.recordFailure(call, error, request)).pipe(
@@ -107,35 +122,68 @@ export class IntegrationInterceptor implements NestInterceptor {
     });
   }
 
-  // One atomic upsert per call: concurrent processes share the counter and none can overshoot the limit.
+  // Short transaction: re-check ACTIVE under FOR SHARE and upsert quota using PostgreSQL NOW().
   private async admit(clientId: string, response: Response): Promise<void> {
-    const windowMs =
-      INTEGRATION.WINDOW_SECONDS * INTEGRATION.MILLISECONDS_PER_SECOND;
-    const now = Date.now();
-    const windowStart = new Date(now - (now % windowMs));
-    const admitted = await this.prisma.$queryRaw<{ used: number }[]>`
-      INSERT INTO "IntegrationRateWindow" ("clientId", "windowStart", "used")
-      SELECT ${clientId}, ${windowStart}, 1
-      FROM "IntegrationClient" c WHERE c.id = ${clientId} AND c."rateLimit" >= 1
-      ON CONFLICT ("clientId", "windowStart") DO UPDATE
-        SET "used" = "IntegrationRateWindow"."used" + 1
-        WHERE "IntegrationRateWindow"."used" <
-          (SELECT "rateLimit" FROM "IntegrationClient" WHERE id = ${clientId})
-      RETURNING "used"`;
-    if (admitted.length) return;
-    response.setHeader(
-      'Retry-After',
-      String(
-        Math.max(
+    const windowSeconds = INTEGRATION.WINDOW_SECONDS;
+    const outcome = await this.prisma.$transaction(async (tx) => {
+      const clients = await tx.$queryRaw<
+        {
+          status: string;
+          rateLimit: number;
+          windowStart: Date;
+          retryAfterSeconds: number;
+        }[]
+      >`
+        SELECT
+          c."status"::text AS "status",
+          c."rateLimit" AS "rateLimit",
+          to_timestamp(
+            floor(extract(epoch FROM now())::double precision / ${windowSeconds}) * ${windowSeconds}
+          ) AS "windowStart",
+          GREATEST(
+            1,
+            CEIL(
+              ((floor(extract(epoch FROM now())::double precision / ${windowSeconds}) + 1) * ${windowSeconds})
+              - extract(epoch FROM now())::double precision
+            )
+          )::int AS "retryAfterSeconds"
+        FROM "IntegrationClient" c
+        WHERE c."id" = ${clientId}
+        FOR SHARE`;
+
+      const lockedClient = clients[0];
+      if (!lockedClient || lockedClient.status !== 'ACTIVE') {
+        return { kind: 'INVALID' as const };
+      }
+
+      const admitted = await tx.$queryRaw<{ used: number }[]>`
+        INSERT INTO "IntegrationRateWindow" ("clientId", "windowStart", "used")
+        SELECT ${clientId}, ${lockedClient.windowStart}, 1
+        WHERE ${lockedClient.rateLimit} >= 1
+        ON CONFLICT ("clientId", "windowStart") DO UPDATE
+          SET "used" = "IntegrationRateWindow"."used" + 1
+          WHERE "IntegrationRateWindow"."used" < ${lockedClient.rateLimit}
+        RETURNING "used"`;
+
+      if (admitted.length > 0) {
+        return { kind: 'ADMITTED' as const };
+      }
+      return {
+        kind: 'RATE_LIMITED' as const,
+        retryAfterSeconds: Math.max(
           1,
-          Math.ceil(
-            (windowStart.getTime() + windowMs - now) /
-              INTEGRATION.MILLISECONDS_PER_SECOND,
-          ),
+          Number(lockedClient.retryAfterSeconds) || 1,
         ),
-      ),
-    );
-    throw new AppException(INTEGRATION_ERRORS.RATE_LIMITED);
+      };
+    });
+
+    if (outcome.kind === 'INVALID') {
+      throw new AppException(INTEGRATION_ERRORS.KEY_INVALID);
+    }
+    if (outcome.kind === 'RATE_LIMITED') {
+      response.setHeader('Retry-After', String(outcome.retryAfterSeconds));
+      throw new AppException(INTEGRATION_ERRORS.RATE_LIMITED);
+    }
   }
 
   private record(

@@ -16,6 +16,7 @@ import {
   TARGET_TYPE_LABELS,
 } from '../constants/changeRequestLabels';
 import { palette, radius } from '../../../shared/design-system/tokens';
+import { TRACK_LABEL_LOWER } from '../../../shared/curriculum/trackLabels';
 
 const COURSE_APPROVAL_FLOW =
   'Điều phối nhóm → Giám đốc CTĐT → Ban lãnh đạo khoa → Phòng Đào tạo và Bảo đảm chất lượng. Hệ thống bỏ qua Cấp 2 nếu khối kiến thức hoặc ngoại lệ của học phần cho phép. Cấu hình riêng của học phần được ưu tiên.';
@@ -41,13 +42,12 @@ function resolveGuide(
   switch (requestType) {
     case 'CURRICULUM':
       return {
-        summary:
-          'Điều chỉnh cấu trúc học phần, chuyên ngành, nhóm tự chọn và các định mức tín chỉ / học kỳ của chương trình đào tạo.',
+        summary: `Điều chỉnh cấu trúc học phần, ${TRACK_LABEL_LOWER}, nhóm tự chọn và các định mức tín chỉ / học kỳ của chương trình đào tạo.`,
         targetLabel: TARGET_TYPE_LABELS.PROGRAM,
         editableItems: [
           'Thêm, xóa, sắp xếp học phần theo học kỳ và khối kiến thức',
           'Định mức Tổng số tín chỉ, Tín chỉ bắt buộc, Tín chỉ tự chọn và Số học kỳ',
-          'Tạo/sửa chuyên ngành (định hướng) và gán học phần vào chuyên ngành',
+          `Tạo/sửa ${TRACK_LABEL_LOWER} và gán học phần vào ${TRACK_LABEL_LOWER}`,
           'Thiết lập nhóm học phần tự chọn (tín chỉ / số học phần tối thiểu)',
           'Điều kiện tiên quyết, học trước, song hành trong khung chương trình',
         ],
@@ -70,7 +70,7 @@ function resolveGuide(
         ],
         excludedItems: [
           'Tổng số tín chỉ, tín chỉ bắt buộc/tự chọn và số học kỳ → chọn loại “Khung chương trình”',
-          'Danh sách học phần, chuyên ngành, nhóm tự chọn → chọn loại “Khung chương trình”',
+          `Danh sách học phần, ${TRACK_LABEL_LOWER}, nhóm tự chọn → chọn loại “Khung chương trình”`,
         ],
         approvalFlow:
           '2 cấp: Ban lãnh đạo khoa → Phòng Đào tạo và Bảo đảm chất lượng',
@@ -256,10 +256,10 @@ export function RequestTypeScopeGuide({
               Gợi ý chọn nhanh
             </Typography.Text>
             <Typography.Text style={{ fontSize: 14, color: palette.slate700 }}>
-              <strong>Cấp Chương trình:</strong> Đổi khung môn học, chuyên
-              ngành, định mức tín chỉ hoặc số học kỳ (loại Khung CTĐT); đổi tên
-              CTĐT hoặc ngành (loại Thông tin CTĐT); đổi PLO & ma trận (loại
-              Chuẩn đầu ra).
+              <strong>Cấp Chương trình:</strong> Đổi khung môn học,{' '}
+              {TRACK_LABEL_LOWER}, định mức tín chỉ hoặc số học kỳ (loại Khung
+              CTĐT); đổi tên CTĐT hoặc ngành (loại Thông tin CTĐT); đổi PLO & ma
+              trận (loại Chuẩn đầu ra).
             </Typography.Text>
             <Typography.Text style={{ fontSize: 14, color: palette.slate700 }}>
               <strong>Cấp Học phần:</strong> Đổi nội dung đề cương, trọng số

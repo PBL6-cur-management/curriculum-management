@@ -1,5 +1,6 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 import { meQueryKey } from '../auth/me';
+import { bumpRoleGeneration } from '../auth/roleSession';
 import { ApiError } from './client';
 import { ERROR_CODES } from './errorCodes';
 
@@ -22,8 +23,9 @@ export const queryClient: QueryClient = new QueryClient({
 
 function handleSessionError(error: Error): void {
   if (!(error instanceof ApiError)) return;
-  if (error.code === ERROR_CODES.sessionRequired)
+  if (error.code === ERROR_CODES.sessionRequired) {
+    bumpRoleGeneration();
     queryClient.setQueryData(meQueryKey, null);
-  else if (error.code === ERROR_CODES.passwordChangeRequired)
+  } else if (error.code === ERROR_CODES.passwordChangeRequired)
     void queryClient.invalidateQueries({ queryKey: meQueryKey });
 }

@@ -21,6 +21,7 @@ import {
   TQ_DA_LABEL,
 } from '../constants/curriculumLabels';
 import { useSemesterReorder } from '../hooks/useSemesterReorder';
+import { curriculumSyllabusTo } from '../utils/syllabusLink';
 import { CurriculumItemActions } from './CurriculumItemActions';
 import { itemElementId } from './CurriculumWarningsPanel';
 import { RequisiteTags } from './RequisiteTags';
@@ -64,7 +65,13 @@ export function CurriculumTable({
     ...(sortable
       ? [{ key: 'drag', width: 40, render: () => <DragHandle /> }]
       : []),
-    { title: 'TT', dataIndex: 'displayOrder', width: 42 },
+    {
+      title: 'TT',
+      dataIndex: 'displayOrder',
+      width: 42,
+      align: 'center',
+      className: 'ctdt-compact-num-col',
+    },
     {
       title: 'Mã HP',
       width: 78,
@@ -81,8 +88,14 @@ export function CurriculumTable({
       title: 'Tên học phần',
       width: 190,
       render: (_value, item) => (
-        <Space size={4} wrap>
-          {item.course.courseName}
+        <Space
+          size={4}
+          wrap
+          style={{ overflowWrap: 'anywhere', whiteSpace: 'normal' }}
+        >
+          <span style={{ overflowWrap: 'anywhere' }}>
+            {item.course.courseName}
+          </span>
           {!item.hasSyllabus && <Tag color="warning">{NO_SYLLABUS_TAG}</Tag>}
         </Space>
       ),
@@ -199,7 +212,7 @@ export function CurriculumTable({
         <CurriculumItemActions
           versionId={curriculum.version.id}
           item={item}
-          syllabusTo={`${generatePath(ROUTES.syllabus, { courseId: item.course.id })}`}
+          syllabusTo={curriculumSyllabusTo(item.course.id, curriculum.version)}
           onEdit={onEdit}
           onRequisites={onRequisites}
         />
