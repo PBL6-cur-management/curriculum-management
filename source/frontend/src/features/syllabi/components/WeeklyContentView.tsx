@@ -25,24 +25,30 @@ const formatWeekLabel = (week: WeeklyContent, index: number) => {
   return `Tuần ${weekNumber}`;
 };
 
+const WRAPPED_CELL = {
+  style: { whiteSpace: 'normal' as const, overflowWrap: 'anywhere' as const },
+};
+
 const columnsFor = (clos: Clo[]): TableColumnsType<WeeklyContent> => [
   {
     title: 'Tuần/ Buổi (... tiết)',
     dataIndex: 'weekLabel',
-    width: 140,
-    onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
+    width: 120,
+    onCell: () => WRAPPED_CELL,
     render: (_value, week, index) => formatWeekLabel(week, index),
   },
   {
     title: 'Nội dung chi tiết',
-    minWidth: 320,
+    width: 340,
+    onCell: () => WRAPPED_CELL,
     render: (_value, week) => (
       <RichTextView html={week.content} emptyText={EMPTY_SECTION} />
     ),
   },
   {
     title: 'Hoạt động dạy và học',
-    minWidth: 280,
+    width: 240,
+    onCell: () => WRAPPED_CELL,
     render: (_value, week) => (
       <RichTextView html={week.teachingActivities} emptyText="—" />
     ),
@@ -50,14 +56,14 @@ const columnsFor = (clos: Clo[]): TableColumnsType<WeeklyContent> => [
   {
     title: 'Bài đánh giá',
     dataIndex: 'assessmentRefs',
-    onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
-    width: 130,
+    width: 180,
+    onCell: () => WRAPPED_CELL,
     render: (value: string | null) => value ?? '—',
   },
   {
     title: WEEKLY_CLO_COLUMN,
-    onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
-    width: 120,
+    width: 130,
+    onCell: () => WRAPPED_CELL,
     render: (_value, week) => <CloCodes cloIds={week.cloIds} clos={clos} />,
   },
 ];
@@ -68,9 +74,10 @@ export function WeeklyContentView({ weeks, clos }: WeeklyContentViewProps) {
     <Table<WeeklyContent>
       size="small"
       bordered
+      tableLayout="fixed"
       rowKey="id"
       pagination={false}
-      scroll={{ x: 'max-content' }}
+      scroll={{ x: 1080 }}
       columns={columnsFor(clos)}
       dataSource={weeks}
     />

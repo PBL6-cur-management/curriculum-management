@@ -87,7 +87,7 @@ describe('AppLayout', () => {
 
     const expand = screen.getByRole('button', { name: 'Mở thanh điều hướng' });
     expect(expand).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.getByLabelText('Giảng viên')).toHaveTextContent('R5');
+    expect(screen.getByLabelText('Giảng viên')).not.toHaveTextContent('R5');
     expect(expand).toHaveAttribute(
       'aria-controls',
       screen.getByRole('navigation').id,
@@ -127,7 +127,7 @@ describe('AppLayout', () => {
     expect(expanded(admin)).toHaveAttribute('aria-expanded', 'true');
     expect(expanded(programs)).toHaveAttribute('aria-expanded', 'false');
     await waitFor(() =>
-      expect(navigation.getByText('Khối kiến thức & Duyệt C2')).toBeVisible(),
+      expect(navigation.getByText('Khối kiến thức & Quy định duyệt')).toBeVisible(),
     );
 
     fireEvent.click(programs);
@@ -139,7 +139,7 @@ describe('AppLayout', () => {
     fireEvent.click(admin);
     fireEvent.click(
       await navigation.findByRole('link', {
-        name: 'Khối kiến thức & Duyệt C2',
+        name: 'Khối kiến thức & Quy định duyệt',
       }),
     );
     expect(
@@ -167,7 +167,7 @@ describe('AppLayout', () => {
       await screen.findByRole('button', { name: 'Chuyển đổi vai trò' }),
     );
     fireEvent.click(
-      await screen.findByRole('menuitem', { name: /R5.*Giảng viên/ }),
+      await screen.findByRole('menuitem', { name: /Giảng viên/ }),
     );
     await screen.findByRole('heading', { name: 'Trang làm việc' });
     expect(loadStaff).toHaveBeenCalledTimes(1);
@@ -176,16 +176,16 @@ describe('AppLayout', () => {
     expect(resolveBackTarget(ROUTES.courses)).toBe(ROUTES.courses);
     expect(
       screen.getByRole('button', { name: 'Chuyển đổi vai trò' }),
-    ).toHaveTextContent('R5');
+    ).toHaveTextContent('Giảng viên');
     expect(screen.queryByText('Quản trị')).not.toBeInTheDocument();
   });
 
-  it('uses a concise role label and hides the tooltip while the role menu is open', async () => {
+  it('uses the full role name and hides the tooltip while the role menu is open', async () => {
     renderStaffLayout();
     const trigger = await screen.findByRole('button', {
       name: 'Chuyển đổi vai trò',
     });
-    expect(trigger).toHaveTextContent('Phòng Đào tạo & BĐCL');
+    expect(trigger).toHaveTextContent('Phòng Đào tạo và Bảo đảm chất lượng');
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     fireEvent.mouseEnter(trigger);
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
@@ -199,9 +199,7 @@ describe('AppLayout', () => {
     await waitFor(() =>
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument(),
     );
-    fireEvent.click(
-      screen.getByRole('menuitem', { name: /R1.*Phòng Đào tạo/ }),
-    );
+    fireEvent.click(screen.getByRole('menuitem', { name: /Phòng Đào tạo/ }));
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     expect(
       screen

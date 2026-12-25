@@ -1,3 +1,4 @@
+import { modalLock } from '../../../shared/design-system/modalLock';
 import { Alert, App, DatePicker, Form, Modal, Select } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
@@ -66,12 +67,17 @@ export function CreateDelegationModal({
       okText="Ủy quyền"
       cancelText="Hủy"
       onOk={() => form.submit()}
-      onCancel={onClose}
+      {...modalLock(create.isPending, onClose)}
       confirmLoading={create.isPending}
       okButtonProps={{ disabled: noLevel }}
       destroyOnHidden
     >
       <Form<FormValues>
+        clearOnDestroy
+        onValuesChange={(changed) => {
+          if ('delegatorId' in changed)
+            form.setFieldValue('scopeLevel', ALL_LEVELS);
+        }}
         form={form}
         layout="vertical"
         initialValues={{ scopeLevel: ALL_LEVELS }}

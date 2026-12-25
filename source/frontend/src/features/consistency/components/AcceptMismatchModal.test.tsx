@@ -53,10 +53,10 @@ describe('AcceptMismatchModal', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('sends the gaps it showed with the reason', async () => {
+  it('sends the gaps it showed with the trimmed reason', async () => {
     const { fetchMock, onClose } = renderModal();
     fireEvent.change(screen.getByRole('textbox'), {
-      target: { value: 'Theo quyết định' },
+      target: { value: '  Theo quyết định  ' },
     });
     submit();
     await vi.waitFor(() => expect(onClose).toHaveBeenCalled());

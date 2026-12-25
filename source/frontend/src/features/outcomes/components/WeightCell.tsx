@@ -43,21 +43,26 @@ export function WeightCell({
     }
     if (!cell) return;
     const run = () =>
-      removeWeight.mutate(
-        { itemId, ploId },
-        { onError: (reason) => fail(reason, 'Không bỏ chọn được ô PLO.') },
-      );
-    if (cell.cloLinkCount > 0) {
-      modal.confirm({
-        title: 'Bỏ chọn ô học phần–PLO?',
-        content: cellClearConfirm(cell.cloLinkCount),
-        okText: 'Bỏ chọn',
-        cancelText: 'Hủy',
-        okButtonProps: { danger: true },
-        onOk: run,
+      removeWeight.mutateAsync({ itemId, ploId }).catch((reason: unknown) => {
+        fail(reason, 'Không bỏ chọn được ô PLO.');
+        throw reason;
       });
+    if (cell.cloLinkCount > 0) {
+      void modal
+        .confirm({
+          title: 'Bỏ chọn ô học phần–PLO?',
+          content: cellClearConfirm(cell.cloLinkCount),
+          okText: 'Bỏ chọn',
+          cancelText: 'Hủy',
+          okButtonProps: { danger: true },
+          onOk: run,
+        })
+        .then(
+          () => undefined,
+          () => undefined,
+        );
     } else {
-      run();
+      void run().catch(() => undefined);
     }
   };
 

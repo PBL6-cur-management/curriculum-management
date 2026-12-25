@@ -94,7 +94,7 @@ export function CohortLinks({ programId, versions }: CohortLinksProps) {
             style={{
               padding: 0,
               height: 'auto',
-              fontSize: 12,
+              fontSize: 13,
               lineHeight: 1.4,
               color: palette.brand,
             }}

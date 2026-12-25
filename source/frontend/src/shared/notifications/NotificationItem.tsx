@@ -1,6 +1,10 @@
-import { Flex, List, Tag, Typography } from 'antd';
+import { hasPermission, PERMISSIONS } from '../auth/permissions';
+import { useQueryClient } from '@tanstack/react-query';
+import { fetchMe, meQueryKey } from '../auth/me';
+import { palette } from '../design-system/tokens';
+import { App, Flex, List, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
-import { generatePath, useNavigate } from 'react-router';
+import { generatePath, matchPath, useNavigate } from 'react-router';
 import { ROUTES } from '../../routes';
 import { useMarkNotificationRead } from './useNotifications';
 import type { Notification, NotificationEmailStatus } from './types';
@@ -31,32 +35,59 @@ export function NotificationItem({
   onOpen,
   showEmail = false,
 }: NotificationItemProps) {
+  const client = useQueryClient();
+  const { message } = App.useApp();
+  const destination =
+    notification.link ??
+    (notification.changeRequestId
+      ? generatePath(ROUTES.changeRequestDetail, {
+          requestId: notification.changeRequestId,
+        })
+      : null);
+
   const navigate = useNavigate();
   const markRead = useMarkNotificationRead();
   const unread = notification.readStatus === 'UNREAD';
   const email = EMAIL_TAGS[notification.emailStatus];
 
   async function open() {
+    if (markRead.isPending) return;
     if (unread)
-      await markRead.mutateAsync(notification.id).catch(() => undefined);
+      await markRead
+        .mutateAsync(notification.id)
+        .catch(
+          () =>
+            void message.error('Không thể đánh dấu đã đọc. Vui lòng thử lại.'),
+        );
     onOpen?.();
-    if (notification.link) {
-      void navigate(notification.link);
-    } else if (notification.changeRequestId) {
-      void navigate(
-        generatePath(ROUTES.changeRequestDetail, {
-          requestId: notification.changeRequestId,
-        }),
-      );
-    }
+    if (!destination) return;
+    const me = await client
+      .ensureQueryData({ queryKey: meQueryKey, queryFn: fetchMe })
+      .catch(() => null);
+    const allowed =
+      destination === ROUTES.approvalDelegations
+        ? me?.canApprove || hasPermission(me, PERMISSIONS.delegationManage)
+        : matchPath(ROUTES.changeRequestDetail, destination) &&
+          hasPermission(me, PERMISSIONS.changeRequestView);
+    if (allowed) void navigate(destination);
+    else
+      void message.warning('Vai trò hiện tại không có quyền mở nội dung này.');
   }
 
   return (
     <List.Item
+      role="button"
+      tabIndex={0}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          if (!event.repeat) void open();
+        }
+      }}
       onClick={() => void open()}
       style={{
         cursor: 'pointer',
-        background: unread ? '#f0f7ff' : undefined,
+        background: unread ? palette.infoSoft : undefined,
         paddingInline: 14,
       }}
     >
@@ -74,7 +105,7 @@ export function NotificationItem({
                   width: 6,
                   height: 6,
                   borderRadius: '50%',
-                  background: '#1677ff',
+                  background: palette.brand,
                 }}
               />
             )}

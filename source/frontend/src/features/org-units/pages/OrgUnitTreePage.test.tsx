@@ -14,48 +14,54 @@ describe('OrgUnitTreePage', () => {
       Promise.resolve(
         new Response(
           JSON.stringify(
-            String(input).endsWith('/org-units')
-              ? [
-                  {
-                    id: 'u',
-                    unitCode: 'UNI',
-                    unitName: 'Trường',
-                    unitType: 'UNIVERSITY',
-                    isExternal: false,
-                    parentUnitId: null,
-                    status: 'ACTIVE',
-                  },
-                  {
-                    id: 'f',
-                    unitCode: 'F',
-                    unitName: 'Khoa Toán',
-                    unitType: 'FACULTY',
-                    isExternal: false,
-                    parentUnitId: 'u',
-                    status: 'ACTIVE',
-                  },
-                  {
-                    id: 'ext',
-                    unitCode: 'GDQP',
-                    unitName: 'Trung tâm GDQP&AN ĐHĐN',
-                    unitType: 'FACULTY',
-                    isExternal: true,
-                    parentUnitId: 'u',
-                    status: 'ACTIVE',
-                  },
-                ]
-              : [
-                  {
-                    id: 'g',
-                    groupCode: 'G',
-                    groupName: 'Đại số',
-                    faculty: { id: 'f', unitCode: 'F', unitName: 'Khoa Toán' },
-                    status: 'ACTIVE',
-                    activeMemberCount: 1,
-                    activeCoordinators: [],
-                    hasActiveCoordinator: false,
-                  },
-                ],
+            String(input).endsWith('/auth/me')
+              ? { permissions: ['subjectGroup.view'] }
+              : String(input).endsWith('/org-units')
+                ? [
+                    {
+                      id: 'u',
+                      unitCode: 'UNI',
+                      unitName: 'Trường',
+                      unitType: 'UNIVERSITY',
+                      isExternal: false,
+                      parentUnitId: null,
+                      status: 'ACTIVE',
+                    },
+                    {
+                      id: 'f',
+                      unitCode: 'F',
+                      unitName: 'Khoa Toán',
+                      unitType: 'FACULTY',
+                      isExternal: false,
+                      parentUnitId: 'u',
+                      status: 'ACTIVE',
+                    },
+                    {
+                      id: 'ext',
+                      unitCode: 'GDQP',
+                      unitName: 'Trung tâm GDQP&AN ĐHĐN',
+                      unitType: 'FACULTY',
+                      isExternal: true,
+                      parentUnitId: 'u',
+                      status: 'ACTIVE',
+                    },
+                  ]
+                : [
+                    {
+                      id: 'g',
+                      groupCode: 'G',
+                      groupName: 'Đại số',
+                      faculty: {
+                        id: 'f',
+                        unitCode: 'F',
+                        unitName: 'Khoa Toán',
+                      },
+                      status: 'ACTIVE',
+                      activeMemberCount: 1,
+                      activeCoordinators: [],
+                      hasActiveCoordinator: false,
+                    },
+                  ],
           ),
         ),
       ),
@@ -128,6 +134,8 @@ describe('OrgUnitTreePage', () => {
     const posts: unknown[] = [];
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
+      if (url.endsWith('/auth/me'))
+        return Promise.resolve(Response.json({ permissions: [] }));
       if (url.endsWith('/org-units') && init?.method === 'POST') {
         posts.push(JSON.parse(String(init.body)));
         units = [...units, created];

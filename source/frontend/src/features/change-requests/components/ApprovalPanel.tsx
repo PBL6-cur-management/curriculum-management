@@ -140,10 +140,12 @@ export function ApprovalPanel({ request }: ApprovalPanelProps) {
         </Typography.Paragraph>
       )}
       <RemarkModal
+        key={modal === 'REJECT' ? 'REJECT' : 'RETURN'}
         open={modal === 'RETURN' || modal === 'REJECT'}
         title={
           modal === 'REJECT' ? DECISION_TITLES.REJECT : DECISION_TITLES.RETURN
         }
+        danger={modal === 'REJECT'}
         pending={returnRequest.isPending || reject.isPending}
         onCancel={() => setModal(null)}
         onSubmit={(remark) =>

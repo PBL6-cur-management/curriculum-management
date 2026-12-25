@@ -86,7 +86,7 @@ describe('Active role', () => {
       });
       fireEvent.click(switcher);
       fireEvent.click(
-        await screen.findByRole('menuitem', { name: /R5.*Giảng viên/ }),
+        await screen.findByRole('menuitem', { name: /Giảng viên/ }),
       );
       await waitFor(() =>
         expect(fetchMock).toHaveBeenCalledWith(
@@ -107,7 +107,7 @@ describe('Active role', () => {
         return;
       }
       expect(await screen.findByText('Trang làm việc')).toBeVisible();
-      expect(switcher).toHaveTextContent('R5');
+      expect(switcher).toHaveTextContent('Giảng viên');
       expect(client.getQueryData(previousRows)).toBeUndefined();
       await waitFor(() => expect(nav.queryByText('Quản trị')).toBeNull());
       expect(await nav.findByText('Học phần')).toBeVisible();

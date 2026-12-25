@@ -16,7 +16,6 @@ import { PERMISSIONS } from '../../../shared/auth/permissions';
 import { useCan } from '../../../shared/auth/useCan';
 import { PageHeader, PageSkeleton } from '../../../shared/design-system';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
-import type { MajorStatus } from '../api/majors';
 import { MajorDetailTabs } from '../components/MajorDetailTabs';
 import { MajorFormModal } from '../components/MajorFormModal';
 import { MajorKpiStrip } from '../components/MajorKpiStrip';
@@ -29,7 +28,7 @@ import { useMajorOverview, useSetMajorStatus } from '../hooks/useMajors';
 
 export function MajorDetailPage() {
   const { majorId = '' } = useParams();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const canManage = useCan(PERMISSIONS.majorManage);
   const [editOpen, setEditOpen] = useState(false);
 
@@ -67,11 +66,33 @@ export function MajorDetailPage() {
   const { major, stats } = overview;
 
   const handleStatusToggle = () => {
-    const next: MajorStatus = major.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+    if (major.status === 'ACTIVE') {
+      modal.confirm({
+        title: `Ngừng sử dụng ngành ${major.majorCode}?`,
+        content:
+          'Ngành ngừng sử dụng sẽ không thể chọn khi tạo chương trình đào tạo mới; dữ liệu hiện có vẫn được giữ nguyên.',
+        okText: 'Ngừng sử dụng',
+        cancelText: 'Hủy',
+        okButtonProps: { danger: true },
+        onOk: () =>
+          statusMutation
+            .mutateAsync({ majorId: major.id, status: 'INACTIVE' })
+            .then(() => {
+              void message.success('Đã ngừng sử dụng ngành.');
+            })
+            .catch((err) => {
+              void message.error(
+                errorMessage(err, 'Không đổi được trạng thái ngành.'),
+              );
+              throw err;
+            }),
+      });
+      return;
+    }
     statusMutation.mutate(
-      { majorId: major.id, status: next },
+      { majorId: major.id, status: 'ACTIVE' },
       {
-        onSuccess: () => void message.success('Đã cập nhật trạng thái ngành.'),
+        onSuccess: () => void message.success('Đã dùng lại ngành đào tạo.'),
         onError: (err) =>
           void message.error(
             errorMessage(err, 'Không đổi được trạng thái ngành.'),
@@ -123,10 +144,11 @@ export function MajorDetailPage() {
                 Sửa ngành
               </Button>
               <Button
+                danger={major.status === 'ACTIVE'}
                 loading={statusMutation.isPending}
                 onClick={handleStatusToggle}
               >
-                {major.status === 'ACTIVE' ? 'Ngừng' : 'Mở lại'}
+                {major.status === 'ACTIVE' ? 'Ngừng sử dụng' : 'Dùng lại'}
               </Button>
             </Space>
           ) : undefined

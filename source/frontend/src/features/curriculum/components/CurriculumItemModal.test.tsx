@@ -139,7 +139,7 @@ describe('CurriculumItemModal', () => {
       }),
     );
     const courseField = screen.getByLabelText('Học phần');
-    const trackField = screen.getByLabelText('Định hướng / Chuyên ngành');
+    const trackField = screen.getByLabelText('Định hướng chuyên sâu');
     const trackCourse = /MAT101 — Giải tích 1/;
     const commonCourse = /PHY101 — Vật lý 1/;
 
@@ -171,7 +171,7 @@ describe('CurriculumItemModal', () => {
     fireEvent.change(screen.getByLabelText('Điểm học'), {
       target: { value: '5.5' },
     });
-    fireEvent.click(screen.getByLabelText('HT ĐA'));
+    fireEvent.click(screen.getByLabelText('Học trước Đồ án TN (HT ĐA)'));
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(writes).toEqual([
@@ -252,7 +252,7 @@ describe('CurriculumItemModal', () => {
       () => json({}),
       fixture({ tracks: [trackFixture()] }),
     );
-    fireEvent.mouseDown(screen.getByLabelText('Định hướng / Chuyên ngành'));
+    fireEvent.mouseDown(screen.getByLabelText('Định hướng chuyên sâu'));
     fireEvent.click(await screen.findByText('CNPM — Công nghệ phần mềm'));
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
@@ -269,5 +269,27 @@ describe('CurriculumItemModal', () => {
       await screen.findByText(CURRICULUM_SCORE_MESSAGE),
     ).toBeInTheDocument();
     expect(writes).toHaveLength(0);
+  });
+
+  it('filters knowledge blocks by Vietnamese block name as well as code', async () => {
+    renderModal(
+      item('MAT101', 'Giải tích 1'),
+      () => json({}),
+      fixture({
+        knowledgeBlocks: [
+          { blockCode: 'DC', blockName: 'Đại cương', requiredCredits: null },
+          {
+            blockCode: 'CSN',
+            blockName: 'Cơ sở ngành',
+            requiredCredits: null,
+          },
+        ],
+      }),
+    );
+    const blockInput = screen.getByLabelText('Khối kiến thức');
+    fireEvent.mouseDown(blockInput);
+    fireEvent.change(blockInput, { target: { value: 'cơ sở ngành' } });
+    expect(await screen.findByText('CSN — Cơ sở ngành')).toBeInTheDocument();
+    expect(screen.queryByText('DC — Đại cương')).not.toBeInTheDocument();
   });
 });

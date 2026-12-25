@@ -144,7 +144,7 @@ describe('CohortVersionAssignmentsPage status changes', () => {
     ).toBeInTheDocument();
     expect(confirm).toBeDisabled();
     expect(
-      screen.getByRole('row', { name: /K2026.*Trong lịch/ }),
+      screen.getByRole('row', { name: /K2026.*Đang áp dụng/ }),
     ).toBeInTheDocument();
     expect(writes).toHaveLength(1);
   });
@@ -193,7 +193,7 @@ describe('CohortVersionAssignmentsPage status changes', () => {
       await screen.findByRole('button', { name: 'Sửa học kỳ áp dụng' }),
     ).toBeEnabled();
     expect(
-      screen.getByRole('row', { name: /K2026.*Trong lịch/ }),
+      screen.getByRole('row', { name: /K2026.*Đang áp dụng/ }),
     ).toBeInTheDocument();
     expect(writes).toEqual([
       {

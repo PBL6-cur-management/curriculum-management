@@ -27,6 +27,7 @@ export function CohortForm({ cohort, onClose }: CohortFormProps) {
   const intakeYear = Form.useWatch('intakeYear', form);
   const create = useCreateCohort();
   const update = useUpdateCohort();
+  const pending = create.isPending || update.isPending;
   const editing = Boolean(cohort);
   const codePreview =
     typeof intakeYear === 'number' && Number.isFinite(intakeYear)
@@ -64,9 +65,13 @@ export function CohortForm({ cohort, onClose }: CohortFormProps) {
       title={cohort ? 'Sửa khóa tuyển sinh' : 'Thêm khóa tuyển sinh'}
       okText="Lưu"
       cancelText="Hủy"
-      confirmLoading={create.isPending || update.isPending}
+      confirmLoading={pending}
+      closable={!pending}
+      keyboard={!pending}
+      mask={{ closable: !pending }}
+      cancelButtonProps={{ disabled: pending }}
       onOk={() => form.submit()}
-      onCancel={onClose}
+      onCancel={() => !pending && onClose()}
       destroyOnHidden
     >
       <Form<Values>
@@ -96,7 +101,7 @@ export function CohortForm({ cohort, onClose }: CohortFormProps) {
             ...(editing
               ? [{ required: true, whitespace: true, message: 'Nhập mã khóa.' }]
               : []),
-            { max: CODE_MAX },
+            { max: CODE_MAX, message: `Mã khóa tối đa ${CODE_MAX} ký tự.` },
           ]}
           extra={
             editing

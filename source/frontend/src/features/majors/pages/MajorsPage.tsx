@@ -7,6 +7,7 @@ import {
   PlayCircleOutlined,
 } from '@ant-design/icons';
 import {
+  Alert,
   App,
   Button,
   Flex,
@@ -47,7 +48,7 @@ import {
 import { useMajors, useSetMajorStatus } from '../hooks/useMajors';
 
 export function MajorsPage() {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const canManage = useCan(PERMISSIONS.majorManage);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
@@ -83,11 +84,33 @@ export function MajorsPage() {
   };
 
   const handleStatusToggle = (row: MajorItemExtended) => {
-    const next: MajorStatus = row.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+    if (row.status === 'ACTIVE') {
+      modal.confirm({
+        title: `Ngừng sử dụng ngành ${row.majorCode}?`,
+        content:
+          'Ngành ngừng sử dụng sẽ không thể chọn khi tạo chương trình đào tạo mới; dữ liệu hiện có vẫn được giữ nguyên.',
+        okText: 'Ngừng sử dụng',
+        cancelText: 'Hủy',
+        okButtonProps: { danger: true },
+        onOk: () =>
+          statusMutation
+            .mutateAsync({ majorId: row.id, status: 'INACTIVE' })
+            .then(() => {
+              void message.success('Đã ngừng sử dụng ngành.');
+            })
+            .catch((err) => {
+              void message.error(
+                errorMessage(err, 'Không đổi được trạng thái ngành.'),
+              );
+              throw err;
+            }),
+      });
+      return;
+    }
     statusMutation.mutate(
-      { majorId: row.id, status: next },
+      { majorId: row.id, status: 'ACTIVE' },
       {
-        onSuccess: () => void message.success('Đã cập nhật trạng thái ngành.'),
+        onSuccess: () => void message.success('Đã dùng lại ngành đào tạo.'),
         onError: (err) =>
           void message.error(
             errorMessage(err, 'Không đổi được trạng thái ngành.'),
@@ -102,7 +125,9 @@ export function MajorsPage() {
       dataIndex: 'majorCode',
       key: 'majorCode',
       width: 120,
-      onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
+      onCell: () => ({
+        style: { whiteSpace: 'normal', overflowWrap: 'anywhere' },
+      }),
       render: (code: string, row) => (
         <Link to={generatePath(ROUTES.majorDetail, { majorId: row.id })}>
           <Typography.Text strong>{code}</Typography.Text>
@@ -168,7 +193,7 @@ export function MajorsPage() {
     {
       title: 'CTĐT',
       key: 'programCount',
-      width: 90,
+      width: 140,
       align: 'right',
       render: (_, row) => {
         const programsUrl = withQuery(ROUTES.programs, {
@@ -184,7 +209,7 @@ export function MajorsPage() {
         }
         const label =
           row.activeProgramCount !== undefined
-            ? `${row.programCount} (${row.activeProgramCount} đang ĐT)`
+            ? `${row.programCount} (${row.activeProgramCount} đang đào tạo)`
             : `${row.programCount}`;
         return (
           <Tooltip title="Xem danh sách chương trình đào tạo thuộc ngành này">
@@ -244,7 +269,7 @@ export function MajorsPage() {
                     ) : (
                       <PlayCircleOutlined />
                     ),
-                  label: row.status === 'ACTIVE' ? 'Ngừng' : 'Mở lại',
+                  label: row.status === 'ACTIVE' ? 'Ngừng sử dụng' : 'Dùng lại',
                   danger: row.status === 'ACTIVE',
                   disabled: statusMutation.isPending,
                   onClick: () => handleStatusToggle(row),
@@ -333,23 +358,42 @@ export function MajorsPage() {
           <Typography.Text>Chỉ ngành đã có CTĐT</Typography.Text>
         </Space>
       </FilterBar>
-      <Table<MajorItemExtended>
-        rowKey="id"
-        loading={majors.isPending}
-        dataSource={majors.data?.items ?? []}
-        columns={columns}
-        scroll={{ x: 960 }}
-        pagination={{
-          current: page,
-          pageSize,
-          total: majors.data?.total ?? 0,
-          showSizeChanger: true,
-          onChange: (nextPage, nextSize) => {
-            setPage(nextPage);
-            setPageSize(nextSize);
-          },
-        }}
-      />
+      {majors.isError ? (
+        <Alert
+          type="error"
+          showIcon
+          title={errorMessage(
+            majors.error,
+            'Không tải được danh mục ngành đào tạo.',
+          )}
+          action={
+            <Button
+              loading={majors.isFetching}
+              onClick={() => void majors.refetch()}
+            >
+              Thử lại
+            </Button>
+          }
+        />
+      ) : (
+        <Table<MajorItemExtended>
+          rowKey="id"
+          loading={majors.isPending}
+          dataSource={majors.data?.items ?? []}
+          columns={columns}
+          scroll={{ x: 1020 }}
+          pagination={{
+            current: page,
+            pageSize,
+            total: majors.data?.total ?? 0,
+            showSizeChanger: true,
+            onChange: (nextPage, nextSize) => {
+              setPage(nextPage);
+              setPageSize(nextSize);
+            },
+          }}
+        />
+      )}
       <MajorFormModal
         open={modalOpen}
         editing={editing}

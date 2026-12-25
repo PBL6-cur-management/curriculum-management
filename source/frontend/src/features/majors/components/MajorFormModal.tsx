@@ -51,6 +51,7 @@ export function MajorFormModal({
 
   useEffect(() => {
     if (!open) return;
+    form.resetFields();
     if (editing) {
       form.setFieldsValue({
         majorCode: editing.majorCode,
@@ -58,8 +59,6 @@ export function MajorFormModal({
         degreeGroup: editing.degreeGroup ?? undefined,
         facultyId: editing.faculty?.id ?? undefined,
       });
-    } else {
-      form.resetFields();
     }
   }, [open, editing, form]);
 
@@ -111,6 +110,7 @@ export function MajorFormModal({
   return (
     <Modal
       open={open}
+      destroyOnHidden
       title={
         editing
           ? `Cập nhật ngành ${editing.majorCode}`
@@ -118,7 +118,12 @@ export function MajorFormModal({
       }
       okText={editing ? 'Lưu thay đổi' : 'Tạo ngành'}
       cancelText="Hủy"
-      onCancel={onClose}
+      closable={!isSaving}
+      keyboard={!isSaving}
+      mask={{ closable: !isSaving }}
+      cancelButtonProps={{ disabled: isSaving }}
+      afterClose={() => form.resetFields()}
+      onCancel={() => !isSaving && onClose()}
       onOk={() => form.submit()}
       confirmLoading={isSaving}
     >

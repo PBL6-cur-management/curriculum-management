@@ -70,15 +70,31 @@ export function CloFormModal({
     else create.mutate(body, options);
   };
 
+  const saving = create.isPending || update.isPending;
+
   return (
     <Modal
       open
+      centered
       title={clo ? `Sửa ${clo.cloCode}` : 'Thêm CLO'}
       okText="Lưu"
       cancelText="Hủy"
-      onCancel={onClose}
+      closable={!saving}
+      mask={{ closable: !saving }}
+      keyboard={!saving}
+      cancelButtonProps={{ disabled: saving }}
+      onCancel={() => {
+        if (!saving) onClose();
+      }}
       onOk={() => form.submit()}
-      confirmLoading={create.isPending || update.isPending}
+      confirmLoading={saving}
+      styles={{
+        body: {
+          maxHeight: 'calc(100vh - 200px)',
+          overflowY: 'auto',
+          paddingInlineEnd: 4,
+        },
+      }}
       destroyOnHidden
     >
       <Form<CloFormValues>

@@ -3,6 +3,7 @@ import {
   Alert,
   Button,
   Card,
+  Checkbox,
   Flex,
   Result,
   Table,
@@ -72,7 +73,7 @@ export function SubjectGroupDetailPage() {
       .map((row) => row.lecturer.id),
   ]);
   return (
-    <Flex vertical gap="middle">
+    <Flex vertical gap={14}>
       <BackLink to={ROUTES.subjectGroups}>Nhóm chuyên môn</BackLink>
       <Card
         title={
@@ -102,14 +103,12 @@ export function SubjectGroupDetailPage() {
           </Flex>
         )}
       </Card>
-      <label>
-        <input
-          type="checkbox"
-          checked={showHistory}
-          onChange={(event) => setShowHistory(event.target.checked)}
-        />{' '}
+      <Checkbox
+        checked={showHistory}
+        onChange={(event) => setShowHistory(event.target.checked)}
+      >
         Hiện cả dòng đã hết hạn/thu hồi
-      </label>
+      </Checkbox>
       <Card title="Điều phối">
         <MemberTable
           groupId={group.id}
@@ -128,6 +127,7 @@ export function SubjectGroupDetailPage() {
       </Card>
       {canViewCourses && <GroupCourses groupId={group.id} />}
       <AddMemberModal
+        key={memberRole ?? 'closed'}
         groupId={group.id}
         memberRole={memberRole}
         members={group.members}
@@ -167,6 +167,7 @@ function GroupCourses({ groupId }: GroupCoursesProps) {
       }
     >
       <Table<CourseSummary>
+        scroll={{ x: 'max-content' }}
         rowKey="id"
         size="small"
         pagination={false}

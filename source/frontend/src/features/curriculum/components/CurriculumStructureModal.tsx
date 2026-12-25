@@ -84,13 +84,27 @@ export function CurriculumStructureModal({
   return (
     <Modal
       open
+      centered
       title="Định mức tín chỉ và số học kỳ"
       width={560}
-      onCancel={onClose}
+      closable={!update.isPending}
+      keyboard={!update.isPending}
+      mask={{ closable: !update.isPending }}
+      cancelButtonProps={{ disabled: update.isPending }}
+      onCancel={() => {
+        if (!update.isPending) onClose();
+      }}
       destroyOnHidden
       footer={
         <Space>
-          <Button onClick={onClose}>Hủy</Button>
+          <Button
+            disabled={update.isPending}
+            onClick={() => {
+              if (!update.isPending) onClose();
+            }}
+          >
+            Hủy
+          </Button>
           <Button
             type="primary"
             loading={update.isPending}
@@ -115,7 +129,7 @@ export function CurriculumStructureModal({
             padding: '8px 12px',
           }}
         >
-          <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 14 }}>
             Tính từ khung hiện tại:{' '}
             <Typography.Text strong>{computed.total} TC</Typography.Text> (Bắt
             buộc: {computed.compulsory} · Tự chọn: {computed.elective})

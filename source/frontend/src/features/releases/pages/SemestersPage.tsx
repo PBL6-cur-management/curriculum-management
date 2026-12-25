@@ -6,7 +6,11 @@ import { ROUTES } from '../../../routes';
 import { PERMISSIONS } from '../../../shared/auth/permissions';
 import { useCan } from '../../../shared/auth/useCan';
 import { ApiError } from '../../../shared/api/client';
-import type { Cohort, Semester } from '../../../shared/releases/semesters';
+import {
+  formatTermInYear,
+  type Cohort,
+  type Semester,
+} from '../../../shared/releases/semesters';
 import {
   useCohorts,
   useSemesters,
@@ -38,16 +42,20 @@ export function SemestersPage() {
         actions={
           canAssign && (
             <Space wrap size="small">
-              <Button
-                type="primary"
-                icon={<ThunderboltOutlined />}
-                onClick={() => setBulkAssignOpen(true)}
-              >
-                Áp dụng nhanh CTĐT cho khóa
-              </Button>
-              <Link to={ROUTES.cohortVersionAssignmentStart}>
-                <Button>Gán phiên bản cho khóa</Button>
-              </Link>
+              <Tooltip title="Gán hàng loạt nhiều CTĐT cho 1 khóa mới">
+                <Button
+                  type="primary"
+                  icon={<ThunderboltOutlined />}
+                  onClick={() => setBulkAssignOpen(true)}
+                >
+                  Áp dụng nhanh nhiều CTĐT
+                </Button>
+              </Tooltip>
+              <Tooltip title="Xem và chỉnh lịch gán theo từng chương trình">
+                <Link to={ROUTES.cohortVersionAssignmentStart}>
+                  <Button>Gán phiên bản từng CTĐT</Button>
+                </Link>
+              </Tooltip>
             </Space>
           )
         }
@@ -108,7 +116,11 @@ export function SemestersPage() {
                 ),
               },
               { title: 'Năm học', dataIndex: 'academicYear' },
-              { title: 'Học kỳ trong năm', dataIndex: 'termInYear' },
+              {
+                title: 'Học kỳ trong năm',
+                dataIndex: 'termInYear',
+                render: (term: number) => formatTermInYear(term),
+              },
               {
                 title: 'Ngày bắt đầu',
                 dataIndex: 'startDate',
@@ -120,7 +132,7 @@ export function SemestersPage() {
                 ),
               },
               {
-                title: '',
+                title: 'Thao tác',
                 key: 'actions',
                 render: (_: unknown, semester) => (
                   <Space size={4}>
@@ -208,7 +220,7 @@ export function SemestersPage() {
               },
               { title: 'Năm tuyển sinh', dataIndex: 'intakeYear' },
               {
-                title: '',
+                title: 'Thao tác',
                 key: 'actions',
                 render: (_: unknown, cohort) => (
                   <Space size={4}>

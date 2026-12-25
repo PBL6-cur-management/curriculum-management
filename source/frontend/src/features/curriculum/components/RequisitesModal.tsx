@@ -1,6 +1,7 @@
 import { DeleteOutlined } from '@ant-design/icons';
 import {
   Alert,
+  App,
   Button,
   Flex,
   Form,
@@ -54,6 +55,7 @@ export function RequisitesModal({
   item,
   onClose,
 }: RequisitesModalProps) {
+  const { message } = App.useApp();
   const [form] = Form.useForm<RequisitesFormValues>();
   const replace = useReplaceRequisites(versionId);
   // The server words the cycle error and it carries the path, so it stays visible inside the dialog instead of a toast.
@@ -82,7 +84,10 @@ export function RequisitesModal({
         },
       },
       {
-        onSuccess: onClose,
+        onSuccess: () => {
+          void message.success('Đã lưu điều kiện học phần.');
+          onClose();
+        },
         onError: (reason) =>
           setServerError(errorMessage(reason, 'Không lưu được điều kiện.')),
       },
@@ -92,14 +97,24 @@ export function RequisitesModal({
   return (
     <Modal
       open
+      centered
       width={720}
       title={`Điều kiện của ${item.course.courseCode} — ${item.course.courseName}`}
       okText="Lưu"
       cancelText="Hủy"
-      onCancel={onClose}
+      closable={!replace.isPending}
+      keyboard={!replace.isPending}
+      mask={{ closable: !replace.isPending }}
+      cancelButtonProps={{ disabled: replace.isPending }}
+      onCancel={() => {
+        if (!replace.isPending) onClose();
+      }}
       onOk={() => form.submit()}
       confirmLoading={replace.isPending}
       destroyOnHidden
+      styles={{
+        body: { maxHeight: 'calc(100vh - 200px)', overflowY: 'auto' },
+      }}
     >
       <Typography.Paragraph type="secondary">
         {REQUISITES_INTRO}
@@ -129,12 +144,18 @@ export function RequisitesModal({
           {(fields, { add, remove }) => (
             <Flex vertical gap="small">
               {fields.map((field) => (
-                <Flex key={field.key} gap="small" align="start">
+                <Flex
+                  key={field.key}
+                  gap="small"
+                  align="flex-start"
+                  wrap
+                  style={{ minWidth: 0 }}
+                >
                   <Form.Item
                     name={[field.name, 'sourceCourseId']}
                     label="Học phần điều kiện"
                     rules={[{ required: true, message: 'Chọn học phần.' }]}
-                    style={{ flex: 1, marginBottom: 0 }}
+                    style={{ flex: '1 1 260px', minWidth: 0, marginBottom: 0 }}
                   >
                     <CourseSelect
                       excludeIds={[item.course.id]}
@@ -146,7 +167,7 @@ export function RequisitesModal({
                     name={[field.name, 'relationType']}
                     label="Loại"
                     rules={[{ required: true, message: 'Chọn loại.' }]}
-                    style={{ width: 140, marginBottom: 0 }}
+                    style={{ width: 140, minWidth: 0, marginBottom: 0 }}
                   >
                     <Select options={TYPE_OPTIONS} />
                   </Form.Item>
@@ -170,21 +191,28 @@ export function RequisitesModal({
                           name={[field.name, 'minScore']}
                           label="Ngưỡng điểm"
                           rules={CURRICULUM_SCORE_RULES}
-                          style={{ width: 120, marginBottom: 0 }}
+                          style={{ width: 120, minWidth: 0, marginBottom: 0 }}
                         >
                           <Input inputMode="decimal" placeholder="Ví dụ: 4.0" />
                         </Form.Item>
                       ) : null
                     }
                   </Form.Item>
-                  <Button
-                    type="text"
-                    danger
-                    icon={<DeleteOutlined />}
-                    aria-label="Bỏ điều kiện"
-                    style={{ marginTop: 30 }}
-                    onClick={() => remove(field.name)}
-                  />
+                  <Form.Item
+                    label={'\u00A0'}
+                    colon={false}
+                    style={{ marginBottom: 0 }}
+                  >
+                    <Button
+                      type="text"
+                      danger
+                      icon={<DeleteOutlined />}
+                      aria-label="Bỏ điều kiện"
+                      onClick={() => remove(field.name)}
+                    >
+                      Bỏ
+                    </Button>
+                  </Form.Item>
                 </Flex>
               ))}
               <div>

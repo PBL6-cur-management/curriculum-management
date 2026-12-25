@@ -1,10 +1,11 @@
-import { Collapse, Flex, Result, Table, Typography } from 'antd';
+import { Collapse, Flex, Result, Table, Tooltip, Typography } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { generatePath, Link, useParams } from 'react-router';
 import { ROUTES } from '../../../routes';
 import { ApiError } from '../../../shared/api/client';
 import { RequestDraftBanner } from '../../../shared/change-requests/RequestDraftBanner';
 import { versionLabel } from '../../../shared/constants/versionLabels';
+import { palette } from '../../../shared/design-system/tokens';
 import type { CloRef, ProgramCloPloMatrix } from '../api/outcomes';
 import { ProgramCloPloFilters } from '../components/ProgramCloPloFilters';
 import {
@@ -30,16 +31,24 @@ function ProgramCloPloView({
   ): TableColumnsType<CloRef> => [
     {
       title: 'CLO',
+      fixed: 'left',
       width: 320,
       render: (_value, clo) => `${clo.cloCode} — ${clo.description}`,
     },
     ...plos.map((plo) => ({
       key: plo.id,
       width: 80,
-      title: plo.ploCode,
+      align: 'center' as const,
+      title: <Tooltip title={plo.description}>{plo.ploCode}</Tooltip>,
       render: (_value: unknown, clo: CloRef) =>
         linked.has(`${clo.id}:${plo.id}`) ? (
-          <span aria-label={`${clo.cloCode} gắn ${plo.ploCode}`}>✓</span>
+          <Typography.Text
+            strong
+            style={{ color: palette.passStrong }}
+            aria-label={`${clo.cloCode} gắn ${plo.ploCode}`}
+          >
+            ✓
+          </Typography.Text>
         ) : mapped.has(plo.id) ? null : (
           <Typography.Text type="secondary">·</Typography.Text>
         ),
@@ -83,6 +92,7 @@ function ProgramCloPloView({
                 size="small"
                 rowKey="id"
                 pagination={false}
+                scroll={{ x: 'max-content' }}
                 columns={columnsFor(
                   new Set(row.links.map((l) => `${l.cloId}:${l.ploId}`)),
                   new Set(row.mappedPloIds),

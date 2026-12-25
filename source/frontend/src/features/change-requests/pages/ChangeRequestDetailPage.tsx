@@ -191,22 +191,26 @@ export function ChangeRequestDetailPage() {
               {request.basisDocumentNumber}
             </Descriptions.Item>
           )}
-          <Descriptions.Item label="Học kỳ hiệu lực dự kiến">
-            {request.effectiveSemester
-              ? semesterLabel(request.effectiveSemester)
-              : '—'}
-          </Descriptions.Item>
-          <Descriptions.Item label="Các khóa áp dụng dự kiến">
-            {request.targetCohorts.length > 0 ? (
-              <Flex gap={4} wrap>
-                {request.targetCohorts.map((cohort) => (
-                  <Tag key={cohort.id}>{cohort.cohortCode}</Tag>
-                ))}
-              </Flex>
-            ) : (
-              '—'
-            )}
-          </Descriptions.Item>
+          {request.requestType !== 'ORGANIZATION' && (
+            <>
+              <Descriptions.Item label="Học kỳ hiệu lực dự kiến">
+                {request.effectiveSemester
+                  ? semesterLabel(request.effectiveSemester)
+                  : '—'}
+              </Descriptions.Item>
+              <Descriptions.Item label="Các khóa áp dụng dự kiến">
+                {request.targetCohorts.length > 0 ? (
+                  <Flex gap={4} wrap>
+                    {request.targetCohorts.map((cohort) => (
+                      <Tag key={cohort.id}>{cohort.cohortCode}</Tag>
+                    ))}
+                  </Flex>
+                ) : (
+                  '—'
+                )}
+              </Descriptions.Item>
+            </>
+          )}
           <Descriptions.Item label="Người tạo">
             {request.createdBy.fullName}
           </Descriptions.Item>
@@ -218,7 +222,7 @@ export function ChangeRequestDetailPage() {
           <Descriptions.Item label="Cập nhật">
             {formatDateTime(request.updatedAt)}
           </Descriptions.Item>
-          <Descriptions.Item label="Lý do" span={2}>
+          <Descriptions.Item label="Lý do" span="filled">
             {request.reason}
           </Descriptions.Item>
         </Descriptions>
@@ -246,7 +250,7 @@ export function ChangeRequestDetailPage() {
         requestId={requestId}
         canComment={request.permissions.canComment}
       />
-      {confirmingSubmit && (
+      {confirmingSubmit && request.permissions.canSubmit && (
         <SubmitConfirmModal
           requestId={requestId}
           onClose={() => setConfirmingSubmit(false)}

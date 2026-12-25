@@ -1,17 +1,19 @@
-import { Flex, Typography } from 'antd';
-import { useState } from 'react';
-import { Link } from 'react-router';
+import { Flex } from 'antd';
+import { generatePath, Link } from 'react-router';
 import { ROUTES } from '../../../routes';
-import { useMe } from '../../../shared/auth/useMe';
-import { palette, radius } from '../../../shared/design-system/tokens';
+import { hasPermission, PERMISSIONS } from '../../../shared/auth/permissions';
+import { palette } from '../../../shared/design-system/tokens';
 import { accountMenu, visibleLeaves } from '../../../shared/layout/menuItems';
+import { useDashboard } from '../hooks/useDashboard';
+import styles from './HomePage.module.css';
 
 const SECTIONS: { title: string; paths: string[] }[] = [
   {
-    title: 'Việc cần làm',
+    title: 'Đề xuất và phê duyệt',
     paths: [
       ROUTES.approvalQueue,
       ROUTES.changeRequests,
+      ROUTES.approvalDelegations,
       ROUTES.notifications,
       ROUTES.approvalWorkflow,
     ],
@@ -21,12 +23,11 @@ const SECTIONS: { title: string; paths: string[] }[] = [
     paths: [ROUTES.majors, ROUTES.programs, ROUTES.courses, ROUTES.semesters],
   },
   {
-    title: 'Báo cáo và dữ liệu',
+    title: 'Báo cáo',
     paths: [
       ROUTES.reportComparison,
       ROUTES.reportCredits,
       ROUTES.reportStatistics,
-      ROUTES.dataIntegration,
     ],
   },
   {
@@ -41,150 +42,190 @@ const SECTIONS: { title: string; paths: string[] }[] = [
   },
 ];
 
-interface HomeLinkRowProps {
-  to: string;
+interface MetricProps {
   label: string;
+  to: string;
+  count?: number;
+  error: boolean;
+  urgent?: boolean;
+  note?: string;
 }
 
-function HomeLinkRow({ to, label }: HomeLinkRowProps) {
-  const [hovered, setHovered] = useState(false);
+function Metric({ label, to, count, error, urgent, note }: MetricProps) {
   return (
     <Link
       to={to}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '8px 10px',
-        margin: '0 -10px',
-        borderRadius: radius.md,
-        background: hovered ? palette.slate50 : 'transparent',
-        color: hovered ? palette.brand : palette.slate800,
-        fontSize: 14,
-        fontWeight: 500,
-        lineHeight: 1.4,
-        textDecoration: 'none',
-        transition:
-          'background-color 140ms cubic-bezier(0.4, 0, 0.2, 1), color 140ms cubic-bezier(0.4, 0, 0.2, 1)',
-      }}
+      className={styles.metric}
+      aria-label={`${label} ${error ? 'Không tải được số liệu' : (count ?? 'Đang tải')}${note ? ` ${note}` : ''}`}
     >
       <span>{label}</span>
-      <span
-        aria-hidden="true"
-        style={{
-          color: hovered ? palette.brand : palette.slate400,
-          fontSize: 14,
-          lineHeight: 1,
-        }}
-      >
-        →
-      </span>
+      {error ? (
+        <span>Không tải được số liệu</span>
+      ) : (
+        <strong
+          style={{
+            color: urgent && count ? palette.failStrong : palette.brandStrong,
+          }}
+        >
+          {count ?? '…'}
+        </strong>
+      )}
+      {note && <span>{note}</span>}
     </Link>
   );
 }
 
 export function HomePage() {
-  const { data: me } = useMe();
+  const {
+    me,
+    canViewRequests,
+    canApprove,
+    canViewPrograms,
+    queue,
+    drafts,
+    programs,
+    pending,
+    unread,
+  } = useDashboard();
+  const first = pending?.[0];
+  const preview = canApprove ? queue.data?.slice(0, 5) : undefined;
   const leaves = visibleLeaves(
     accountMenu(me?.isPublicDemo),
     me?.permissions ?? [],
     me?.roles.map((role) => role.roleCode) ?? [],
     me?.canApprove ?? false,
   );
-  const roleNames = [...new Set(me?.roles.map((role) => role.roleName))];
-
   return (
-    <Flex vertical gap={24} style={{ maxWidth: 1120 }}>
-      <Flex vertical gap={8}>
-        <Typography.Title
-          level={2}
-          style={{
-            margin: 0,
-            fontSize: 22,
-            lineHeight: 1.3,
-            letterSpacing: '-0.01em',
-            color: palette.slate800,
-          }}
-        >
-          Xin chào, {me?.fullName}
-        </Typography.Title>
-        {roleNames.length > 0 && (
-          <Flex wrap gap={6}>
-            {roleNames.map((roleName) => (
-              <span
-                key={roleName}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  background: palette.slate100,
-                  color: palette.slate700,
-                  border: `1px solid ${palette.slate200}`,
-                  borderRadius: radius.sm,
-                  padding: '2px 8px',
-                  fontSize: 12,
-                  fontWeight: 500,
-                  lineHeight: 1.5,
-                }}
-              >
-                {roleName}
-              </span>
-            ))}
+    <Flex vertical gap={20} className={styles.dashboard}>
+      <section>
+        <h1>Việc cần làm hôm nay</h1>
+        <div className={styles.metrics}>
+          {canApprove && (
+            <Metric
+              label="Đề xuất chờ tôi duyệt"
+              to={ROUTES.approvalQueue}
+              count={queue.data?.length}
+              error={queue.isError}
+              urgent
+            />
+          )}
+          {canViewRequests && (
+            <Metric
+              label="Đề xuất nháp của tôi"
+              to={ROUTES.changeRequests + '?mine=true&status=DRAFT'}
+              count={drafts.data?.total}
+              error={drafts.isError}
+            />
+          )}
+          {canViewPrograms && (
+            <Metric
+              label="Phiên bản chờ hiệu lực kỳ tới"
+              to={
+                first
+                  ? generatePath(ROUTES.versionDetail, first)
+                  : ROUTES.programs
+              }
+              count={pending?.length}
+              error={programs.isError}
+              note={
+                programs.data &&
+                programs.data.total > programs.data.items.length
+                  ? 'Trong 100 CTĐT đầu tiên'
+                  : undefined
+              }
+            />
+          )}
+          <Metric
+            label="Thông báo chưa đọc"
+            to={ROUTES.notifications}
+            count={unread.data?.count}
+            error={unread.isError}
+          />
+        </div>
+      </section>
+      {!!preview?.length && (
+        <section className={styles.preview}>
+          <Flex justify="space-between" align="baseline" wrap gap={8}>
+            <h2>Đề xuất chờ tôi duyệt</h2>
+            <Link to={ROUTES.approvalQueue}>
+              Xem tất cả ({queue.data?.length})
+            </Link>
           </Flex>
-        )}
-      </Flex>
-
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-          gap: 16,
-          alignItems: 'start',
-        }}
-      >
+          {preview.map((item) => (
+            <Link
+              className={styles.request}
+              key={item.requestId}
+              to={generatePath(ROUTES.changeRequestDetail, {
+                requestId: item.requestId,
+              })}
+            >
+              <b>{item.requestCode}</b>
+              <span>{item.title}</span>
+              <span>
+                {item.daysWaiting
+                  ? 'Đã chờ ' + item.daysWaiting + ' ngày'
+                  : 'Hôm nay'}
+              </span>
+            </Link>
+          ))}
+        </section>
+      )}
+      {hasPermission(me, PERMISSIONS.semesterManage) && (
+        <section
+          className={styles.guide}
+          style={{ background: palette.warnSoft }}
+        >
+          <h2>Quy trình mở học kỳ &amp; đón khóa tuyển sinh mới</h2>
+          <ol>
+            <li>
+              <b>Bước 1 · Mở học kỳ</b>
+              <Link to={ROUTES.semesters}>Tạo học kỳ mới</Link>, nhập ngày khai
+              giảng và tạo khóa tuyển sinh mới.
+            </li>
+            <li>
+              <b>Bước 2 · Nhân bản CTĐT</b>Nếu cần mở CTĐT mới, vào{' '}
+              {canViewPrograms ? (
+                <Link to={ROUTES.programs}>CTĐT hiện hành</Link>
+              ) : (
+                'CTĐT hiện hành'
+              )}{' '}
+              và bấm <strong>Nhân bản</strong>.
+            </li>
+            <li>
+              <b>Bước 3 · Gán CTĐT cho khóa</b>
+              <Link to={ROUTES.semesters}>
+                Gán hàng loạt CTĐT cho khóa mới
+              </Link>{' '}
+              hoặc{' '}
+              {hasPermission(me, PERMISSIONS.versionAssignCohort) ? (
+                <Link to={ROUTES.cohortVersionAssignmentStart}>
+                  chỉnh lịch gán từng ngành
+                </Link>
+              ) : (
+                'chỉnh lịch gán từng ngành'
+              )}
+              .
+            </li>
+          </ol>
+        </section>
+      )}
+      <nav className={styles.directory} aria-label="Lối tắt">
         {SECTIONS.map((section) => {
           const links = section.paths
             .map((path) => leaves.find((leaf) => leaf.path === path))
             .filter((leaf) => leaf !== undefined);
-          if (!links.length) return null;
-          return (
-            <section
-              key={section.title}
-              style={{
-                background: palette.white,
-                border: `1px solid ${palette.slate200}`,
-                borderRadius: radius.lg,
-                padding: '16px 18px',
-              }}
-            >
-              <Typography.Text
-                strong
-                style={{
-                  display: 'block',
-                  fontSize: 13,
-                  color: palette.slate600,
-                  letterSpacing: '0.01em',
-                  paddingBottom: 10,
-                  marginBottom: 6,
-                  borderBottom: `1px solid ${palette.slate200}`,
-                }}
-              >
-                {section.title}
-              </Typography.Text>
-              <Flex vertical gap={2}>
-                {links.map((leaf) => (
-                  <HomeLinkRow
-                    key={leaf.path}
-                    to={leaf.path!}
-                    label={leaf.label}
-                  />
-                ))}
-              </Flex>
+          return links.length ? (
+            <section key={section.title}>
+              <h2>{section.title}</h2>
+              {links.map((leaf) => (
+                <Link key={leaf.path} to={leaf.path!}>
+                  {leaf.label}
+                </Link>
+              ))}
             </section>
-          );
+          ) : null;
         })}
-      </div>
+      </nav>
     </Flex>
   );
 }

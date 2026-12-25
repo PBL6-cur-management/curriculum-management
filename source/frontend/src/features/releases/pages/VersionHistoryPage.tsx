@@ -1,4 +1,4 @@
-import { Button, Flex, Result, Table, Typography } from 'antd';
+import { Button, Flex, Result, Table, Tag, Typography } from 'antd';
 import { useState } from 'react';
 import { generatePath, Link, useNavigate, useParams } from 'react-router';
 import { PERMISSIONS } from '../../../shared/auth/permissions';
@@ -28,6 +28,7 @@ export function VersionHistoryPage() {
   const { programId = '' } = useParams();
   const canCompare = useCan(PERMISSIONS.versionCompare);
   const canPublish = useCan(PERMISSIONS.versionPublish);
+  const canViewChangeRequests = useCan(PERMISSIONS.changeRequestView);
   const navigate = useNavigate();
   const [selected, setSelected] = useState<string[]>([]);
   const { data, isPending, error } = useVersionHistory(programId);
@@ -71,6 +72,7 @@ export function VersionHistoryPage() {
         rowKey="id"
         size="small"
         pagination={false}
+        scroll={{ x: 1080 }}
         dataSource={data.versions}
         rowSelection={
           canCompare
@@ -96,6 +98,7 @@ export function VersionHistoryPage() {
           {
             title: 'Số phiên bản',
             key: 'number',
+            width: 110,
             render: (_: unknown, version) => (
               <Link
                 to={generatePath(
@@ -112,6 +115,7 @@ export function VersionHistoryPage() {
           {
             title: 'Trạng thái',
             key: 'status',
+            width: 130,
             render: (_: unknown, version) => (
               <VersionStatusTag status={version.status} />
             ),
@@ -119,40 +123,56 @@ export function VersionHistoryPage() {
           {
             title: 'Văn bản phê duyệt',
             dataIndex: 'decisionNumber',
+            width: 150,
             render: (value: string | null) => formatDecisionNumber(value),
           },
           {
             title: 'Ngày phê duyệt',
             dataIndex: 'signedDate',
+            width: 120,
             render: (day: string | null) => formatDay(day),
           },
           {
             title: 'Học kỳ hiệu lực',
             key: 'semester',
+            width: 120,
             render: (_: unknown, version) =>
               formatEmpty(version.effectiveSemester?.semesterCode),
           },
           {
             title: 'Khóa áp dụng',
             key: 'cohorts',
+            width: 160,
             render: (_: unknown, version) =>
-              formatEmpty(
-                version.cohorts.map((cohort) => cohort.cohortCode).join(', '),
-                'Chưa gán',
+              version.cohorts.length > 0 ? (
+                <Flex wrap gap={4}>
+                  {version.cohorts.map((cohort) => (
+                    <Tag key={cohort.id} style={{ marginInlineEnd: 0 }}>
+                      {cohort.cohortCode}
+                    </Tag>
+                  ))}
+                </Flex>
+              ) : (
+                <Typography.Text type="secondary">Chưa gán</Typography.Text>
               ),
           },
           {
             title: 'Đề xuất gốc',
             key: 'origin',
+            width: 140,
             render: (_: unknown, version) =>
               version.originRequest ? (
-                <Link
-                  to={generatePath(ROUTES.changeRequestDetail, {
-                    requestId: version.originRequest.id,
-                  })}
-                >
-                  {version.originRequest.requestCode}
-                </Link>
+                canViewChangeRequests ? (
+                  <Link
+                    to={generatePath(ROUTES.changeRequestDetail, {
+                      requestId: version.originRequest.id,
+                    })}
+                  >
+                    {version.originRequest.requestCode}
+                  </Link>
+                ) : (
+                  version.originRequest.requestCode
+                )
               ) : (
                 'Ban hành trực tiếp'
               ),
@@ -160,6 +180,7 @@ export function VersionHistoryPage() {
           {
             title: 'Đính chính',
             key: 'corrected',
+            width: 150,
             render: (_: unknown, version) =>
               version.correctedBy
                 ? `Đã được đính chính bởi ${versionLabel(version.correctedBy)}`
@@ -168,6 +189,7 @@ export function VersionHistoryPage() {
           {
             title: 'Thao tác',
             key: 'actions',
+            width: 130,
             render: (_: unknown, version) =>
               version.status === 'DRAFT' ? (
                 <Link

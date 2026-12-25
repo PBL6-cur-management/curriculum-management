@@ -77,6 +77,7 @@ export function CurriculumItemActions({
                     void message.error(
                       errorMessage(reason, 'Không xóa được dòng.'),
                     );
+                    throw reason;
                   }),
               });
             },

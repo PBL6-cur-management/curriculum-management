@@ -61,8 +61,7 @@ export function AppliedCohortVersionPanel({
             >
               <Select
                 allowClear
-                showSearch
-                optionFilterProp="label"
+                showSearch={{ optionFilterProp: 'label' }}
                 loading={cohorts.isPending}
                 placeholder="Chọn khóa"
                 options={(cohorts.data ?? []).map((cohort) => ({

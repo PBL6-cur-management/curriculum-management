@@ -1,3 +1,4 @@
+import { modalLock } from '../../../shared/design-system/modalLock';
 import { App, Form, Input, Modal } from 'antd';
 import { useEffect } from 'react';
 import { ApiError } from '../../../shared/api/client';
@@ -34,7 +35,6 @@ export function SubjectGroupFormModal({
         groupName: initial?.groupName,
         facultyId: initial?.faculty.id,
       });
-    else form.resetFields();
   }, [form, initial, open]);
   async function submit(values: {
     groupCode?: string;
@@ -55,6 +55,7 @@ export function SubjectGroupFormModal({
           facultyId: values.facultyId,
         });
       }
+      void message.success('Đã lưu nhóm chuyên môn.');
       onClose();
     } catch (error) {
       if (error instanceof ApiError && error.code === 'GROUP_CODE_TAKEN')
@@ -70,8 +71,9 @@ export function SubjectGroupFormModal({
   return (
     <Modal
       open={open}
+      afterClose={() => form.resetFields()}
       title={initial ? 'Sửa nhóm chuyên môn' : 'Thêm nhóm chuyên môn'}
-      onCancel={onClose}
+      {...modalLock(create.isPending || update.isPending, onClose)}
       onOk={() => form.submit()}
       confirmLoading={create.isPending || update.isPending}
     >

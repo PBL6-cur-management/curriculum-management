@@ -7,7 +7,7 @@ import {
   Segmented,
   Select,
 } from 'antd';
-import type { FormInstance } from 'antd';
+import type { FormInstance, SelectProps } from 'antd';
 import { useEffect, useId, useRef } from 'react';
 import { useMe } from '../../../shared/auth/useMe';
 import { semesterLabel } from '../../../shared/releases/semesters';
@@ -56,6 +56,57 @@ interface RequestHeaderFormProps {
   submitting: boolean;
 }
 
+const COURSE_LEVEL_TYPES: readonly ChangeRequestType[] = [
+  'SYLLABUS_CONTENT',
+  'GRADING_FORMULA',
+  'OUTCOME',
+  'COURSE_RELATION',
+];
+const PROGRAM_LEVEL_TYPES: readonly ChangeRequestType[] = [
+  'CURRICULUM',
+  'PROGRAM_INFO',
+  'OUTCOME',
+];
+const OUTCOME_COURSE_VALUE = 'OUTCOME:COURSE';
+const OUTCOME_PROGRAM_VALUE = 'OUTCOME:PROGRAM';
+const OPTIONAL_RELEASE_HINT =
+  'Không bắt buộc — Phòng Đào tạo sẽ chốt khi phê duyệt cuối';
+
+interface GroupedTypeSelectProps {
+  id?: string;
+  value?: ChangeRequestType;
+  targetType?: ChangeTargetType;
+  disabled?: boolean;
+  options: SelectProps['options'];
+  onPick: (choice: string) => void;
+}
+
+function GroupedTypeSelect({
+  id,
+  value,
+  targetType,
+  disabled,
+  options,
+  onPick,
+}: GroupedTypeSelectProps) {
+  const selectValue =
+    value === 'OUTCOME'
+      ? targetType === 'PROGRAM'
+        ? OUTCOME_PROGRAM_VALUE
+        : OUTCOME_COURSE_VALUE
+      : value;
+  return (
+    <Select
+      id={id}
+      value={selectValue}
+      options={options}
+      disabled={disabled}
+      onChange={onPick}
+      placeholder="Chọn loại đề xuất"
+    />
+  );
+}
+
 // Header of a request: type, target, title, reason, origin and the basis document (US-054, US-055).
 export function RequestHeaderForm({
   form,
@@ -77,7 +128,9 @@ export function RequestHeaderForm({
   const origin = Form.useWatch('origin', form);
   const kinds = requestType ? TYPE_TARGETS[requestType] : [];
   const editing = mode === 'edit';
-  const showCohorts = requestType !== 'COURSE_RELATION';
+  const isOrg = requestType === 'ORGANIZATION';
+  const showEffectiveSemester = !isOrg;
+  const showCohorts = !isOrg && requestType !== 'COURSE_RELATION';
   const readonlyTargetId = useId();
   const currentLabel = useTargetLabel(
     editing ? undefined : targetType,
@@ -124,21 +177,93 @@ export function RequestHeaderForm({
 
   // A type is offered to someone who holds one of its edit permissions somewhere; the server decides on the target.
   // Program-level CR types require R1 or R3 (Workflow B).
-  const typeOptions = types.map((type) => {
-    const unsupported = UNSUPPORTED_TYPES.includes(type);
-    const allowed = isRequestTypeAllowed(me, type);
-    return {
-      value: type,
-      disabled: !allowed,
-      label: unsupported
-        ? `${REQUEST_TYPE_LABELS[type]} — ${UNSUPPORTED_TYPE_HINT}`
-        : REQUEST_TYPE_LABELS[type],
-    };
-  });
+  const isOrgOnlyList = types.length === 1 && types[0] === 'ORGANIZATION';
+  const formatOptionLabel = (type: ChangeRequestType, label?: string) => {
+    const base = label ?? REQUEST_TYPE_LABELS[type];
+    return UNSUPPORTED_TYPES.includes(type)
+      ? `${base} — ${UNSUPPORTED_TYPE_HINT}`
+      : base;
+  };
+  const courseGroupOptions = COURSE_LEVEL_TYPES.filter((type) =>
+    types.includes(type),
+  ).map((type) =>
+    type === 'OUTCOME'
+      ? {
+          value: OUTCOME_COURSE_VALUE,
+          disabled: !isTargetKindAllowed(me, 'OUTCOME', 'COURSE'),
+          label: formatOptionLabel('OUTCOME', 'Chuẩn đầu ra học phần (CLO)'),
+        }
+      : {
+          value: type,
+          disabled: !isRequestTypeAllowed(me, type),
+          label: formatOptionLabel(type),
+        },
+  );
+  const programGroupOptions = PROGRAM_LEVEL_TYPES.filter((type) =>
+    types.includes(type),
+  ).map((type) =>
+    type === 'OUTCOME'
+      ? {
+          value: OUTCOME_PROGRAM_VALUE,
+          disabled: !isTargetKindAllowed(me, 'OUTCOME', 'PROGRAM'),
+          label: formatOptionLabel(
+            'OUTCOME',
+            'Chuẩn đầu ra chương trình (PLO & Ma trận)',
+          ),
+        }
+      : {
+          value: type,
+          disabled: !isRequestTypeAllowed(me, type),
+          label: formatOptionLabel(type),
+        },
+  );
+  const typeOptions: SelectProps['options'] = isOrgOnlyList
+    ? [
+        {
+          value: 'ORGANIZATION',
+          disabled: !isRequestTypeAllowed(me, 'ORGANIZATION'),
+          label: formatOptionLabel('ORGANIZATION'),
+        },
+      ]
+    : [
+        ...(courseGroupOptions.length > 0
+          ? [{ label: 'Cấp Học phần', options: courseGroupOptions }]
+          : []),
+        ...(programGroupOptions.length > 0
+          ? [
+              {
+                label: 'Cấp Chương trình đào tạo',
+                options: programGroupOptions,
+              },
+            ]
+          : []),
+      ];
 
-  const onTypeChange = (next: ChangeRequestType) => {
-    if (next === 'COURSE_RELATION') {
+  const onTypePick = (choice: string) => {
+    if (choice === OUTCOME_COURSE_VALUE || choice === OUTCOME_PROGRAM_VALUE) {
+      const nextKind: ChangeTargetType =
+        choice === OUTCOME_PROGRAM_VALUE ? 'PROGRAM' : 'COURSE';
+      const currentType = form.getFieldValue('targetType') as
+        | ChangeTargetType
+        | undefined;
+      if (currentType === nextKind) {
+        form.setFieldValue('requestType', 'OUTCOME');
+        return;
+      }
+      form.setFieldsValue({
+        requestType: 'OUTCOME',
+        targetType: nextKind,
+        targetId: rememberedTargets.current[nextKind] ?? '',
+      });
+      return;
+    }
+    const next = choice as ChangeRequestType;
+    form.setFieldValue('requestType', next);
+    if (next === 'COURSE_RELATION' || next === 'ORGANIZATION') {
       form.setFieldValue('cohortIds', []);
+    }
+    if (next === 'ORGANIZATION') {
+      form.setFieldValue('effectiveSemesterId', undefined);
     }
     const supportedKinds = TYPE_TARGETS[next].filter((kind) =>
       isTargetKindAllowed(me, next, kind),
@@ -196,11 +321,11 @@ export function RequestHeaderForm({
             : undefined
         }
       >
-        <Select
+        <GroupedTypeSelect
+          targetType={targetType}
           options={typeOptions}
           disabled={editing || types.length === 1}
-          onChange={onTypeChange}
-          placeholder="Chọn loại đề xuất"
+          onPick={onTypePick}
         />
       </Form.Item>
       <Form.Item name="targetType" hidden>
@@ -271,26 +396,34 @@ export function RequestHeaderForm({
       >
         <Input placeholder="Ví dụ 123/TTr-CNTT hoặc 123/QĐ-ĐHBK" />
       </Form.Item>
-      <Form.Item name="effectiveSemesterId" label="Học kỳ hiệu lực dự kiến">
-        <Select
-          allowClear
-          showSearch
-          optionFilterProp="label"
-          loading={semestersPending}
-          placeholder="Chọn học kỳ hiệu lực dự kiến"
-          options={semesters.map((semester) => ({
-            value: semester.id,
-            label: semesterLabel(semester),
-          }))}
-        />
-      </Form.Item>
+      {showEffectiveSemester && (
+        <Form.Item
+          name="effectiveSemesterId"
+          label="Học kỳ hiệu lực dự kiến"
+          extra={OPTIONAL_RELEASE_HINT}
+        >
+          <Select
+            allowClear
+            showSearch={{ optionFilterProp: 'label' }}
+            loading={semestersPending}
+            placeholder="Chọn học kỳ hiệu lực dự kiến"
+            options={semesters.map((semester) => ({
+              value: semester.id,
+              label: semesterLabel(semester),
+            }))}
+          />
+        </Form.Item>
+      )}
       {showCohorts && (
-        <Form.Item name="cohortIds" label="Các khóa áp dụng dự kiến">
+        <Form.Item
+          name="cohortIds"
+          label="Các khóa áp dụng dự kiến"
+          extra={OPTIONAL_RELEASE_HINT}
+        >
           <Select
             mode="multiple"
             allowClear
-            showSearch
-            optionFilterProp="label"
+            showSearch={{ optionFilterProp: 'label' }}
             loading={cohortsPending}
             placeholder="Chọn các khóa áp dụng dự kiến"
             options={cohorts.map((cohort) => ({

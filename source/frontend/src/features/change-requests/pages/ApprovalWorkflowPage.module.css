@@ -145,7 +145,7 @@
 }
 
 .levelBadge {
-  font-size: 11.5px;
+  font-size: 13.5px;
   font-weight: 600;
   letter-spacing: 0.02em;
   color: var(--wf-brand-strong);
@@ -159,7 +159,7 @@
 }
 
 .nodeSubtitle {
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.45;
   color: var(--wf-muted);
 }
@@ -175,7 +175,7 @@
 .branchChipReturn,
 .branchChipReject,
 .branchChipOverride {
-  font-size: 11.5px;
+  font-size: 13.5px;
   font-weight: 500;
   padding: 2px 8px;
   border-radius: 4px;
@@ -224,7 +224,7 @@
 }
 
 .inspectorLabel {
-  font-size: 12px;
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--wf-muted);
   text-transform: uppercase;
@@ -237,7 +237,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 13.5px;
+  font-size: 14px;
   line-height: 1.5;
   color: var(--wf-ink);
 }

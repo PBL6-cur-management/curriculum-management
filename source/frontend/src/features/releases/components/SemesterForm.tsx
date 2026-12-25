@@ -71,6 +71,7 @@ export function SemesterForm({ semester, onClose }: SemesterFormProps) {
   const termInYear = Form.useWatch('termInYear', form);
   const create = useCreateSemester();
   const update = useUpdateSemester();
+  const pending = create.isPending || update.isPending;
   const editing = Boolean(semester);
   const codePreview = previewSemesterCode(academicYear, termInYear);
   const yearOptions = academicYearOptions(semester?.academicYear);
@@ -114,9 +115,13 @@ export function SemesterForm({ semester, onClose }: SemesterFormProps) {
       title={semester ? 'Sửa học kỳ' : 'Thêm học kỳ'}
       okText="Lưu"
       cancelText="Hủy"
-      confirmLoading={create.isPending || update.isPending}
+      confirmLoading={pending}
+      closable={!pending}
+      keyboard={!pending}
+      mask={{ closable: !pending }}
+      cancelButtonProps={{ disabled: pending }}
       onOk={() => form.submit()}
-      onCancel={onClose}
+      onCancel={() => !pending && onClose()}
       destroyOnHidden
     >
       {editing && (
@@ -166,7 +171,12 @@ export function SemesterForm({ semester, onClose }: SemesterFormProps) {
         <Form.Item
           name="semesterCode"
           label="Mã học kỳ"
-          rules={[{ max: CODE_MAX }]}
+          rules={[
+            {
+              max: CODE_MAX,
+              message: `Mã học kỳ tối đa ${CODE_MAX} ký tự.`,
+            },
+          ]}
           extra={
             editing
               ? undefined
@@ -195,7 +205,7 @@ export function SemesterForm({ semester, onClose }: SemesterFormProps) {
               : 'Có thể để trống; chưa có ngày thì chưa chọn được để ban hành.'
           }
         >
-          <DatePicker format="DD/MM/YYYY" />
+          <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} />
         </Form.Item>
       </Form>
     </Modal>

@@ -1,3 +1,4 @@
+import { modalLock } from '../../../shared/design-system/modalLock';
 import { useState } from 'react';
 import { Alert, App, Checkbox, Form, Input, Modal, Select } from 'antd';
 import {
@@ -6,10 +7,7 @@ import {
 } from '../../../shared/forms/applyFieldErrors';
 import type { PermissionMatrix, Role } from '../api/permissionMatrix';
 import type { MatrixIndex } from '../hooks/useMatrixIndex';
-import {
-  useCreateRole,
-  useUpdateRole,
-} from '../hooks/usePermissionMatrix';
+import { useCreateRole, useUpdateRole } from '../hooks/usePermissionMatrix';
 import {
   ROLE_CODE_RULES,
   ROLE_DESCRIPTION_RULES,
@@ -51,29 +49,29 @@ export function RoleFormModal({
   const isEdit = role !== null;
   const pending = createRole.isPending || updateRole.isPending;
 
+  const openPermissions = Form.useWatch('openPermissionsAfter', form);
   const templateOptions = roles.map((item) => {
     const grantedCount = index
-      ? permissions.filter((p) => Boolean(index.cell(item.roleCode, p.permissionCode))).length
+      ? permissions.filter((p) =>
+          Boolean(index.cell(item.roleCode, p.permissionCode)),
+        ).length
       : null;
     return {
       value: item.roleCode,
-      label:
-        grantedCount !== null
-          ? `${item.roleCode} — ${item.roleName} (${grantedCount} quyền)`
-          : `${item.roleCode} — ${item.roleName}`,
+      label: `${item.isSystemRole ? '' : item.roleCode + ' — '}${item.roleName}${grantedCount === null ? '' : ` (${grantedCount} quyền)`}`,
     };
   });
 
   return (
     <Modal
       open={open}
-      title={isEdit ? `Sửa thông tin vai trò ${role.roleCode}` : 'Tạo vai trò mới'}
+      title={
+        isEdit ? `Sửa thông tin vai trò ${role.roleCode}` : 'Tạo vai trò mới'
+      }
       okText={isEdit ? 'Lưu thay đổi' : 'Tạo vai trò'}
       cancelText="Hủy"
       confirmLoading={pending}
-      onCancel={() => {
-        if (!pending) onClose();
-      }}
+      {...modalLock(pending, onClose)}
       onOk={() => form.submit()}
     >
       {serverError && (
@@ -95,7 +93,11 @@ export function RoleFormModal({
           templateRoleCode: undefined,
           openPermissionsAfter: true,
         }}
-        onValuesChange={() => setServerError(null)}
+        onValuesChange={(values) => {
+          setServerError(null);
+          if (values.openPermissionsAfter === false)
+            form.setFieldValue('templateRoleCode', undefined);
+        }}
         onFinish={async (values) => {
           const roleName = values.roleName.trim();
           const description = values.description?.trim() || null;
@@ -115,7 +117,7 @@ export function RoleFormModal({
               });
               void message.success(`Đã tạo vai trò ${created.roleCode}`);
               onClose();
-              if (values.openPermissionsAfter || values.templateRoleCode) {
+              if (values.openPermissionsAfter) {
                 onCreated?.(created.roleCode, values.templateRoleCode);
               }
             }
@@ -148,11 +150,7 @@ export function RoleFormModal({
         >
           <Input disabled={isEdit} placeholder="VD: CVHT" />
         </Form.Item>
-        <Form.Item
-          name="roleName"
-          label="Tên vai trò"
-          rules={ROLE_NAME_RULES}
-        >
+        <Form.Item name="roleName" label="Tên vai trò" rules={ROLE_NAME_RULES}>
           <Input placeholder="VD: Cố vấn học tập" />
         </Form.Item>
         <Form.Item
@@ -174,8 +172,8 @@ export function RoleFormModal({
             >
               <Select
                 allowClear
-                showSearch
-                optionFilterProp="label"
+                disabled={pending || openPermissions === false}
+                showSearch={{ optionFilterProp: 'label' }}
                 placeholder="Bắt đầu trống hoặc chọn vai trò mẫu..."
                 options={templateOptions}
               />

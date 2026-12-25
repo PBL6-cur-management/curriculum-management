@@ -128,10 +128,10 @@ export function SyllabusSections({
       <Descriptions.Item label="2. Ký hiệu học phần">
         {course.courseSymbol ?? '—'}
       </Descriptions.Item>
-      <Descriptions.Item label="3. Số tín chỉ" span={2}>
+      <Descriptions.Item label="3. Số tín chỉ" span="filled">
         {course.credits} TC
       </Descriptions.Item>
-      <Descriptions.Item label="4. Phân bố thời gian" span={2}>
+      <Descriptions.Item label="4. Phân bố thời gian" span="filled">
         {timeEntries.length > 0 ? (
           <Space wrap size="small">
             {timeEntries.map(([key, label]) => (
@@ -161,7 +161,7 @@ export function SyllabusSections({
       <Descriptions.Item label="Khoa phụ trách">
         {course.ownerFacultyName ?? '—'}
       </Descriptions.Item>
-      <Descriptions.Item label="6. Điều kiện tham gia học phần" span={2}>
+      <Descriptions.Item label="6. Điều kiện tham gia học phần" span="filled">
         <Flex vertical gap="small">
           <Typography.Text>
             Tiên quyết: {course.prerequisites?.join(', ') || 'Không có'}
@@ -174,7 +174,7 @@ export function SyllabusSections({
           </Typography.Text>
         </Flex>
       </Descriptions.Item>
-      <Descriptions.Item label="7. Loại học phần" span={2}>
+      <Descriptions.Item label="7. Loại học phần" span="filled">
         {programsUsing.some((program) => program.isElective === true)
           ? programsUsing.some((program) => program.isElective === false)
             ? 'Bắt buộc / Tự chọn (tùy CTĐT)'
@@ -186,7 +186,7 @@ export function SyllabusSections({
             ? 'Bắt buộc'
             : 'Chưa xác định loại học phần theo CTĐT.'}
       </Descriptions.Item>
-      <Descriptions.Item label="8. Thuộc khối kiến thức" span={2}>
+      <Descriptions.Item label="8. Thuộc khối kiến thức" span="filled">
         {course.knowledgeBlockName ? (
           <Tag color="blue">{course.knowledgeBlockName}</Tag>
         ) : (
@@ -331,12 +331,14 @@ export function SyllabusSections({
             onDelete={
               attachTo?.allowDelete
                 ? (attachment) =>
-                    removeAttachment.mutate(attachment.id, {
-                      onError: (reason) =>
+                    removeAttachment.mutateAsync(attachment.id).catch(
+                      (reason: unknown) => {
                         void message.error(
                           errorMessage(reason, 'Không gỡ được tệp.'),
-                        ),
-                    })
+                        );
+                        throw reason;
+                      },
+                    )
                 : undefined
             }
           />

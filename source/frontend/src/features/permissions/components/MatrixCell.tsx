@@ -27,7 +27,7 @@ export function MatrixCell({ cellKey, locked }: MatrixCellProps) {
         {locked && (
           <LockOutlined
             aria-hidden
-            style={{ color: token.colorTextTertiary, fontSize: 12 }}
+            style={{ color: token.colorTextTertiary, fontSize: 13 }}
           />
         )}
       </Flex>
@@ -61,7 +61,7 @@ export function MatrixCell({ cellKey, locked }: MatrixCellProps) {
       {locked && (
         <LockOutlined
           aria-hidden
-          style={{ color: token.colorTextTertiary, fontSize: 12 }}
+          style={{ color: token.colorTextTertiary, fontSize: 13 }}
         />
       )}
     </Flex>
@@ -76,13 +76,13 @@ export function MatrixLegend() {
       ))}
       <Flex align="center" gap={6}>
         <Typography.Text type="secondary">{NO_CELL_SHORT}</Typography.Text>
-        <Typography.Text style={{ fontSize: 12 }}>
+        <Typography.Text style={{ fontSize: 13 }}>
           {NO_CELL_LABEL}
         </Typography.Text>
       </Flex>
       <Flex align="center" gap={6}>
         <LockOutlined aria-hidden />
-        <Typography.Text style={{ fontSize: 12 }}>Bị khóa</Typography.Text>
+        <Typography.Text style={{ fontSize: 13 }}>Bị khóa</Typography.Text>
       </Flex>
     </Flex>
   );

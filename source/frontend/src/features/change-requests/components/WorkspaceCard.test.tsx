@@ -70,9 +70,11 @@ describe('WorkspaceCard', () => {
     );
     expect(screen.getByText(/Dữ liệu gốc đã thay đổi/)).toBeInTheDocument();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Làm lại trên bản mới' }),
+      screen.getByRole('button', {
+        name: 'Cập nhật bản nháp từ bản mới nhất',
+      }),
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Làm lại' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cập nhật' }));
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith(
         '/api/change-requests/r1/rebase',
@@ -84,7 +86,9 @@ describe('WorkspaceCard', () => {
   it('shows no rebase button on a fresh base', () => {
     renderCard(detail());
     expect(
-      screen.queryByRole('button', { name: 'Làm lại trên bản mới' }),
+      screen.queryByRole('button', {
+        name: 'Cập nhật bản nháp từ bản mới nhất',
+      }),
     ).not.toBeInTheDocument();
   });
 });

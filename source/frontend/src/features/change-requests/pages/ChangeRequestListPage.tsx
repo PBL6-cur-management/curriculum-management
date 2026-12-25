@@ -76,7 +76,7 @@ const COLUMNS: TableColumnsType<ChangeRequestSummary> = [
   {
     title: 'Đối tượng',
     dataIndex: 'target',
-    width: 220,
+    width: 200,
     render: (target: ChangeRequestSummary['target']) => (
       <TargetCell target={target} />
     ),
@@ -84,12 +84,12 @@ const COLUMNS: TableColumnsType<ChangeRequestSummary> = [
   {
     title: 'Tiêu đề',
     dataIndex: 'title',
-    width: 240,
+    width: 210,
     ellipsis: { showTitle: true },
   },
   {
     title: 'Trạng thái',
-    width: 145,
+    width: 150,
     className: styles.status,
     render: (_value, request) => (
       <Flex vertical gap={4}>
@@ -104,7 +104,7 @@ const COLUMNS: TableColumnsType<ChangeRequestSummary> = [
   },
   {
     title: 'Cấp duyệt',
-    width: 110,
+    width: 100,
     onCell: () => ({ style: { fontVariantNumeric: 'tabular-nums' } }),
     render: (_value, request) => {
       const level = APPROVAL_LEVELS[request.status];
@@ -184,7 +184,7 @@ export function ChangeRequestListPage() {
         rowKey="id"
         columns={COLUMNS}
         tableLayout="fixed"
-        scroll={{ x: 1040 }}
+        scroll={{ x: 960 }}
         dataSource={data?.items ?? []}
         total={data?.total ?? 0}
         page={query.page ?? 1}

@@ -7,11 +7,9 @@ import {
   Skeleton,
   Tag,
   Timeline,
-  Tooltip,
   Typography,
 } from 'antd';
 import { useState } from 'react';
-import { ApiError } from '../../../shared/api/client';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import { DEAD_STEP_LABEL, STEP_COLORS } from '../constants/approvalLabels';
 import { useApprovalHistory } from '../hooks/useApprovals';
@@ -34,28 +32,27 @@ export function ApprovalHistory({
   if (submissionRound === 0) return null;
   return (
     <>
-      <Tooltip title="Lịch sử phê duyệt">
-        <Button
-          type="text"
-          size="small"
-          icon={<HistoryOutlined />}
-          aria-label="Lịch sử phê duyệt"
-          onClick={() => setOpen(true)}
-        />
-      </Tooltip>
+      <Button
+        icon={<HistoryOutlined aria-hidden="true" />}
+        onClick={() => setOpen(true)}
+      >
+        Lịch sử phê duyệt
+      </Button>
       <Modal
         open={open}
+        centered
         title="Lịch sử phê duyệt"
         width={680}
         footer={null}
         onCancel={() => setOpen(false)}
         destroyOnHidden
+        styles={{ body: { maxHeight: '65vh', overflowY: 'auto', paddingRight: 4 } }}
       >
         {error ? (
           <Result
             status="error"
             title={errorMessage(error, 'Không tải được lịch sử.')}
-            subTitle={error instanceof ApiError ? error.code : undefined}
+            subTitle="Vui lòng thử lại sau hoặc tải lại trang."
           />
         ) : isLoading || !data ? (
           <Skeleton active />

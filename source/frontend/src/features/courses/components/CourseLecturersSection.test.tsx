@@ -140,7 +140,7 @@ it('promotes by lecturer ID rather than the assignment row ID', () => {
     ...course,
     lecturers: [{ ...course.lecturers[0], isPrimary: false }],
   });
-  fireEvent.click(screen.getByRole('button', { name: /Đặt chính/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Đặt làm GV chính/ }));
   expect(hooks.update).toHaveBeenCalledWith(
     { lecturerId: 'u1', isPrimary: true },
     expect.any(Object),

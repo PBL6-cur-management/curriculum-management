@@ -1,6 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { App } from 'antd';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { App, ConfigProvider } from 'antd';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { UserDetailPage } from './UserDetailPage';
@@ -29,15 +35,17 @@ function renderPage(
   );
   return render(
     <QueryClientProvider client={client}>
-      <App>
-        <RouterProvider router={router} />
-      </App>
+      <ConfigProvider theme={{ token: { motion: false } }}>
+        <App>
+          <RouterProvider router={router} />
+        </App>
+      </ConfigProvider>
     </QueryClientProvider>,
   );
 }
 function responseFor(url: string, method?: string) {
   if (url.includes('/auth/me'))
-    return { id: 'admin', permissions: ['user.manage'] };
+    return { id: 'admin', permissions: ['user.manage', 'orgUnit.manage'] };
   if (url.endsWith('/role-assignments')) return [];
   if (url.includes('/subject-group-memberships')) return [];
   if (url.endsWith('/roles')) return [];
@@ -114,7 +122,7 @@ describe('UserDetailPage', () => {
         return Response.json(responseFor(url));
       }),
     );
-    await screen.findByText(/R1 — Phòng Đào tạo/);
+    await screen.findByText(/Phòng Đào tạo/);
     expect(screen.queryByRole('button', { name: 'Thu hồi' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Gán vai trò' })).toBeNull();
   });
@@ -165,7 +173,11 @@ describe('UserDetailPage', () => {
     expect(
       fetchMock.mock.calls.some(([url]) => String(url).endsWith('/disable')),
     ).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Vô hiệu hóa',
+      }),
+    );
     await vi.waitFor(() =>
       expect(
         fetchMock.mock.calls.some(([url]) => String(url).endsWith('/disable')),
@@ -195,6 +207,19 @@ describe('UserDetailPage', () => {
       ).not.toBeInTheDocument(),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Đặt lại mật khẩu' }));
+    expect(
+      fetchMock.mock.calls.some(([url]) =>
+        String(url).endsWith('/reset-password'),
+      ),
+    ).toBe(false);
+    fireEvent.click(await screen.findByRole('button', { name: 'Đặt lại' }));
     expect(await screen.findByText('Temp1234')).toBeInTheDocument();
+    const dialog = screen.getByRole('dialog');
+    fireEvent.keyDown(dialog, { key: 'Escape', keyCode: 27 });
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('button', { name: 'Tôi đã lưu mật khẩu' }),
+      ).toBeVisible(),
+    );
   });
 });

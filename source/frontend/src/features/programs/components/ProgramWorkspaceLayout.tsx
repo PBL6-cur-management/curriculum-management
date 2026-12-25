@@ -144,9 +144,15 @@ function useWorkspaceGroups(): WorkspaceGroup[] {
       pages: [
         {
           key: ROUTES.versionHistory,
-          label: 'Lịch sử',
+          label: 'Các phiên bản',
           scope: 'program',
           also: [ROUTES.versionDetail],
+        },
+        {
+          key: ROUTES.cohortVersionAssignments,
+          label: 'Gán cho từng khóa',
+          scope: 'program',
+          visible: canAssignCohort,
         },
         {
           key: ROUTES.versionCompare,
@@ -160,12 +166,6 @@ function useWorkspaceGroups(): WorkspaceGroup[] {
           label: 'Dòng thời gian',
           scope: 'program',
           visible: canViewHistory && seesMatrices,
-        },
-        {
-          key: ROUTES.cohortVersionAssignments,
-          label: 'Lịch sử gán phiên bản',
-          scope: 'program',
-          visible: canAssignCohort,
         },
       ],
     },
@@ -324,14 +324,12 @@ export function ProgramWorkspaceLayout() {
                   )
                 }
               >
-                Về bàn soạn đề xuất
+                Về trang soạn đề xuất
               </Button>
             </Flex>
           ) : (
             <Flex align="center" gap={8}>
-              <Typography.Text type="secondary" style={{ fontSize: 13 }}>
-                Phiên bản
-              </Typography.Text>
+              <Typography.Text type="secondary">Phiên bản</Typography.Text>
               <Select
                 size="small"
                 aria-label="Phiên bản đang xem"
@@ -400,8 +398,7 @@ export function ProgramWorkspaceLayout() {
                       background: active ? palette.brandSoft : 'transparent',
                       color: active ? palette.brandStrong : palette.slate600,
                       fontWeight: active ? 600 : 400,
-                      fontSize: 13,
-                      lineHeight: '20px',
+                      lineHeight: '22px',
                       padding: '4px 12px',
                       borderRadius: radius.md,
                       cursor: 'pointer',

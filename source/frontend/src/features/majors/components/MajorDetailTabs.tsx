@@ -29,7 +29,10 @@ import { useMemo, useState } from 'react';
 import { Link, generatePath } from 'react-router';
 import { ROUTES } from '../../../routes';
 import { withQuery } from '../../../shared/api/client';
+import { PERMISSIONS } from '../../../shared/auth/permissions';
+import { useCan } from '../../../shared/auth/useCan';
 import { RowActionMenu } from '../../../shared/design-system';
+import { useSeesMatrices } from '../../../shared/outcomes/useSeesMatrices';
 import { ProgramStatusTag } from '../../programs/components/ProgramStatusTag';
 import type {
   MajorOverview,
@@ -63,6 +66,14 @@ const formatCohortCode = (code: string) =>
 
 export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
   const { major, programs, courses, subjectGroups, cohortBreakdown } = overview;
+  const canManageOrgUnits = useCan(PERMISSIONS.orgUnitManage, {
+    excludePublicDemo: true,
+  });
+  const canViewSubjectGroups = useCan(PERMISSIONS.subjectGroupView);
+  const canViewOutcomes = useCan(PERMISSIONS.outcomeView);
+  const seesMatrices = useSeesMatrices();
+  const canViewCourses = useCan(PERMISSIONS.courseView);
+  const canViewSyllabi = useCan(PERMISSIONS.syllabusView);
 
   const [programSearch, setProgramSearch] = useState('');
   const [programStatusFilter, setProgramStatusFilter] =
@@ -121,30 +132,34 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
         programId: p.id,
         versionId: p.latestVersionId,
       };
-      items.push(
-        {
-          key: 'curriculum',
-          icon: <TableOutlined />,
-          label: (
-            <Link to={generatePath(ROUTES.curriculum, versionParams)}>
-              Khung CT
-            </Link>
-          ),
-        },
-        {
+      items.push({
+        key: 'curriculum',
+        icon: <TableOutlined />,
+        label: (
+          <Link to={generatePath(ROUTES.curriculum, versionParams)}>
+            Khung chương trình
+          </Link>
+        ),
+      });
+      if (canViewOutcomes) {
+        items.push({
           key: 'plos',
           icon: <AimOutlined />,
           label: <Link to={generatePath(ROUTES.plos, versionParams)}>PLO</Link>,
-        },
-        {
+        });
+      }
+      if (canViewOutcomes && seesMatrices) {
+        items.push({
           key: 'coursePloMatrix',
           icon: <ApartmentOutlined />,
           label: (
             <Link to={generatePath(ROUTES.coursePloMatrix, versionParams)}>
-              Ma trận HP–PLO
+              Ma trận học phần–PLO
             </Link>
           ),
-        },
+        });
+      }
+      items.push(
         {
           key: 'courseGraph',
           icon: <BranchesOutlined />,
@@ -171,7 +186,7 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
       icon: <HistoryOutlined />,
       label: (
         <Link to={generatePath(ROUTES.versionHistory, { programId: p.id })}>
-          Lịch sử PB
+          Lịch sử phiên bản
         </Link>
       ),
     });
@@ -235,7 +250,7 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
           <Space size={4} wrap>
             <Tag color="blue">v{row.latestVersionNumber}</Tag>
             {row.totalCredits !== null && (
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              <Typography.Text type="secondary" style={{ fontSize: 13 }}>
                 {row.totalCredits} TC
               </Typography.Text>
             )}
@@ -285,9 +300,7 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
         row.directors.length > 0 ? (
           <Flex vertical gap={2}>
             {row.directors.map((d) => (
-              <Typography.Text key={d.id} style={{ fontSize: 13 }}>
-                {d.fullName}
-              </Typography.Text>
+              <Typography.Text key={d.id}>{d.fullName}</Typography.Text>
             ))}
           </Flex>
         ) : (
@@ -315,20 +328,26 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
       dataIndex: 'courseCode',
       key: 'courseCode',
       width: 120,
-      render: (code: string, row) => (
-        <Link to={generatePath(ROUTES.courseDetail, { courseId: row.id })}>
+      render: (code: string, row) =>
+        canViewCourses ? (
+          <Link to={generatePath(ROUTES.courseDetail, { courseId: row.id })}>
+            <Typography.Text strong>{code}</Typography.Text>
+          </Link>
+        ) : (
           <Typography.Text strong>{code}</Typography.Text>
-        </Link>
-      ),
+        ),
     },
     {
       title: 'Tên học phần',
       key: 'courseName',
-      render: (_, row) => (
-        <Link to={generatePath(ROUTES.courseDetail, { courseId: row.id })}>
-          {row.courseName}
-        </Link>
-      ),
+      render: (_, row) =>
+        canViewCourses ? (
+          <Link to={generatePath(ROUTES.courseDetail, { courseId: row.id })}>
+            {row.courseName}
+          </Link>
+        ) : (
+          row.courseName
+        ),
     },
     {
       title: 'Số TC',
@@ -351,13 +370,17 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
       key: 'ownerGroup',
       render: (_, row) =>
         row.ownerGroup ? (
-          <Link
-            to={generatePath(ROUTES.subjectGroupDetail, {
-              groupId: row.ownerGroup.id,
-            })}
-          >
-            {row.ownerGroup.groupName}
-          </Link>
+          canViewSubjectGroups ? (
+            <Link
+              to={generatePath(ROUTES.subjectGroupDetail, {
+                groupId: row.ownerGroup.id,
+              })}
+            >
+              {row.ownerGroup.groupName}
+            </Link>
+          ) : (
+            row.ownerGroup.groupName
+          )
         ) : (
           <Typography.Text type="secondary">Chưa gán</Typography.Text>
         ),
@@ -380,40 +403,54 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
         </Tag>
       ),
     },
-    {
-      title: 'Thao tác',
-      key: 'actions',
-      width: 72,
-      align: 'center',
-      fixed: 'right',
-      render: (_, row) => (
-        <RowActionMenu
-          ariaLabel={`Thao tác học phần ${row.courseCode}`}
-          items={[
-            {
-              key: 'detail',
-              icon: <EyeOutlined />,
-              label: (
-                <Link
-                  to={generatePath(ROUTES.courseDetail, { courseId: row.id })}
-                >
-                  Chi tiết HP
-                </Link>
-              ),
+    ...(canViewCourses || canViewSyllabi
+      ? [
+          {
+            title: 'Thao tác',
+            key: 'actions',
+            width: 72,
+            align: 'center' as const,
+            fixed: 'right' as const,
+            render: (_: unknown, row: MajorOverviewCourse) => {
+              const items: MenuProps['items'] = [];
+              if (canViewCourses) {
+                items.push({
+                  key: 'detail',
+                  icon: <EyeOutlined />,
+                  label: (
+                    <Link
+                      to={generatePath(ROUTES.courseDetail, {
+                        courseId: row.id,
+                      })}
+                    >
+                      Chi tiết học phần
+                    </Link>
+                  ),
+                });
+              }
+              if (canViewSyllabi) {
+                items.push({
+                  key: 'syllabus',
+                  icon: <FileTextOutlined />,
+                  label: (
+                    <Link
+                      to={generatePath(ROUTES.syllabus, { courseId: row.id })}
+                    >
+                      Đề cương
+                    </Link>
+                  ),
+                });
+              }
+              return (
+                <RowActionMenu
+                  ariaLabel={`Thao tác học phần ${row.courseCode}`}
+                  items={items}
+                />
+              );
             },
-            {
-              key: 'syllabus',
-              icon: <FileTextOutlined />,
-              label: (
-                <Link to={generatePath(ROUTES.syllabus, { courseId: row.id })}>
-                  Đề cương
-                </Link>
-              ),
-            },
-          ]}
-        />
-      ),
-    },
+          },
+        ]
+      : []),
   ];
 
   const cohortColumns: ColumnsType<MajorOverviewCohortBreakdown> = [
@@ -455,11 +492,16 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
     {
       title: 'Tên nhóm chuyên môn',
       key: 'groupName',
-      render: (_, row) => (
-        <Link to={generatePath(ROUTES.subjectGroupDetail, { groupId: row.id })}>
-          {row.groupName}
-        </Link>
-      ),
+      render: (_, row) =>
+        canViewSubjectGroups ? (
+          <Link
+            to={generatePath(ROUTES.subjectGroupDetail, { groupId: row.id })}
+          >
+            {row.groupName}
+          </Link>
+        ) : (
+          row.groupName
+        ),
     },
     {
       title: 'Giảng viên',
@@ -486,33 +528,37 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
         </Tag>
       ),
     },
-    {
-      title: 'Thao tác',
-      key: 'actions',
-      width: 72,
-      align: 'center',
-      fixed: 'right',
-      render: (_, row) => (
-        <RowActionMenu
-          ariaLabel={`Thao tác nhóm ${row.groupCode}`}
-          items={[
-            {
-              key: 'detail',
-              icon: <EyeOutlined />,
-              label: (
-                <Link
-                  to={generatePath(ROUTES.subjectGroupDetail, {
-                    groupId: row.id,
-                  })}
-                >
-                  Xem chi tiết
-                </Link>
-              ),
-            },
-          ]}
-        />
-      ),
-    },
+    ...(canViewSubjectGroups
+      ? [
+          {
+            title: 'Thao tác',
+            key: 'actions',
+            width: 72,
+            align: 'center' as const,
+            fixed: 'right' as const,
+            render: (_: unknown, row: MajorOverviewSubjectGroup) => (
+              <RowActionMenu
+                ariaLabel={`Thao tác nhóm ${row.groupCode}`}
+                items={[
+                  {
+                    key: 'detail',
+                    icon: <EyeOutlined />,
+                    label: (
+                      <Link
+                        to={generatePath(ROUTES.subjectGroupDetail, {
+                          groupId: row.id,
+                        })}
+                      >
+                        Xem chi tiết
+                      </Link>
+                    ),
+                  },
+                ]}
+              />
+            ),
+          },
+        ]
+      : []),
   ];
 
   const tabItems = [
@@ -643,12 +689,16 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
                   >
                     <Button size="small">CTĐT thuộc khoa</Button>
                   </Link>
-                  <Link to={ROUTES.subjectGroups}>
-                    <Button size="small">Nhóm chuyên môn</Button>
-                  </Link>
-                  <Link to={ROUTES.orgUnits}>
-                    <Button size="small">Cơ cấu tổ chức</Button>
-                  </Link>
+                  {canViewSubjectGroups && (
+                    <Link to={ROUTES.subjectGroups}>
+                      <Button size="small">Nhóm chuyên môn</Button>
+                    </Link>
+                  )}
+                  {canManageOrgUnits && (
+                    <Link to={ROUTES.orgUnits}>
+                      <Button size="small">Cơ cấu tổ chức</Button>
+                    </Link>
+                  )}
                 </Space>
               </Flex>
             ) : (
@@ -656,14 +706,20 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
                 <Typography.Text type="secondary">
                   Ngành chưa gắn khoa phụ trách cụ thể (toàn trường).
                 </Typography.Text>
-                <Space wrap size="small">
-                  <Link to={ROUTES.subjectGroups}>
-                    <Button size="small">Nhóm chuyên môn</Button>
-                  </Link>
-                  <Link to={ROUTES.orgUnits}>
-                    <Button size="small">Cơ cấu tổ chức</Button>
-                  </Link>
-                </Space>
+                {(canViewSubjectGroups || canManageOrgUnits) && (
+                  <Space wrap size="small">
+                    {canViewSubjectGroups && (
+                      <Link to={ROUTES.subjectGroups}>
+                        <Button size="small">Nhóm chuyên môn</Button>
+                      </Link>
+                    )}
+                    {canManageOrgUnits && (
+                      <Link to={ROUTES.orgUnits}>
+                        <Button size="small">Cơ cấu tổ chức</Button>
+                      </Link>
+                    )}
+                  </Space>
+                )}
               </Flex>
             )}
           </Card>

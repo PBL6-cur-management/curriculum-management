@@ -32,14 +32,20 @@ export function OrgUnitDetailPanel({
     try {
       if (unit.status === 'ACTIVE') await deactivate.mutateAsync(unit.id);
       else await activate.mutateAsync(unit.id);
+      void message.success(
+        unit.status === 'ACTIVE'
+          ? 'Đã ngừng hoạt động đơn vị.'
+          : 'Đã kích hoạt lại đơn vị.',
+      );
     } catch (error) {
       message.error(
         error instanceof ApiError ? error.message : 'Không thể cập nhật đơn vị',
       );
+      if (unit.status === 'ACTIVE') throw error;
     }
   }
-  function confirmDeactivate() {
-    modal.confirm({
+  async function confirmDeactivate() {
+    await modal.confirm({
       title: 'Ngừng hoạt động đơn vị?',
       content: 'Đơn vị không bị xóa.',
       okText: 'Ngừng hoạt động',
@@ -95,12 +101,21 @@ export function OrgUnitDetailPanel({
             <Button onClick={() => onAddChild(unit)}>Thêm đơn vị con</Button>
           )}
         {unit.status === 'ACTIVE' && unit.unitType !== 'UNIVERSITY' && (
-          <Button danger onClick={confirmDeactivate}>
+          <Button
+            danger
+            loading={deactivate.isPending}
+            onClick={confirmDeactivate}
+          >
             Ngừng hoạt động
           </Button>
         )}
         {unit.status === 'INACTIVE' && (
-          <Button onClick={() => void changeStatus()}>Kích hoạt lại</Button>
+          <Button
+            loading={activate.isPending}
+            onClick={() => void changeStatus()}
+          >
+            Kích hoạt lại
+          </Button>
         )}
       </Space>
     </Card>

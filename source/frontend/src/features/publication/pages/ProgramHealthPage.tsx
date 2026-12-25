@@ -11,6 +11,8 @@ import {
 import { useState } from 'react';
 import { generatePath, Link, useParams } from 'react-router';
 import { ROUTES } from '../../../routes';
+import { PERMISSIONS } from '../../../shared/auth/permissions';
+import { useCan } from '../../../shared/auth/useCan';
 import {
   PageHeader,
   PageSkeleton,
@@ -48,6 +50,11 @@ function repairLink(
   issue: HealthIssue,
   programId: string,
   versionId: string,
+  perms: {
+    canViewOutcomes: boolean;
+    canViewSyllabus: boolean;
+    canViewCourses: boolean;
+  },
 ): { to: string; label: string } | null {
   const params = { programId, versionId };
   switch (target) {
@@ -67,12 +74,14 @@ function repairLink(
         label: 'Kiểm tra nhất quán',
       };
     case 'COURSE_PLO_MATRIX':
-      return {
-        to: generatePath(ROUTES.coursePloMatrix, params),
-        label: 'Ma trận học phần–PLO',
-      };
+      return perms.canViewOutcomes
+        ? {
+            to: generatePath(ROUTES.coursePloMatrix, params),
+            label: 'Ma trận học phần–PLO',
+          }
+        : null;
     case 'ITEM_CLO_PLO':
-      return issue.itemId
+      return perms.canViewOutcomes && issue.itemId
         ? {
             to: generatePath(ROUTES.itemCloPlo, {
               ...params,
@@ -82,14 +91,14 @@ function repairLink(
           }
         : null;
     case 'SYLLABUS':
-      return issue.courseId
+      return perms.canViewSyllabus && issue.courseId
         ? {
             to: generatePath(ROUTES.syllabus, { courseId: issue.courseId }),
             label: 'Đề cương học phần',
           }
         : null;
     case 'COURSE':
-      return issue.courseId
+      return perms.canViewCourses && issue.courseId
         ? {
             to: generatePath(ROUTES.courseDetail, { courseId: issue.courseId }),
             label: 'Học phần',
@@ -104,6 +113,9 @@ function repairLink(
 export default function ProgramHealthPage() {
   const { programId = '', versionId = '' } = useParams();
   const health = useProgramHealth(programId, versionId);
+  const canViewOutcomes = useCan(PERMISSIONS.outcomeView);
+  const canViewSyllabus = useCan(PERMISSIONS.syllabusView);
+  const canViewCourses = useCan(PERMISSIONS.courseView);
   const [category, setCategory] = useState<HealthCategory | 'ALL'>('ALL');
 
   if (health.isPending) return <PageSkeleton />;
@@ -137,7 +149,17 @@ export default function ProgramHealthPage() {
       width: 170,
       render: (_, issue) => HEALTH_CATEGORY_LABELS[issue.category],
     },
-    { title: 'Nội dung', dataIndex: 'message', key: 'message' },
+    {
+      title: 'Nội dung',
+      dataIndex: 'message',
+      key: 'message',
+      width: 400,
+      render: (msg: string) => (
+        <span style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
+          {msg}
+        </span>
+      ),
+    },
     {
       title: 'HK',
       key: 'semester',
@@ -150,7 +172,11 @@ export default function ProgramHealthPage() {
       key: 'repair',
       width: 190,
       render: (_, issue) => {
-        const link = repairLink(issue.target, issue, programId, versionId);
+        const link = repairLink(issue.target, issue, programId, versionId, {
+          canViewOutcomes,
+          canViewSyllabus,
+          canViewCourses,
+        });
         return link ? <Link to={link.to}>{link.label}</Link> : null;
       },
     },
@@ -218,7 +244,7 @@ export default function ProgramHealthPage() {
             columns={columns}
             dataSource={shown}
             pagination={shown.length > 50 ? { pageSize: 50 } : false}
-            scroll={{ x: 'max-content' }}
+            scroll={{ x: 930 }}
             locale={{ emptyText: 'Không có cảnh báo trong nhóm này' }}
           />
           <Typography.Text type="secondary">

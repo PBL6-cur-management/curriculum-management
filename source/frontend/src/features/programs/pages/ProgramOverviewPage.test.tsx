@@ -175,7 +175,7 @@ describe('ProgramOverviewPage', () => {
       permissions: [...ME.permissions, 'version.assignCohort'],
     });
     await openTab('Phiên bản');
-    await openTab('Lịch sử gán phiên bản');
+    await openTab('Gán cho từng khóa');
     expect(await here()).toBe('/programs/p1/cohort-versions');
   });
   it('hides cohort assignment without permission', async () => {
@@ -183,7 +183,7 @@ describe('ProgramOverviewPage', () => {
     await openTab('Phiên bản');
     expect(await here()).toBe('/programs/p1/versions');
     expect(
-      screen.queryByRole('tab', { name: 'Lịch sử gán phiên bản' }),
+      screen.queryByRole('tab', { name: 'Gán cho từng khóa' }),
     ).not.toBeInTheDocument();
   });
   it('shows the Draft info, the status and the way to the later sections', async () => {
@@ -397,7 +397,7 @@ describe('ProgramOverviewPage', () => {
       { ...ME, permissions: ['program.view', 'changeRequest.create'] },
     );
     expect(
-      await screen.findByText(/chưa phân tách chuyên ngành con/),
+      await screen.findByText(/chưa phân tách định hướng chuyên sâu/),
     ).toBeInTheDocument();
     const button = await screen.findByRole('button', {
       name: 'Tạo đề xuất chỉnh sửa CTĐT',
@@ -492,7 +492,7 @@ describe('ProgramOverviewPage', () => {
       screen.getByRole('link', { name: /Quay lại đề xuất DX-2026-0113/ }),
     ).toHaveAttribute('href', '/change-requests/req123/edit');
     expect(
-      screen.getByRole('button', { name: 'Về bàn soạn đề xuất' }),
+      screen.getByRole('button', { name: 'Về trang soạn đề xuất' }),
     ).toBeInTheDocument();
 
     // Verify sub-tabs navigation stays on the working copy
@@ -500,8 +500,8 @@ describe('ProgramOverviewPage', () => {
     expect(await here()).toBe('/programs/p1/versions/v_copy/elective-groups');
   });
 
-  it('shows applied intake cohorts per version in the versions table', async () => {
-    renderPage({
+  it('shows applied intake cohorts per version as links only with semester.manage', async () => {
+    const programWithCohorts = {
       ...PROGRAM,
       draftVersion: null,
       currentVersion: { id: 'v2', versionNumber: '2.0', status: 'ACTIVE' },
@@ -530,6 +530,10 @@ describe('ProgramOverviewPage', () => {
           cohorts: [],
         },
       ],
+    };
+    renderPage(programWithCohorts, [], {
+      ...ME,
+      permissions: [...ME.permissions, 'semester.manage'],
     });
     expect(
       await screen.findByText('Khóa tuyển sinh áp dụng'),
@@ -539,5 +543,30 @@ describe('ProgramOverviewPage', () => {
     expect(k26).toHaveAttribute('href', '/cohorts/c26');
     expect(k25).toHaveAttribute('href', '/cohorts/c25');
     expect(screen.getByText('Chưa gán')).toBeInTheDocument();
+  });
+
+  it('renders cohort badges as plain tags without semester.manage permission', async () => {
+    renderPage(
+      {
+        ...PROGRAM,
+        draftVersion: null,
+        currentVersion: { id: 'v2', versionNumber: '2.0', status: 'ACTIVE' },
+        versions: [{ id: 'v2', versionNumber: '2.0', status: 'ACTIVE' }],
+        releasedVersions: [
+          {
+            id: 'v2',
+            versionNumber: '2.0',
+            status: 'ACTIVE',
+            decisionNumber: null,
+            releaseYear: 2025,
+            cohorts: [{ id: 'c26', cohortCode: 'K2026', intakeYear: 2026 }],
+          },
+        ],
+      },
+      [],
+      ME,
+    );
+    expect(await screen.findByText('K2026')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'K2026' })).not.toBeInTheDocument();
   });
 });

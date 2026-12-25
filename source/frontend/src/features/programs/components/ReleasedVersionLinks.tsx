@@ -51,9 +51,15 @@ export function ReleasedVersionLinks({
     generatePath(ROUTES.curriculum, { programId, versionId });
 
   return (
-    <Flex vertical gap={2} align="flex-start">
+    <Flex vertical gap={2} align="flex-start" style={{ maxWidth: '100%' }}>
       {sorted.slice(0, INLINE_COUNT).map((version) => (
-        <Flex key={version.id} align="center" gap={6}>
+        <Flex
+          key={version.id}
+          align="center"
+          gap={6}
+          wrap
+          style={{ maxWidth: '100%' }}
+        >
           <Tooltip
             title={<VersionDetails version={version} />}
             trigger={['hover', 'focus']}
@@ -120,7 +126,7 @@ export function ReleasedVersionLinks({
             style={{
               padding: 0,
               height: 'auto',
-              fontSize: 12,
+              fontSize: 13,
               lineHeight: 1.4,
               color: palette.brand,
             }}

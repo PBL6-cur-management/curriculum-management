@@ -38,6 +38,15 @@ const LABELS = {
   cloIds: 'CLO đạt được',
 } as const;
 
+const hasVisibleRichText = (html: string | null | undefined): boolean =>
+  Boolean(
+    html &&
+      html
+        .replace(/<[^>]*>/g, '')
+        .replace(/&nbsp;|&#160;/gi, ' ')
+        .trim() !== '',
+  );
+
 export function WeeklyContentModal({
   courseId,
   syllabusId,
@@ -69,16 +78,32 @@ export function WeeklyContentModal({
     else create.mutate({ syllabusId, body }, options);
   };
 
+  const saving = create.isPending || update.isPending;
+
   return (
     <Modal
       open
+      centered
       width={760}
       title={week ? `Sửa ${week.weekLabel}` : 'Thêm tuần'}
       okText="Lưu"
       cancelText="Hủy"
-      onCancel={onClose}
+      closable={!saving}
+      mask={{ closable: !saving }}
+      keyboard={!saving}
+      cancelButtonProps={{ disabled: saving }}
+      onCancel={() => {
+        if (!saving) onClose();
+      }}
       onOk={() => form.submit()}
-      confirmLoading={create.isPending || update.isPending}
+      confirmLoading={saving}
+      styles={{
+        body: {
+          maxHeight: 'calc(100vh - 200px)',
+          overflowY: 'auto',
+          paddingInlineEnd: 4,
+        },
+      }}
       destroyOnHidden
     >
       <Form<WeeklyFormValues>
@@ -109,7 +134,7 @@ export function WeeklyContentModal({
           rules={[
             {
               validator: (_rule, value: string | null | undefined) =>
-                value
+                hasVisibleRichText(value)
                   ? Promise.resolve()
                   : Promise.reject(new Error(CONTENT_REQUIRED)),
             },
@@ -132,7 +157,7 @@ export function WeeklyContentModal({
             mode="multiple"
             allowClear
             aria-label={LABELS.cloIds}
-            optionFilterProp="label"
+            showSearch={{ optionFilterProp: 'label' }}
             placeholder={clos.length === 0 ? NO_CLOS : undefined}
             options={clos.map((clo) => ({
               value: clo.id,

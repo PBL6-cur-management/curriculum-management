@@ -54,7 +54,7 @@ export function RequestDraftActions({
               .catch(fail('Không rút được đề xuất.'))
           }
         >
-          <Button>Rút đề xuất</Button>
+          <Button loading={withdraw.isPending}>Rút đề xuất</Button>
         </Popconfirm>
       )}
       {permissions.canDelete && (
@@ -70,7 +70,9 @@ export function RequestDraftActions({
               .catch(fail('Không xóa được đề xuất.'))
           }
         >
-          <Button danger>Xóa</Button>
+          <Button danger loading={remove.isPending}>
+            Xóa
+          </Button>
         </Popconfirm>
       )}
     </Space>

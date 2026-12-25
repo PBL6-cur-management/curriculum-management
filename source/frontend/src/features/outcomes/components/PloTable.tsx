@@ -94,6 +94,7 @@ export function PloTable({ versionId, plos, canEdit, onEdit }: PloTableProps) {
           size="small"
           rowKey="id"
           pagination={false}
+          scroll={{ x: 'max-content' }}
           loading={isSaving}
           columns={columns}
           dataSource={shown}

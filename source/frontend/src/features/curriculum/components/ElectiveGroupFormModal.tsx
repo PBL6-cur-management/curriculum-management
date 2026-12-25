@@ -55,6 +55,7 @@ export function ElectiveGroupFormModal({
   const [form] = Form.useForm<GroupFormValues>();
   const create = useCreateGroup(versionId);
   const update = useUpdateGroup(versionId);
+  const pending = create.isPending || update.isPending;
   const trackOptions = tracks.map((track) => ({
     value: track.id,
     label: `${track.trackCode} — ${track.trackName}`,
@@ -70,7 +71,12 @@ export function ElectiveGroupFormModal({
       minCourses: values.minCourses ?? null,
     };
     const options = {
-      onSuccess: onClose,
+      onSuccess: () => {
+        void message.success(
+          group ? 'Đã cập nhật nhóm tự chọn.' : 'Đã thêm nhóm tự chọn.',
+        );
+        onClose();
+      },
       onError: (reason: unknown) => {
         if (!applyFieldErrors(form, reason))
           void message.error(errorMessage(reason, 'Không lưu được nhóm.'));
@@ -83,12 +89,19 @@ export function ElectiveGroupFormModal({
   return (
     <Modal
       open
+      centered
       title={group ? `Sửa nhóm ${group.groupCode}` : 'Thêm nhóm tự chọn'}
       okText="Lưu"
       cancelText="Hủy"
-      onCancel={onClose}
+      closable={!pending}
+      keyboard={!pending}
+      mask={{ closable: !pending }}
+      cancelButtonProps={{ disabled: pending }}
+      onCancel={() => {
+        if (!pending) onClose();
+      }}
       onOk={() => form.submit()}
-      confirmLoading={create.isPending || update.isPending}
+      confirmLoading={pending}
       destroyOnHidden
     >
       <Form<GroupFormValues>
@@ -138,7 +151,7 @@ export function ElectiveGroupFormModal({
         >
           <Input />
         </Form.Item>
-        <Form.Item name="trackId" label="Định hướng / Chuyên ngành">
+        <Form.Item name="trackId" label="Định hướng chuyên sâu">
           <Select
             allowClear
             placeholder="Khung chung (tất cả định hướng)"

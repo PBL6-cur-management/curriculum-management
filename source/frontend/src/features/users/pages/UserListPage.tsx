@@ -23,12 +23,12 @@ import { TemporaryPasswordModal } from '../components/TemporaryPasswordModal';
 import { formatEmpty } from '../../../shared/design-system';
 
 const ROLE_LABELS: Record<string, string> = {
-  R1: 'R1 — Phòng Đào tạo và Bảo đảm chất lượng',
-  R2: 'R2 — Ban lãnh đạo khoa',
-  R3: 'R3 — Giám đốc CTĐT',
-  R4: 'R4 — Điều phối nhóm chuyên môn',
-  R5: 'R5 — Giảng viên',
-  R6: 'R6 — Sinh viên',
+  R1: 'Phòng Đào tạo và Bảo đảm chất lượng',
+  R2: 'Ban lãnh đạo khoa',
+  R3: 'Giám đốc CTĐT',
+  R4: 'Điều phối nhóm chuyên môn',
+  R5: 'Giảng viên',
+  R6: 'Sinh viên',
 };
 
 export function UserListPage() {
@@ -45,9 +45,7 @@ export function UserListPage() {
     const map: Record<string, string> = { ...ROLE_LABELS };
     if (Array.isArray(roles)) {
       for (const role of roles) {
-        if (!map[role.roleCode]) {
-          map[role.roleCode] = `${role.roleCode} — ${role.roleName}`;
-        }
+        map[role.roleCode] = role.roleName;
       }
     }
     return map;
@@ -82,9 +80,7 @@ export function UserListPage() {
       title: 'Vai trò',
       dataIndex: 'activeRoleCodes',
       render: (roles: string[]) =>
-        roles.map((role) => (
-          <Tag key={role}>{roleLabels[role] ?? role}</Tag>
-        )),
+        roles.map((role) => <Tag key={role}>{roleLabels[role] ?? role}</Tag>),
     },
     {
       title: 'Trạng thái',

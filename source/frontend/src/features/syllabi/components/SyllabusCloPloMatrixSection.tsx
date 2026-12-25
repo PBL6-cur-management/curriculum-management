@@ -14,6 +14,8 @@ import { useState } from 'react';
 import { generatePath, Link } from 'react-router';
 import { ROUTES } from '../../../routes';
 import { ApiError } from '../../../shared/api/client';
+import { PERMISSIONS } from '../../../shared/auth/permissions';
+import { useCan } from '../../../shared/auth/useCan';
 import type { CourseUsage, Syllabus } from '../api/syllabi';
 import { useSyllabusCloPloMatrix } from '../hooks/useSyllabusCloPloMatrix';
 import { SectionEmptyState } from './SectionEmptyState';
@@ -68,6 +70,7 @@ export function SyllabusCloPloMatrixSection({
   syllabus,
   programsUsing,
 }: SyllabusCloPloMatrixSectionProps) {
+  const canViewOutcomes = useCan(PERMISSIONS.outcomeView);
   const programs = [
     ...new Map(
       programsUsing.map((program) => [programKey(program), program]),
@@ -157,28 +160,23 @@ export function SyllabusCloPloMatrixSection({
           </Typography.Text>
           <Select
             aria-label="Chương trình đào tạo cho ma trận CLO–PLO"
-            showSearch
-            optionFilterProp="title"
+            showSearch={{ optionFilterProp: 'title' }}
             style={{ width: '100%', maxWidth: 540 }}
             value={programKey(selected)}
             onChange={setSelectedKey}
             options={programOptions(programs)}
           />
         </Flex>
-        <Link
-          to={
-            selected.versionId
-              ? generatePath(ROUTES.cloPloMatrix, {
-                  programId: selected.programId,
-                  versionId: selected.versionId,
-                })
-              : generatePath(ROUTES.programDetail, {
-                  programId: selected.programId,
-                })
-          }
-        >
-          Mở ma trận CLO–PLO
-        </Link>
+        {enabled && !unavailable && selected.versionId && canViewOutcomes && (
+          <Link
+            to={generatePath(ROUTES.cloPloMatrix, {
+              programId: selected.programId,
+              versionId: selected.versionId,
+            })}
+          >
+            Mở ma trận CLO–PLO
+          </Link>
+        )}
       </Flex>
       {!enabled || unavailable ? (
         <SectionEmptyState description="Không có quyền xem chi tiết ma trận của CTĐT này hoặc chưa cấu hình PLO." />

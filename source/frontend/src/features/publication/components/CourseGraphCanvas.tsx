@@ -92,7 +92,7 @@ function nodeData(
       labelFill: current ? palette.brandStrong : palette.slate900,
       labelFontFamily: fontStack,
       labelFontWeight: current ? 600 : 400,
-      labelFontSize: focus ? 14 : 12,
+      labelFontSize: focus ? 14 : 13,
       labelLineHeight: focus ? 18 : 14,
       cursor: current ? 'default' : 'pointer',
     },
@@ -151,7 +151,7 @@ export function CourseGraphCanvas({
       onUnavailable();
       return;
     }
-    if (context) context.font = `${focus ? 14 : 12}px ${fontStack}`;
+    if (context) context.font = `${focus ? 14 : 13}px ${fontStack}`;
     const measure = (text: string) =>
       context?.measureText(text).width ?? Array.from(text).length * 7;
     let instance: Graph;
@@ -320,7 +320,7 @@ export function CourseGraphCanvas({
               justifyContent: 'center',
               borderRadius: 8,
               background: 'var(--ctdt-color-fill-quaternary)',
-              fontSize: 12,
+              fontSize: 13,
               fontWeight: 600,
               color: 'var(--ctdt-color-text-secondary)',
               zIndex: 1,

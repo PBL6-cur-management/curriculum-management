@@ -59,8 +59,15 @@ export function AddRelationModal({ course, onClose }: AddRelationModalProps) {
   return (
     <Modal
       open
+      centered
       title={`Thêm quan hệ cho ${course.courseCode}`}
-      onCancel={onClose}
+      closable={!create.isPending}
+      mask={{ closable: !create.isPending }}
+      keyboard={!create.isPending}
+      cancelButtonProps={{ disabled: create.isPending }}
+      onCancel={() => {
+        if (!create.isPending) onClose();
+      }}
       onOk={() => form.submit()}
       confirmLoading={create.isPending}
       okText="Lưu"
@@ -82,7 +89,7 @@ export function AddRelationModal({ course, onClose }: AddRelationModalProps) {
       >
         <Form.Item
           name="choice"
-          label={course.courseCode}
+          label={`Loại quan hệ của học phần ${course.courseCode}`}
           rules={[{ required: true, message: 'Chọn loại quan hệ.' }]}
         >
           <Select

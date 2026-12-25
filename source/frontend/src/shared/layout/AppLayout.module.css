@@ -67,7 +67,7 @@
 
 .brandSubtitle {
   color: #475569;
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 1.25;
   white-space: nowrap;
@@ -83,6 +83,17 @@
   border-color: var(--ctdt-color-border-secondary);
 }
 
+.navigation
+  :global(.ant-menu-inline:not(.ant-menu-inline-collapsed) .ant-menu-item) {
+  height: auto;
+  min-height: 42px;
+  line-height: 1.35;
+  white-space: normal;
+  padding-block: 6px;
+}
+.navigation :global(.ant-menu-title-content) {
+  white-space: normal;
+}
 .navigation {
   flex: 1;
   min-height: 0;
@@ -191,35 +202,23 @@
 
 .roleBadge {
   flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 28px;
-  height: 24px;
-  padding-inline: 5px;
-  border-radius: 5px;
-  background: var(--ctdt-color-primary, #0071a6);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  line-height: 1;
+  color: var(--ctdt-color-primary);
+  font-size: 17px;
 }
 
 .roleLabel {
   flex: 1;
   min-width: 0;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   line-height: 1.3;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .roleSwapIcon {
   flex: none;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--ctdt-color-primary, #0071a6);
   opacity: 0.8;
 }
@@ -232,29 +231,9 @@
   padding-block: 2px;
 }
 
-.roleMenuCode {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 26px;
-  height: 20px;
-  padding-inline: 5px;
-  border-radius: 5px;
-  background: rgba(0, 113, 166, 0.1);
-  color: var(--ctdt-color-primary, #0071a6);
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.roleMenuCodeActive {
-  background: var(--ctdt-color-primary, #0071a6);
-  color: #fff;
-}
-
 .roleMenuName {
   flex: 1;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.35;
 }
 

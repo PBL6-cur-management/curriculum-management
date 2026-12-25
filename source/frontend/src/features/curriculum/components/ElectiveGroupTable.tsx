@@ -136,6 +136,7 @@ export function ElectiveGroupTable({
                               void message.error(
                                 errorMessage(reason, 'Không xóa được nhóm.'),
                               );
+                              throw reason;
                             }),
                       });
                     },

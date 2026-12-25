@@ -12,10 +12,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CourseListPage, toCourseQuery } from './CourseListPage';
 
 const allowed = vi.hoisted(() => new Set<string>());
-const download = vi.hoisted(() => vi.fn());
-vi.mock('../../reports/api/reports', () => ({
-  downloadCoursesSummary: download,
-}));
 vi.mock('../../../shared/auth/useCan', () => ({
   useCan: (code: string) => allowed.has(code),
 }));
@@ -98,10 +94,9 @@ function renderPage(path = '/courses') {
 describe('CourseListPage', () => {
   beforeEach(() => {
     allowed.clear();
-    download.mockReset();
   });
 
-  it('keeps picker scope out of catalog URLs and explains faculty-only export filtering', async () => {
+  it('keeps picker scope out of catalog URLs and omits Excel export UI', async () => {
     const fetchMock = mockFetch();
     renderPage(
       '/courses?ownerFacultyId=f1&ownerGroupId=g1&q=IT&isCore=false&knowledgeBlockId=kb1&allCatalog=true',
@@ -114,11 +109,9 @@ describe('CourseListPage', () => {
     expect(params.get('isCore')).toBe('false');
     expect(await screen.findByText('Cơ sở ngành')).toBeVisible();
     expect(screen.getByText('Không cốt lõi')).toBeVisible();
-    expect(screen.getByText(/Chỉ bộ lọc khoa áp dụng/)).toBeVisible();
-    fireEvent.click(
-      screen.getByRole('button', { name: /Xuất Excel thống kê/ }),
-    );
-    await waitFor(() => expect(download).toHaveBeenCalledWith('f1'));
+    expect(
+      screen.queryByRole('button', { name: /Xuất Excel thống kê/ }),
+    ).not.toBeInTheDocument();
   });
 
   it('resets pagination and keeps false when filtering by non-core courses', async () => {

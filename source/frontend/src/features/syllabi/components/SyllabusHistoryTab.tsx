@@ -1,6 +1,8 @@
-import { Button, Drawer, Result, Skeleton, Table, Tag } from 'antd';
+import { Button, Drawer, Result, Skeleton, Space, Table, Tag } from 'antd';
 import { generatePath, Link } from 'react-router';
 import { ROUTES } from '../../../routes';
+import { PERMISSIONS } from '../../../shared/auth/permissions';
+import { useCan } from '../../../shared/auth/useCan';
 import type { TableColumnsType } from 'antd';
 import { useState } from 'react';
 import type {
@@ -30,6 +32,7 @@ export function SyllabusHistoryTab({
   programsUsing,
 }: SyllabusHistoryTabProps) {
   const { data = [], isPending, isError } = useSyllabusHistory(courseId);
+  const canViewRequests = useCan(PERMISSIONS.changeRequestView);
   const [viewingId, setViewingId] = useState<string | null>(null);
   const revision = useSyllabusRevision(courseId, viewingId);
 
@@ -90,20 +93,22 @@ export function SyllabusHistoryTab({
       title: 'Thao tác',
       key: 'actions',
       render: (_value, row) => (
-        <>
-          {row.status === 'PENDING' && row.originRequestId && (
-            <Link
-              to={generatePath(ROUTES.changeRequestDetail, {
-                requestId: row.originRequestId,
-              })}
-            >
-              Đề xuất gốc
-            </Link>
-          )}
+        <Space size="small">
+          {canViewRequests &&
+            row.status === 'PENDING' &&
+            row.originRequestId && (
+              <Link
+                to={generatePath(ROUTES.changeRequestDetail, {
+                  requestId: row.originRequestId,
+                })}
+              >
+                Đề xuất gốc
+              </Link>
+            )}
           <Button type="link" size="small" onClick={() => setViewingId(row.id)}>
             Xem chi tiết
           </Button>
-        </>
+        </Space>
       ),
     },
   ];
@@ -116,13 +121,14 @@ export function SyllabusHistoryTab({
         loading={isPending}
         columns={columns}
         dataSource={data}
+        scroll={{ x: 'max-content' }}
         pagination={false}
         locale={{ emptyText: NO_HISTORY }}
       />
       <Drawer
         open={viewingId !== null}
         title={drawerTitle}
-        width={900}
+        size={900}
         onClose={() => setViewingId(null)}
         destroyOnHidden
       >

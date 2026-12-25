@@ -137,14 +137,28 @@ export function RoleEditorDrawer({
 
   function copyFromRole(sourceRoleCode: string) {
     const changes = templateChanges(sourceRoleCode);
+    const sourceName = roles.find(
+      (r) => r.roleCode === sourceRoleCode,
+    )?.roleName;
     setPending(changes);
     void message.info(
       changes.size > 0
-        ? `Đã nạp bộ quyền mẫu từ ${sourceRoleCode} (${changes.size} quyền thay đổi — bấm Áp dụng để lưu).`
-        : `Vai trò này đã có bộ quyền giống ${sourceRoleCode}.`,
+        ? `Đã nạp bộ quyền mẫu từ ${sourceName} (${changes.size} quyền thay đổi — bấm Áp dụng để lưu).`
+        : `Vai trò này đã có bộ quyền giống ${sourceName}.`,
     );
   }
 
+  function requestClose() {
+    if (saving) return;
+    if (!pending.size) return close();
+    modal.confirm({
+      title: 'Bỏ các thay đổi chưa áp dụng?',
+      okText: 'Bỏ thay đổi',
+      cancelText: 'Tiếp tục chỉnh sửa',
+      okButtonProps: { danger: true },
+      onOk: close,
+    });
+  }
   function close() {
     setPending(new Map());
     setSelectedCodes(new Set());
@@ -267,7 +281,7 @@ export function RoleEditorDrawer({
       permissions.find((item) => item.permissionCode === code)
         ?.permissionName ?? code;
     modal.confirm({
-      title: `Áp dụng ${changes.length} thay đổi cho ${roleCode}?`,
+      title: `Áp dụng ${changes.length} thay đổi cho ${role?.roleName}?`,
       width: 560,
       okText: 'Áp dụng',
       cancelText: 'Xem lại',
@@ -310,7 +324,7 @@ export function RoleEditorDrawer({
             remaining.delete(code);
           }
           message.success(
-            `Đã áp dụng ${changes.length} thay đổi cho ${roleCode}`,
+            `Đã áp dụng ${changes.length} thay đổi cho ${role?.roleName}`,
           );
           close();
         } catch (error) {
@@ -336,13 +350,17 @@ export function RoleEditorDrawer({
   return (
     <Drawer
       open={Boolean(role)}
-      onClose={close}
+      onClose={requestClose}
+      closable={!saving}
+      keyboard={!saving}
+      mask={{ closable: !saving }}
       size={860}
       title={
         role ? (
           <Flex align="center" gap={10} wrap>
             <span>
-              Quyền của {role.roleCode} · {role.roleName}
+              Quyền của {!role.isSystemRole && role.roleCode + ' · '}
+              {role.roleName}
             </span>
             <Tag color="blue">
               Đang cấp {grantedTotal}/{permissions.length}
@@ -362,6 +380,7 @@ export function RoleEditorDrawer({
               <Button
                 size="small"
                 icon={<UndoOutlined />}
+                disabled={saving}
                 onClick={() => setPending(new Map())}
               >
                 Hoàn tác
@@ -369,7 +388,9 @@ export function RoleEditorDrawer({
             )}
           </Space>
           <Flex gap={8}>
-            <Button onClick={close}>Hủy</Button>
+            <Button disabled={saving} onClick={requestClose}>
+              Hủy
+            </Button>
             <Button
               type="primary"
               disabled={!pending.size}
@@ -455,7 +476,7 @@ export function RoleEditorDrawer({
                 </Button>
               )}
               <Divider orientation="vertical" style={{ marginInline: 2 }} />
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              <Typography.Text type="secondary" style={{ fontSize: 13 }}>
                 {selectedCodes.size > 0
                   ? `Áp cho ${selectedCodes.size} quyền đã chọn:`
                   : `Áp cho ${editableVisible.length} quyền đang hiện:`}
@@ -490,7 +511,9 @@ export function RoleEditorDrawer({
                 }}
                 options={otherRoles.map((r) => ({
                   value: r.roleCode,
-                  label: `${r.roleCode} — ${r.roleName}`,
+                  label: r.isSystemRole
+                    ? r.roleName
+                    : `${r.roleCode} — ${r.roleName}`,
                 }))}
               />
             )}
@@ -568,7 +591,7 @@ export function RoleEditorDrawer({
                       <Space size={4}>
                         <Typography.Text
                           type="secondary"
-                          style={{ fontSize: 12 }}
+                          style={{ fontSize: 13 }}
                         >
                           Cả nhóm:
                         </Typography.Text>
@@ -618,6 +641,7 @@ export function RoleEditorDrawer({
                         justify="space-between"
                         align="center"
                         gap={12}
+                        wrap
                         style={{
                           padding: '9px 10px',
                           borderBottom: `1px solid ${token.colorBorderSecondary}`,
@@ -647,7 +671,7 @@ export function RoleEditorDrawer({
                             </Typography.Text>
                             <Typography.Text
                               type="secondary"
-                              style={{ fontSize: 12 }}
+                              style={{ fontSize: 13 }}
                             >
                               {permission.permissionCode}
                             </Typography.Text>
@@ -664,7 +688,9 @@ export function RoleEditorDrawer({
                           </Tooltip>
                         ) : (
                           <Segmented<CellKey>
-                            size="small"
+                            size="middle"
+                            className="permission-editor-options"
+                            disabled={saving}
                             aria-label={`Quyền ${permission.permissionName}`}
                             options={SEGMENT_OPTIONS}
                             value={value(permission)}

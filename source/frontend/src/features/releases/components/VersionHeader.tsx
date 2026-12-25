@@ -1,6 +1,8 @@
 import { Card, Descriptions, Space } from 'antd';
 import { generatePath, Link } from 'react-router';
 import { ROUTES } from '../../../routes';
+import { PERMISSIONS } from '../../../shared/auth/permissions';
+import { useCan } from '../../../shared/auth/useCan';
 import { versionLabel } from '../../../shared/constants/versionLabels';
 import { formatDecisionNumber } from '../../../shared/releases/decisionNumber';
 import type { VersionDetail } from '../api/releases';
@@ -14,6 +16,7 @@ interface VersionHeaderProps {
 
 // MH-47: who released the version, by which decision, from which semester, for which cohorts, and where it came from.
 export function VersionHeader({ version }: VersionHeaderProps) {
+  const canViewChangeRequests = useCan(PERMISSIONS.changeRequestView);
   const link = (target: { id: string; versionNumber: string | null }) => (
     <Link
       to={generatePath(ROUTES.versionDetail, {
@@ -64,13 +67,17 @@ export function VersionHeader({ version }: VersionHeaderProps) {
         </Descriptions.Item>
         <Descriptions.Item label="Đề xuất gốc">
           {version.originRequest ? (
-            <Link
-              to={generatePath(ROUTES.changeRequestDetail, {
-                requestId: version.originRequest.id,
-              })}
-            >
-              {version.originRequest.requestCode}
-            </Link>
+            canViewChangeRequests ? (
+              <Link
+                to={generatePath(ROUTES.changeRequestDetail, {
+                  requestId: version.originRequest.id,
+                })}
+              >
+                {version.originRequest.requestCode}
+              </Link>
+            ) : (
+              version.originRequest.requestCode
+            )
           ) : (
             '—'
           )}

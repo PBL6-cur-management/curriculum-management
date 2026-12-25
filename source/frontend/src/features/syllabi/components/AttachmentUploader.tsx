@@ -65,6 +65,11 @@ export function AttachmentUploader({
         name="materialKind"
         label="Loại tài liệu"
         rules={[{ required: true, message: 'Chọn loại tài liệu.' }]}
+        extra={
+          !materialKind
+            ? 'Vui lòng chọn loại tài liệu trước khi tải tệp lên.'
+            : undefined
+        }
       >
         <Select
           placeholder="Chọn loại tài liệu"
@@ -82,7 +87,11 @@ export function AttachmentUploader({
         multiple={false}
         disabled={upload.isPending || !materialKind}
       >
-        <p>{UPLOAD_PROMPT}</p>
+        <p>
+          {materialKind
+            ? `${UPLOAD_PROMPT} (${MATERIAL_KIND_LABELS[materialKind]})`
+            : UPLOAD_PROMPT}
+        </p>
         <Typography.Text type="secondary">{hint}</Typography.Text>
       </Upload.Dragger>
     </Form>

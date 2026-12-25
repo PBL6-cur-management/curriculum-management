@@ -79,7 +79,18 @@ const COLUMNS: TableColumnsType<ApprovalQueueItem> = [
           </Typography.Text>
         )}
         {item.delegatedFor.map((ref) => (
-          <Tag key={ref.delegationId} color="purple">
+          <Tag
+            key={ref.delegationId}
+            color="purple"
+            style={{
+              maxWidth: '100%',
+              whiteSpace: 'normal',
+              overflowWrap: 'anywhere',
+              marginInlineEnd: 0,
+              height: 'auto',
+              lineHeight: 1.35,
+            }}
+          >
             Duyệt thay {ref.delegator.fullName}
           </Tag>
         ))}
@@ -195,6 +206,7 @@ export function ApprovalQueuePage() {
         loading={isLoading}
         columns={COLUMNS}
         dataSource={filtered}
+        scroll={{ x: 'max-content' }}
         pagination={false}
         locale={{ emptyText: NO_QUEUE }}
       />

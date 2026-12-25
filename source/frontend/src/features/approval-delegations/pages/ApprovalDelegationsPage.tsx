@@ -113,7 +113,7 @@ export function ApprovalDelegationsPage() {
             cancelText="Hủy"
             onConfirm={() => revokeOne(row)}
           >
-            <Button size="small" danger>
+            <Button size="small" danger disabled={revoke.isPending}>
               Thu hồi
             </Button>
           </Popconfirm>

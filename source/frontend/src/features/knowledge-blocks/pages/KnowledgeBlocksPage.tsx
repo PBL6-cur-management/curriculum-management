@@ -1,3 +1,5 @@
+import { modalLock } from '../../../shared/design-system/modalLock';
+import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
 import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
 import {
   Alert,
@@ -18,7 +20,7 @@ import {
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PageHeader } from '../../../shared/design-system';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import type {
@@ -58,28 +60,28 @@ export function KnowledgeBlocksPage() {
 
   const [selectedBlockId, setSelectedBlockId] = useState<string | undefined>();
   const [courseSearch, setCourseSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(courseSearch.trim(), 300);
   const routingCourses = useDirectorRoutingCourses({
     blockId: selectedBlockId,
-    q: courseSearch.trim() || undefined,
+    q: debouncedSearch || undefined,
   });
 
+  useEffect(() => {
+    if (!modalOpen) return;
+    form.resetFields();
+    form.setFieldsValue({
+      blockCode: editing?.blockCode ?? '',
+      blockName: editing?.blockName ?? '',
+      requiresDirectorApproval: editing?.requiresDirectorApproval ?? true,
+    });
+  }, [modalOpen, editing, form]);
   const openCreate = () => {
     setEditing(null);
-    form.setFieldsValue({
-      blockCode: '',
-      blockName: '',
-      requiresDirectorApproval: true,
-    });
     setModalOpen(true);
   };
 
   const openEdit = (row: KnowledgeBlockItem) => {
     setEditing(row);
-    form.setFieldsValue({
-      blockCode: row.blockCode,
-      blockName: row.blockName,
-      requiresDirectorApproval: row.requiresDirectorApproval,
-    });
     setModalOpen(true);
   };
 
@@ -108,12 +110,14 @@ export function KnowledgeBlocksPage() {
     }
   };
 
-  function confirmBlockRouting(
+  async function confirmBlockRouting(
     block: KnowledgeBlockItem,
     requiresDirectorApproval: boolean,
   ) {
-    const rule = requiresDirectorApproval ? 'qua Cấp 2' : 'bỏ qua Cấp 2';
-    modal.confirm({
+    const rule = requiresDirectorApproval
+      ? 'Giám đốc CTĐT duyệt'
+      : 'Không qua Giám đốc CTĐT';
+    await modal.confirm({
       title: `Áp dụng quy định ${rule} cho toàn khối ${block.blockName}?`,
       content: `Thao tác này đổi mặc định của khối thành “${rule}” và xóa tất cả ngoại lệ theo từng học phần trong khối. Mọi học phần sẽ dùng mặc định mới.`,
       okText: 'Áp dụng cho toàn khối',
@@ -135,6 +139,7 @@ export function KnowledgeBlocksPage() {
               'Không cập nhật được quy định duyệt cho toàn khối.',
             ),
           );
+          throw error;
         }
       },
     });
@@ -160,77 +165,91 @@ export function KnowledgeBlocksPage() {
       className: 'tabular',
     },
     {
-      title: 'Mặc định qua GĐ CTĐT (Cấp 2)',
-      width: 240,
+      title: 'Quy định duyệt mặc định',
+      width: 290,
       render: (_v, row) => (
         <Space>
-          <Switch
-            aria-label={`Yêu cầu duyệt Cấp 2 cho khối ${row.blockName}`}
-            checked={row.requiresDirectorApproval}
+          <Popconfirm
+            title={`Đổi quy định duyệt của khối ${row.blockName}?`}
+            description={
+              row.requiresDirectorApproval
+                ? 'Không qua Giám đốc CTĐT. Các ngoại lệ theo học phần vẫn được giữ.'
+                : 'Giám đốc CTĐT duyệt. Các ngoại lệ theo học phần vẫn được giữ.'
+            }
+            okText="Đổi quy định"
+            cancelText="Hủy"
             disabled={savingRouting}
-            loading={
-              setBlockRouting.isPending &&
-              setBlockRouting.variables.id === row.id
-            }
-            onChange={(checked) =>
-              setBlockRouting.mutate(
-                { id: row.id, requiresDirectorApproval: checked },
-                {
-                  onSuccess: () =>
-                    void message.success(
-                      checked
-                        ? `Khối ${row.blockName}: bắt buộc qua Giám đốc CTĐT.`
-                        : `Khối ${row.blockName}: bỏ qua bước Giám đốc CTĐT.`,
-                    ),
-                  onError: (err) =>
-                    void message.error(
-                      errorMessage(err, 'Không cập nhật được cấu hình.'),
-                    ),
-                },
-              )
-            }
-          />
+            onConfirm={async () => {
+              try {
+                await setBlockRouting.mutateAsync({
+                  id: row.id,
+                  requiresDirectorApproval: !row.requiresDirectorApproval,
+                });
+                void message.success('Đã cập nhật quy định duyệt của khối.');
+              } catch (error) {
+                void message.error(
+                  errorMessage(error, 'Không cập nhật được quy định duyệt.'),
+                );
+              }
+            }}
+          >
+            <Switch
+              aria-label={`Giám đốc CTĐT duyệt khối ${row.blockName}`}
+              checked={row.requiresDirectorApproval}
+              disabled={savingRouting}
+              loading={
+                setBlockRouting.isPending &&
+                setBlockRouting.variables.id === row.id
+              }
+            />
+          </Popconfirm>
           <Tag color={row.requiresDirectorApproval ? 'blue' : 'default'}>
             {row.requiresDirectorApproval
-              ? 'Bắt buộc qua Cấp 2'
-              : 'Bỏ qua Cấp 2'}
+              ? 'Giám đốc CTĐT duyệt'
+              : 'Không qua Giám đốc CTĐT'}
           </Tag>
         </Space>
       ),
     },
     {
       title: 'Thao tác',
-      width: 130,
+      width: 210,
       render: (_v, row) => (
         <Space size="small">
           <Button
-            size="small"
+            size="middle"
             icon={<EditOutlined />}
             aria-label={`Sửa ${row.blockName}`}
             onClick={() => openEdit(row)}
-          />
+          >
+            Sửa
+          </Button>
           <Popconfirm
             title={`Xóa khối kiến thức "${row.blockName}"?`}
             description="Các học phần thuộc khối này sẽ chuyển sang chưa gắn khối kiến thức."
             okText="Xóa"
             cancelText="Hủy"
-            onConfirm={() =>
-              deleteBlock.mutate(row.id, {
-                onSuccess: () => {
-                  setSelectedBlockId((id) => (id === row.id ? undefined : id));
-                  void message.success('Đã xóa khối kiến thức.');
-                },
-                onError: (err) =>
-                  void message.error(errorMessage(err, 'Không xóa được khối.')),
-              })
-            }
+            onConfirm={async () => {
+              try {
+                await deleteBlock.mutateAsync(row.id);
+                setSelectedBlockId((id) => (id === row.id ? undefined : id));
+                void message.success('Đã xóa khối kiến thức.');
+              } catch (error) {
+                void message.error(
+                  errorMessage(error, 'Không xóa được khối.'),
+                );
+              }
+            }}
           >
             <Button
-              size="small"
+              size="middle"
+              disabled={deleteBlock.isPending}
               danger
               icon={<DeleteOutlined />}
               aria-label={`Xóa ${row.blockName}`}
-            />
+            >
+              Xóa
+            </Button>
           </Popconfirm>
         </Space>
       ),
@@ -267,21 +286,21 @@ export function KnowledgeBlocksPage() {
     },
     {
       title: 'Hiệu lực hiện tại',
-      width: 165,
+      width: 225,
       render: (_v, row) => (
         <Tag color={row.effectiveRequiresDirector ? 'blue' : 'gold'}>
           {row.effectiveRequiresDirector
-            ? 'Qua GĐ CTĐT (Cấp 2)'
-            : 'Bỏ qua Cấp 2'}
+            ? 'Giám đốc CTĐT duyệt'
+            : 'Không qua Giám đốc CTĐT'}
         </Tag>
       ),
     },
     {
       title: 'Quy định riêng cho học phần',
-      width: 230,
+      width: 340,
       render: (_v, row) => (
         <Select<string>
-          aria-label={`Quy định duyệt Cấp 2 cho ${row.courseCode}`}
+          aria-label={`Quy định Giám đốc CTĐT duyệt cho ${row.courseCode}`}
           disabled={savingRouting || routingCourses.isPlaceholderData}
           loading={
             setCourseOverride.isPending &&
@@ -317,11 +336,11 @@ export function KnowledgeBlocksPage() {
             {
               value: 'DEFAULT',
               label: row.knowledgeBlockId
-                ? `Theo khối (${row.blockDefaultRequiresDirector ? 'Qua Cấp 2' : 'Bỏ qua'})`
-                : 'Mặc định (Qua Cấp 2)',
+                ? `Theo khối (${row.blockDefaultRequiresDirector ? 'Giám đốc CTĐT duyệt' : 'Không qua Giám đốc CTĐT'})`
+                : 'Mặc định (Giám đốc CTĐT duyệt)',
             },
-            { value: 'REQUIRE', label: 'Bắt buộc qua GĐ CTĐT' },
-            { value: 'SKIP', label: 'Bỏ qua GĐ CTĐT' },
+            { value: 'REQUIRE', label: 'Giám đốc CTĐT duyệt' },
+            { value: 'SKIP', label: 'Không qua Giám đốc CTĐT' },
           ]}
         />
       ),
@@ -335,7 +354,7 @@ export function KnowledgeBlocksPage() {
   return (
     <Flex vertical gap="middle">
       <PageHeader
-        title="Khối kiến thức & Cấu hình duyệt Cấp 2"
+        title="Khối kiến thức & Quy định duyệt"
         subtitle="Quản lý danh mục khối kiến thức động và quy định học phần nào cần đi qua Giám đốc CTĐT khi thay đổi ĐCCT/Học phần."
         actions={
           <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
@@ -425,7 +444,7 @@ export function KnowledgeBlocksPage() {
                             confirmBlockRouting(selectedBlock, true)
                           }
                         >
-                          Bật tất cả (qua Cấp 2)
+                          Giám đốc CTĐT duyệt toàn khối
                         </Button>
                         <Button
                           size="small"
@@ -438,7 +457,7 @@ export function KnowledgeBlocksPage() {
                             confirmBlockRouting(selectedBlock, false)
                           }
                         >
-                          Tắt tất cả (bỏ qua Cấp 2)
+                          Toàn khối không qua Giám đốc CTĐT
                         </Button>
                       </Space>
                     )}
@@ -482,10 +501,13 @@ export function KnowledgeBlocksPage() {
         cancelText="Hủy"
         confirmLoading={createBlock.isPending || updateBlock.isPending}
         onOk={() => form.submit()}
-        onCancel={() => setModalOpen(false)}
+        {...modalLock(createBlock.isPending || updateBlock.isPending, () =>
+          setModalOpen(false),
+        )}
         destroyOnHidden
       >
         <Form<BlockFormValues>
+          clearOnDestroy
           form={form}
           layout="vertical"
           onFinish={(values) => void handleSaveBlock(values)}
@@ -509,7 +531,7 @@ export function KnowledgeBlocksPage() {
           </Form.Item>
           <Form.Item
             name="requiresDirectorApproval"
-            label="Mặc định yêu cầu Giám đốc CTĐT duyệt (Cấp 2)"
+            label="Mặc định yêu cầu Giám đốc CTĐT duyệt"
             valuePropName="checked"
           >
             <Switch />

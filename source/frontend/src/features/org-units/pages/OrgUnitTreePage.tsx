@@ -1,3 +1,5 @@
+import { useCan } from '../../../shared/auth/useCan';
+import { PERMISSIONS } from '../../../shared/auth/permissions';
 import { useMemo, useState } from 'react';
 import {
   Button,
@@ -104,7 +106,8 @@ function toDataNode(
 
 export function OrgUnitTreePage() {
   const units = useOrgUnits();
-  const groups = useSubjectGroups();
+  const canViewGroups = useCan(PERMISSIONS.subjectGroupView);
+  const groups = useSubjectGroups({}, canViewGroups);
   const [selected, setSelected] = useState<OrgUnit | null>(null);
   const [scope, setScope] = useState<OrgUnitScopeFilter>('ALL');
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
@@ -115,6 +118,7 @@ export function OrgUnitTreePage() {
     [units.data, scope],
   );
   const visibleGroups = useMemo(() => {
+    if (!canViewGroups) return [];
     const allGroups = groups.data ?? [];
     if (scope === 'ALL') return allGroups;
     const allowedFaculties = new Set(
@@ -125,7 +129,7 @@ export function OrgUnitTreePage() {
         .map((unit) => unit.id),
     );
     return allGroups.filter((group) => allowedFaculties.has(group.faculty.id));
-  }, [groups.data, units.data, scope]);
+  }, [canViewGroups, groups.data, units.data, scope]);
 
   const tree = useMemo(
     () => buildOrgTree(visibleUnits, visibleGroups),
@@ -136,7 +140,8 @@ export function OrgUnitTreePage() {
   const expandedKeys = visibleUnits
     .map((unit) => unit.id)
     .filter((key) => !collapsed.has(key));
-  if (units.isPending || groups.isPending) return <PageSkeleton />;
+  if (units.isPending || (canViewGroups && groups.isPending))
+    return <PageSkeleton />;
   if (units.isError)
     return <Result status="error" title="Không tải được cây đơn vị" />;
   const root = units.data?.find((unit) => unit.unitType === 'UNIVERSITY');
@@ -190,13 +195,16 @@ export function OrgUnitTreePage() {
         </Col>
         <Col xs={24} lg={14}>
           {currentSelected ? (
-            <Flex vertical gap="middle">
+            <Flex vertical gap={14}>
               <OrgUnitDetailPanel
                 unit={currentSelected}
                 onEdit={(unit) => setEditor({ mode: 'edit', unit })}
                 onAddChild={(parent) => setEditor({ mode: 'create', parent })}
               />
-              <OrgUnitPersonnelSection unit={currentSelected} />
+              <OrgUnitPersonnelSection
+                key={currentSelected.id}
+                unit={currentSelected}
+              />
             </Flex>
           ) : (
             <Card>

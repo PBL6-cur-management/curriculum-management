@@ -189,7 +189,10 @@ function InitialReleaseForm({ programId, versionId }: InitialReleaseFormProps) {
               whitespace: true,
               message: 'Nhập văn bản phê duyệt.',
             },
-            { max: DECISION_NUMBER_MAX },
+            {
+              max: DECISION_NUMBER_MAX,
+              message: `Văn bản phê duyệt tối đa ${DECISION_NUMBER_MAX} ký tự.`,
+            },
           ]}
         >
           <Input />
@@ -199,7 +202,7 @@ function InitialReleaseForm({ programId, versionId }: InitialReleaseFormProps) {
           label="Ngày phê duyệt"
           rules={[{ required: true, message: 'Chọn ngày phê duyệt.' }]}
         >
-          <DatePicker format="DD/MM/YYYY" />
+          <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} />
         </Form.Item>
         <Form.Item
           name="effectiveSemesterId"
@@ -239,8 +242,12 @@ function InitialReleaseForm({ programId, versionId }: InitialReleaseFormProps) {
         cancelText="Hủy"
         okButtonProps={{ disabled: blocked }}
         confirmLoading={release.isPending}
+        closable={!release.isPending}
+        keyboard={!release.isPending}
+        mask={{ closable: !release.isPending }}
+        cancelButtonProps={{ disabled: release.isPending }}
         onOk={() => confirming && void submit(confirming)}
-        onCancel={() => setConfirming(null)}
+        onCancel={() => !release.isPending && setConfirming(null)}
       >
         {program.isError && (
           <Alert

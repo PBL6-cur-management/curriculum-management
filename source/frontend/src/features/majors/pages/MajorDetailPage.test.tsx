@@ -1,5 +1,11 @@
 ﻿import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { App } from 'antd';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -216,7 +222,7 @@ describe('MajorDetailPage', () => {
     expect(screen.getByText('1 đang đào tạo')).toBeInTheDocument();
     expect(screen.queryByText(/Sinh viên/)).not.toBeInTheDocument();
     expect(screen.getByText('42 HP')).toBeInTheDocument();
-    expect(screen.getByText('12 PLO · 4 nhóm CM')).toBeInTheDocument();
+    expect(screen.getByText('12 PLO · 4 nhóm chuyên môn')).toBeInTheDocument();
 
     expect(screen.getByRole('link', { name: 'CNTT-CLC' })).toHaveAttribute(
       'href',
@@ -238,7 +244,15 @@ describe('MajorDetailPage', () => {
   });
 
   it('switches across courses, cohorts, organization, and outcomes tabs', async () => {
-    renderDetailPage();
+    renderDetailPage(SAMPLE_OVERVIEW, [
+      'program.view',
+      'major.manage',
+      'course.view',
+      'syllabus.view',
+      'subjectGroup.view',
+      'outcome.view',
+      'orgUnit.manage',
+    ]);
     await screen.findByRole('heading', { name: 'Công nghệ Thông tin' });
 
     // Tab 2: Courses
@@ -312,12 +326,39 @@ describe('MajorDetailPage', () => {
       }),
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Ngừng' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ngừng sử dụng' }));
+    const confirmTitle = await screen.findByText(
+      'Ngừng sử dụng ngành 7480201?',
+      { selector: '.ant-modal-confirm-title' },
+    );
+    const confirmDialog = confirmTitle.closest<HTMLElement>('[role=dialog]')!;
+    expect(writes).toHaveLength(1);
+    fireEvent.click(
+      within(confirmDialog).getByRole('button', { name: 'Ngừng sử dụng' }),
+    );
     await waitFor(() => expect(writes).toHaveLength(2));
     expect(writes[1]).toEqual({
       method: 'PATCH',
       url: '/api/majors/m1/status',
       body: { status: 'INACTIVE' },
     });
+  });
+
+  it('hides unauthorized org-unit and subject-group links for read-only users', async () => {
+    renderDetailPage(SAMPLE_OVERVIEW, ['program.view']);
+    await screen.findByRole('heading', { name: 'Công nghệ Thông tin' });
+    fireEvent.click(
+      screen.getByRole('tab', { name: /Khoa & Nhóm chuyên môn/ }),
+    );
+    expect(await screen.findByText('Nhóm Khoa học máy tính')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Nhóm Khoa học máy tính' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Cơ cấu tổ chức' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Nhóm chuyên môn' }),
+    ).not.toBeInTheDocument();
   });
 });

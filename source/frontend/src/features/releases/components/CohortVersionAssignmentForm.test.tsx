@@ -87,7 +87,7 @@ async function createConfirmation() {
   await selectReleaseOption('Từ học kỳ', '2026-2027-2 · 2027-01-18');
   fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục xác nhận' }));
   const title = await screen.findByText('Xác nhận gán phiên bản', {
-    selector: '.ant-modal-confirm-title',
+    selector: '.ant-modal-title',
   });
   return title.closest<HTMLElement>('[role=dialog]')!;
 }
@@ -332,7 +332,7 @@ describe('CohortVersionAssignmentForm', () => {
     expect(
       within(dialog).getByText(/kết quả tra cứu.*có thể thay đổi/),
     ).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Hủy' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Quay lại' }));
     expect(writes).toEqual([]);
   });
   it('POSTs only selected cohorts and the captured revision after confirmation', async () => {
@@ -364,7 +364,7 @@ describe('CohortVersionAssignmentForm', () => {
     await selectReleaseOption('Từ học kỳ', 'NEXT · 2027-06-01');
     fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục xác nhận' }));
     const title = await screen.findByText('Xác nhận sửa học kỳ áp dụng', {
-      selector: '.ant-modal-confirm-title',
+      selector: '.ant-modal-title',
     });
     const dialog = title.closest<HTMLElement>('[role=dialog]')!;
     fireEvent.click(
@@ -444,9 +444,13 @@ describe('CohortVersionAssignmentForm', () => {
   });
   it('closes a confirmation if a background revision changes without submitting', async () => {
     const { writes } = renderForm();
-    const dialog = await createConfirmation();
+    await createConfirmation();
     fireEvent.click(screen.getByRole('button', { name: 'Đổi revision nền' }));
-    await waitFor(() => expect(dialog).not.toBeVisible());
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Xác nhận gán phiên bản' }),
+      ).not.toBeInTheDocument(),
+    );
     expect(
       screen.getByText(/Lịch gán hoặc lịch học kỳ đã thay đổi/),
     ).toBeInTheDocument();

@@ -22,9 +22,9 @@ export function AttachmentPanel({
       <AttachmentList
         attachments={syllabus.attachments}
         onDelete={(attachment) =>
-          remove.mutate(attachment.id, {
-            onError: (reason) =>
-              void message.error(errorMessage(reason, 'Không gỡ được tệp.')),
+          remove.mutateAsync(attachment.id).catch((reason: unknown) => {
+            void message.error(errorMessage(reason, 'Không gỡ được tệp.'));
+            throw reason;
           })
         }
       />

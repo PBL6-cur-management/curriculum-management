@@ -1,4 +1,15 @@
-import { App, Button, Checkbox, Empty, Flex, Input, Table, Tag } from 'antd';
+import {
+  Alert,
+  App,
+  Button,
+  Checkbox,
+  Empty,
+  Flex,
+  Input,
+  Table,
+  Tag,
+  Tooltip,
+} from 'antd';
 import type { TableColumnsType } from 'antd';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
@@ -196,7 +207,9 @@ function MappingEditor({
     ...syllabus.clos.map((clo: Clo) => ({
       title: (
         <Flex vertical gap={2}>
-          <span>{clo.cloCode}</span>
+          <Tooltip title={clo.description}>
+            <span>{clo.cloCode}</span>
+          </Tooltip>
           {!covered.has(clo.id) && (
             <Tag color="warning">Chưa được đánh giá</Tag>
           )}
@@ -244,8 +257,10 @@ function MappingEditor({
     <Flex vertical gap="middle">
       {stale && <StaleAssessmentAlert loading={reloading} onReload={reload} />}
       <AssessmentCoverageAlert warnings={formula.warnings} />
-      {!weightsValid && <span role="alert">{FORMULA_ERRORS.cloWeight}</span>}
-      {serverError && <span role="alert">{serverError}</span>}
+      {!weightsValid && (
+        <Alert type="error" showIcon title={FORMULA_ERRORS.cloWeight} />
+      )}
+      {serverError && <Alert type="error" showIcon title={serverError} />}
       <Table<AssessmentComponent>
         size="small"
         rowKey="id"

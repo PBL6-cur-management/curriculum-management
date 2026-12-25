@@ -4,8 +4,9 @@ import {
   SortableContext,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
-import { Space, Table, Tag, Tooltip } from 'antd';
+import { Flex, Space, Table, Tag, Tooltip } from 'antd';
 import type { TableColumnsType } from 'antd';
+import type { CSSProperties } from 'react';
 import { generatePath, Link } from 'react-router';
 import { ROUTES } from '../../../routes';
 import {
@@ -39,6 +40,15 @@ interface CurriculumTableProps {
 
 const flag = (on: boolean) => (on ? <CheckOutlined aria-label="Có" /> : null);
 
+const WRAPPING_TAG_STYLE: CSSProperties = {
+  maxWidth: '100%',
+  whiteSpace: 'normal',
+  overflowWrap: 'anywhere',
+  height: 'auto',
+  marginInlineEnd: 0,
+  lineHeight: 1.35,
+};
+
 export function CurriculumTable({
   curriculum,
   items,
@@ -61,6 +71,7 @@ export function CurriculumTable({
       render: (_value, item) => (
         <Link
           to={generatePath(ROUTES.courseDetail, { courseId: item.course.id })}
+          style={{ overflowWrap: 'anywhere', whiteSpace: 'normal' }}
         >
           {item.course.courseCode}
         </Link>
@@ -98,19 +109,23 @@ export function CurriculumTable({
       title: 'Loại',
       width: 108,
       render: (_value, item) => (
-        <Space size={4} wrap>
+        <Flex wrap gap={4} style={{ minWidth: 0, maxWidth: '100%' }}>
           <span>
             {item.isElective
               ? ELECTIVE_KIND_LABELS.elective
               : ELECTIVE_KIND_LABELS.compulsory}
           </span>
-          {item.electiveGroup && <Tag>{item.electiveGroup.groupCode}</Tag>}
+          {item.electiveGroup && (
+            <Tag style={WRAPPING_TAG_STYLE}>{item.electiveGroup.groupCode}</Tag>
+          )}
           {item.track && (
             <Tooltip title={item.track.trackName}>
-              <Tag color="geekblue">{item.track.trackCode}</Tag>
+              <Tag color="geekblue" style={WRAPPING_TAG_STYLE}>
+                {item.track.trackCode}
+              </Tag>
             </Tooltip>
           )}
-        </Space>
+        </Flex>
       ),
     },
     {
@@ -146,14 +161,22 @@ export function CurriculumTable({
       key: 'min-scores',
       children: [
         {
-          title: 'Học',
+          title: (
+            <Tooltip title="Điểm tối thiểu để đạt điều kiện học phần">
+              <span>Học</span>
+            </Tooltip>
+          ),
           key: 'minStudiedScore',
           width: 54,
           align: 'right',
           render: (_value, item) => item.minStudiedScore,
         },
         {
-          title: 'Chuyển',
+          title: (
+            <Tooltip title="Điểm tối thiểu để xét chuyển đổi / tương đương">
+              <span>Chuyển</span>
+            </Tooltip>
+          ),
           key: 'minTransferScore',
           width: 76,
           align: 'right',
@@ -163,10 +186,10 @@ export function CurriculumTable({
     },
     {
       title: 'Điều kiện',
-      width: 112,
+      width: 196,
       render: (_value, item) => <RequisiteTags item={item} />,
     },
-    { title: 'Ghi chú', dataIndex: 'note', width: 92, ellipsis: true },
+    { title: 'Ghi chú', dataIndex: 'note', width: 135, ellipsis: true },
     {
       title: 'Thao tác',
       key: 'actions',
@@ -200,7 +223,7 @@ export function CurriculumTable({
           : undefined
       }
       dataSource={items}
-      scroll={{ x: 1020 }}
+      scroll={{ x: 1380 }}
       components={sortable ? { body: { row: SortableRow } } : undefined}
       rowClassName={(item) =>
         item.id === focusId ? 'ant-table-row-selected' : ''

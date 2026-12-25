@@ -61,16 +61,14 @@ describe('AssignRoleModal', () => {
       screen.queryByText(/Chỉ hiển thị vai trò gán trực tiếp/),
     ).not.toBeInTheDocument();
     fireEvent.mouseDown(screen.getAllByRole('combobox')[0]);
+    expect((await screen.findAllByText('Giảng viên')).length).toBeGreaterThan(
+      0,
+    );
     expect(
-      (await screen.findAllByText('R5 — Giảng viên')).length,
+      (await screen.findAllByText('Cố vấn học tập')).length,
     ).toBeGreaterThan(0);
-    expect(
-      (await screen.findAllByText('CVHT — Cố vấn học tập')).length,
-    ).toBeGreaterThan(0);
-    expect(screen.queryByText('R1 — Phòng Đào tạo')).not.toBeInTheDocument();
-    expect(
-      screen.queryByText('R2 — Ban lãnh đạo khoa'),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Phòng Đào tạo')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ban lãnh đạo khoa')).not.toBeInTheDocument();
   });
 
   it('requires a unit when UNIT scope is selected', async () => {
@@ -83,7 +81,7 @@ describe('AssignRoleModal', () => {
       </QueryClientProvider>,
     );
     fireEvent.mouseDown(screen.getAllByRole('combobox')[0]);
-    fireEvent.click((await screen.findAllByText('R5 — Giảng viên'))[0]);
+    fireEvent.click((await screen.findAllByText('Giảng viên'))[0]);
     fireEvent.click(screen.getByRole('radio', { name: 'Đơn vị' }));
     await screen.findByRole('combobox', { name: 'Đơn vị' });
     fireEvent.click(screen.getByRole('button', { name: 'OK' }));
@@ -100,7 +98,7 @@ describe('AssignRoleModal', () => {
       </QueryClientProvider>,
     );
     fireEvent.mouseDown(screen.getAllByRole('combobox')[0]);
-    fireEvent.click((await screen.findAllByText('R5 — Giảng viên'))[0]);
+    fireEvent.click((await screen.findAllByText('Giảng viên'))[0]);
     fireEvent.click(screen.getByRole('button', { name: 'OK' }));
     await vi.waitFor(() => expect(mutateAsync).toHaveBeenCalled());
     expect(mutateAsync.mock.calls[0][0].validFrom).toMatch(
@@ -115,7 +113,7 @@ describe('AssignRoleModal', () => {
       </App>,
     );
     fireEvent.mouseDown(screen.getAllByRole('combobox')[0]);
-    fireEvent.click((await screen.findAllByText('R5 — Giảng viên'))[0]);
+    fireEvent.click((await screen.findAllByText('Giảng viên'))[0]);
     const today = dayjs().format('YYYY-MM-DD');
     fireEvent.click(screen.getByLabelText('Có hiệu lực đến'));
     fireEvent.click(await screen.findByTitle(today));

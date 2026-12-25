@@ -19,13 +19,13 @@ export function MajorKpiStrip({ stats }: MajorKpiStripProps) {
       <Col xs={24} sm={12} lg={6} flex="1 1 190px">
         <Card size="small" style={{ height: '100%' }}>
           <Flex vertical gap={2}>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            <Typography.Text type="secondary" style={{ fontSize: 13 }}>
               Chương trình đào tạo
             </Typography.Text>
             <Typography.Title level={4} style={{ margin: 0 }}>
               {stats.activePrograms} đang đào tạo
             </Typography.Title>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            <Typography.Text type="secondary" style={{ fontSize: 13 }}>
               {programNotes.join(' · ')}
             </Typography.Text>
           </Flex>
@@ -35,13 +35,13 @@ export function MajorKpiStrip({ stats }: MajorKpiStripProps) {
       <Col xs={24} sm={12} lg={6} flex="1 1 190px">
         <Card size="small" style={{ height: '100%' }}>
           <Flex vertical gap={2}>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            <Typography.Text type="secondary" style={{ fontSize: 13 }}>
               Phiên bản ban hành
             </Typography.Text>
             <Typography.Title level={4} style={{ margin: 0 }}>
               {stats.releasedVersions}
             </Typography.Title>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            <Typography.Text type="secondary" style={{ fontSize: 13 }}>
               Gồm phiên bản mới nhất và phiên bản lịch sử
             </Typography.Text>
           </Flex>
@@ -51,13 +51,13 @@ export function MajorKpiStrip({ stats }: MajorKpiStripProps) {
       <Col xs={24} sm={12} lg={6} flex="1 1 190px">
         <Card size="small" style={{ height: '100%' }}>
           <Flex vertical gap={2}>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            <Typography.Text type="secondary" style={{ fontSize: 13 }}>
               Học phần & Đề cương
             </Typography.Text>
             <Typography.Title level={4} style={{ margin: 0 }}>
               {stats.totalCourses} HP
             </Typography.Title>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            <Typography.Text type="secondary" style={{ fontSize: 13 }}>
               {stats.publishedSyllabi} đề cương đã ban hành
             </Typography.Text>
           </Flex>
@@ -67,14 +67,14 @@ export function MajorKpiStrip({ stats }: MajorKpiStripProps) {
       <Col xs={24} sm={12} lg={6} flex="1 1 190px">
         <Card size="small" style={{ height: '100%' }}>
           <Flex vertical gap={2}>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              Chuẩn đầu ra & Tổ chuyên môn
+            <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+              Chuẩn đầu ra & Nhóm chuyên môn
             </Typography.Text>
             <Typography.Title level={4} style={{ margin: 0 }}>
-              {stats.totalPlos} PLO · {stats.subjectGroupCount} nhóm CM
+              {stats.totalPlos} PLO · {stats.subjectGroupCount} nhóm chuyên môn
             </Typography.Title>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              Độ phủ CĐR và đơn vị phụ trách
+            <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+              Độ phủ chuẩn đầu ra và đơn vị phụ trách
             </Typography.Text>
           </Flex>
         </Card>

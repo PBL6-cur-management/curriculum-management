@@ -78,20 +78,23 @@ describe('VersionHistoryPage (MH-46)', () => {
     ).not.toBeInTheDocument();
   });
   it('lists each version with its decision, semester, cohorts and origin request, newest first as served', async () => {
-    renderPage([
-      versionRef({
-        id: 'v2',
-        versionNumber: '2.0',
-        status: 'PENDING',
-        originRequest: { id: 'r1', requestCode: 'DX-2026-0001' },
-      }),
-      versionRef({
-        id: 'v1',
-        versionNumber: '1.0',
-        status: 'HISTORICAL',
-        correctedBy: { id: 'v3', versionNumber: '1.1' },
-      }),
-    ]);
+    renderPage(
+      [
+        versionRef({
+          id: 'v2',
+          versionNumber: '2.0',
+          status: 'PENDING',
+          originRequest: { id: 'r1', requestCode: 'DX-2026-0001' },
+        }),
+        versionRef({
+          id: 'v1',
+          versionNumber: '1.0',
+          status: 'HISTORICAL',
+          correctedBy: { id: 'v3', versionNumber: '1.1' },
+        }),
+      ],
+      ['program.view', 'changeRequest.view'],
+    );
 
     expect(await screen.findByText('Chờ hiệu lực')).toBeInTheDocument();
     expect(screen.getByText('Lịch sử')).toBeInTheDocument();
@@ -104,6 +107,24 @@ describe('VersionHistoryPage (MH-46)', () => {
     const rows = screen.getAllByRole('row').map((row) => row.textContent);
     expect(rows[1]).toContain('2.0');
     expect(rows[2]).toContain('1.0');
+  });
+
+  it('renders origin request code as plain text without changeRequest.view permission', async () => {
+    renderPage(
+      [
+        versionRef({
+          id: 'v2',
+          versionNumber: '2.0',
+          originRequest: { id: 'r1', requestCode: 'DX-2026-0001' },
+        }),
+      ],
+      ['program.view'],
+    );
+
+    expect(await screen.findByText('DX-2026-0001')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'DX-2026-0001' }),
+    ).not.toBeInTheDocument();
   });
 
   it('sends an issued version to its read-only detail and the Draft to the curriculum it is built in', async () => {

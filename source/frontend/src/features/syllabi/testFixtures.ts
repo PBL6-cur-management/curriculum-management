@@ -205,6 +205,8 @@ export const ME = {
     'course.view',
     'syllabus.view',
     'syllabus.edit',
+    'changeRequest.view',
     'changeRequest.create',
+    'outcome.view',
   ],
 };

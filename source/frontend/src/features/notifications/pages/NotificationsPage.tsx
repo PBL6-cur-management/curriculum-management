@@ -9,6 +9,7 @@ import type { NotificationQuery } from '../../../shared/notifications/types';
 import {
   useMarkAllNotificationsRead,
   useNotificationPreferences,
+  useUnreadCount,
   useNotifications,
   useUpdateNotificationPreferences,
 } from '../../../shared/notifications/useNotifications';
@@ -24,6 +25,7 @@ const VIEW = { ALL: 'all', UNREAD: 'unread' } as const;
 export function NotificationsPage() {
   const [query, setQuery] = useState<NotificationQuery>(INITIAL_QUERY);
   const { data, isFetching, isError } = useNotifications(query);
+  const unread = useUnreadCount();
   const markAll = useMarkAllNotificationsRead();
   const preferences = useNotificationPreferences();
   const updatePreferences = useUpdateNotificationPreferences();
@@ -57,7 +59,15 @@ export function NotificationsPage() {
               </Flex>
             )}
             <Button
-              onClick={() => markAll.mutate()}
+              disabled={unread.data?.count === 0}
+              onClick={() =>
+                markAll.mutate(undefined, {
+                  onError: () =>
+                    void message.error(
+                      'Không thể đánh dấu tất cả đã đọc. Vui lòng thử lại.',
+                    ),
+                })
+              }
               loading={markAll.isPending}
             >
               Đánh dấu tất cả đã đọc

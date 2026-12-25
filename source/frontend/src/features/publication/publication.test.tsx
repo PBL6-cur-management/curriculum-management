@@ -82,6 +82,17 @@ function stub(
     vi.fn(async (input: string, init?: RequestInit) => {
       const url = String(input).replace(/^.*\/api/, '/api');
       calls.push(`${init?.method ?? 'GET'} ${url}`);
+      if (url === '/api/auth/me') {
+        return json({
+          id: 'u1',
+          permissions: [
+            'version.compare',
+            'outcome.view',
+            'syllabus.view',
+            'course.view',
+          ],
+        });
+      }
       return answer(url, init) ?? json({});
     }),
   );

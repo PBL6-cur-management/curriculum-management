@@ -72,9 +72,11 @@ function renderPage(canEdit: boolean) {
           new QueryClient({ defaultOptions: { queries: { retry: false } } })
         }
       >
-        <App>
-          <PermissionMatrixPage />
-        </App>
+        <ConfigProvider theme={{ token: { motion: false } }}>
+          <App>
+            <PermissionMatrixPage />
+          </App>
+        </ConfigProvider>
       </QueryClientProvider>,
     ),
   };
@@ -154,7 +156,7 @@ describe('PermissionMatrixPage', () => {
     );
     await confirm();
     expect(
-      await screen.findByText('Đã áp dụng 1 thay đổi cho R2'),
+      await screen.findByText('Đã áp dụng 1 thay đổi cho Vai trò 2'),
     ).toBeInTheDocument();
     expect(writes).toEqual([
       'user.manage',
@@ -167,7 +169,7 @@ describe('PermissionMatrixPage', () => {
   it('renders the 41 permission rows across six role columns', async () => {
     renderPage(false);
     expect(await screen.findByText('Quyền 41')).toBeInTheDocument();
-    expect(screen.getAllByText('R6 Vai trò 6').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Vai trò 6').length).toBeGreaterThan(0);
   });
 
   it('hides edit controls without permission.manage', async () => {
@@ -192,6 +194,37 @@ describe('PermissionMatrixPage', () => {
     );
     expect(await screen.findByText(/đã khóa/)).toBeInTheDocument();
   });
+
+  it('preserves pending edits until discard is confirmed', async () => {
+    renderPage(true);
+    fireEvent.click(
+      (await screen.findAllByRole('button', { name: 'Sửa quyền' }))[1],
+    );
+    const group = await screen.findByRole('radiogroup', {
+      name: 'Quyền Quyền 1',
+    });
+    fireEvent.click(within(group).getByText('Không'));
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+    expect(
+      await screen.findByText('Bỏ các thay đổi chưa áp dụng?', {
+        selector: '.ant-modal-confirm-title',
+      }),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Tiếp tục chỉnh sửa' }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Tiếp tục chỉnh sửa' }),
+      ).toBeNull(),
+    );
+    expect(screen.getByText('1 thay đổi chưa áp dụng')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Bỏ thay đổi' }));
+    await waitFor(() =>
+      expect(screen.queryByText('1 thay đổi chưa áp dụng')).toBeNull(),
+    );
+  }, 20_000);
 
   it('applies batched changes only after one confirmation', async () => {
     const { fetchMock } = renderPage(true);
@@ -305,9 +338,11 @@ describe('PermissionMatrixPage', () => {
           })
         }
       >
-        <App>
-          <PermissionMatrixPage />
-        </App>
+        <ConfigProvider theme={{ token: { motion: false } }}>
+          <App>
+            <PermissionMatrixPage />
+          </App>
+        </ConfigProvider>
       </QueryClientProvider>,
     );
     await screen.findByText('Quyền 41');
@@ -367,18 +402,11 @@ describe('PermissionMatrixPage', () => {
       ).length,
     ).toBeGreaterThan(0);
 
-    // Retry delete succeeds
+    // Retry the same confirmation after the API failure.
     deleteFails = false;
-    fireEvent.click(screen.getByRole('button', { name: 'Thao tác vai trò' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Xóa' }));
-    await vi.waitFor(async () => {
-      const buttons = screen.getAllByRole('button', { name: 'Xóa vai trò' });
-      expect(buttons.length).toBeGreaterThan(0);
-    });
-    const confirmButtons = screen.getAllByRole('button', {
-      name: 'Xóa vai trò',
-    });
-    fireEvent.click(confirmButtons[confirmButtons.length - 1]!);
+    const retry = await screen.findByRole('button', { name: 'Xóa vai trò' });
+    await waitFor(() => expect(retry).not.toHaveClass('ant-btn-loading'));
+    fireEvent.click(retry);
     await vi.waitFor(() =>
       expect(
         fetchMock.mock.calls.filter(

@@ -121,7 +121,7 @@ describe('MajorsPage', () => {
     const facultyLink = screen.getByText('Khoa CNTT').closest('a');
     expect(facultyLink).toHaveAttribute('href', '/programs?facultyId=f1');
 
-    const programCountLink = screen.getByText('3 (2 đang ĐT)').closest('a');
+    const programCountLink = screen.getByText('3 (2 đang đào tạo)').closest('a');
     expect(programCountLink).toHaveAttribute(
       'href',
       '/programs?majorId=m1&status=ALL',

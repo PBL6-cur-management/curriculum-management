@@ -18,9 +18,11 @@ export function TemporaryPasswordModal({
       open={temporaryPassword !== null}
       title={`Thông tin tài khoản — ${username}`}
       onOk={onClose}
-      onCancel={onClose}
-      maskClosable={false}
-      cancelButtonProps={{ style: { display: 'none' } }}
+      keyboard={false}
+      closable={false}
+      mask={{ closable: false }}
+      okText="Tôi đã lưu mật khẩu"
+      footer={(_, { OkBtn }) => <OkBtn />}
     >
       <Typography.Paragraph>
         Mật khẩu tạm thời chỉ hiển thị một lần. Vui lòng lưu lại để bàn giao cho

@@ -232,8 +232,6 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
     [...pairKeys].sort(),
     conflictIds,
   ]);
-  if (acceptedConflicts !== null && acceptedConflicts !== conflictSignature)
-    setAcceptedConflicts(null);
   const replaceSameSemester =
     hasAllIds &&
     conflicts.length > 0 &&
@@ -543,7 +541,7 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
             style={{ marginBottom: 16 }}
           />
         )}
-        {canAllowPast && (
+        {semesterStarted && canAllowPast && (
           <Form.Item name="allowPastSemester" valuePropName="checked">
             <Checkbox>Cho phép ban hành vào học kỳ đã bắt đầu</Checkbox>
           </Form.Item>
@@ -568,14 +566,19 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
       </Form>
       <Modal
         open={confirming !== null}
+        centered
         width={780}
         destroyOnHidden
         title={FINAL_APPROVE_CONFIRM_TITLE}
         okText="Phê duyệt cuối"
         cancelText="Hủy"
         confirmLoading={isSubmitting}
+        closable={!isSubmitting}
+        mask={{ closable: !isSubmitting }}
+        keyboard={!isSubmitting}
         cancelButtonProps={{ disabled: isSubmitting }}
         okButtonProps={{ disabled: isSubmitting || approvalBlocked }}
+        styles={{ body: { maxHeight: '65vh', overflowY: 'auto', paddingRight: 4 } }}
         onOk={() => confirming && void submit(confirming)}
         onCancel={() => {
           if (!submitting.current) setConfirming(null);

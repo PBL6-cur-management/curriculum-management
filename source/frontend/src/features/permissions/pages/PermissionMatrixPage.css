@@ -48,7 +48,7 @@
 .permission-matrix-role-header .ant-btn-link {
   align-self: flex-start;
   padding-inline: 0;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .permission-matrix-role-header .ant-tag {
@@ -57,6 +57,14 @@
   background: var(--ctdt-color-fill-secondary);
   border-color: var(--ctdt-color-border-secondary);
   color: var(--ctdt-color-text-secondary);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 18px;
+}
+
+.permission-editor-options .ant-segmented-group {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.permission-editor-options {
+  max-width: 100%;
 }

@@ -12,6 +12,10 @@ import type { CourseUsage } from '../api/syllabi';
 import { clo, syllabus } from '../testFixtures';
 import { SyllabusCloPloMatrixSection } from './SyllabusCloPloMatrixSection';
 
+vi.mock('../../../shared/auth/useCan', () => ({
+  useCan: () => true,
+}));
+
 afterEach(() => vi.unstubAllGlobals());
 const program: CourseUsage = {
   programId: 'p1',

@@ -1,4 +1,7 @@
-import { resolveSemesterTimeStatus } from '../../../shared/releases/semesters';
+import {
+  formatTermInYear,
+  resolveSemesterTimeStatus,
+} from '../../../shared/releases/semesters';
 import {
   Card,
   Flex,
@@ -97,7 +100,7 @@ export function SemesterDetailPage() {
           }
           subtitle={
             <Flex align="center" wrap gap={8}>
-              <span>Học kỳ {semester.term} trong năm</span>
+              <span>{formatTermInYear(semester.term)}</span>
               <span aria-hidden="true">·</span>
               <span>
                 Ngày bắt đầu:{' '}

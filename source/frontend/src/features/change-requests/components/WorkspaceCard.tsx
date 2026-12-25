@@ -1,5 +1,6 @@
-import { Alert, Button, Card, Flex, Popconfirm, Typography } from 'antd';
+import { Alert, App, Button, Card, Flex, Popconfirm, Typography } from 'antd';
 import { Link } from 'react-router';
+import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import type { ChangeRequestDetail } from '../api/changeRequests';
 import {
   REBASE_CONFIRM,
@@ -14,6 +15,7 @@ interface WorkspaceCardProps {
 
 // "Soạn thay đổi": the copy is edited in the screens that already exist, then read back as the diff below.
 export function WorkspaceCard({ request }: WorkspaceCardProps) {
+  const { message } = App.useApp();
   const rebase = useRebaseChangeRequest(request.id);
   const { workspace } = request;
   if (!workspace) return null;
@@ -29,12 +31,29 @@ export function WorkspaceCard({ request }: WorkspaceCardProps) {
             action={
               <Popconfirm
                 title={REBASE_CONFIRM}
-                okText="Làm lại"
+                okText="Cập nhật"
                 cancelText="Hủy"
-                onConfirm={() => rebase.mutateAsync().catch(() => undefined)}
+                onConfirm={() =>
+                  rebase
+                    .mutateAsync()
+                    .then(() => {
+                      void message.success(
+                        'Đã cập nhật bản nháp từ bản mới nhất.',
+                      );
+                    })
+                    .catch((error: unknown) => {
+                      void message.error(
+                        errorMessage(
+                          error,
+                          'Không cập nhật được bản nháp từ bản mới nhất.',
+                        ),
+                      );
+                      throw error;
+                    })
+                }
               >
                 <Button size="small" loading={rebase.isPending}>
-                  Làm lại trên bản mới
+                  Cập nhật bản nháp từ bản mới nhất
                 </Button>
               </Popconfirm>
             }

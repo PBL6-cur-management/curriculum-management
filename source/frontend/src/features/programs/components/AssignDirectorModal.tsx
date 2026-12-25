@@ -1,5 +1,5 @@
 import dayjs from 'dayjs';
-import { Alert, DatePicker, Form, Modal } from 'antd';
+import { Alert, App, DatePicker, Form, Modal } from 'antd';
 import { useState } from 'react';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import { UserSelect } from '../../../shared/users/UserSelect';
@@ -22,6 +22,7 @@ export function AssignDirectorModal({
   program,
   onClose,
 }: AssignDirectorModalProps) {
+  const { message } = App.useApp();
   const [form] = Form.useForm<AssignValues>();
   const assign = useAssignDirector();
   const [error, setError] = useState<string | null>(null);
@@ -39,7 +40,10 @@ export function AssignDirectorModal({
         },
       },
       {
-        onSuccess: onClose,
+        onSuccess: () => {
+          void message.success('Đã phân công Giám đốc CTĐT.');
+          onClose();
+        },
         onError: (reason) =>
           setError(errorMessage(reason, 'Không phân công được Giám đốc CTĐT.')),
       },
@@ -48,9 +52,15 @@ export function AssignDirectorModal({
   return (
     <Modal
       open
+      destroyOnHidden
       title={`Phân công Giám đốc CTĐT — ${program.programCode}`}
       okText="Phân công"
-      onCancel={onClose}
+      cancelText="Hủy"
+      closable={!assign.isPending}
+      keyboard={!assign.isPending}
+      mask={{ closable: !assign.isPending }}
+      cancelButtonProps={{ disabled: assign.isPending }}
+      onCancel={() => !assign.isPending && onClose()}
       onOk={() => form.submit()}
       confirmLoading={assign.isPending}
     >
@@ -72,7 +82,7 @@ export function AssignDirectorModal({
           label="Có hiệu lực từ"
           rules={[{ required: true, message: 'Chọn ngày bắt đầu.' }]}
         >
-          <DatePicker format={ISO_DAY_FORMAT} />
+          <DatePicker format={ISO_DAY_FORMAT} style={{ width: '100%' }} />
         </Form.Item>
         <Form.Item
           name="validTo"
@@ -93,7 +103,7 @@ export function AssignDirectorModal({
             }),
           ]}
         >
-          <DatePicker format={ISO_DAY_FORMAT} />
+          <DatePicker format={ISO_DAY_FORMAT} style={{ width: '100%' }} />
         </Form.Item>
         {error && <Alert type="error" showIcon title={error} />}
       </Form>

@@ -18,7 +18,11 @@
   padding: 40px 48px 32px;
   overflow: hidden;
   color: var(--login-on-brand);
-  background: linear-gradient(145deg, var(--login-deep) 0%, var(--login-brand) 100%);
+  background: linear-gradient(
+    145deg,
+    var(--login-deep) 0%,
+    var(--login-brand) 100%
+  );
 }
 
 .gridOverlay {
@@ -29,7 +33,11 @@
     linear-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px),
     linear-gradient(90deg, rgba(255, 255, 255, 0.055) 1px, transparent 1px);
   background-size: 40px 40px;
-  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.75) 0%, rgba(0, 0, 0, 0.2) 100%);
+  mask-image: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.75) 0%,
+    rgba(0, 0, 0, 0.2) 100%
+  );
 }
 
 .radialGlow {
@@ -83,7 +91,7 @@
 
 .unit {
   margin: 0;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.08em;
   line-height: 1.4;
@@ -131,7 +139,7 @@
   gap: 16px;
   padding-top: 16px;
   border-top: 1px solid rgba(255, 255, 255, 0.14);
-  font-size: 12px;
+  font-size: 13px;
   color: rgba(255, 255, 255, 0.72);
 }
 
@@ -194,7 +202,7 @@
 
 .demoDivider {
   margin: 0 0 16px !important;
-  font-size: 12px !important;
+  font-size: 13px !important;
   color: var(--login-muted) !important;
 }
 
@@ -202,14 +210,26 @@
   height: 42px !important;
   font-weight: 500 !important;
   color: var(--login-brand) !important;
-  border-color: color-mix(in oklab, var(--login-brand) 38%, transparent) !important;
-  background: color-mix(in oklab, var(--login-brand) 4%, var(--login-surface)) !important;
+  border-color: color-mix(
+    in oklab,
+    var(--login-brand) 38%,
+    transparent
+  ) !important;
+  background: color-mix(
+    in oklab,
+    var(--login-brand) 4%,
+    var(--login-surface)
+  ) !important;
 }
 
 .demoBtn:hover:not(:disabled) {
   color: var(--login-brand-strong) !important;
   border-color: var(--login-brand) !important;
-  background: color-mix(in oklab, var(--login-brand) 9%, var(--login-surface)) !important;
+  background: color-mix(
+    in oklab,
+    var(--login-brand) 9%,
+    var(--login-surface)
+  ) !important;
 }
 
 /* ---- Responsive ---- */

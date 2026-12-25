@@ -14,6 +14,7 @@ import {
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
+import type { CSSProperties } from 'react';
 import { useMemo, useState } from 'react';
 import { palette, radius } from '../../../shared/design-system/tokens';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
@@ -52,6 +53,15 @@ const formatCredits = (hundredths: number): string => {
 
 const pairKey = (trackId: string | null, courseId: string): string =>
   `${trackId ?? ''}|${courseId}`;
+
+const WRAPPING_TAG_STYLE: CSSProperties = {
+  maxWidth: '100%',
+  whiteSpace: 'normal',
+  overflowWrap: 'anywhere',
+  height: 'auto',
+  marginInlineEnd: 0,
+  lineHeight: 1.35,
+};
 
 interface TrackCreditProjection {
   track: ProgramTrack;
@@ -198,7 +208,7 @@ function CreditSummaryBadge({
 
   if (target === null) {
     return (
-      <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>
+      <Typography.Text type="secondary" style={{ fontSize: 14 }}>
         {label}:{' '}
         <Typography.Text strong className="tabular">
           {valueText} TC
@@ -233,13 +243,13 @@ function CreditSummaryBadge({
 
   return (
     <Flex align="center" gap={6} className="tabular">
-      <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>
+      <Typography.Text type="secondary" style={{ fontSize: 14 }}>
         {label}:
       </Typography.Text>
       <Typography.Text
         strong
         type={!isElective && projected > target ? 'danger' : undefined}
-        style={{ fontSize: 12.5 }}
+        style={{ fontSize: 14 }}
       >
         {valueText} / {formatCredits(target)} TC
       </Typography.Text>
@@ -360,13 +370,15 @@ export function BulkAssignTrackModal({
       render: (_v, row) => (row.isElective ? 'Tự chọn' : 'Bắt buộc'),
     },
     {
-      title: 'Chuyên ngành',
+      title: 'Định hướng',
       width: 126,
       render: (_v, row) =>
         row.track ? (
-          <Tag color="geekblue">{row.track.trackCode}</Tag>
+          <Tag color="geekblue" style={WRAPPING_TAG_STYLE}>
+            {row.track.trackCode}
+          </Tag>
         ) : (
-          <Tag>Khung chung</Tag>
+          <Tag style={WRAPPING_TAG_STYLE}>Khung chung</Tag>
         ),
     },
   ];
@@ -386,15 +398,21 @@ export function BulkAssignTrackModal({
       },
       {
         onSuccess: (res) => {
+          const parts: string[] = [];
+          if (res.updated > 0) parts.push(`cập nhật ${res.updated}`);
+          if (res.created > 0) parts.push(`tạo mới ${res.created}`);
+          if (res.skipped > 0) parts.push(`bỏ qua ${res.skipped}`);
           void message.success(
-            `Đã cập nhật ${res.updated}, tạo mới ${res.created}, bỏ qua ${res.skipped} học phần.`,
+            parts.length > 0
+              ? `Đã ${parts.join(', ')} học phần.`
+              : 'Không có học phần nào thay đổi.',
           );
           onSuccess?.();
           onClose();
         },
         onError: (err) => {
           void message.error(
-            errorMessage(err, 'Không gán được học phần vào chuyên ngành.'),
+            errorMessage(err, 'Không gán được học phần vào định hướng.'),
           );
         },
       },
@@ -404,13 +422,30 @@ export function BulkAssignTrackModal({
   return (
     <Modal
       open
-      title="Gán học phần vào chuyên ngành"
+      centered
+      title="Gán học phần vào định hướng chuyên sâu"
       width={860}
-      onCancel={onClose}
+      closable={!assign.isPending}
+      keyboard={!assign.isPending}
+      mask={{ closable: !assign.isPending }}
+      cancelButtonProps={{ disabled: assign.isPending }}
+      onCancel={() => {
+        if (!assign.isPending) onClose();
+      }}
       destroyOnHidden
+      styles={{
+        body: { maxHeight: 'calc(100vh - 200px)', overflowY: 'auto' },
+      }}
       footer={
         <Space>
-          <Button onClick={onClose}>Hủy</Button>
+          <Button
+            disabled={assign.isPending}
+            onClick={() => {
+              if (!assign.isPending) onClose();
+            }}
+          >
+            Hủy
+          </Button>
           <Button
             type="primary"
             disabled={!canSubmit}
@@ -423,7 +458,7 @@ export function BulkAssignTrackModal({
       }
     >
       <Flex vertical gap="middle">
-        <Typography.Text strong>1. Chuyên ngành đích và chế độ</Typography.Text>
+        <Typography.Text strong>1. Định hướng đích và chế độ</Typography.Text>
         <Checkbox
           checked={toCommon}
           onChange={(e) => {
@@ -431,14 +466,14 @@ export function BulkAssignTrackModal({
             if (e.target.checked) setMode('MOVE');
           }}
         >
-          Đưa về Khung chung (bỏ gán chuyên ngành)
+          Đưa về Khung chung (bỏ gán định hướng)
         </Checkbox>
         {!toCommon && (
           <>
             <Select
               mode="multiple"
-              aria-label="Chuyên ngành đích"
-              placeholder="Chọn một hoặc nhiều chuyên ngành đích"
+              aria-label="Định hướng đích"
+              placeholder="Chọn một hoặc nhiều định hướng đích"
               value={targetTrackIds}
               onChange={setTargetTrackIds}
               options={curriculum.tracks.map((t) => ({
@@ -452,7 +487,7 @@ export function BulkAssignTrackModal({
                 onChange={(e) => setMode(e.target.value as BulkAssignTrackMode)}
               >
                 <Space wrap>
-                  <Radio value="MOVE">Chuyển sang chuyên ngành đích</Radio>
+                  <Radio value="MOVE">Chuyển sang định hướng đích</Radio>
                   <Radio value="COPY">Sao chép thêm (giữ dòng gốc)</Radio>
                 </Space>
               </Radio.Group>
@@ -509,7 +544,7 @@ export function BulkAssignTrackModal({
                 justify="space-between"
                 gap={8}
               >
-                <Typography.Text strong style={{ fontSize: 12.5 }}>
+                <Typography.Text strong style={{ fontSize: 14 }}>
                   {p.track.trackCode} — {p.track.trackName}
                 </Typography.Text>
                 <Flex wrap align="center" gap={12}>
@@ -539,8 +574,8 @@ export function BulkAssignTrackModal({
             showIcon
             title={
               exceededTracks.length === 1
-                ? `Chuyên ngành ${exceededTracks[0]!.track.trackCode} vượt định mức tín chỉ bắt buộc (${formatCredits(exceededTracks[0]!.projectedBB)} / ${formatCredits(exceededTracks[0]!.targetBB!)} TC).`
-                : `Có ${exceededTracks.length} chuyên ngành vượt định mức tín chỉ bắt buộc.`
+                ? `Định hướng ${exceededTracks[0]!.track.trackCode} vượt định mức tín chỉ bắt buộc (${formatCredits(exceededTracks[0]!.projectedBB)} / ${formatCredits(exceededTracks[0]!.targetBB!)} TC).`
+                : `Có ${exceededTracks.length} định hướng vượt định mức tín chỉ bắt buộc.`
             }
             description="Vui lòng bỏ bớt học phần bắt buộc hoặc chuyển mục 'Loại sau khi gán' sang Tự chọn."
           />
@@ -558,7 +593,7 @@ export function BulkAssignTrackModal({
             />
             <Select
               style={{ width: 190 }}
-              aria-label="Lọc theo chuyên ngành hiện tại"
+              aria-label="Lọc theo định hướng hiện tại"
               value={trackFilter}
               onChange={setTrackFilter}
               options={[
@@ -591,11 +626,10 @@ export function BulkAssignTrackModal({
           size="small"
           rowKey="id"
           pagination={false}
-          scroll={{ y: 240 }}
+          scroll={{ x: 760, y: 240 }}
           columns={columns}
           dataSource={visible}
           rowSelection={{
-            hideSelectAll: true,
             selectedRowKeys: selectedItemIds,
             preserveSelectedRowKeys: true,
             onChange: (keys) => setSelectedItemIds(keys.map(String)),

@@ -16,6 +16,11 @@ const SEVERITY_LABEL = {
   HIGH: 'cảnh báo',
   INFO: 'nhắc nhở',
 } as const;
+const SEVERITY_PREFIX = {
+  ERROR: 'Lỗi',
+  HIGH: 'Cảnh báo',
+  INFO: 'Nhắc nhở',
+} as const;
 // Up to this many warnings are listed straight away; more stay folded so the frame stays in view.
 const OPEN_LIMIT = 3;
 
@@ -78,7 +83,7 @@ export function CurriculumWarningsPanel({
                 <Typography.Text>
                   {ordered.some((other) => other.severity !== worst) && (
                     <Typography.Text strong>
-                      {SEVERITY_LABEL[warning.severity]}:{' '}
+                      {SEVERITY_PREFIX[warning.severity]}:{' '}
                     </Typography.Text>
                   )}
                   {warning.message}

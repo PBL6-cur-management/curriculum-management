@@ -1,3 +1,4 @@
+import { modalLock } from '../../../shared/design-system/modalLock';
 import { useEffect } from 'react';
 import { App, Form, Input, Modal, Select } from 'antd';
 import {
@@ -48,7 +49,6 @@ export function UserFormModal({
         email: initial?.email ?? undefined,
         orgUnitId: initial?.orgUnit?.id,
       });
-    else form.resetFields();
   }, [form, initial, open]);
   async function submit(values: Record<string, string | null | undefined>) {
     try {
@@ -73,6 +73,9 @@ export function UserFormModal({
                 orgUnitId: values.orgUnitId,
               },
             });
+      void message.success(
+        mode === 'create' ? 'Đã tạo tài khoản.' : 'Đã cập nhật tài khoản.',
+      );
       onSaved(result);
     } catch (error) {
       if (!applyFieldErrors(form, error))
@@ -82,8 +85,9 @@ export function UserFormModal({
   return (
     <Modal
       open={open}
+      afterClose={() => form.resetFields()}
       title={mode === 'create' ? 'Thêm tài khoản' : 'Sửa tài khoản'}
-      onCancel={onClose}
+      {...modalLock(create.isPending || update.isPending, onClose)}
       onOk={() => form.submit()}
       confirmLoading={create.isPending || update.isPending}
     >
@@ -136,7 +140,7 @@ export function UserFormModal({
               placeholder="Chọn vai trò (tùy chọn)"
               options={assignableRoles.map((role) => ({
                 value: role.id,
-                label: `${role.roleCode} — ${role.roleName}`,
+                label: role.roleName,
               }))}
             />
           </Form.Item>
