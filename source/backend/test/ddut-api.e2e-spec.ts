@@ -199,10 +199,14 @@ describe('dDUT read API (F-21)', () => {
       .get('/api/v1/docs-json')
       .expect(200);
     expect(Object.keys(docs.body.paths)).toEqual([
+      '/api/v1/hoc-ky',
+      '/api/v1/khoa',
+      '/api/v1/chuong-trinh',
       '/api/v1/hoc-phan',
       '/api/v1/hoc-phan/{maHP}',
       '/api/v1/chuong-trinh/{maCT}/phien-ban/{soPB}',
       '/api/v1/hoc-phan/{maHP}/de-cuong',
+      '/api/v1/hoc-phan/{maHP}/de-cuong/tep/{tenTep}',
     ]);
     const generated = `${JSON.stringify(createDdutDocument(harness.app), null, 2)}\n`;
     if (process.env.UPDATE_DDUT_OPENAPI === '1' || !existsSync(CONTRACT)) {
