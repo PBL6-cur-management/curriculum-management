@@ -13,7 +13,6 @@ import {
   cohortSchedule,
   json,
   renderReleasePage,
-  selectReleaseOption,
   versionRef,
 } from '../testRender';
 import { CohortVersionAssignmentsPage } from './CohortVersionAssignmentsPage';
@@ -96,38 +95,69 @@ describe('CohortVersionAssignmentsPage status changes', () => {
       );
     },
   );
-  it('refreshes the selected semester after disabling and never presents a disabled row as applied', async () => {
-    const { responses, reads } = renderStatusPage(cohortSchedule(), () =>
-      json(disabledSchedule),
+  it('renders schedule without the lookup panel or info banner, hides Lịch sử/Mới nhất tags, and marks superseded cohort milestones clearly', async () => {
+    const base = cohortSchedule().assignments[0];
+    renderStatusPage(
+      cohortSchedule({
+        assignments: [
+          {
+            ...base,
+            id: 'a2',
+            version: {
+              ...base.version,
+              id: 'v2',
+              versionNumber: '2.0',
+              status: 'HISTORICAL',
+              decisionNumber: '424/QĐ-ĐHBK',
+            },
+            fromSemester: {
+              ...SEMESTER,
+              id: 's2320',
+              semesterCode: '2320',
+              startDate: '2024-01-15',
+            },
+          },
+          {
+            ...base,
+            id: 'a1',
+            version: {
+              ...base.version,
+              id: 'v3',
+              versionNumber: '3.0',
+              status: 'ACTIVE',
+              decisionNumber: '651/QĐ-ĐHBK',
+            },
+            fromSemester: {
+              ...SEMESTER,
+              id: 's2310',
+              semesterCode: '2310',
+              startDate: '2023-07-31',
+            },
+          },
+        ],
+      }),
     );
-    const lookup = '/api/programs/p1/cohorts/k1/applied-version?semesterId=s1';
-    const context = { programId: 'p1', cohort: COHORT, semester: SEMESTER };
-    responses[lookup] = {
-      ...context,
-      state: 'ASSIGNED',
-      assignment: cohortSchedule().assignments[0],
-    };
-    await screen.findByText('QD-1');
-    await selectReleaseOption('Học kỳ tra cứu', '2026-2027-2 · 2027-01-18');
+    expect(await screen.findByText('424/QĐ-ĐHBK')).toBeInTheDocument();
     expect(
-      await screen.findByRole('link', { name: '1.0 (QD-1)' }),
-    ).toBeInTheDocument();
-    const { confirm } = await openStatusDialog('Vô hiệu hóa');
-    responses[lookup] = {
-      ...context,
-      state: 'ASSIGNED',
-      assignment: disabledSchedule.assignments[0],
-    };
-    fireEvent.click(confirm);
-    const retry = await screen.findByRole('button', { name: 'Tra cứu lại' });
-    expect(screen.queryByRole('link', { name: '1.0 (QD-1)' })).toBeNull();
-    responses[lookup] = { ...context, state: 'UNASSIGNED', assignment: null };
-    fireEvent.click(retry);
+      screen.queryByText('Tra cứu phiên bản theo học kỳ'),
+    ).not.toBeInTheDocument();
     expect(
-      await screen.findByText('Khóa chưa được gán phiên bản trong học kỳ này.'),
+      screen.queryByText(/Phiên bản mới không tự áp dụng cho mọi khóa/),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Lịch sử')).not.toBeInTheDocument();
+    expect(screen.queryByText('Mới nhất')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('row', {
+        name: /K2023|K2026.*424\/QĐ-ĐHBK.*Đang áp dụng/,
+      }),
     ).toBeInTheDocument();
-    expect(reads.filter((url) => url === lookup)).toHaveLength(3);
-    expect(screen.getByRole('button', { name: 'Khôi phục' })).toBeEnabled();
+    expect(
+      screen.getByRole('row', { name: /651\/QĐ-ĐHBK.*Trước HK 2320/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Đến trước HK 2320 (chuyển sang v2.0)'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Áp dụng từ HK 2320 trở đi')).toBeInTheDocument();
   });
 
   it('leaves the active row intact when the status write is forbidden', async () => {
@@ -299,7 +329,7 @@ describe('CohortVersionAssignmentsPage status changes', () => {
 });
 
 describe('CohortVersionAssignmentsPage', () => {
-  it('shows all mappings and asks the server for each explicit as-of semester without ACTIVE fallback', async () => {
+  it('shows all mappings without calling applied-version lookup on load', async () => {
     const { reads, writes } = renderReleasePage({
       path: '/programs/:programId/cohort-versions',
       entry: '/programs/p1/cohort-versions?cohortId=k1',
@@ -312,33 +342,10 @@ describe('CohortVersionAssignmentsPage', () => {
           SEMESTER,
           { ...SEMESTER, id: 's2', semesterCode: 'OTHER' },
         ],
-        '/api/programs/p1/cohorts/k1/applied-version?semesterId=s1': {
-          programId: 'p1',
-          cohort: COHORT,
-          semester: SEMESTER,
-          state: 'ASSIGNED',
-          assignment: cohortSchedule().assignments[0],
-        },
-        '/api/programs/p1/cohorts/k1/applied-version?semesterId=s2': {
-          programId: 'p1',
-          cohort: COHORT,
-          semester: { ...SEMESTER, id: 's2', semesterCode: 'OTHER' },
-          state: 'UNASSIGNED',
-          assignment: null,
-        },
       },
     });
     expect(await screen.findByText('QD-1')).toBeInTheDocument();
     expect(reads.some((url) => url.includes('applied-version'))).toBe(false);
-    await selectReleaseOption('Học kỳ tra cứu', '2026-2027-2 · 2027-01-18');
-    expect(await screen.findByText(/Học kỳ tra cứu: 2026/)).toBeInTheDocument();
-    await selectReleaseOption('Học kỳ tra cứu', 'OTHER · 2027-01-18');
-    expect(
-      await screen.findByText('Khóa chưa được gán phiên bản trong học kỳ này.'),
-    ).toBeInTheDocument();
-    expect(reads).toContain(
-      '/api/programs/p1/cohorts/k1/applied-version?semesterId=s2',
-    );
     expect(writes).toEqual([]);
     expect(screen.queryByText(/đã chuyển.*sinh viên/i)).not.toBeInTheDocument();
   });

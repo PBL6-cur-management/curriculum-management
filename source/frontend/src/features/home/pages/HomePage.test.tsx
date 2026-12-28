@@ -65,18 +65,21 @@ it('renders greeting and 4-column shortcuts without extra dashboard requests', (
     screen.getByRole('heading', { level: 1, name: 'Xin chào, Tài khoản demo' }),
   ).toBeVisible();
   expect(screen.getByText('Phòng Đào tạo & BĐCL')).toBeVisible();
-  expect(
-    screen.getByRole('link', { name: 'Chờ tôi duyệt' }),
-  ).toHaveAttribute('href', '/approval-queue');
+  expect(screen.getByRole('link', { name: 'Chờ tôi duyệt' })).toHaveAttribute(
+    'href',
+    '/approval-queue',
+  );
   expect(
     screen.getByRole('link', { name: 'Danh sách chương trình' }),
   ).toHaveAttribute('href', '/programs');
-  expect(
-    screen.getByRole('link', { name: 'Phân bổ tín chỉ' }),
-  ).toHaveAttribute('href', '/reports/credit-distribution');
-  expect(
-    screen.getByRole('link', { name: 'Khối kiến thức & Quy định duyệt' }),
-  ).toHaveAttribute('href', '/knowledge-blocks');
+  expect(screen.getByRole('link', { name: 'Phân bổ tín chỉ' })).toHaveAttribute(
+    'href',
+    '/reports/credit-distribution',
+  );
+  expect(screen.getByRole('link', { name: 'Khối kiến thức' })).toHaveAttribute(
+    'href',
+    '/knowledge-blocks',
+  );
   expect(
     screen.queryByText(
       /Việc cần làm hôm nay|Quy trình mở học kỳ|Dữ liệu & Tích hợp|Đơn vị/,
@@ -87,7 +90,11 @@ it('renders greeting and 4-column shortcuts without extra dashboard requests', (
 
 it('hides restricted shortcuts and approval queue for non-approving lecturer', () => {
   const api = renderHome({
-    permissions: ['changeRequest.view', 'program.view', 'integrationClient.manage'],
+    permissions: [
+      'changeRequest.view',
+      'program.view',
+      'integrationClient.manage',
+    ],
     canApprove: false,
   });
 

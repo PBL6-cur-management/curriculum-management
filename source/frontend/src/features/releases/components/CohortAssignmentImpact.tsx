@@ -221,6 +221,25 @@ export function CohortAssignmentConfirmation({
   const past = [current?.fromSemester.startDate, semester.startDate].some(
     (date) => date && date <= todayInVietnam(),
   );
+  const otherRows = current
+    ? rows.filter((item) => item.id !== current.id)
+    : rows;
+  const oldDate = current?.fromSemester.startDate;
+  const newDate = semester.startDate;
+  const movedLater = Boolean(
+    current && oldDate && newDate && newDate > oldDate,
+  );
+  const movedEarlier = Boolean(
+    current && oldDate && newDate && newDate < oldDate,
+  );
+  const fallbackInGap =
+    movedLater && current && oldDate
+      ? appliedAt(otherRows, current.cohort.id, oldDate)
+      : undefined;
+  const replacedInRange =
+    movedEarlier && current && newDate
+      ? appliedAt(otherRows, current.cohort.id, newDate)
+      : undefined;
   return (
     <Flex vertical gap={12}>
       <div>
@@ -244,13 +263,43 @@ export function CohortAssignmentConfirmation({
             render: (_, row) => {
               const replaced = conflicts.filter((c) => c.cohort.id === row.id);
               const restored = disabled.find((c) => c.cohort.id === row.id);
-              const before = appliedAt(rows, row.id, semester.startDate!);
+              const before = appliedAt(otherRows, row.id, semester.startDate!);
               return (
                 <Flex vertical align="start" gap={4}>
-                  <div>
-                    {before ? 'v' + before.version.versionNumber : 'Chưa gán'} →{' '}
-                    <strong>v{version.versionNumber}</strong>
-                  </div>
+                  {current ? (
+                    movedLater ? (
+                      <div>
+                        HK {current.fromSemester.semesterCode} → trước HK{' '}
+                        {semester.semesterCode}:{' '}
+                        <strong>
+                          {fallbackInGap
+                            ? `v${fallbackInGap.version.versionNumber}`
+                            : 'Chưa gán'}
+                        </strong>
+                      </div>
+                    ) : movedEarlier ? (
+                      <div>
+                        HK {semester.semesterCode} → trước HK{' '}
+                        {current.fromSemester.semesterCode}:{' '}
+                        {replacedInRange
+                          ? `v${replacedInRange.version.versionNumber}`
+                          : 'Chưa gán'}{' '}
+                        → <strong>v{version.versionNumber}</strong>
+                      </div>
+                    ) : (
+                      <div>
+                        {before
+                          ? 'v' + before.version.versionNumber
+                          : 'Chưa gán'}{' '}
+                        → <strong>v{version.versionNumber}</strong>
+                      </div>
+                    )
+                  ) : (
+                    <div>
+                      {before ? 'v' + before.version.versionNumber : 'Chưa gán'}{' '}
+                      → <strong>v{version.versionNumber}</strong>
+                    </div>
+                  )}
                   {replaced.map((c) => (
                     <Tag key={c.id} color="orange">
                       Thay thế v{c.version.versionNumber} · HK{' '}
@@ -260,7 +309,13 @@ export function CohortAssignmentConfirmation({
                   {restored ? (
                     <Tag color="gold">Khôi phục &amp; đổi kỳ</Tag>
                   ) : current ? (
-                    <Tag color="blue">Đổi kỳ</Tag>
+                    <Tag color={movedLater ? 'orange' : 'blue'}>
+                      {movedLater
+                        ? 'Dời muộn hơn'
+                        : movedEarlier
+                          ? 'Dời sớm hơn'
+                          : 'Đổi kỳ'}
+                    </Tag>
                   ) : (
                     !replaced.length && <Tag color="green">Gán mới</Tag>
                   )}
@@ -285,21 +340,59 @@ export function CohortAssignmentConfirmation({
       />
       <Alert
         showIcon
-        type={past ? 'error' : 'warning'}
+        type={past || (movedLater && !fallbackInGap) ? 'error' : 'warning'}
         title={<strong>Cảnh báo rủi ro</strong>}
         description={
-          <Flex vertical gap={4}>
+          <Flex vertical gap={6}>
+            {current && movedLater && (
+              <span>
+                {fallbackInGap ? (
+                  <>
+                    <strong>Khoảng kỳ trước mốc mới:</strong> Từ HK{' '}
+                    <strong>{current.fromSemester.semesterCode}</strong> đến
+                    trước HK <strong>{semester.semesterCode}</strong>, khóa{' '}
+                    <strong>{current.cohort.cohortCode}</strong> sẽ quay về{' '}
+                    <strong>v{fallbackInGap.version.versionNumber}</strong> (từ
+                    HK {fallbackInGap.fromSemester.semesterCode}) thay vì v
+                    {version.versionNumber}.
+                  </>
+                ) : (
+                  <>
+                    <strong>Tạo khoảng trống áp dụng:</strong> Từ HK{' '}
+                    <strong>{current.fromSemester.semesterCode}</strong> đến
+                    trước HK <strong>{semester.semesterCode}</strong>, khóa{' '}
+                    <strong>{current.cohort.cohortCode}</strong> sẽ thành{' '}
+                    <strong>Chưa gán phiên bản</strong> (do không có dòng gán
+                    nào trước đó; hệ thống không tự lấy phiên bản của khóa
+                    khác).
+                  </>
+                )}
+              </span>
+            )}
+            {current && movedEarlier && (
+              <span>
+                <strong>Áp dụng sớm hơn:</strong> Từ HK{' '}
+                <strong>{semester.semesterCode}</strong> đến trước HK{' '}
+                <strong>{current.fromSemester.semesterCode}</strong>, khóa{' '}
+                <strong>{current.cohort.cohortCode}</strong> sẽ chuyển từ{' '}
+                <strong>
+                  {replacedInRange
+                    ? `v${replacedInRange.version.versionNumber}`
+                    : 'Chưa gán'}
+                </strong>{' '}
+                sang <strong>v{version.versionNumber}</strong>.
+              </span>
+            )}
             <span>
               {past
-                ? 'Học kỳ đã bắt đầu, kết quả tra cứu các kỳ liên quan có thể thay đổi ngay.'
+                ? 'Học kỳ liên quan đã bắt đầu: kết quả tra cứu CTĐT và dữ liệu API dDUT của các học kỳ đã/đang diễn ra có thể thay đổi ngay, dễ lệch với thực tế sinh viên đã học.'
                 : 'Nếu điều chỉnh lịch của kỳ đã bắt đầu, kết quả tra cứu có thể thay đổi.'}
             </span>
             {warnings.length > 0 && (
               <strong>
-                {warnings.length} khóa sẽ áp dụng phiên bản{' '}
-                {version.status === 'HISTORICAL' ? 'lịch sử' : 'cũ'} v
-                {version.versionNumber} từ HK {semester.semesterCode} đến mốc
-                gán tiếp theo.
+                {current
+                  ? `Chỉ ảnh hưởng riêng khóa ${current.cohort.cohortCode} (các khóa khác giữ nguyên). Khóa này tiếp tục dùng phiên bản ${version.status === 'HISTORICAL' ? 'lịch sử' : 'cũ'} v${version.versionNumber} từ HK ${semester.semesterCode} đến mốc gán tiếp theo.`
+                  : `${warnings.length} khóa sẽ áp dụng phiên bản ${version.status === 'HISTORICAL' ? 'lịch sử' : 'cũ'} v${version.versionNumber} từ HK ${semester.semesterCode} đến mốc gán tiếp theo.`}
               </strong>
             )}
             {conflicts.length > 0 && (

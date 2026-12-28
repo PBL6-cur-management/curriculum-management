@@ -54,9 +54,9 @@ export function MajorsPage() {
   const [pageSize, setPageSize] = useState(20);
   const [q, setQ] = useState('');
   const [degreeGroup, setDegreeGroup] = useState<string | undefined>();
-  const [status, setStatus] = useState<MajorStatus | undefined>();
+  const [status, setStatus] = useState<MajorStatus | undefined>('ACTIVE');
   const [facultyId, setFacultyId] = useState<string | undefined>();
-  const [onlyWithPrograms, setOnlyWithPrograms] = useState(false);
+  const [onlyWithPrograms, setOnlyWithPrograms] = useState(true);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<MajorItemExtended | null>(null);

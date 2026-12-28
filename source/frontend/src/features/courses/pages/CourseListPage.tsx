@@ -28,6 +28,7 @@ import { SectionNav } from '../../../shared/layout/SectionNav';
 const INITIAL_QUERY: CourseQuery = {
   page: 1,
   pageSize: DEFAULT_PAGE_SIZE,
+  status: ['ACTIVE'],
 };
 const QUERY_KINDS = {
   page: 'number',

@@ -96,6 +96,17 @@ describe('CourseListPage', () => {
     allowed.clear();
   });
 
+  it('defaults to ACTIVE courses ("Đang sử dụng")', async () => {
+    const fetchMock = mockFetch();
+    renderPage();
+    await screen.findByText('Nhập môn lập trình');
+    const params = courseRequests(fetchMock).at(-1)!.searchParams;
+    expect(params.get('status')).toBe('ACTIVE');
+    expect(screen.getAllByText('Đang sử dụng').length).toBeGreaterThanOrEqual(
+      1,
+    );
+  });
+
   it('keeps picker scope out of catalog URLs and omits Excel export UI', async () => {
     const fetchMock = mockFetch();
     renderPage(

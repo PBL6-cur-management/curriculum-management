@@ -141,7 +141,7 @@ export const APP_MENU: readonly AppMenuItem[] = [
       },
       {
         path: ROUTES.knowledgeBlocks,
-        label: 'Khối kiến thức & Quy định duyệt',
+        label: 'Khối kiến thức',
         permission: PERMISSIONS.orgUnitManage,
       },
       {

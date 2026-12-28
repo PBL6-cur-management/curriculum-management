@@ -127,7 +127,7 @@ describe('AppLayout', () => {
     expect(expanded(admin)).toHaveAttribute('aria-expanded', 'true');
     expect(expanded(programs)).toHaveAttribute('aria-expanded', 'false');
     await waitFor(() =>
-      expect(navigation.getByText('Khối kiến thức & Quy định duyệt')).toBeVisible(),
+      expect(navigation.getByText('Khối kiến thức')).toBeVisible(),
     );
 
     fireEvent.click(programs);
@@ -139,7 +139,7 @@ describe('AppLayout', () => {
     fireEvent.click(admin);
     fireEvent.click(
       await navigation.findByRole('link', {
-        name: 'Khối kiến thức & Quy định duyệt',
+        name: 'Khối kiến thức',
       }),
     );
     expect(

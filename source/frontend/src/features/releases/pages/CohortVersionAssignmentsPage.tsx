@@ -1,19 +1,15 @@
-import { Alert, Button, Skeleton, Typography } from 'antd';
+import { Button, Skeleton, Typography } from 'antd';
 import { useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { DetailPageLayout } from '../../../shared/design-system/DetailPageLayout';
 import { PageHeader } from '../../../shared/design-system/PageHeader';
 import type { CohortVersionAssignment } from '../api/releases';
-import { AppliedCohortVersionPanel } from '../components/AppliedCohortVersionPanel';
 import { CohortAssignmentProgramPicker } from '../components/CohortAssignmentProgramPicker';
 import { CohortVersionAssignmentForm } from '../components/CohortVersionAssignmentForm';
 import { CohortVersionAssignmentsTable } from '../components/CohortVersionAssignmentsTable';
 import { CohortVersionStatusModal } from '../components/CohortVersionStatusModal';
 import { ReleaseQueryError } from '../components/VersionComparisonSections';
-import {
-  ASSIGNMENT_NOTE,
-  STUDENT_ASSIGNMENT_NOTE,
-} from '../constants/releaseLabels';
+import { STUDENT_ASSIGNMENT_NOTE } from '../constants/releaseLabels';
 import { useCohortVersions, useVersionHistory } from '../hooks/useReleases';
 
 type AssignmentDialog =
@@ -46,11 +42,6 @@ function ProgramCohortAssignments({ programId }: { programId: string }) {
           </Button>
         }
       />
-      <AppliedCohortVersionPanel
-        programId={programId}
-        initialCohortId={initialCohortId}
-      />
-      <Alert type="info" showIcon title={ASSIGNMENT_NOTE} />
       <Typography.Text type="secondary">
         {STUDENT_ASSIGNMENT_NOTE}
       </Typography.Text>

@@ -61,7 +61,13 @@
   .ant-table.ant-table-small
   .ant-table-tbody
   > tr
-  > td.ant-table-cell {
+  > td.ant-table-cell,
+.ant-table-wrapper .ant-table-tbody > tr > th.ant-table-cell,
+.ant-table-wrapper
+  .ant-table.ant-table-small
+  .ant-table-tbody
+  > tr
+  > th.ant-table-cell {
   font-size: 14px;
   padding: 10px 12px;
   line-height: 1.45;
@@ -69,13 +75,45 @@
   border-bottom: 1px solid var(--ctdt-color-border-secondary, #e2e8f0) !important;
 }
 
-.ant-table-wrapper .ant-table-thead > tr > th.ant-table-cell.ctdt-compact-num-col,
+/* Keep row-header (<th scope="row">) cells in tbody styled like body cells, not blue header cells. */
+.ant-table-wrapper .ant-table-tbody > tr > th.ant-table-cell,
+.ant-table-wrapper
+  .ant-table.ant-table-small
+  .ant-table-tbody
+  > tr
+  > th.ant-table-cell {
+  font-weight: 600;
+  text-align: left;
+  color: var(--ctdt-color-text, #1e293b);
+  background: var(--ctdt-color-bg-container, #ffffff);
+}
+
+.ant-table-wrapper
+  .ant-table-tbody
+  > tr.ant-table-row:hover
+  > th.ant-table-cell,
+.ant-table-wrapper .ant-table-tbody > tr > th.ant-table-cell-row-hover {
+  color: var(--ctdt-color-text, #1e293b);
+  background: var(--ctdt-table-row-hover-bg, #f8fafc);
+}
+
+.ant-table-wrapper .ant-table-tbody > tr:last-child > th.ant-table-cell {
+  border-bottom: none !important;
+}
+
+.ant-table-wrapper
+  .ant-table-thead
+  > tr
+  > th.ant-table-cell.ctdt-compact-num-col,
 .ant-table-wrapper
   .ant-table.ant-table-small
   .ant-table-thead
   > tr
   > th.ant-table-cell.ctdt-compact-num-col,
-.ant-table-wrapper .ant-table-tbody > tr > td.ant-table-cell.ctdt-compact-num-col,
+.ant-table-wrapper
+  .ant-table-tbody
+  > tr
+  > td.ant-table-cell.ctdt-compact-num-col,
 .ant-table-wrapper
   .ant-table.ant-table-small
   .ant-table-tbody

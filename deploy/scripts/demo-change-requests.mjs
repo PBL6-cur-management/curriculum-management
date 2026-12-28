@@ -189,35 +189,6 @@ const SCENARIOS = [
     },
   },
   {
-    title: 'Bổ sung nội dung Git và kiểm thử đơn vị vào Kỹ thuật lập trình',
-    as: 'gv.cnpm',
-    async run() {
-      const c = await course('1022863');
-      const r = await open({
-        requestType: 'SYLLABUS_CONTENT',
-        targetType: 'COURSE',
-        targetId: c.id,
-        title: this.title,
-        reason:
-          'Doanh nghiệp đối tác (khảo sát tháng 6/2026) phản hồi sinh viên năm 3 chưa quen quản lý mã nguồn và viết kiểm thử. ' +
-          'Đề nghị đưa Git cơ bản và kiểm thử đơn vị vào hai tuần cuối, không thay đổi số tín chỉ.',
-      });
-      await api('PATCH', `/syllabi/${r.workspace.copyId}`, {
-        objectives:
-          '<p>Sau khi hoàn thành học phần, sinh viên có khả năng:</p><ul>' +
-          '<li>Phân tích bài toán và thiết kế chương trình theo hướng mô-đun.</li>' +
-          '<li>Cài đặt chương trình C/C++ đúng chuẩn, dễ đọc, có xử lý lỗi.</li>' +
-          '<li>Quản lý mã nguồn bằng Git (commit, nhánh, hợp nhất) khi làm bài tập nhóm.</li>' +
-          '<li>Viết kiểm thử đơn vị cho các hàm đã cài đặt.</li></ul>',
-      });
-      const s = await submit(r.id);
-      return approveUntil(s, 'PENDING_ACADEMIC_OFFICE', [
-        'Nhóm học phần thống nhất, nội dung phù hợp thời lượng.',
-        'Đồng ý, đề nghị Phòng Đào tạo ban hành từ học kỳ 1 năm học 2027–2028.',
-      ]);
-    },
-  },
-  {
     title: 'Viết lại mục tiêu học phần Lập trình hướng đối tượng theo chuẩn đầu ra mới',
     as: 'gv.cnpm',
     async run() {

@@ -8,9 +8,10 @@ import {
   Form,
   Modal,
   Select,
+  Tooltip,
   Typography,
 } from 'antd';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '../../../shared/api/client';
 import {
   applyFieldErrors,
@@ -24,6 +25,7 @@ import {
 } from '../../../shared/releases/useReleaseOptions';
 import type {
   AssignCohortVersionsInput,
+  CohortVersionAssignment,
   CohortVersionList,
   VersionRef,
 } from '../api/releases';
@@ -74,18 +76,42 @@ export function CohortVersionAssignmentForm({
   const selectedCohortIds = Form.useWatch('cohortIds', form);
   const selectedSemesterId = Form.useWatch('fromSemesterId', form);
   const unavailable = Boolean(assignmentId && (!current || current.disabledAt));
+  const [editedSemesterId, setEditedSemesterId] = useState<string | undefined>(
+    current?.fromSemester.id,
+  );
+  const effectiveSemesterId = current ? editedSemesterId : selectedSemesterId;
+  const unchangedSemester = Boolean(
+    current && effectiveSemesterId === current.fromSemester.id,
+  );
   const [replace, setReplace] = useState(false);
   const [restore, setRestore] = useState(false);
   const selectedVersion =
     current?.version ?? versions.find((row) => row.id === selectedVersionId);
   const selectedSemester = semesters.data?.find(
-    (row) => row.id === selectedSemesterId,
+    (row) => row.id === effectiveSemesterId,
+  );
+  const alreadyAssignedByCohortId = useMemo(() => {
+    const map = new Map<string, CohortVersionAssignment>();
+    if (assignmentId || !selectedVersionId) return map;
+    for (const row of assignments.assignments) {
+      if (!row.disabledAt && row.version.id === selectedVersionId) {
+        map.set(row.cohort.id, row);
+      }
+    }
+    return map;
+  }, [assignmentId, assignments.assignments, selectedVersionId]);
+  const newSelectedCohortIds = useMemo(
+    () =>
+      (selectedCohortIds ?? []).filter(
+        (id) => !alreadyAssignedByCohortId.has(id),
+      ),
+    [selectedCohortIds, alreadyAssignedByCohortId],
   );
   const analysis = analyzeCohortAssignment({
     rows: assignments.assignments,
     assignmentId,
     cohorts: current ? [current.cohort] : cohorts.data,
-    cohortIds: current ? [current.cohort.id] : (selectedCohortIds ?? []),
+    cohortIds: current ? [current.cohort.id] : newSelectedCohortIds,
     version: selectedVersion,
     semester: selectedSemester,
   });
@@ -113,6 +139,7 @@ export function CohortVersionAssignmentForm({
   const openedRevision = useRef(assignments.revision);
   const saving = useRef(false);
   const prefilled = useRef(false);
+  const lockedCohortIds = useRef<Set<string>>(new Set());
   const pending = create.isPending || update.isPending;
   const confirming = confirmStep !== null;
   const [seenRevision, setSeenRevision] = useState(assignments.revision);
@@ -142,6 +169,23 @@ export function CohortVersionAssignmentForm({
         form.setFieldValue('cohortIds', [initialCohortId]);
     }
   }, [cohorts.data, initialCohortId, assignmentId, form]);
+  useEffect(() => {
+    if (assignmentId) return;
+    const nextLocked = new Set<string>(alreadyAssignedByCohortId.keys());
+    const currentIds =
+      (form.getFieldValue('cohortIds') as string[] | undefined) ?? [];
+    const manualIds = currentIds.filter(
+      (id) => !lockedCohortIds.current.has(id),
+    );
+    const nextIds = [...new Set([...nextLocked, ...manualIds])];
+    lockedCohortIds.current = nextLocked;
+    const unchanged =
+      nextIds.length === currentIds.length &&
+      nextIds.every((id, index) => id === currentIds[index]);
+    if (!unchanged) {
+      form.setFieldValue('cohortIds', nextIds);
+    }
+  }, [assignmentId, alreadyAssignedByCohortId, form]);
   const reload = async () => {
     setReloading(true);
     try {
@@ -165,7 +209,14 @@ export function CohortVersionAssignmentForm({
     }
   };
   const submit = (values: Values) => {
-    if (unavailable || issue || needsConsent || pending || saving.current)
+    if (
+      unavailable ||
+      (current && values.fromSemesterId === current.fromSemester.id) ||
+      issue ||
+      needsConsent ||
+      pending ||
+      saving.current
+    )
       return;
     const semester = semesters.data?.find(
       (row) => row.id === values.fromSemesterId,
@@ -173,7 +224,12 @@ export function CohortVersionAssignmentForm({
     const version =
       current?.version ??
       versions.find((row) => row.id === values.programVersionId);
-    const cohortIds = current ? [current.cohort.id] : [...values.cohortIds];
+    const cohortIds = current
+      ? [current.cohort.id]
+      : (values.cohortIds ?? []).filter(
+          (id) => !alreadyAssignedByCohortId.has(id),
+        );
+    if (!cohortIds.length) return;
     const selectedCohorts = (cohorts.data ?? []).filter((row) =>
       cohortIds.includes(row.id),
     );
@@ -329,6 +385,7 @@ export function CohortVersionAssignmentForm({
               loading={pending}
               disabled={
                 unavailable ||
+                unchangedSemester ||
                 Boolean(issue) ||
                 needsConsent ||
                 reloadRequired ||
@@ -383,9 +440,12 @@ export function CohortVersionAssignmentForm({
           form={form}
           layout="vertical"
           initialValues={{ fromSemesterId: current?.fromSemester.id }}
-          onValuesChange={() => {
+          onValuesChange={(changed: Partial<Values>) => {
             setReplace(false);
             setRestore(false);
+            if ('fromSemesterId' in changed) {
+              setEditedSemesterId(changed.fromSemesterId);
+            }
           }}
           onFinish={submit}
           disabled={pending || confirming || unavailable}
@@ -417,12 +477,24 @@ export function CohortVersionAssignmentForm({
                 <Form.Item
                   name="cohortIds"
                   label="Các khóa tuyển sinh áp dụng (có thể chọn nhiều khóa)"
+                  extra={
+                    alreadyAssignedByCohortId.size > 0
+                      ? `Đã đánh dấu sẵn ${alreadyAssignedByCohortId.size} khóa đang áp dụng phiên bản này. Chọn thêm khóa mới cần gán.`
+                      : undefined
+                  }
                   rules={[
                     {
-                      required: true,
-                      type: 'array',
-                      min: 1,
-                      message: 'Chọn ít nhất một khóa.',
+                      validator: async (_rule, value: string[] | undefined) => {
+                        const newlySelected = (value ?? []).filter(
+                          (id) => !alreadyAssignedByCohortId.has(id),
+                        );
+                        if (newlySelected.length > 0) return;
+                        throw new Error(
+                          alreadyAssignedByCohortId.size > 0
+                            ? 'Chọn thêm ít nhất một khóa chưa được gán phiên bản này.'
+                            : 'Chọn ít nhất một khóa.',
+                        );
+                      },
                     },
                   ]}
                 >
@@ -436,11 +508,29 @@ export function CohortVersionAssignmentForm({
                         padding: '4px 0',
                       }}
                     >
-                      {(cohorts.data ?? []).map((cohort) => (
-                        <Checkbox key={cohort.id} value={cohort.id}>
-                          {cohort.cohortCode} ({cohort.intakeYear})
-                        </Checkbox>
-                      ))}
+                      {(cohorts.data ?? []).map((cohort) => {
+                        const assigned = alreadyAssignedByCohortId.get(
+                          cohort.id,
+                        );
+                        return (
+                          <Tooltip
+                            key={cohort.id}
+                            title={
+                              assigned
+                                ? `Đã gán phiên bản ${assigned.version.versionNumber} từ HK ${assigned.fromSemester.semesterCode}. Để sửa kỳ hoặc vô hiệu hóa, thao tác trên bảng.`
+                                : undefined
+                            }
+                          >
+                            <Checkbox
+                              value={cohort.id}
+                              disabled={Boolean(assigned)}
+                            >
+                              {cohort.cohortCode} ({cohort.intakeYear})
+                              {assigned ? ' · Đã gán' : ''}
+                            </Checkbox>
+                          </Tooltip>
+                        );
+                      })}
                     </Flex>
                   </Checkbox.Group>
                 </Form.Item>
@@ -450,6 +540,11 @@ export function CohortVersionAssignmentForm({
           <Form.Item
             name="fromSemesterId"
             label="Từ học kỳ"
+            extra={
+              unchangedSemester && current
+                ? `Đang giữ nguyên học kỳ hiện tại (${current.fromSemester.semesterCode}). Hãy chọn một học kỳ khác để thay đổi.`
+                : undefined
+            }
             rules={[
               { required: true, message: 'Chọn học kỳ có ngày bắt đầu.' },
             ]}

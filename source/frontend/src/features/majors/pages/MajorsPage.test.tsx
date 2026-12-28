@@ -121,7 +121,9 @@ describe('MajorsPage', () => {
     const facultyLink = screen.getByText('Khoa CNTT').closest('a');
     expect(facultyLink).toHaveAttribute('href', '/programs?facultyId=f1');
 
-    const programCountLink = screen.getByText('3 (2 đang đào tạo)').closest('a');
+    const programCountLink = screen
+      .getByText('3 (2 đang đào tạo)')
+      .closest('a');
     expect(programCountLink).toHaveAttribute(
       'href',
       '/programs?majorId=m1&status=ALL',
@@ -150,18 +152,27 @@ describe('MajorsPage', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('sends hasPrograms=true when toggling only-with-programs switch', async () => {
+  it('defaults to active majors with programs and removes hasPrograms when toggling off', async () => {
     const { requestedUrls } = renderPage(['program.view']);
     await screen.findByText('7480201');
 
+    const initialMajorUrl = requestedUrls.find((u) =>
+      u.startsWith('/api/majors'),
+    );
+    expect(initialMajorUrl).toContain('status=ACTIVE');
+    expect(initialMajorUrl).toContain('hasPrograms=true');
+
     const toggle = screen.getByRole('switch');
+    expect(toggle).toBeChecked();
     fireEvent.click(toggle);
 
-    await waitFor(() =>
-      expect(requestedUrls.some((u) => u.includes('hasPrograms=true'))).toBe(
-        true,
-      ),
-    );
+    await waitFor(() => {
+      const latestMajorUrl = requestedUrls
+        .filter((u) => u.startsWith('/api/majors'))
+        .at(-1);
+      expect(latestMajorUrl).toContain('status=ACTIVE');
+      expect(latestMajorUrl).not.toContain('hasPrograms=true');
+    });
   });
 
   it('creates a new major when permitted', async () => {

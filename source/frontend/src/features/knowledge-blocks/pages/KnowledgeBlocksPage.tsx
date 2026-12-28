@@ -235,9 +235,7 @@ export function KnowledgeBlocksPage() {
                 setSelectedBlockId((id) => (id === row.id ? undefined : id));
                 void message.success('Đã xóa khối kiến thức.');
               } catch (error) {
-                void message.error(
-                  errorMessage(error, 'Không xóa được khối.'),
-                );
+                void message.error(errorMessage(error, 'Không xóa được khối.'));
               }
             }}
           >
@@ -354,7 +352,7 @@ export function KnowledgeBlocksPage() {
   return (
     <Flex vertical gap="middle">
       <PageHeader
-        title="Khối kiến thức & Quy định duyệt"
+        title="Khối kiến thức"
         subtitle="Quản lý danh mục khối kiến thức động và quy định học phần nào cần đi qua Giám đốc CTĐT khi thay đổi ĐCCT/Học phần."
         actions={
           <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
