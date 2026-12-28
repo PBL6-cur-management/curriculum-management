@@ -49,8 +49,53 @@ export const PROPOSAL_MODE_PERMISSIONS: ReadonlySet<string> = new Set([
   'gradingFormula.edit',
 ]);
 
+// Permissions that are strictly school-wide / public-catalog / system-level:
+// SCOPED ("Phạm vi") either has no meaning or is rejected by backend assertSchoolWideDirect.
+export const SCHOOL_WIDE_ONLY_PERMISSIONS: ReadonlySet<string> = new Set([
+  'orgUnit.manage',
+  'user.manage',
+  'permission.view',
+  'permission.manage',
+  'director.assign',
+  'integrationClient.manage',
+  'backup.view',
+  'auditLog.view',
+  'course.view',
+  'major.manage',
+  'program.clone',
+  'version.assignCohort',
+  'syllabus.view',
+  'changeRequest.create',
+  'changeRequest.override',
+  'changeRequest.comment',
+  'version.publish',
+  'version.correct',
+  'version.viewHistory',
+  'version.compare',
+  'semester.manage',
+  'report.benchmark',
+]);
+
 export function supportsProposalMode(permissionCode: string): boolean {
   return PROPOSAL_MODE_PERMISSIONS.has(permissionCode);
+}
+
+export function supportsScopedMode(permissionCode: string): boolean {
+  return !SCHOOL_WIDE_ONLY_PERMISSIONS.has(permissionCode);
+}
+
+export function allowedCellKeys(
+  permissionCode: string,
+  currentValue?: CellKey,
+): readonly CellKey[] {
+  const keys: CellKey[] = ['X'];
+  if (supportsScopedMode(permissionCode)) keys.push('P');
+  if (supportsProposalMode(permissionCode)) keys.push('D', 'DP');
+  keys.push('none');
+  if (currentValue && !keys.includes(currentValue)) {
+    keys.splice(keys.length - 1, 0, currentValue);
+  }
+  return keys;
 }
 
 export const FUNCTION_GROUP_LABELS: Record<

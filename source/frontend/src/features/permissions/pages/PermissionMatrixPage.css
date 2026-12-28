@@ -68,3 +68,21 @@
 .permission-editor-options {
   max-width: 100%;
 }
+
+.permission-editor-options--direct .ant-segmented-item-selected,
+.permission-editor-options--direct .ant-segmented-thumb {
+  background: var(--ctdt-color-primary, #006699) !important;
+  color: #ffffff !important;
+  font-weight: 500;
+}
+
+.permission-editor-options--proposal .ant-segmented-item-selected,
+.permission-editor-options--proposal .ant-segmented-thumb {
+  background: #d97706 !important;
+  color: #ffffff !important;
+  font-weight: 500;
+}
+
+.permission-editor-options--none .ant-segmented-item-selected {
+  color: var(--ctdt-color-text-secondary, #64748b);
+}

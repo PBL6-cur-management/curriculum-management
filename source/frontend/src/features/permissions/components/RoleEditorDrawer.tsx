@@ -3,8 +3,6 @@ import { CopyOutlined, LockOutlined, UndoOutlined } from '@ant-design/icons';
 import {
   App,
   Button,
-  Checkbox,
-  Divider,
   Drawer,
   Empty,
   Flex,
@@ -25,9 +23,11 @@ import {
   FUNCTION_GROUP_LABELS,
   LOCKED_REASON,
   NO_CELL_LABEL,
+  allowedCellKeys,
   cellKeyOf,
   cellLabel,
   supportsProposalMode,
+  supportsScopedMode,
 } from '../constants/matrixLabels';
 import type { CellKey } from '../constants/matrixLabels';
 import type { MatrixIndex } from '../hooks/useMatrixIndex';
@@ -46,26 +46,43 @@ interface RoleEditorDrawerProps {
   onClose: () => void;
 }
 
-const SEGMENT_OPTIONS = [
-  ...CELL_OPTIONS.map((option) => ({
-    value: option.key as CellKey,
-    label: option.short,
-    title: option.label,
-  })),
-  { value: 'none' as CellKey, label: 'Không', title: NO_CELL_LABEL },
-];
+const SEGMENT_OPTION_MAP = new Map<
+  CellKey,
+  { value: CellKey; label: string; title: string }
+>([
+  ...CELL_OPTIONS.map(
+    (option) =>
+      [
+        option.key as CellKey,
+        {
+          value: option.key as CellKey,
+          label: option.short,
+          title: option.label,
+        },
+      ] as const,
+  ),
+  ['none', { value: 'none', label: 'Không', title: NO_CELL_LABEL }],
+]);
 
-const DIRECT_SEGMENT_OPTIONS = SEGMENT_OPTIONS.filter(
-  (option) => option.value !== 'D' && option.value !== 'DP',
-);
+function segmentOptionsFor(permissionCode: string, currentValue: CellKey) {
+  return allowedCellKeys(permissionCode, currentValue).map(
+    (key) => SEGMENT_OPTION_MAP.get(key)!,
+  );
+}
 
 const BULK_ACTIONS: readonly { key: CellKey; label: string }[] = [
   { key: 'X', label: 'Toàn bộ' },
   { key: 'P', label: 'Phạm vi' },
   { key: 'D', label: 'Đề xuất' },
   { key: 'DP', label: 'ĐX · phạm vi' },
-  { key: 'none', label: 'Bỏ quyền' },
+  { key: 'none', label: 'Bỏ hết' },
 ];
+
+function supportsBulkKey(permissionCode: string, key: CellKey): boolean {
+  if (key === 'X' || key === 'none') return true;
+  if (key === 'P') return supportsScopedMode(permissionCode);
+  return supportsProposalMode(permissionCode);
+}
 
 export function RoleEditorDrawer({
   role,
@@ -88,7 +105,6 @@ export function RoleEditorDrawer({
   const [search, setSearch] = useState('');
   const [groupFilter, setGroupFilter] = useState<string | undefined>();
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
-  const [selectedCodes, setSelectedCodes] = useState<Set<string>>(new Set());
 
   const current = (permission: Permission) =>
     cellKeyOf(index.cell(roleCode, permission.permissionCode));
@@ -123,11 +139,10 @@ export function RoleEditorDrawer({
   }
 
   function applyBulkTo(targets: Permission[], next: CellKey) {
-    const proposalOnly = next === 'D' || next === 'DP';
     const editableTargets = targets.filter(
       (p) =>
         !index.locked(roleCode, p.permissionCode) &&
-        (!proposalOnly || supportsProposalMode(p.permissionCode)),
+        supportsBulkKey(p.permissionCode, next),
     );
     if (!editableTargets.length) return;
     setPending((previous) => {
@@ -169,7 +184,6 @@ export function RoleEditorDrawer({
   }
   function close() {
     setPending(new Map());
-    setSelectedCodes(new Set());
     setSearch('');
     setGroupFilter(undefined);
     setStatusFilter('all');
@@ -224,15 +238,6 @@ export function RoleEditorDrawer({
     [visiblePermissions, index, roleCode],
   );
 
-  const selectedVisibleCount = editableVisible.filter((p) =>
-    selectedCodes.has(p.permissionCode),
-  ).length;
-  const allVisibleSelected =
-    editableVisible.length > 0 &&
-    selectedVisibleCount === editableVisible.length;
-  const someVisibleSelected =
-    selectedVisibleCount > 0 && selectedVisibleCount < editableVisible.length;
-
   const grantedTotal = useMemo(
     () =>
       permissions.filter((p) => {
@@ -243,45 +248,6 @@ export function RoleEditorDrawer({
       }).length,
     [permissions, pending, index, roleCode],
   );
-
-  function toggleSelectAllVisible(checked: boolean) {
-    setSelectedCodes((prev) => {
-      const next = new Set(prev);
-      for (const p of editableVisible) {
-        if (checked) next.add(p.permissionCode);
-        else next.delete(p.permissionCode);
-      }
-      return next;
-    });
-  }
-
-  function toggleSelectGroup(groupItems: Permission[], checked: boolean) {
-    setSelectedCodes((prev) => {
-      const next = new Set(prev);
-      for (const p of groupItems) {
-        if (index.locked(roleCode, p.permissionCode)) continue;
-        if (checked) next.add(p.permissionCode);
-        else next.delete(p.permissionCode);
-      }
-      return next;
-    });
-  }
-
-  function toggleSelectOne(code: string, checked: boolean) {
-    setSelectedCodes((prev) => {
-      const next = new Set(prev);
-      if (checked) next.add(code);
-      else next.delete(code);
-      return next;
-    });
-  }
-
-  const bulkTargets = useMemo(() => {
-    if (selectedCodes.size > 0) {
-      return permissions.filter((p) => selectedCodes.has(p.permissionCode));
-    }
-    return editableVisible;
-  }, [selectedCodes, permissions, editableVisible]);
 
   async function apply() {
     const changes = [...pending.entries()];
@@ -462,47 +428,21 @@ export function RoleEditorDrawer({
           </Flex>
 
           <Flex justify="space-between" align="center" wrap gap={8}>
-            <Space size="small" wrap>
-              <Checkbox
-                checked={allVisibleSelected}
-                indeterminate={someVisibleSelected}
-                disabled={editableVisible.length === 0}
-                onChange={(e) => toggleSelectAllVisible(e.target.checked)}
-              >
-                {selectedCodes.size > 0
-                  ? `Đã chọn ${selectedCodes.size} quyền`
-                  : `Chọn tất cả (${editableVisible.length})`}
-              </Checkbox>
-              {selectedCodes.size > 0 && (
-                <Button
-                  type="link"
-                  size="small"
-                  style={{ paddingInline: 4 }}
-                  onClick={() => setSelectedCodes(new Set())}
-                >
-                  Bỏ chọn
-                </Button>
-              )}
-              <Divider orientation="vertical" style={{ marginInline: 2 }} />
+            <Space size={6} wrap>
               <Typography.Text type="secondary" style={{ fontSize: 13 }}>
-                {selectedCodes.size > 0
-                  ? `Áp cho ${selectedCodes.size} quyền đã chọn:`
-                  : `Áp cho ${editableVisible.length} quyền đang hiện:`}
+                Áp nhanh ({editableVisible.length} quyền đang hiện):
               </Typography.Text>
               {BULK_ACTIONS.map((action) => {
-                const proposalOnly = action.key === 'D' || action.key === 'DP';
-                const applicableCount = proposalOnly
-                  ? bulkTargets.filter((p) =>
-                      supportsProposalMode(p.permissionCode),
-                    ).length
-                  : bulkTargets.length;
+                const applicableCount = editableVisible.filter((p) =>
+                  supportsBulkKey(p.permissionCode, action.key),
+                ).length;
                 return (
                   <Button
                     key={action.key}
                     size="small"
                     danger={action.key === 'none'}
                     disabled={applicableCount === 0}
-                    onClick={() => applyBulkTo(bulkTargets, action.key)}
+                    onClick={() => applyBulkTo(editableVisible, action.key)}
                   >
                     {action.label}
                   </Button>
@@ -560,9 +500,9 @@ export function RoleEditorDrawer({
               const editableGroupItems = groupItems.filter(
                 (item) => !index.locked(roleCode, item.permissionCode),
               );
-              const selectedInGroup = editableGroupItems.filter((item) =>
-                selectedCodes.has(item.permissionCode),
-              ).length;
+              const groupHasScoped = editableGroupItems.some((item) =>
+                supportsScopedMode(item.permissionCode),
+              );
               const grantedInGroup = groupItems.filter(
                 (item) => value(item) !== 'none',
               ).length;
@@ -581,25 +521,13 @@ export function RoleEditorDrawer({
                     }}
                   >
                     <Space size={8}>
-                      <Checkbox
-                        aria-label={`Chọn nhóm ${FUNCTION_GROUP_LABELS[group]}`}
-                        disabled={editableGroupItems.length === 0}
-                        checked={
-                          editableGroupItems.length > 0 &&
-                          selectedInGroup === editableGroupItems.length
-                        }
-                        indeterminate={
-                          selectedInGroup > 0 &&
-                          selectedInGroup < editableGroupItems.length
-                        }
-                        onChange={(e) =>
-                          toggleSelectGroup(groupItems, e.target.checked)
-                        }
-                      />
                       <Typography.Title level={5} style={{ margin: 0 }}>
                         {FUNCTION_GROUP_LABELS[group]}
                       </Typography.Title>
-                      <Tag style={{ marginInlineEnd: 0 }}>
+                      <Tag
+                        color={grantedInGroup > 0 ? 'blue' : undefined}
+                        style={{ marginInlineEnd: 0 }}
+                      >
                         {grantedInGroup}/{groupItems.length}
                       </Tag>
                     </Space>
@@ -619,14 +547,16 @@ export function RoleEditorDrawer({
                         >
                           Toàn bộ
                         </Button>
-                        <Button
-                          type="link"
-                          size="small"
-                          style={{ paddingInline: 4 }}
-                          onClick={() => applyBulkTo(editableGroupItems, 'P')}
-                        >
-                          Phạm vi
-                        </Button>
+                        {groupHasScoped && (
+                          <Button
+                            type="link"
+                            size="small"
+                            style={{ paddingInline: 4 }}
+                            onClick={() => applyBulkTo(editableGroupItems, 'P')}
+                          >
+                            Phạm vi
+                          </Button>
+                        )}
                         <Button
                           type="link"
                           size="small"
@@ -648,9 +578,13 @@ export function RoleEditorDrawer({
                       permission.permissionCode,
                     );
                     const changed = pending.has(permission.permissionCode);
-                    const checked = selectedCodes.has(
-                      permission.permissionCode,
-                    );
+                    const cellValue = value(permission);
+                    const levelTone =
+                      cellValue === 'none'
+                        ? 'none'
+                        : cellValue === 'D' || cellValue === 'DP'
+                          ? 'proposal'
+                          : 'direct';
                     return (
                       <Flex
                         key={permission.permissionCode}
@@ -663,59 +597,41 @@ export function RoleEditorDrawer({
                           borderBottom: `1px solid ${token.colorBorderSecondary}`,
                           background: changed
                             ? token.colorPrimaryBg
-                            : checked
-                              ? token.colorFillAlter
-                              : undefined,
+                            : undefined,
                           borderRadius: changed ? token.borderRadius : 0,
                         }}
                       >
-                        <Flex align="center" gap={10} style={{ minWidth: 0 }}>
-                          <Checkbox
-                            aria-label={`Chọn quyền ${permission.permissionName}`}
-                            disabled={locked}
-                            checked={checked}
-                            onChange={(e) =>
-                              toggleSelectOne(
-                                permission.permissionCode,
-                                e.target.checked,
-                              )
-                            }
-                          />
-                          <Flex vertical style={{ minWidth: 0 }}>
-                            <Typography.Text strong={changed}>
-                              {permission.permissionName}
-                            </Typography.Text>
-                            <Typography.Text
-                              type="secondary"
-                              style={{ fontSize: 13 }}
-                            >
-                              {permission.permissionCode}
-                            </Typography.Text>
-                          </Flex>
+                        <Flex vertical style={{ minWidth: 0, flex: '1 1 220px' }}>
+                          <Typography.Text strong={changed}>
+                            {permission.permissionName}
+                          </Typography.Text>
+                          <Typography.Text
+                            type="secondary"
+                            style={{ fontSize: 13 }}
+                          >
+                            {permission.permissionCode}
+                          </Typography.Text>
                         </Flex>
                         {locked ? (
                           <Tooltip title={LOCKED_REASON}>
                             <Flex align="center" gap={6}>
                               <LockOutlined />
                               <Typography.Text type="secondary">
-                                {cellLabel(value(permission))} · đã khóa
+                                {cellLabel(cellValue)} · đã khóa
                               </Typography.Text>
                             </Flex>
                           </Tooltip>
                         ) : (
                           <Segmented<CellKey>
                             size="middle"
-                            className="permission-editor-options"
+                            className={`permission-editor-options permission-editor-options--${levelTone}`}
                             disabled={saving}
                             aria-label={`Quyền ${permission.permissionName}`}
-                            options={
-                              supportsProposalMode(permission.permissionCode) ||
-                              value(permission) === 'D' ||
-                              value(permission) === 'DP'
-                                ? SEGMENT_OPTIONS
-                                : DIRECT_SEGMENT_OPTIONS
-                            }
-                            value={value(permission)}
+                            options={segmentOptionsFor(
+                              permission.permissionCode,
+                              cellValue,
+                            )}
+                            value={cellValue}
                             onChange={(next) => change(permission, next)}
                           />
                         )}

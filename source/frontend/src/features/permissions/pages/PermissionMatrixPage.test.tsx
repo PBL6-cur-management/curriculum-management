@@ -195,7 +195,7 @@ describe('PermissionMatrixPage', () => {
     expect(await screen.findByText(/đã khóa/)).toBeInTheDocument();
   });
 
-  it('hides proposal-mode options on read-only/admin permissions while keeping them on proposal-enabled edits', async () => {
+  it('shows only valid permission options per permission tier and omits row selection checkboxes', async () => {
     const customFetch = vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
       if (url.includes('/auth/me'))
@@ -213,10 +213,18 @@ describe('PermissionMatrixPage', () => {
             roles: [roleRows[1]],
             permissions: [
               {
-                id: 'p-view',
+                id: 'p-course-view',
                 permissionCode: 'course.view',
                 permissionName: 'Xem danh mục học phần',
                 functionGroup: 'COURSE_CATALOG',
+                description: null,
+                source: '3.4',
+              },
+              {
+                id: 'p-program-view',
+                permissionCode: 'program.view',
+                permissionName: 'Xem CTĐT',
+                functionGroup: 'PROGRAM',
                 description: null,
                 source: '3.4',
               },
@@ -250,21 +258,38 @@ describe('PermissionMatrixPage', () => {
       </QueryClientProvider>,
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Sửa quyền' }));
-    const viewGroup = await screen.findByRole('radiogroup', {
+
+    // School-wide binary permission: only Toàn bộ | Không
+    const courseViewGroup = await screen.findByRole('radiogroup', {
       name: 'Quyền Xem danh mục học phần',
     });
-    expect(within(viewGroup).queryByText('Đề xuất')).toBeNull();
-    expect(within(viewGroup).queryByText('Đề xuất · phạm vi')).toBeNull();
-    expect(within(viewGroup).getByText('Toàn bộ')).toBeInTheDocument();
-    expect(within(viewGroup).getByText('Phạm vi')).toBeInTheDocument();
+    expect(within(courseViewGroup).getByText('Toàn bộ')).toBeInTheDocument();
+    expect(within(courseViewGroup).getByText('Không')).toBeInTheDocument();
+    expect(within(courseViewGroup).queryByText('Phạm vi')).toBeNull();
+    expect(within(courseViewGroup).queryByText('Đề xuất')).toBeNull();
+    expect(within(courseViewGroup).queryByText('Đề xuất · phạm vi')).toBeNull();
 
+    // Direct scoped permission: Toàn bộ | Phạm vi | Không
+    const programViewGroup = screen.getByRole('radiogroup', {
+      name: 'Quyền Xem CTĐT',
+    });
+    expect(within(programViewGroup).getByText('Toàn bộ')).toBeInTheDocument();
+    expect(within(programViewGroup).getByText('Phạm vi')).toBeInTheDocument();
+    expect(within(programViewGroup).queryByText('Đề xuất')).toBeNull();
+
+    // Proposal-capable edit permission: all 4 levels + Không
     const editGroup = screen.getByRole('radiogroup', {
       name: 'Quyền Sửa nội dung đề cương',
     });
+    expect(within(editGroup).getByText('Toàn bộ')).toBeInTheDocument();
+    expect(within(editGroup).getByText('Phạm vi')).toBeInTheDocument();
     expect(within(editGroup).getByText('Đề xuất')).toBeInTheDocument();
     expect(
       within(editGroup).getByText('Đề xuất · phạm vi'),
     ).toBeInTheDocument();
+
+    // No confusing selection checkboxes inside the drawer
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
   });
 
   it('preserves pending edits until discard is confirmed', async () => {

@@ -50,7 +50,14 @@ export function PermissionMatrixPage() {
     role: Role | null;
   }>({ open: false, role: null });
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const roles = useMemo(() => data?.roles ?? [], [data]);
+  const roles = useMemo(
+    () =>
+      [...(data?.roles ?? [])].sort((a, b) => {
+        if (a.isSystemRole !== b.isSystemRole) return a.isSystemRole ? -1 : 1;
+        return a.roleCode.localeCompare(b.roleCode, 'vi');
+      }),
+    [data],
+  );
   const editorRole = editable
     ? roles.find((role) => role.roleCode === editingRole)
     : undefined;
