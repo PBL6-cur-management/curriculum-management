@@ -198,7 +198,6 @@ export function MajorsPage() {
       render: (_, row) => {
         const programsUrl = withQuery(ROUTES.programs, {
           majorId: row.id,
-          status: 'ALL',
         });
         if (row.programCount === 0) {
           return (
@@ -239,7 +238,6 @@ export function MajorsPage() {
         const detailUrl = generatePath(ROUTES.majorDetail, { majorId: row.id });
         const programsUrl = withQuery(ROUTES.programs, {
           majorId: row.id,
-          status: 'ALL',
         });
         const items: MenuProps['items'] = [
           {

@@ -361,9 +361,12 @@ describe('CohortVersionAssignmentsPage', () => {
       entry: '/cohort-versions?cohortId=k1',
       element: <CohortVersionAssignmentsPage />,
       reads: {
-        '/api/programs?page=1&pageSize=20': result,
-        '/api/programs?page=2&pageSize=20': { ...result, page: 2 },
-        '/api/programs?page=1&pageSize=20&q=1024034': result,
+        '/api/programs?page=1&pageSize=20&status=ACTIVE': result,
+        '/api/programs?page=2&pageSize=20&status=ACTIVE': {
+          ...result,
+          page: 2,
+        },
+        '/api/programs?page=1&pageSize=20&q=1024034&status=ACTIVE': result,
       },
     });
     expect(
@@ -371,14 +374,16 @@ describe('CohortVersionAssignmentsPage', () => {
     ).toHaveAttribute('href', '/programs/p1/cohort-versions?cohortId=k1');
     fireEvent.click(screen.getByTitle('Next Page'));
     await waitFor(() =>
-      expect(reads).toContain('/api/programs?page=2&pageSize=20'),
+      expect(reads).toContain('/api/programs?page=2&pageSize=20&status=ACTIVE'),
     );
     fireEvent.change(screen.getByLabelText('Tìm chương trình'), {
       target: { value: '1024034' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Tìm kiếm' }));
     await waitFor(() =>
-      expect(reads).toContain('/api/programs?page=1&pageSize=20&q=1024034'),
+      expect(reads).toContain(
+        '/api/programs?page=1&pageSize=20&q=1024034&status=ACTIVE',
+      ),
     );
   });
   it.each([403, 404])(

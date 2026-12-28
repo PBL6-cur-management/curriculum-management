@@ -42,6 +42,7 @@ export function ApprovalDelegationsPage() {
   const [query, setQuery] = useState<DelegationQuery>({
     page: 1,
     pageSize: DEFAULT_PAGE_SIZE,
+    status: 'ACTIVE',
   });
   const [creating, setCreating] = useState(false);
   const access = useDelegationAccess();

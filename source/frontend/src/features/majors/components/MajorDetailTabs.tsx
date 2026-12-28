@@ -78,7 +78,7 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
 
   const [programSearch, setProgramSearch] = useState('');
   const [programStatusFilter, setProgramStatusFilter] =
-    useState<ProgramFilterStatus>('ALL');
+    useState<ProgramFilterStatus>('ACTIVE');
 
   const [courseSearch, setCourseSearch] = useState('');
   const [onlyUnpublishedSyllabus, setOnlyUnpublishedSyllabus] = useState(false);

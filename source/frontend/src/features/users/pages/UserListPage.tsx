@@ -35,6 +35,7 @@ export function UserListPage() {
   const [params, setParams] = useState<UserListParams>({
     page: 1,
     pageSize: DEFAULT_PAGE_SIZE,
+    status: 'ACTIVE',
   });
   const { data, isPending, isError } = useUserList(params);
   const { data: roles } = useRoles();
@@ -163,6 +164,7 @@ export function UserListPage() {
               popupMatchSelectWidth={false}
               allowClear
               placeholder="Trạng thái"
+              value={params.status}
               options={[
                 { value: 'ACTIVE', label: 'Hoạt động' },
                 { value: 'DISABLED', label: 'Vô hiệu hóa' },

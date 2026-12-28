@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderRequestPage } from '../../change-requests/testRender';
 import { ApprovalDelegationsPage } from './ApprovalDelegationsPage';
 
-const LIST = '/api/approval-delegations?page=1&pageSize=20';
+const LIST = '/api/approval-delegations?page=1&pageSize=20&status=ACTIVE';
 const user = (id: string, fullName: string) => ({
   id,
   userCode: id.toUpperCase(),

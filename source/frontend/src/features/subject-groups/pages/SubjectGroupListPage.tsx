@@ -35,7 +35,9 @@ export function SubjectGroupListPage() {
   const canManage = useCan(PERMISSIONS.orgUnitManage, {
     excludePublicDemo: true,
   });
-  const [params, setParams] = useState<SubjectGroupListParams>({});
+  const [params, setParams] = useState<SubjectGroupListParams>({
+    status: 'ACTIVE',
+  });
   const [editing, setEditing] = useState<SubjectGroupSummary | undefined>();
   const [formOpen, setFormOpen] = useState(false);
   const [deactivating, setDeactivating] = useState<SubjectGroupSummary | null>(

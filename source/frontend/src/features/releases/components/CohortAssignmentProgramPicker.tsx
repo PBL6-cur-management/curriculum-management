@@ -16,6 +16,7 @@ export function CohortAssignmentProgramPicker() {
     page: 1,
     pageSize: DEFAULT_PAGE_SIZE,
     q: '',
+    status: 'ACTIVE' as const,
   });
   const result = useAssignmentPrograms(query);
   return (

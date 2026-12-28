@@ -10,27 +10,25 @@ vi.mock('../../../shared/auth/useCan', () => ({ useCan: canManage }));
 describe('SubjectGroupListPage', () => {
   it('shows read-only groups and missing coordinator warning', async () => {
     canManage.mockReturnValue(false);
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() =>
-        Promise.resolve(
-          new Response(
-            JSON.stringify([
-              {
-                id: 'g1',
-                groupCode: 'G1',
-                groupName: 'Đại số',
-                status: 'ACTIVE',
-                faculty: { id: 'f', unitCode: 'F', unitName: 'Khoa Toán' },
-                activeMemberCount: 2,
-                activeCoordinators: [],
-                hasActiveCoordinator: false,
-              },
-            ]),
-          ),
+    const fetchMock = vi.fn((_input: RequestInfo | URL) =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify([
+            {
+              id: 'g1',
+              groupCode: 'G1',
+              groupName: 'Đại số',
+              status: 'ACTIVE',
+              faculty: { id: 'f', unitCode: 'F', unitName: 'Khoa Toán' },
+              activeMemberCount: 2,
+              activeCoordinators: [],
+              hasActiveCoordinator: false,
+            },
+          ]),
         ),
       ),
     );
+    vi.stubGlobal('fetch', fetchMock);
     render(
       <QueryClientProvider
         client={
@@ -45,6 +43,11 @@ describe('SubjectGroupListPage', () => {
       </QueryClientProvider>,
     );
     expect(await screen.findByText('Đại số')).toBeInTheDocument();
+    expect(
+      fetchMock.mock.calls.some(([url]) =>
+        String(url).includes('status=ACTIVE'),
+      ),
+    ).toBe(true);
     expect(screen.getByText('Chưa có Điều phối')).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Thêm nhóm' }),

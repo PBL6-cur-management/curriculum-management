@@ -124,10 +124,7 @@ describe('MajorsPage', () => {
     const programCountLink = screen
       .getByText('3 (2 đang đào tạo)')
       .closest('a');
-    expect(programCountLink).toHaveAttribute(
-      'href',
-      '/programs?majorId=m1&status=ALL',
-    );
+    expect(programCountLink).toHaveAttribute('href', '/programs?majorId=m1');
 
     expect(screen.queryByText(/Sinh viên/)).not.toBeInTheDocument();
 
@@ -145,7 +142,7 @@ describe('MajorsPage', () => {
     ).toHaveAttribute('href', '/majors/m1');
     expect(screen.getByRole('link', { name: 'CTĐT' })).toHaveAttribute(
       'href',
-      '/programs?majorId=m1&status=ALL',
+      '/programs?majorId=m1',
     );
     expect(
       screen.queryByRole('button', { name: /Thêm ngành/ }),

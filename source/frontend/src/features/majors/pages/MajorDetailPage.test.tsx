@@ -230,11 +230,18 @@ describe('MajorDetailPage', () => {
     );
     expect(screen.getByText('3 định hướng')).toBeInTheDocument();
     expect(screen.getByText('TS. Nguyễn Văn A')).toBeInTheDocument();
+    expect(screen.queryByText('CNTT-DT')).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Sửa ngành' }),
     ).not.toBeInTheDocument();
 
-    // Filter programs by keyword
+    // Switch status filter to "Tất cả trạng thái" and filter programs by keyword
+    fireEvent.mouseDown(screen.getByRole('combobox'));
+    fireEvent.click(
+      await screen.findByText('Tất cả trạng thái', {
+        selector: '.ant-select-item-option-content',
+      }),
+    );
     fireEvent.change(
       screen.getByPlaceholderText('Tìm theo mã hoặc tên CTĐT...'),
       { target: { value: 'Đặc thù' } },
@@ -350,7 +357,9 @@ describe('MajorDetailPage', () => {
     fireEvent.click(
       screen.getByRole('tab', { name: /Khoa & Nhóm chuyên môn/ }),
     );
-    expect(await screen.findByText('Nhóm Khoa học máy tính')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Nhóm Khoa học máy tính'),
+    ).toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: 'Nhóm Khoa học máy tính' }),
     ).not.toBeInTheDocument();

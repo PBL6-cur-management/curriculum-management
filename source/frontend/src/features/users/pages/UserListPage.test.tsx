@@ -43,7 +43,7 @@ function renderPage(fetchMock: ReturnType<typeof vi.fn>) {
 }
 
 describe('UserListPage', () => {
-  it('filters page one by the full disabled status label', async () => {
+  it('defaults to ACTIVE accounts and filters page one by the full disabled status label', async () => {
     const fetchMock = vi.fn((input: RequestInfo | URL) =>
       Promise.resolve(
         new Response(
@@ -53,6 +53,13 @@ describe('UserListPage', () => {
     );
     renderPage(fetchMock);
     const status = await screen.findByRole('combobox', { name: 'Trạng thái' });
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('status=ACTIVE'),
+        expect.any(Object),
+      ),
+    );
+    expect(status.closest('.ant-select')).toHaveTextContent('Hoạt động');
     fireEvent.mouseDown(status);
     fireEvent.click(await screen.findByRole('option', { name: 'Vô hiệu hóa' }));
     await waitFor(() =>
