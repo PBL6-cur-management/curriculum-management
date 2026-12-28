@@ -22,6 +22,7 @@ describe('PermissionsService', () => {
   let cellUpsert: ReturnType<typeof vi.fn>;
   let cellDeleteMany: ReturnType<typeof vi.fn>;
   let assignmentCount: ReturnType<typeof vi.fn>;
+  let assignmentDeleteMany: ReturnType<typeof vi.fn>;
   let approvalLevelCount: ReturnType<typeof vi.fn>;
   let transaction: ReturnType<typeof vi.fn>;
   let service: PermissionsService;
@@ -46,6 +47,7 @@ describe('PermissionsService', () => {
     cellUpsert = vi.fn();
     cellDeleteMany = vi.fn().mockResolvedValue({ count: 0 });
     assignmentCount = vi.fn().mockResolvedValue(0);
+    assignmentDeleteMany = vi.fn().mockResolvedValue({ count: 0 });
     approvalLevelCount = vi.fn().mockResolvedValue(0);
     const client = {
       role: {
@@ -65,7 +67,10 @@ describe('PermissionsService', () => {
         upsert: cellUpsert,
         deleteMany: cellDeleteMany,
       },
-      roleAssignment: { count: assignmentCount },
+      roleAssignment: {
+        count: assignmentCount,
+        deleteMany: assignmentDeleteMany,
+      },
       approvalLevelConfig: { count: approvalLevelCount },
     };
     transaction = vi.fn(async (run: (tx: typeof client) => Promise<unknown>) =>
@@ -273,7 +278,7 @@ describe('PermissionsService', () => {
       expect(roleDelete).not.toHaveBeenCalled();
     });
 
-    it('deletes custom role and its RolePermission rows in a transaction', async () => {
+    it('deletes custom role, its inactive assignment history, and RolePermission rows in a transaction', async () => {
       roleFindUnique.mockResolvedValueOnce(customRole);
       assignmentCount.mockResolvedValueOnce(0);
       approvalLevelCount.mockResolvedValueOnce(0);
@@ -283,6 +288,15 @@ describe('PermissionsService', () => {
         service.deleteRole('QA_REVIEWER', 'actor'),
       ).resolves.toBeUndefined();
       expect(transaction).toHaveBeenCalledOnce();
+      expect(assignmentDeleteMany).toHaveBeenCalledWith({
+        where: {
+          roleId: customRole.id,
+          OR: [
+            { revokedAt: { not: null } },
+            { validTo: { lt: expect.any(Date) } },
+          ],
+        },
+      });
       expect(cellDeleteMany).toHaveBeenCalledWith({
         where: { roleId: customRole.id },
       });

@@ -112,23 +112,30 @@ export class PermissionsService {
       throw new AppException(PERMISSION_ERRORS.SYSTEM_ROLE_LOCKED);
     }
     const today = todayDate();
-    const [activeAssignments, approvalLevels] = await Promise.all([
-      this.prisma.roleAssignment.count({
-        where: {
-          roleId: existing.id,
-          revokedAt: null,
-          OR: [{ validTo: null }, { validTo: { gte: today } }],
-        },
-      }),
-      this.prisma.approvalLevelConfig.count({
-        where: { roleId: existing.id },
-      }),
-    ]);
-    if (activeAssignments > 0 || approvalLevels > 0) {
-      throw new AppException(PERMISSION_ERRORS.ROLE_IN_USE);
-    }
     try {
       await this.prisma.$transaction(async (tx) => {
+        const [activeAssignments, approvalLevels] = await Promise.all([
+          tx.roleAssignment.count({
+            where: {
+              roleId: existing.id,
+              revokedAt: null,
+              OR: [{ validTo: null }, { validTo: { gte: today } }],
+            },
+          }),
+          tx.approvalLevelConfig.count({
+            where: { roleId: existing.id },
+          }),
+        ]);
+        if (activeAssignments > 0 || approvalLevels > 0) {
+          throw new AppException(PERMISSION_ERRORS.ROLE_IN_USE);
+        }
+        // Only remove inactive (revoked or expired) assignment history so the FK allows deleting an unused custom role.
+        await tx.roleAssignment.deleteMany({
+          where: {
+            roleId: existing.id,
+            OR: [{ revokedAt: { not: null } }, { validTo: { lt: today } }],
+          },
+        });
         await tx.rolePermission.deleteMany({ where: { roleId: existing.id } });
         await tx.role.delete({ where: { id: existing.id } });
       });
