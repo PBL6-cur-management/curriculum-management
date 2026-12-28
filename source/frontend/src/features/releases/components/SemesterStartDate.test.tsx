@@ -4,10 +4,10 @@ import { formatDecisionNumber } from '../../../shared/releases/decisionNumber';
 import { SemesterStartDate } from './SemesterStartDate';
 
 describe('SemesterStartDate', () => {
-  it('labels an estimated date in text, not only by colour', () => {
+  it('renders a start date cleanly without any estimated-date badge', () => {
     render(<SemesterStartDate startDate="2015-06-08" estimated />);
     expect(screen.getByText('08/06/2015')).toBeInTheDocument();
-    expect(screen.getByText('Ngày ước lượng')).toBeInTheDocument();
+    expect(screen.queryByText('Ngày ước lượng')).not.toBeInTheDocument();
   });
   it('shows an official date without the label', () => {
     render(<SemesterStartDate startDate="2026-08-10" estimated={false} />);

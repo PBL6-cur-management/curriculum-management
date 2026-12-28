@@ -470,7 +470,7 @@ export function CohortVersionAssignmentForm({
                     showSearch={{ optionFilterProp: 'label' }}
                     options={versions.filter(isIssuedVersion).map((row) => ({
                       value: row.id,
-                      label: `${row.versionNumber} [${VERSION_STATUS_LABELS[row.status]}] · ${formatDecisionNumber(row.decisionNumber)} · ${row.effectiveSemester ? `Hiệu lực từ HK ${row.effectiveSemester.semesterCode}` : 'Chưa có kỳ hiệu lực'}`,
+                      label: `${row.versionNumber} [${VERSION_STATUS_LABELS[row.status]}]`,
                     }))}
                   />
                 </Form.Item>

@@ -108,7 +108,6 @@ export function ReleaseImpact({
                 )}
                 <strong>{semester?.semesterCode ?? 'Chưa rõ học kỳ'}</strong>
                 {semester?.startDate && ` · ${semester.startDate}`}
-                {semester?.startDateEstimated && ' (ước lượng)'}
               </>
             ),
           },

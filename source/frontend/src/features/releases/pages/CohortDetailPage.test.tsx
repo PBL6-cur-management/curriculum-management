@@ -164,7 +164,7 @@ describe('CohortDetailPage', () => {
     expect(screen.getByText('Học kỳ Hè')).toBeInTheDocument();
     expect(screen.getByText('10/08/2026')).toBeInTheDocument();
     expect(screen.getByText('01/06/2027')).toBeInTheDocument();
-    expect(screen.getByText('Ngày ước lượng')).toBeInTheDocument();
+    expect(screen.queryByText('Ngày ước lượng')).not.toBeInTheDocument();
     expect(
       screen.queryByText('Chưa rõ ngày chính thức'),
     ).not.toBeInTheDocument();

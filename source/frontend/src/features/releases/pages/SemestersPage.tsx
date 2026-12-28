@@ -253,12 +253,14 @@ export function SemestersPage() {
       {semesterDialog && (
         <SemesterForm
           semester={semesterDialog.semester}
+          existingSemesters={semesters.data ?? []}
           onClose={() => setSemesterDialog(null)}
         />
       )}
       {cohortDialog && (
         <CohortForm
           cohort={cohortDialog.cohort}
+          existingCohorts={cohorts.data ?? []}
           onClose={() => setCohortDialog(null)}
         />
       )}

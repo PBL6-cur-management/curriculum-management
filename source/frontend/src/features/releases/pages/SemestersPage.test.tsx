@@ -70,20 +70,19 @@ describe('SemestersPage (MH-10)', () => {
     expect(screen.getByText('K2026')).toBeInTheDocument();
   });
 
-  it('adds a semester with the date as a calendar day, not a timestamp', async () => {
-    const { writes } = renderPage(() => json({ ...SEMESTER, id: 's3' }, 201));
+  it('adds a semester automatically defaulting to the next chronological term with readonly code', async () => {
+    const { writes } = renderPage(() =>
+      json({ ...SEMESTER, id: 's3', semesterCode: '2710' }, 201),
+    );
 
     fireEvent.click(await screen.findByRole('button', { name: /Thêm học kỳ/ }));
     const dialog = await screen.findByRole('dialog');
+    // Existing latest is 2026-2027 term 2 -> defaults to 2026-2027 term 3 (2621), switch to 2027-2028 (2710)
     fireEvent.mouseDown(within(dialog).getByLabelText('Năm học'));
     fireEvent.click(await screen.findByTitle('2027-2028'));
-    fireEvent.change(within(dialog).getByLabelText('Mã học kỳ'), {
-      target: { value: '2027-2028-1' },
-    });
-    const date = within(dialog).getByLabelText('Ngày bắt đầu');
-    fireEvent.mouseDown(date);
-    fireEvent.change(date, { target: { value: '06/09/2027' } });
-    fireEvent.keyDown(date, { key: 'Enter' });
+    const codeInput = within(dialog).getByLabelText('Mã học kỳ');
+    expect(codeInput).toBeDisabled();
+    await waitFor(() => expect(codeInput).toHaveValue('2710'));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
 
     await waitFor(() => expect(writes).toHaveLength(1));
@@ -91,10 +90,10 @@ describe('SemestersPage (MH-10)', () => {
       method: 'POST',
       url: '/api/semesters',
       body: {
-        semesterCode: '2027-2028-1',
+        semesterCode: '2710',
         academicYear: '2027-2028',
         termInYear: 1,
-        startDate: '2027-09-06',
+        startDate: null,
       },
     });
   });
@@ -112,11 +111,6 @@ describe('SemestersPage (MH-10)', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /Thêm học kỳ/ }));
     const dialog = await screen.findByRole('dialog');
-    fireEvent.mouseDown(within(dialog).getByLabelText('Năm học'));
-    fireEvent.click(await screen.findByTitle('2027-2028'));
-    fireEvent.change(within(dialog).getByLabelText('Mã học kỳ'), {
-      target: { value: 'X' },
-    });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
 
     expect(
@@ -149,19 +143,16 @@ describe('SemestersPage (MH-10)', () => {
     ).toBeInTheDocument();
   });
 
-  it('adds a cohort', async () => {
+  it('adds a cohort with selectable future intake year and auto-filled readonly code', async () => {
     const { writes } = renderPage(() =>
       json({ id: 'k2', cohortCode: 'K2027', intakeYear: 2027 }, 201),
     );
 
     fireEvent.click(await screen.findByRole('button', { name: /Thêm khóa/ }));
     const dialog = await screen.findByRole('dialog');
-    fireEvent.change(within(dialog).getByLabelText('Mã khóa'), {
-      target: { value: 'K2027' },
-    });
-    fireEvent.change(within(dialog).getByLabelText('Năm tuyển sinh'), {
-      target: { value: '2027' },
-    });
+    const codeInput = within(dialog).getByLabelText('Mã khóa');
+    expect(codeInput).toBeDisabled();
+    expect(codeInput).toHaveValue('K2027');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
 
     await waitFor(() => expect(writes).toHaveLength(1));

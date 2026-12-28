@@ -1,4 +1,5 @@
-import { App, Form, Input, InputNumber, Modal } from 'antd';
+import { useEffect, useMemo } from 'react';
+import { App, Form, Input, Modal, Select } from 'antd';
 import { ApiError } from '../../../shared/api/client';
 import {
   applyFieldErrors,
@@ -9,35 +10,75 @@ import { useCreateCohort, useUpdateCohort } from '../hooks/useReleases';
 
 interface CohortFormProps {
   cohort?: Cohort;
+  existingCohorts?: readonly Cohort[];
   onClose: () => void;
 }
 
 interface Values {
-  cohortCode?: string;
+  cohortCode: string;
   intakeYear: number;
 }
 
-const YEAR_MIN = 1900;
-const YEAR_MAX = 2200;
-const CODE_MAX = 30;
+const FUTURE_YEARS_AHEAD = 6;
+const CURRENT_YEAR = new Date().getFullYear();
 
-export function CohortForm({ cohort, onClose }: CohortFormProps) {
+export function CohortForm({
+  cohort,
+  existingCohorts = [],
+  onClose,
+}: CohortFormProps) {
   const { message } = App.useApp();
   const [form] = Form.useForm<Values>();
-  const intakeYear = Form.useWatch('intakeYear', form);
   const create = useCreateCohort();
   const update = useUpdateCohort();
   const pending = create.isPending || update.isPending;
   const editing = Boolean(cohort);
-  const codePreview =
-    typeof intakeYear === 'number' && Number.isFinite(intakeYear)
-      ? `K${intakeYear}`
-      : null;
+
+  const existingYears = useMemo(
+    () => new Set(existingCohorts.map((c) => c.intakeYear)),
+    [existingCohorts],
+  );
+
+  const yearOptions = useMemo(() => {
+    if (editing && cohort) {
+      return [{ value: cohort.intakeYear, label: String(cohort.intakeYear) }];
+    }
+    const maxExisting = existingCohorts.reduce(
+      (max, c) => (c.intakeYear > max ? c.intakeYear : max),
+      0,
+    );
+    const startYear = maxExisting > 0 ? maxExisting + 1 : CURRENT_YEAR;
+    const opts: { value: number; label: string }[] = [];
+    for (let y = startYear; y < startYear + FUTURE_YEARS_AHEAD; y += 1) {
+      if (!existingYears.has(y)) {
+        opts.push({ value: y, label: String(y) });
+      }
+    }
+    return opts;
+  }, [editing, cohort, existingCohorts, existingYears]);
+
+  const defaultIntakeYear = editing
+    ? (cohort?.intakeYear ?? CURRENT_YEAR)
+    : (yearOptions[0]?.value ?? CURRENT_YEAR);
+
+  const intakeYear = Form.useWatch('intakeYear', form) ?? defaultIntakeYear;
+  const computedCode = editing
+    ? (cohort?.cohortCode ?? `K${intakeYear}`)
+    : `K${intakeYear}`;
+
+  useEffect(() => {
+    if (editing) return;
+    const nextCode = `K${intakeYear}`;
+    if (form.getFieldValue('cohortCode') !== nextCode) {
+      form.setFieldValue('cohortCode', nextCode);
+    }
+  }, [editing, intakeYear, form]);
 
   async function submit(values: Values) {
-    const manualCode = values.cohortCode?.trim().toUpperCase();
     const body = {
-      ...(manualCode ? { cohortCode: manualCode } : {}),
+      cohortCode: editing
+        ? (values.cohortCode?.trim().toUpperCase() || computedCode)
+        : computedCode,
       intakeYear: values.intakeYear,
     };
     try {
@@ -78,48 +119,30 @@ export function CohortForm({ cohort, onClose }: CohortFormProps) {
         form={form}
         layout="vertical"
         onFinish={submit}
-        initialValues={cohort}
+        initialValues={{
+          intakeYear: defaultIntakeYear,
+          cohortCode: editing
+            ? cohort?.cohortCode
+            : `K${defaultIntakeYear}`,
+        }}
       >
         <Form.Item
           name="intakeYear"
           label="Năm tuyển sinh"
-          rules={[{ required: true, message: 'Nhập năm tuyển sinh.' }]}
+          rules={[{ required: true, message: 'Chọn năm tuyển sinh.' }]}
         >
-          <InputNumber
-            min={YEAR_MIN}
-            max={YEAR_MAX}
-            precision={0}
-            placeholder="2027"
-            style={{ width: '100%' }}
+          <Select
+            disabled={editing}
+            placeholder="Chọn năm tuyển sinh"
+            options={yearOptions}
           />
         </Form.Item>
         <Form.Item
           name="cohortCode"
           label="Mã khóa"
-          normalize={(value: string) => value?.toUpperCase() ?? ''}
-          rules={[
-            ...(editing
-              ? [{ required: true, whitespace: true, message: 'Nhập mã khóa.' }]
-              : []),
-            { max: CODE_MAX, message: `Mã khóa tối đa ${CODE_MAX} ký tự.` },
-          ]}
-          extra={
-            editing
-              ? undefined
-              : codePreview
-                ? `Để trống để tự sinh mã: ${codePreview}`
-                : 'Để trống để hệ thống tự sinh theo năm tuyển sinh (vd: K2027).'
-          }
+          extra={editing ? undefined : 'Tự động sinh theo năm tuyển sinh.'}
         >
-          <Input
-            placeholder={
-              editing
-                ? 'K2026'
-                : codePreview
-                  ? `Tự sinh (${codePreview}) nếu để trống`
-                  : 'Tự sinh (vd: K2027) nếu để trống'
-            }
-          />
+          <Input readOnly disabled value={computedCode} />
         </Form.Item>
       </Form>
     </Modal>

@@ -482,8 +482,7 @@ export function AssignmentSummary({
               ) : (
                 <>
                   <strong>Chờ hiệu lực.</strong> Bản hiện tại giữ nguyên tới
-                  ngày khai giảng {startDate}
-                  {effectiveSemester.startDateEstimated && ' (ước lượng)'}.
+                  ngày khai giảng {startDate}.
                 </>
               )}
             </span>

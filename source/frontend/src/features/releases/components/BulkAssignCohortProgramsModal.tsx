@@ -671,7 +671,7 @@ export function BulkAssignCohortProgramsModal({
                 placeholder="Chọn học kỳ đã có ngày bắt đầu"
                 options={startedSemesters.map((semester) => ({
                   value: semester.id,
-                  label: `${semester.semesterCode} · ${semester.academicYear} (bắt đầu ${semester.startDate}${semester.startDateEstimated ? ', ước lượng' : ''})`,
+                  label: `${semester.semesterCode} · ${semester.academicYear} (bắt đầu ${semester.startDate})`,
                 }))}
               />
             </div>

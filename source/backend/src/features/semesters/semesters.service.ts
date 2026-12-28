@@ -75,6 +75,8 @@ const DETAIL_LIMITS = {
 
 // Standard 5-year active training window for a semester (e.g. 2026-2027 => K2022..K2026).
 const ACTIVE_COHORT_WINDOW_YEARS = 5;
+// Cohort detail spans 7 academic years to cover 5-year engineering extensions and doctoral tracks.
+const COHORT_SPAN_YEARS = 7;
 
 // MH-10: the terms and intakes a release names. A start date that a released version already stands on never moves.
 @Injectable()
@@ -445,13 +447,10 @@ export class SemestersService {
       throw new AppException(SEMESTER_ERRORS.COHORT_NOT_FOUND);
     }
 
-    const spanYears = Array.from(
-      { length: ACTIVE_COHORT_WINDOW_YEARS },
-      (_, offset) => {
-        const start = row.intakeYear + offset;
-        return `${start}-${start + 1}`;
-      },
-    );
+    const spanYears = Array.from({ length: COHORT_SPAN_YEARS }, (_, offset) => {
+      const start = row.intakeYear + offset;
+      return `${start}-${start + 1}`;
+    });
 
     const requestWhere = {
       ...visibleWhere(access),

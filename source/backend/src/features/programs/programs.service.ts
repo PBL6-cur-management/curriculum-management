@@ -49,9 +49,49 @@ import {
 } from './program.dto.js';
 import { ProgramQueryDto } from './program-query.dto.js';
 import { findProgramOrThrow } from './program-reader.js';
-import { RELEASED_STATUSES, releaseYearWhere } from './program-release-year.js';
+import {
+  isReleased,
+  RELEASED_STATUSES,
+  releaseYearWhere,
+} from './program-release-year.js';
 import { PROGRAM_CONSTRAINT, PROGRAM_ERRORS } from './programs.errors.js';
 import { UpdateProgramDto } from './update-program.dto.js';
+
+function newestCohortYearOf(row: ProgramRow): number {
+  let maxYear = -1;
+  for (const version of row.versions) {
+    if (!isReleased(version.status)) continue;
+    for (const cv of version.cohortVersions) {
+      if (cv.cohort.intakeYear > maxYear) {
+        maxYear = cv.cohort.intakeYear;
+      }
+    }
+  }
+  return maxYear;
+}
+
+function newestReleaseTimeOf(row: ProgramRow): number {
+  let maxTime = -1;
+  for (const version of row.versions) {
+    if (!isReleased(version.status)) continue;
+    const stamp = version.publishedAt ?? version.signedDate;
+    if (stamp) {
+      const ms = stamp.getTime();
+      if (ms > maxTime) maxTime = ms;
+    }
+  }
+  return maxTime;
+}
+
+function compareProgramsNewestFirst(a: ProgramRow, b: ProgramRow): number {
+  const cohortDiff = newestCohortYearOf(b) - newestCohortYearOf(a);
+  if (cohortDiff !== 0) return cohortDiff;
+  const releaseDiff = newestReleaseTimeOf(b) - newestReleaseTimeOf(a);
+  if (releaseDiff !== 0) return releaseDiff;
+  const createdDiff = b.createdAt.getTime() - a.createdAt.getTime();
+  if (createdDiff !== 0) return createdDiff;
+  return a.programCode.localeCompare(b.programCode, 'vi');
+}
 
 // Both year filters must hold on the same released version, so a cohort is matched to the year it was released in.
 function releasedVersionWhere(
@@ -136,16 +176,15 @@ export class ProgramsService {
           ...releasedFilter,
           ...searchFilter,
         };
-    const [rows, total] = await this.prisma.$transaction([
-      this.prisma.program.findMany({
-        where,
-        include: programInclude(todayDate()),
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        ...toSkipTake(query),
-      }),
-      this.prisma.program.count({ where }),
-    ]);
-    return toPage(rows.map(toProgramSummaryDto), total, query);
+    const rows = await this.prisma.program.findMany({
+      where,
+      include: programInclude(todayDate()),
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    });
+    const sorted = [...rows].sort(compareProgramsNewestFirst);
+    const { skip, take } = toSkipTake(query);
+    const paged = sorted.slice(skip, skip + take);
+    return toPage(paged.map(toProgramSummaryDto), sorted.length, query);
   }
 
   async detail(

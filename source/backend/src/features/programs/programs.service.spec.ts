@@ -362,19 +362,62 @@ describe('ProgramsService', () => {
       });
     });
 
-    it('loads only the directors active today and pages newest first', async () => {
-      const page = await service.list(query({ page: 2, pageSize: 10 }), R1);
-      const call = program.findMany.mock.calls[0][0];
-      expect(call).toMatchObject({
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        skip: 10,
-        take: 10,
+    it('loads only the directors active today, sorts by newest cohort then release date, and pages cleanly', async () => {
+      const olderCohort = row({
+        id: 'p-old',
+        programCode: 'OLD-01',
+        versions: [
+          version({
+            id: 'v-old',
+            versionNumber: '1.0',
+            status: ProgramVersionStatus.ACTIVE,
+            publishedAt: new Date('2026-10-01T00:00:00.000Z'),
+            cohortVersions: [
+              { cohort: { id: 'c22', cohortCode: 'K2022', intakeYear: 2022 } },
+            ],
+          }),
+        ],
       });
+      const newerCohort = row({
+        id: 'p-new',
+        programCode: 'NEW-01',
+        versions: [
+          version({
+            id: 'v-new',
+            versionNumber: '5.0',
+            status: ProgramVersionStatus.ACTIVE,
+            publishedAt: new Date('2026-12-03T00:00:00.000Z'),
+            cohortVersions: [
+              { cohort: { id: 'c26', cohortCode: 'K2026', intakeYear: 2026 } },
+            ],
+          }),
+        ],
+      });
+      const draftOnly = row({ id: 'p-draft', programCode: '1024034' });
+      program.findMany.mockResolvedValueOnce([
+        draftOnly,
+        olderCohort,
+        newerCohort,
+      ]);
+      const page1 = await service.list(query({ page: 1, pageSize: 2 }), R1);
+      const call = program.findMany.mock.calls[0][0];
       expect(call.include.directors.where).toEqual(
         activeDirectorWhere(todayDate()),
       );
-      expect(page).toMatchObject({ total: 1, page: 2, pageSize: 10 });
-      expect(page.items[0]).toMatchObject({
+      expect(page1).toMatchObject({ total: 3, page: 1, pageSize: 2 });
+      expect(page1.items.map((item) => item.programCode)).toEqual([
+        'NEW-01',
+        'OLD-01',
+      ]);
+
+      program.findMany.mockResolvedValueOnce([
+        draftOnly,
+        olderCohort,
+        newerCohort,
+      ]);
+      const page2 = await service.list(query({ page: 2, pageSize: 2 }), R1);
+      expect(page2).toMatchObject({ total: 3, page: 2, pageSize: 2 });
+      expect(page2.items[0]).toMatchObject({
         programCode: '1024034',
         programName: 'Kỹ thuật máy tính',
         currentVersion: { versionNumber: null, status: 'DRAFT' },

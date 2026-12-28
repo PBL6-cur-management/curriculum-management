@@ -68,7 +68,7 @@ it('opens the latest cohort with a dated intake term and labels estimated dates'
     expect(screen.getByText('Thiếu ngày hiệu lực')).toBeVisible(),
   );
   expect(screen.getByText('K2027 (năm 2027)')).toBeVisible();
-  expect(screen.getByText(/2710 .*2027-08-02, ước lượng/)).toBeVisible();
+  expect(screen.getByText(/2710 .*2027-08-02\)/)).toBeVisible();
   expect(
     screen.getByRole('button', { name: 'Áp dụng (1 CTĐT)' }),
   ).toBeEnabled();
@@ -104,7 +104,7 @@ it('keeps a locked cohort without borrowing a term and blocks applying an explic
   expect(screen.queryByText(/2710 .*2027-08-02/)).toBeNull();
   await selectReleaseOption(
     'Áp dụng từ học kỳ',
-    '2710 · 2027-2028 (bắt đầu 2027-08-02, ước lượng)',
+    '2710 · 2027-2028 (bắt đầu 2027-08-02)',
   );
   expect(
     await screen.findByText(/trước năm tuyển sinh của K2028/),

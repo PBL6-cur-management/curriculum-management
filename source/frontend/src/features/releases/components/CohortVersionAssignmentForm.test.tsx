@@ -82,7 +82,7 @@ function renderForm({ edit = false, stale = false, refused = false } = {}) {
 async function createConfirmation() {
   await selectReleaseOption(
     'Phiên bản ban hành',
-    '2.0 [Mới nhất] · QĐ-100/2026 · Hiệu lực từ HK 2026-2027-2',
+    '2.0 [Mới nhất]',
   );
   await selectReleaseOption('Từ học kỳ', '2026-2027-2 · 2027-01-18');
   fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục xác nhận' }));
@@ -112,7 +112,7 @@ describe('CohortVersionAssignmentForm', () => {
     });
     await selectReleaseOption(
       'Phiên bản ban hành',
-      '1.0 [Mới nhất] · QĐ-100/2026 · Hiệu lực từ HK 2026-2027-2',
+      '1.0 [Mới nhất]',
     );
     await selectReleaseOption('Từ học kỳ', '2026-2027-2 · 2027-01-18');
     expect(
@@ -148,7 +148,7 @@ describe('CohortVersionAssignmentForm', () => {
     });
     await selectReleaseOption(
       'Phiên bản ban hành',
-      '1.0 [Mới nhất] · QĐ-100/2026 · Hiệu lực từ HK 2026-2027-2',
+      '1.0 [Mới nhất]',
     );
     expect(
       await screen.findByText(/Khóa K2026.*1.0.*Khôi phục/),
@@ -217,7 +217,7 @@ describe('CohortVersionAssignmentForm', () => {
     });
     await selectReleaseOption(
       'Phiên bản ban hành',
-      '1.0 [Lịch sử] · QĐ-100/2026 · Hiệu lực từ HK 2026-2027-2',
+      '1.0 [Lịch sử]',
     );
     await selectReleaseOption('Từ học kỳ', '2026-2027-2 · 2027-01-18');
     const submit = screen.getByRole('button', { name: 'Tiếp tục xác nhận' });
@@ -305,7 +305,7 @@ describe('CohortVersionAssignmentForm', () => {
     expect(
       screen.getByLabelText('Phiên bản ban hành').closest('.ant-select'),
     ).toHaveTextContent(
-      '2.0 [Mới nhất] · QĐ-100/2026 · Hiệu lực từ HK 2026-2027-2',
+      '2.0 [Mới nhất]',
     );
     expect(screen.getAllByText('Mốc học kỳ bị trùng.').length).toBeGreaterThan(
       0,
@@ -471,7 +471,7 @@ describe('CohortVersionAssignmentForm', () => {
     expect(
       screen.getByLabelText('Phiên bản ban hành').closest('.ant-select'),
     ).toHaveTextContent(
-      '2.0 [Mới nhất] · QĐ-100/2026 · Hiệu lực từ HK 2026-2027-2',
+      '2.0 [Mới nhất]',
     );
     expect(writes).toHaveLength(1);
     expect(saved).not.toHaveBeenCalled();
@@ -508,7 +508,7 @@ describe('CohortVersionAssignmentForm', () => {
 
     await selectReleaseOption(
       'Phiên bản ban hành',
-      '1.0 [Mới nhất] · QĐ-100/2026 · Hiệu lực từ HK 2026-2027-2',
+      '1.0 [Mới nhất]',
     );
     const k1Checkbox = await screen.findByRole('checkbox', {
       name: /K2026 \(2026\) · Đã gán/,
@@ -571,7 +571,7 @@ describe('CohortVersionAssignmentForm', () => {
     renderForm();
     fireEvent.mouseDown(screen.getByLabelText('Phiên bản ban hành'));
     await screen.findByText(
-      '2.0 [Mới nhất] · QĐ-100/2026 · Hiệu lực từ HK 2026-2027-2',
+      '2.0 [Mới nhất]',
       {
         selector: '.ant-select-item-option-content',
       },
