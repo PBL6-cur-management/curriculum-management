@@ -288,6 +288,41 @@ export class ProgramTracksService {
         existing.map((e) => pairKey(e.trackId, e.courseId)),
       );
 
+      // Guard DUPLICATE_COURSE invariants before mutating:
+      // 1) A common-core course (trackId === null) cannot be COPY-ed into a track (it already applies to all tracks).
+      // 2) A course cannot be moved to common core while another track row for the same course would remain.
+      if (trackIds.length > 0 && dto.mode === BulkAssignTrackMode.COPY) {
+        const fromCommon = sources.find(
+          (src) => src.trackId === null || taken.has(pairKey(null, src.courseId)),
+        );
+        if (fromCommon) {
+          throw new AppException({
+            ...TRACK_ERRORS.TRACK_COMMON_CORE_CONFLICT,
+            message:
+              'Không thể sao chép học phần thuộc Khung chung vào định hướng chuyên sâu (học phần Khung chung đã áp dụng cho mọi định hướng).',
+          });
+        }
+      }
+      if (trackIds.length === 0) {
+        const movedIds = new Set(sources.map((s) => s.id));
+        for (const src of sources) {
+          if (src.trackId === null) continue;
+          const remainingTrackRow = existing.find(
+            (e) =>
+              e.courseId === src.courseId &&
+              e.trackId !== null &&
+              !movedIds.has(e.id),
+          );
+          if (remainingTrackRow) {
+            throw new AppException({
+              ...TRACK_ERRORS.TRACK_COMMON_CORE_CONFLICT,
+              message:
+                'Không thể đưa về Khung chung vì học phần còn tồn tại ở định hướng khác. Hãy gỡ bản ở các định hướng còn lại trước.',
+            });
+          }
+        }
+      }
+
       // Enforce compulsory credit caps on target tracks before mutating.
       const cappedTracks = foundTracks.filter(
         (
@@ -380,6 +415,13 @@ export class ProgramTracksService {
         if (taken.has(key)) {
           counts.skipped += 1;
           return;
+        }
+        if (targetTrackId !== null && taken.has(pairKey(null, source.courseId))) {
+          throw new AppException({
+            ...TRACK_ERRORS.TRACK_COMMON_CORE_CONFLICT,
+            message:
+              'Không thể gán học phần đang thuộc Khung chung vào định hướng chuyên sâu.',
+          });
         }
         const sortOrder = (maxSort.get(source.plannedSemester) ?? 0) + 1;
         maxSort.set(source.plannedSemester, sortOrder);

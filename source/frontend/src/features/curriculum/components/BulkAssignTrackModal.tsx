@@ -316,6 +316,45 @@ export function BulkAssignTrackModal({
     [curriculum.items],
   );
 
+  const trackCountByCourse = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of curriculum.items) {
+      if (item.track) {
+        counts.set(item.course.id, (counts.get(item.course.id) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [curriculum.items]);
+
+  const disabledReason = (row: CurriculumItem): string | null => {
+    if (toCommon) {
+      if (row.track === null) return 'Đã ở khung chung';
+      if ((trackCountByCourse.get(row.course.id) ?? 0) > 1)
+        return 'Có ở nhiều định hướng';
+      return null;
+    }
+    if (mode === 'COPY' && row.track === null) {
+      return 'Khung chung (không thể sao chép trùng)';
+    }
+    if (
+      targetTrackIds.length > 0 &&
+      targetTrackIds.every((tid) =>
+        existingPairs.has(pairKey(tid, row.course.id)),
+      ) &&
+      (mode === 'COPY' || kind === 'KEEP')
+    ) {
+      return 'Đã có ở đích';
+    }
+    return null;
+  };
+
+  const selectedCommonCount = useMemo(() => {
+    const selectedSet = new Set(selectedItemIds);
+    return curriculum.items.filter(
+      (row) => selectedSet.has(row.id) && row.track === null,
+    ).length;
+  }, [curriculum.items, selectedItemIds]);
+
   const projections = useMemo(
     () =>
       toCommon
@@ -340,18 +379,11 @@ export function BulkAssignTrackModal({
     {
       title: 'Tên học phần',
       render: (_v, row) => {
-        const alreadyInAllTargets =
-          !toCommon &&
-          targetTrackIds.length > 0 &&
-          targetTrackIds.every((tid) =>
-            existingPairs.has(pairKey(tid, row.course.id)),
-          );
+        const reason = disabledReason(row);
         return (
           <Flex align="center" gap={6} wrap>
             <span>{row.course.courseName}</span>
-            {alreadyInAllTargets && (
-              <Tag style={{ marginInlineEnd: 0 }}>Đã có ở đích</Tag>
-            )}
+            {reason && <Tag style={{ marginInlineEnd: 0 }}>{reason}</Tag>}
           </Flex>
         );
       },
@@ -462,8 +494,21 @@ export function BulkAssignTrackModal({
         <Checkbox
           checked={toCommon}
           onChange={(e) => {
-            setToCommon(e.target.checked);
-            if (e.target.checked) setMode('MOVE');
+            const next = e.target.checked;
+            setToCommon(next);
+            if (next) {
+              setMode('MOVE');
+              setSelectedItemIds((ids) =>
+                ids.filter((id) => {
+                  const row = curriculum.items.find((item) => item.id === id);
+                  return (
+                    row &&
+                    row.track !== null &&
+                    (trackCountByCourse.get(row.course.id) ?? 0) <= 1
+                  );
+                }),
+              );
+            }
           }}
         >
           Đưa về Khung chung (bỏ gán định hướng)
@@ -484,7 +529,20 @@ export function BulkAssignTrackModal({
             <Flex wrap align="center" justify="space-between" gap="small">
               <Radio.Group
                 value={mode}
-                onChange={(e) => setMode(e.target.value as BulkAssignTrackMode)}
+                onChange={(e) => {
+                  const nextMode = e.target.value as BulkAssignTrackMode;
+                  setMode(nextMode);
+                  if (nextMode === 'COPY') {
+                    setSelectedItemIds((ids) =>
+                      ids.filter((id) => {
+                        const row = curriculum.items.find(
+                          (item) => item.id === id,
+                        );
+                        return row && row.track !== null;
+                      }),
+                    );
+                  }
+                }}
               >
                 <Space wrap>
                   <Radio value="MOVE">Chuyển sang định hướng đích</Radio>
@@ -581,7 +639,22 @@ export function BulkAssignTrackModal({
           />
         )}
 
-        <Typography.Text strong>2. Chọn học phần</Typography.Text>
+        <Typography.Text strong>
+          2. Chọn học phần đã có trong khung
+        </Typography.Text>
+        <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+          Danh sách này chỉ gồm các học phần đã nằm trong khung chương trình. Để
+          thêm học phần mới từ danh mục trường, hãy dùng nút{' '}
+          <strong>Thêm học phần</strong> ở góc trên bên phải.
+        </Typography.Text>
+        {!toCommon && mode === 'MOVE' && selectedCommonCount > 0 && (
+          <Alert
+            type="warning"
+            showIcon
+            title={`Đang chọn ${selectedCommonCount} học phần từ Khung chung`}
+            description="Thao tác Chuyển sẽ rút các học phần này khỏi Khung chung và chỉ giữ ở định hướng đích (các định hướng khác sẽ không còn học phần này)."
+          />
+        )}
         <Flex wrap gap="small" align="center" justify="space-between">
           <Flex wrap gap="small" align="center">
             <Input
@@ -632,6 +705,9 @@ export function BulkAssignTrackModal({
           rowSelection={{
             selectedRowKeys: selectedItemIds,
             preserveSelectedRowKeys: true,
+            getCheckboxProps: (row) => ({
+              disabled: Boolean(disabledReason(row)),
+            }),
             onChange: (keys) => setSelectedItemIds(keys.map(String)),
           }}
         />

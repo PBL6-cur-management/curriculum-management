@@ -386,8 +386,9 @@ describe('ProgramTracksService.bulkAssign', () => {
     );
   });
 
-  it('COPY clones item with requisites and PLO/CLO mappings', async () => {
+  it('COPY clones track item with requisites and PLO/CLO mappings', async () => {
     const src = source({
+      trackId: 't0',
       minStudiedScore: dec('5'),
       minTransferScore: dec('6'),
       isCore: true,
@@ -407,7 +408,7 @@ describe('ProgramTracksService.bulkAssign', () => {
         },
       ],
     });
-    setup([src], [existingRow('i1', null, 'c1', 1, 2)], ['t1', 't2']);
+    setup([src], [existingRow('i1', 't0', 'c1', 1, 2)], ['t1', 't2']);
     const result = await service.bulkAssign(
       'v1',
       {
@@ -457,6 +458,33 @@ describe('ProgramTracksService.bulkAssign', () => {
     expect(tx.cLOPLOMapping.createMany).toHaveBeenCalledWith({
       data: [{ curriculumItemId: 'new', ploId: 'p1', cloId: 'clo1' }],
     });
+  });
+
+  it('rejects COPY of a common-core course into a track (TRACK_COMMON_CORE_CONFLICT)', async () => {
+    setup([source({ trackId: null })], [existingRow('i1', null, 'c1')], ['t1']);
+    await expect(
+      service.bulkAssign(
+        'v1',
+        { itemIds: ['i1'], trackIds: ['t1'], mode: BulkAssignTrackMode.COPY },
+        R1,
+      ),
+    ).rejects.toMatchObject({ code: 'TRACK_COMMON_CORE_CONFLICT' });
+    expect(tx.curriculumItem.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects moving to common core when another track still holds the course', async () => {
+    setup(
+      [source({ id: 'i1', trackId: 't1', courseId: 'c1' })],
+      [existingRow('i1', 't1', 'c1'), existingRow('i2', 't2', 'c1')],
+      [],
+    );
+    await expect(
+      service.bulkAssign(
+        'v1',
+        { itemIds: ['i1'], trackIds: [], mode: BulkAssignTrackMode.MOVE },
+        R1,
+      ),
+    ).rejects.toMatchObject({ code: 'TRACK_COMMON_CORE_CONFLICT' });
   });
 
   it('COPY skips existing pairs, including Common Core', async () => {
