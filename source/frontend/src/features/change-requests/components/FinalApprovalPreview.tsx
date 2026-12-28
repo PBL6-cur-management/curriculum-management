@@ -11,6 +11,10 @@ import type {
   FinalApprovalProgram,
   FinalApprovalPreview as Preview,
 } from '../api/changeRequests';
+import {
+  COURSE_CHANGE_NOTICE,
+  COURSE_CHANGE_TYPES,
+} from '../constants/courseChangeNotice';
 import { FINAL_KIND_LABELS, STALE_NOTE } from '../constants/approvalLabels';
 
 interface FinalApprovalPreviewProps {
@@ -54,8 +58,9 @@ export function FinalApprovalPreview({ preview }: FinalApprovalPreviewProps) {
       !program.consistencyIssues.some((issue) => issue.severity === 'ERROR') &&
       program.syllabusIssues.length === 0,
   ).length;
-  const kindLabel =
-    preview.kind === 'AUTHORED' && totalPrograms === 0
+  const kindLabel = COURSE_CHANGE_TYPES.includes(preview.requestType)
+    ? COURSE_CHANGE_NOTICE
+    : preview.kind === 'AUTHORED' && totalPrograms === 0
       ? FINAL_KIND_LABELS.AUTHORED_NO_PROGRAMS
       : FINAL_KIND_LABELS[preview.kind];
   return (
@@ -226,14 +231,14 @@ function CohortTags({
               style={{ whiteSpace: 'normal' }}
             >
               <strong>
-                {cohortCode} · {replacing ? 'Thay thế' : 'Trùng kỳ'}
+                {cohortCode} · {replacing ? 'Đổi sang bản mới' : 'Đang học'}
               </strong>{' '}
               {old
                 ? `v${old}`
                 : loading || schedule.isFetching
                   ? 'Đang tra cứu…'
-                  : 'Chưa rõ số bản cũ'}{' '}
-              · {semester ? `HK ${semester}` : `từ ${conflict.startDate}`}
+                  : 'bản cũ'}{' '}
+              ({semester ? `từ HK ${semester}` : `từ ${conflict.startDate}`})
             </Tag>
           );
         });
@@ -253,6 +258,7 @@ interface AssignmentSummaryProps {
   semesterStarted: boolean;
   canAllowPast: boolean;
   replacing: boolean;
+  showRiskNote?: boolean;
 }
 
 export const RESTORE_INSTRUCTIONS =
@@ -269,6 +275,7 @@ export function AssignmentSummary({
   semesterStarted,
   canAllowPast,
   replacing,
+  showRiskNote = false,
 }: AssignmentSummaryProps) {
   const [detailId, setDetailId] = useState<string>();
   const detailProgram = affectedPrograms.find(
@@ -326,8 +333,10 @@ export function AssignmentSummary({
         {conflicts.length > 0 && (
           <Tag color={replacing ? 'red' : 'orange'}>
             <strong>
-              {conflicts.length} lịch trùng kỳ{' '}
-              {replacing ? 'sẽ bị thay thế' : 'cần xử lý'}
+              {conflicts.length}{' '}
+              {replacing
+                ? 'lịch cũ sẽ được thay thế'
+                : `khóa đang học bản cũ ở HK ${semesterCode}`}
             </strong>
           </Tag>
         )}
@@ -404,8 +413,8 @@ export function AssignmentSummary({
                   {row.count > 0 && (
                     <Typography.Text strong type="warning">
                       {replacing
-                        ? `Vô hiệu hóa ${row.count} lịch cũ, thay bằng v${row.nextVersionNumber}`
-                        : `${row.count} lịch trùng HK ${semesterCode} cần xử lý`}
+                        ? `Thay lịch cũ bằng v${row.nextVersionNumber} từ HK ${semesterCode}`
+                        : `Đang gán bản cũ tại HK ${semesterCode} — cần tick xác nhận thay thế bên dưới`}
                     </Typography.Text>
                   )}
                   {!row.cohorts.length && (
@@ -467,50 +476,54 @@ export function AssignmentSummary({
           }
         />
       )}
-      <Alert
-        showIcon
-        type={semesterStarted || replacing || dropped > 0 ? 'warning' : 'info'}
-        title={<strong>Tác động và rủi ro</strong>}
-        description={
-          <Flex vertical gap={4}>
-            <span>
-              {semesterStarted ? (
-                immediate ? (
-                  <strong>
-                    Hiệu lực NGAY LẬP TỨC. Kết quả tra cứu từ HK {semesterCode}{' '}
-                    có thể thay đổi.
-                  </strong>
-                ) : (
-                  <strong>Hãy chọn học kỳ chưa bắt đầu.</strong>
-                )
-              ) : (
-                <>
-                  <strong>Chờ hiệu lực.</strong> Bản hiện tại giữ nguyên tới
-                  ngày khai giảng {startDate}.
-                </>
-              )}
-            </span>
-            <span>
-              <strong>Không thể xóa sau khi ban hành.</strong> Có thể{' '}
-              <strong>Đính chính</strong> hoặc{' '}
-              <strong>Đổi học kỳ hiệu lực</strong> khi bản mới còn đang chờ.
-            </span>
-            {replacing && (
+      {showRiskNote && (
+        <Alert
+          showIcon
+          type={semesterStarted || replacing || dropped > 0 ? 'warning' : 'info'}
+          title={<strong>Tác động và rủi ro</strong>}
+          description={
+            <Flex vertical gap={4}>
               <span>
-                <strong>
-                  {conflicts.length} lịch cũ sẽ bị vô hiệu hóa và vẫn được lưu.
-                </strong>{' '}
-                {RESTORE_INSTRUCTIONS}
+                {semesterStarted ? (
+                  immediate ? (
+                    <strong>
+                      Hiệu lực NGAY LẬP TỨC. Kết quả tra cứu từ HK{' '}
+                      {semesterCode} có thể thay đổi.
+                    </strong>
+                  ) : (
+                    <strong>Hãy chọn học kỳ chưa bắt đầu.</strong>
+                  )
+                ) : (
+                  <>
+                    <strong>Chờ hiệu lực.</strong> Bản hiện tại giữ nguyên tới
+                    ngày khai giảng {startDate}.
+                  </>
+                )}
               </span>
-            )}
-            {dropped > 0 && (
-              <Typography.Text strong type="danger">
-                Tổng cộng {dropped} liên kết CLO–PLO sẽ mất ở các phiên bản mới.
-              </Typography.Text>
-            )}
-          </Flex>
-        }
-      />
+              <span>
+                <strong>Không thể xóa sau khi ban hành.</strong> Có thể{' '}
+                <strong>Đính chính</strong> hoặc{' '}
+                <strong>Đổi học kỳ hiệu lực</strong> khi bản mới còn đang chờ.
+              </span>
+              {replacing && (
+                <span>
+                  <strong>
+                    {conflicts.length} lịch cũ sẽ bị vô hiệu hóa và vẫn được
+                    lưu.
+                  </strong>{' '}
+                  {RESTORE_INSTRUCTIONS}
+                </span>
+              )}
+              {dropped > 0 && (
+                <Typography.Text strong type="danger">
+                  Tổng cộng {dropped} liên kết CLO–PLO sẽ mất ở các phiên bản
+                  mới.
+                </Typography.Text>
+              )}
+            </Flex>
+          }
+        />
+      )}
     </Flex>
   );
 }

@@ -36,10 +36,6 @@ import {
   RESTORE_INSTRUCTIONS,
 } from '../components/FinalApprovalPreview';
 import {
-  COURSE_CHANGE_NOTICE,
-  COURSE_CHANGE_TYPES,
-} from '../constants/courseChangeNotice';
-import {
   FINAL_APPROVAL_BUTTON,
   FINAL_APPROVAL_TITLE,
   FINAL_APPROVE_CONFIRM_BODY,
@@ -296,7 +292,7 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
     acceptedConflicts.conflictSignature === conflictSignature &&
     acceptedConflicts.impactRevision === data.impactRevision;
   const canAllowPast = data.canAllowPastSemester && !data.hasGradingChanges;
-  const summary =
+  const renderSummary = (showRiskNote: boolean) =>
     selectedSemester?.startDate && (programCount || data.canAssignCohorts) ? (
       <AssignmentSummary
         requestId={requestId}
@@ -309,8 +305,11 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
         semesterStarted={semesterStarted}
         canAllowPast={canAllowPast}
         replacing={replaceSameSemester}
+        showRiskNote={showRiskNote}
       />
     ) : null;
+  const summary = renderSummary(false);
+  const modalSummary = renderSummary(true);
   const previewChanged =
     confirming !== null &&
     (confirming.expectedImpactRevision !== data.impactRevision ||
@@ -414,9 +413,6 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
         />
       )}
       <FinalApprovalPreview preview={data} />
-      {COURSE_CHANGE_TYPES.includes(data.requestType) && (
-        <Alert type="warning" showIcon title={COURSE_CHANGE_NOTICE} />
-      )}
       <Form<Values>
         form={form}
         layout="vertical"
@@ -550,57 +546,14 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
           </Form.Item>
         )}
         {summary}
-        {data.canAssignCohorts && (
-          <>
-            {beforeIntakeCohorts.length > 0 && (
-              <Alert
-                type="error"
-                showIcon
-                title="Học kỳ hiệu lực sớm hơn năm tuyển sinh của khóa"
-                description={`Khóa ${beforeIntakeCohorts.join(', ')} chưa nhập học ở học kỳ ${selectedSemester?.semesterCode ?? ''}. Hãy chọn học kỳ từ năm tuyển sinh của khóa trở đi hoặc bỏ chọn khóa này.`}
-                style={{ marginBottom: 16 }}
-              />
-            )}
-            {conflicts.length > 0 && (
-              <>
-                <Alert
-                  type="warning"
-                  showIcon
-                  title={`Có ${conflicts.length} lịch áp dụng bị trùng trong cùng học kỳ ${selectedSemester?.semesterCode ?? ''}`}
-                  description="Đối chiếu các lịch trùng trong bảng tác động. Chọn học kỳ khác, bỏ bớt khóa hoặc xác nhận thay thế."
-                  style={{ marginBottom: 12 }}
-                />
-                {!hasAllIds ? (
-                  <Alert
-                    showIcon
-                    type="error"
-                    title="Thiếu mã lịch cần thay thế. Hãy tải lại trang trước khi xác nhận."
-                  />
-                ) : (
-                  <Form.Item
-                    extra={!replaceSameSemester && RESTORE_INSTRUCTIONS}
-                  >
-                    <Checkbox
-                      checked={replaceSameSemester}
-                      onChange={(event) =>
-                        setAcceptedConflicts(
-                          event.target.checked
-                            ? {
-                                impactRevision: data.impactRevision,
-                                conflictSignature,
-                              }
-                            : null,
-                        )
-                      }
-                    >
-                      Thay thế phiên bản cũ của các khóa bị trùng trong học kỳ
-                      này
-                    </Checkbox>
-                  </Form.Item>
-                )}
-              </>
-            )}
-          </>
+        {data.canAssignCohorts && beforeIntakeCohorts.length > 0 && (
+          <Alert
+            type="error"
+            showIcon
+            title="Học kỳ hiệu lực sớm hơn năm tuyển sinh của khóa"
+            description={`Khóa ${beforeIntakeCohorts.join(', ')} chưa nhập học ở học kỳ ${selectedSemester?.semesterCode ?? ''}. Hãy chọn học kỳ từ năm tuyển sinh của khóa trở đi hoặc bỏ chọn khóa này.`}
+            style={{ marginBottom: 16 }}
+          />
         )}
         {(data.kind === 'SYLLABUS' || data.kind === 'AUTHORED') &&
           !programCount &&
@@ -624,31 +577,97 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
         >
           <Input.TextArea rows={2} maxLength={REMARK_MAX} />
         </Form.Item>
-        {semesterStarted && (
+        {((data.canAssignCohorts && conflicts.length > 0) || semesterStarted) && (
           <Alert
-            type="warning"
+            type={semesterStarted && !canAllowPast ? 'error' : 'warning'}
             showIcon
-            title="Học kỳ đã chọn đã bắt đầu"
-            description={
-              canAllowPast
-                ? 'Nếu cần áp dụng khẩn cấp ngay trong học kỳ đang diễn ra, hãy tích ô xác nhận bên dưới.'
-                : 'Thay đổi công thức tính điểm không được áp dụng cho học kỳ đã bắt đầu. Hãy chọn một học kỳ sắp tới.'
+            style={{ marginBottom: 16 }}
+            title={
+              data.canAssignCohorts && conflicts.length > 0 && semesterStarted
+                ? 'Cần xác nhận trước khi phê duyệt cuối'
+                : semesterStarted
+                  ? 'Học kỳ đã chọn đã bắt đầu'
+                  : `Khóa đã chọn đang học phiên bản cũ tại HK ${selectedSemester?.semesterCode ?? ''}`
             }
-            style={{ marginBottom: 16 }}
-          />
-        )}
-        {semesterStarted && canAllowPast && (
-          <Form.Item name="allowPastSemester" valuePropName="checked">
-            <Checkbox>Cho phép ban hành vào học kỳ đã bắt đầu</Checkbox>
-          </Form.Item>
-        )}
-        {semesterStarted && allowPastSemester && (
-          <Alert
-            type="warning"
-            showIcon
-            title="Xác nhận ban hành vào học kỳ đang diễn ra"
-            description="Phiên bản mới sẽ có hiệu lực ngay trong học kỳ đã bắt đầu. Hãy đảm bảo việc cập nhật khẩn cấp này đã được đơn vị thống nhất."
-            style={{ marginBottom: 16 }}
+            description={
+              <Flex vertical gap={8} style={{ marginTop: 4 }}>
+                {data.canAssignCohorts && conflicts.length > 0 && (
+                  <Flex vertical gap={4}>
+                    <span>
+                      <strong>
+                        Có {conflicts.length} CTĐT đã gán phiên bản cũ cho khóa
+                        tại HK {selectedSemester?.semesterCode ?? ''}.
+                      </strong>{' '}
+                      Mỗi khóa chỉ theo học 1 phiên bản trong cùng một học kỳ —
+                      bạn có thể chọn học kỳ khác, bỏ bớt khóa, hoặc tích thay
+                      thế sang bản mới (lịch cũ vẫn được lưu).
+                    </span>
+                    {!hasAllIds ? (
+                      <Typography.Text type="danger">
+                        Thiếu mã lịch cần thay thế. Hãy tải lại trang trước khi
+                        xác nhận.
+                      </Typography.Text>
+                    ) : (
+                      <>
+                        <Checkbox
+                          checked={replaceSameSemester}
+                          onChange={(event) =>
+                            setAcceptedConflicts(
+                              event.target.checked
+                                ? {
+                                    impactRevision: data.impactRevision,
+                                    conflictSignature,
+                                  }
+                                : null,
+                            )
+                          }
+                        >
+                          Thay thế phiên bản cũ của các khóa bị trùng trong học
+                          kỳ này
+                        </Checkbox>
+                        {!replaceSameSemester && (
+                          <Typography.Text
+                            type="secondary"
+                            style={{ fontSize: 12.5 }}
+                          >
+                            {RESTORE_INSTRUCTIONS}
+                          </Typography.Text>
+                        )}
+                      </>
+                    )}
+                  </Flex>
+                )}
+                {semesterStarted && (
+                  <Flex vertical gap={4}>
+                    <span>
+                      {canAllowPast ? (
+                        <>
+                          <strong>
+                            Học kỳ {selectedSemester?.semesterCode ?? ''} đã bắt
+                            đầu.
+                          </strong>{' '}
+                          Phiên bản mới sẽ có hiệu lực ngay lập tức khi phê
+                          duyệt.
+                        </>
+                      ) : (
+                        'Thay đổi công thức tính điểm không được áp dụng cho học kỳ đã bắt đầu. Hãy chọn một học kỳ sắp tới.'
+                      )}
+                    </span>
+                    {canAllowPast && (
+                      <Form.Item
+                        name="allowPastSemester"
+                        valuePropName="checked"
+                        style={{ marginBottom: 0 }}
+                      >
+                        <Checkbox>
+                          Cho phép ban hành vào học kỳ đã bắt đầu
+                        </Checkbox>
+                      </Form.Item>
+                    )}
+                  </Flex>
+                )}
+              </Flex>
+            }
           />
         )}
         <Button
@@ -706,7 +725,7 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
             {selectedSemester?.semesterCode}
           </Typography.Paragraph>
         )}
-        {summary}
+        {modalSummary}
         {approvalFile && (
           <Typography.Paragraph>
             {approvalFile.status === 'done'

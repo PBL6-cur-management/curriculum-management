@@ -481,7 +481,7 @@ describe('FinalApprovalPage', () => {
         ],
       }),
     );
-    expect(await screen.findByText('K25 · Trùng kỳ')).toBeVisible();
+    expect(await screen.findByText('K25 · Đang học')).toBeVisible();
     const button = screen.getByRole('button', { name: 'Phê duyệt cuối' });
     expect(button).toBeDisabled();
 
@@ -597,7 +597,7 @@ describe('FinalApprovalPage', () => {
     const dialog = within(await screen.findByRole('dialog'));
     await waitFor(() =>
       expect(
-        dialog.getByRole('row', { name: /CT01.*K25.*Thay thế/ }),
+        dialog.getByRole('row', { name: /CT01.*K25.*Đổi sang bản mới/ }),
       ).toBeVisible(),
     );
     expect(dialog.getByText(/Bỏ qua K-other/)).toBeVisible();
@@ -730,7 +730,7 @@ describe('FinalApprovalPage', () => {
         },
       },
     );
-    expect(await screen.findByText(/v0.9 · HK 2026-2027-2/)).toBeVisible();
+    expect(await screen.findByText(/v0.9 \(từ HK 2026-2027-2\)/)).toBeVisible();
     fireEvent.click(
       screen.getByRole('button', { name: 'Xem liên kết sẽ mất của CT01' }),
     );
