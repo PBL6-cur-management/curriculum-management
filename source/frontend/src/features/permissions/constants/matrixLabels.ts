@@ -37,6 +37,22 @@ export const NO_CELL_LABEL = 'Không có quyền';
 export const NO_CELL_SHORT = '—';
 export const LOCKED_REASON = 'Ô này bị khóa để luôn giữ quyền quản trị.';
 
+// Only training-data edit permissions have a change-request (VIA_REQUEST) workflow.
+export const PROPOSAL_MODE_PERMISSIONS: ReadonlySet<string> = new Set([
+  'course.edit',
+  'courseRelation.edit',
+  'program.editInfo',
+  'curriculum.edit',
+  'plo.edit',
+  'clo.edit',
+  'syllabus.edit',
+  'gradingFormula.edit',
+]);
+
+export function supportsProposalMode(permissionCode: string): boolean {
+  return PROPOSAL_MODE_PERMISSIONS.has(permissionCode);
+}
+
 export const FUNCTION_GROUP_LABELS: Record<
   PermissionMatrix['permissions'][number]['functionGroup'],
   string

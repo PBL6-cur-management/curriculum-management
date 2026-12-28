@@ -27,6 +27,7 @@ import {
   NO_CELL_LABEL,
   cellKeyOf,
   cellLabel,
+  supportsProposalMode,
 } from '../constants/matrixLabels';
 import type { CellKey } from '../constants/matrixLabels';
 import type { MatrixIndex } from '../hooks/useMatrixIndex';
@@ -53,6 +54,10 @@ const SEGMENT_OPTIONS = [
   })),
   { value: 'none' as CellKey, label: 'Không', title: NO_CELL_LABEL },
 ];
+
+const DIRECT_SEGMENT_OPTIONS = SEGMENT_OPTIONS.filter(
+  (option) => option.value !== 'D' && option.value !== 'DP',
+);
 
 const BULK_ACTIONS: readonly { key: CellKey; label: string }[] = [
   { key: 'X', label: 'Toàn bộ' },
@@ -118,8 +123,11 @@ export function RoleEditorDrawer({
   }
 
   function applyBulkTo(targets: Permission[], next: CellKey) {
+    const proposalOnly = next === 'D' || next === 'DP';
     const editableTargets = targets.filter(
-      (p) => !index.locked(roleCode, p.permissionCode),
+      (p) =>
+        !index.locked(roleCode, p.permissionCode) &&
+        (!proposalOnly || supportsProposalMode(p.permissionCode)),
     );
     if (!editableTargets.length) return;
     setPending((previous) => {
@@ -481,17 +489,25 @@ export function RoleEditorDrawer({
                   ? `Áp cho ${selectedCodes.size} quyền đã chọn:`
                   : `Áp cho ${editableVisible.length} quyền đang hiện:`}
               </Typography.Text>
-              {BULK_ACTIONS.map((action) => (
-                <Button
-                  key={action.key}
-                  size="small"
-                  danger={action.key === 'none'}
-                  disabled={bulkTargets.length === 0}
-                  onClick={() => applyBulkTo(bulkTargets, action.key)}
-                >
-                  {action.label}
-                </Button>
-              ))}
+              {BULK_ACTIONS.map((action) => {
+                const proposalOnly = action.key === 'D' || action.key === 'DP';
+                const applicableCount = proposalOnly
+                  ? bulkTargets.filter((p) =>
+                      supportsProposalMode(p.permissionCode),
+                    ).length
+                  : bulkTargets.length;
+                return (
+                  <Button
+                    key={action.key}
+                    size="small"
+                    danger={action.key === 'none'}
+                    disabled={applicableCount === 0}
+                    onClick={() => applyBulkTo(bulkTargets, action.key)}
+                  >
+                    {action.label}
+                  </Button>
+                );
+              })}
             </Space>
 
             {otherRoles.length > 0 && (
@@ -692,7 +708,13 @@ export function RoleEditorDrawer({
                             className="permission-editor-options"
                             disabled={saving}
                             aria-label={`Quyền ${permission.permissionName}`}
-                            options={SEGMENT_OPTIONS}
+                            options={
+                              supportsProposalMode(permission.permissionCode) ||
+                              value(permission) === 'D' ||
+                              value(permission) === 'DP'
+                                ? SEGMENT_OPTIONS
+                                : DIRECT_SEGMENT_OPTIONS
+                            }
                             value={value(permission)}
                             onChange={(next) => change(permission, next)}
                           />

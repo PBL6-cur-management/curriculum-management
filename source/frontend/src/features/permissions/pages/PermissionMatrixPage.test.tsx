@@ -195,6 +195,78 @@ describe('PermissionMatrixPage', () => {
     expect(await screen.findByText(/đã khóa/)).toBeInTheDocument();
   });
 
+  it('hides proposal-mode options on read-only/admin permissions while keeping them on proposal-enabled edits', async () => {
+    const customFetch = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/auth/me'))
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              id: 'admin',
+              permissions: ['permission.view', 'permission.manage'],
+            }),
+          ),
+        );
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            roles: [roleRows[1]],
+            permissions: [
+              {
+                id: 'p-view',
+                permissionCode: 'course.view',
+                permissionName: 'Xem danh mục học phần',
+                functionGroup: 'COURSE_CATALOG',
+                description: null,
+                source: '3.4',
+              },
+              {
+                id: 'p-edit',
+                permissionCode: 'syllabus.edit',
+                permissionName: 'Sửa nội dung đề cương',
+                functionGroup: 'SYLLABUS',
+                description: null,
+                source: '3.4',
+              },
+            ],
+            cells: [],
+            lockedCells: [],
+          }),
+        ),
+      );
+    });
+    vi.stubGlobal('fetch', customFetch);
+    render(
+      <QueryClientProvider
+        client={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
+      >
+        <ConfigProvider theme={{ token: { motion: false } }}>
+          <App>
+            <PermissionMatrixPage />
+          </App>
+        </ConfigProvider>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Sửa quyền' }));
+    const viewGroup = await screen.findByRole('radiogroup', {
+      name: 'Quyền Xem danh mục học phần',
+    });
+    expect(within(viewGroup).queryByText('Đề xuất')).toBeNull();
+    expect(within(viewGroup).queryByText('Đề xuất · phạm vi')).toBeNull();
+    expect(within(viewGroup).getByText('Toàn bộ')).toBeInTheDocument();
+    expect(within(viewGroup).getByText('Phạm vi')).toBeInTheDocument();
+
+    const editGroup = screen.getByRole('radiogroup', {
+      name: 'Quyền Sửa nội dung đề cương',
+    });
+    expect(within(editGroup).getByText('Đề xuất')).toBeInTheDocument();
+    expect(
+      within(editGroup).getByText('Đề xuất · phạm vi'),
+    ).toBeInTheDocument();
+  });
+
   it('preserves pending edits until discard is confirmed', async () => {
     renderPage(true);
     fireEvent.click(
