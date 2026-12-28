@@ -202,11 +202,11 @@ describe('CourseFormPage', () => {
     expect(writes(fetchMock)).toHaveLength(0);
   });
 
-  it('posts credits as a string with the code upper-cased', async () => {
+  it('disables auto-generated code and posts credits as a string without courseCode', async () => {
     const fetchMock = renderForm('/courses/new');
-    fireEvent.change(await screen.findByLabelText('Mã học phần'), {
-      target: { value: 'it002' },
-    });
+    const code = await screen.findByLabelText('Mã học phần');
+    expect(code).toBeDisabled();
+    expect(code).toHaveValue('Tự sinh theo khoa phụ trách');
     expect(screen.queryByLabelText('Tên tiếng Anh')).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Tên học phần'), {
       target: { value: 'Lập trình' },
@@ -224,8 +224,9 @@ describe('CourseFormPage', () => {
     await waitFor(() => expect(writes(fetchMock)).toHaveLength(1));
     const [url, init] = writes(fetchMock)[0];
     expect(String(url)).toBe('/api/courses');
-    expect(JSON.parse(String(init?.body))).toMatchObject({
-      courseCode: 'IT002',
+    const body = JSON.parse(String(init?.body));
+    expect(body).not.toHaveProperty('courseCode');
+    expect(body).toMatchObject({
       courseName: 'Lập trình',
       credits: '2.5',
       courseType: 'THEORY',
@@ -236,35 +237,52 @@ describe('CourseFormPage', () => {
     expect(await screen.findByText('Chi tiết học phần')).toBeInTheDocument();
   });
 
-  it('puts a duplicate-code refusal under the code field', async () => {
-    renderForm('/courses/new', () =>
-      json(
-        {
-          code: 'COURSE_CODE_TAKEN',
-          message: 'Mã học phần đã tồn tại.',
-          details: [{ field: 'courseCode', constraints: ['unique'] }],
-        },
-        409,
-      ),
+  it('shows faculty prefix in disabled auto-generated code field when faculty is selected', async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      return Promise.resolve(
+        url.includes('/org-units')
+          ? json([
+              {
+                id: 'f1',
+                unitCode: 'KHOA_CNTT',
+                unitName: 'Khoa Công nghệ Thông tin',
+                unitType: 'FACULTY',
+                status: 'ACTIVE',
+              },
+            ])
+          : url.includes('/subject-groups')
+            ? json(groups)
+            : url.includes('/knowledge-blocks')
+              ? json([{ id: 'kb1', blockName: 'Cơ sở ngành', blockCode: 'CSN' }])
+              : json([]),
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const router = createMemoryRouter(
+      [{ path: '/courses/new', element: <CourseFormPage /> }],
+      { initialEntries: ['/courses/new'] },
     );
-    fireEvent.change(await screen.findByLabelText('Mã học phần'), {
-      target: { value: 'IT001' },
-    });
-    fireEvent.change(screen.getByLabelText('Tên học phần'), {
-      target: { value: 'Trùng' },
-    });
-    fireEvent.change(screen.getByLabelText('Số tín chỉ'), {
-      target: { value: '3' },
-    });
-    fireEvent.change(screen.getByLabelText('Khoa phụ trách'), {
+    render(
+      <QueryClientProvider
+        client={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
+      >
+        <App>
+          <RouterProvider router={router} />
+        </App>
+      </QueryClientProvider>,
+    );
+    fireEvent.change(await screen.findByLabelText('Khoa phụ trách'), {
       target: { value: 'f1' },
     });
-    await pickType('Lý thuyết');
-    await pickKnowledgeBlock();
-    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
-    expect(
-      await screen.findByText('Mã học phần đã tồn tại.'),
-    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByLabelText('Mã học phần')).toHaveValue(
+        '102xxxx (tự sinh)',
+      ),
+    );
+    expect(screen.getByLabelText('Mã học phần')).toBeDisabled();
   });
 
   it('disables the code in edit mode and patches without a courseCode', async () => {

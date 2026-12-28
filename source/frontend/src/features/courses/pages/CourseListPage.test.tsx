@@ -198,10 +198,9 @@ describe('CourseListPage', () => {
     const button = await screen.findByRole('button', { name: 'Thêm học phần' });
     fireEvent.click(button);
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByLabelText('Mã học phần')).toHaveAttribute(
-      'placeholder',
-      'Tự sinh theo khoa',
-    );
+    const codeInput = screen.getByLabelText('Mã học phần');
+    expect(codeInput).toBeDisabled();
+    expect(codeInput).toHaveValue('Tự sinh theo khoa phụ trách');
   });
 
   it('sends one search request after the debounce with q', async () => {

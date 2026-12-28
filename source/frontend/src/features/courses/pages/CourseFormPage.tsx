@@ -21,6 +21,7 @@ import {
   errorMessage,
 } from '../../../shared/forms/applyFieldErrors';
 import { OrgUnitSelect } from '../../../shared/org-units/OrgUnitSelect';
+import { useOrgUnits } from '../../../shared/org-units/useOrgUnits';
 import { useSubjectGroups } from '../../../shared/subject-groups/useSubjectGroups';
 import { useKnowledgeBlocks } from '../../knowledge-blocks/hooks/useKnowledgeBlocks';
 import type {
@@ -54,6 +55,13 @@ const TYPE_OPTIONS = (Object.keys(COURSE_TYPE_LABELS) as CourseType[]).map(
   (value) => ({ value, label: COURSE_TYPE_LABELS[value] }),
 );
 
+function facultyCodePrefix(unitCode?: string | null): string | null {
+  if (!unitCode) return null;
+  if (unitCode === 'KHOA_CNTT') return '102';
+  const match = unitCode.match(/(\d{3})/);
+  return match ? match[1] : '999';
+}
+
 function toFormValues(course: CourseDetail): CourseFormValues {
   return {
     courseCode: course.courseCode,
@@ -77,7 +85,10 @@ export function CourseFormPage() {
   const [form] = Form.useForm<CourseFormValues>();
   const facultyId = Form.useWatch('ownerFacultyId', form);
   const canPickGroup = useCan(PERMISSIONS.subjectGroupView);
+  const { data: orgUnits = [] } = useOrgUnits();
   const { data: knowledgeBlocks = [] } = useKnowledgeBlocks();
+  const selectedFaculty = orgUnits.find((unit) => unit.id === facultyId);
+  const codePrefix = facultyCodePrefix(selectedFaculty?.unitCode);
   const { data: groups = [] } = useSubjectGroups(
     { facultyId, status: 'ACTIVE' },
     canPickGroup && Boolean(facultyId),
@@ -126,10 +137,8 @@ export function CourseFormPage() {
       };
       update.mutate({ courseId, body }, { onSuccess, onError });
     } else {
-      const manualCode = values.courseCode?.trim().toUpperCase();
       create.mutate(
         {
-          ...(manualCode ? { courseCode: manualCode } : {}),
           ...(values.courseSymbol?.trim()
             ? { courseSymbol: values.courseSymbol.trim() }
             : {}),
@@ -243,22 +252,26 @@ export function CourseFormPage() {
         onFinish={onFinish}
         style={{ maxWidth: 640 }}
       >
-        <Form.Item
-          name="courseCode"
-          label="Mã học phần"
-          rules={COURSE_RULES.courseCode}
-          normalize={(value: string) => value?.toUpperCase() ?? ''}
-          extra={
-            editing
-              ? undefined
-              : 'Để trống để hệ thống tự sinh mã theo khoa phụ trách.'
-          }
-        >
-          <Input
-            disabled={editing}
-            placeholder={editing ? undefined : 'Để trống để tự sinh theo khoa'}
-          />
-        </Form.Item>
+        {editing ? (
+          <Form.Item name="courseCode" label="Mã học phần">
+            <Input disabled />
+          </Form.Item>
+        ) : (
+          <Form.Item
+            label="Mã học phần"
+            extra="Hệ thống tự sinh mã 7 chữ số theo khoa phụ trách khi lưu."
+          >
+            <Input
+              aria-label="Mã học phần"
+              disabled
+              value={
+                codePrefix
+                  ? `${codePrefix}xxxx (tự sinh)`
+                  : 'Tự sinh theo khoa phụ trách'
+              }
+            />
+          </Form.Item>
+        )}
         <Form.Item
           name="courseName"
           label="Tên học phần"

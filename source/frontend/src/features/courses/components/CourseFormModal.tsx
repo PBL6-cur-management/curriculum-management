@@ -21,7 +21,6 @@ interface CourseFormModalProps {
 }
 
 interface CourseModalValues {
-  courseCode?: string;
   courseSymbol?: string;
   courseName: string;
   credits: string;
@@ -69,10 +68,8 @@ export function CourseFormModal({
   }));
 
   const handleFinish = (values: CourseModalValues) => {
-    const manualCode = values.courseCode?.trim().toUpperCase();
     create.mutate(
       {
-        ...(manualCode ? { courseCode: manualCode } : {}),
         ...(values.courseSymbol?.trim()
           ? { courseSymbol: values.courseSymbol.trim() }
           : {}),
@@ -144,14 +141,17 @@ export function CourseFormModal({
           />
         </Form.Item>
         <Form.Item
-          name="courseCode"
           label="Mã học phần"
-          rules={COURSE_RULES.courseCode}
-          normalize={(value: string) => value?.toUpperCase() ?? ''}
-          extra="Để trống để hệ thống tự sinh mã theo khoa phụ trách."
+          extra="Hệ thống tự sinh mã 7 chữ số theo khoa phụ trách khi lưu."
         >
           <Input
-            placeholder={codePrefix ? `${codePrefix}xxxx` : 'Tự sinh theo khoa'}
+            aria-label="Mã học phần"
+            disabled
+            value={
+              codePrefix
+                ? `${codePrefix}xxxx (tự sinh)`
+                : 'Tự sinh theo khoa phụ trách'
+            }
           />
         </Form.Item>
         <Form.Item
