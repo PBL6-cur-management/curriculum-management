@@ -1,0 +1,35 @@
+#cloud-config
+# First boot of VM2 (golden image source for the API Instance Pool).
+# Installs Docker + NFS client, opens :8080 inside the subnet, and prepares /srv/ctdt.
+
+write_files:
+  - path: /etc/ssh/sshd_config.d/90-ctdt.conf
+    permissions: '0644'
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+
+  - path: /usr/local/sbin/ctdt-open-api-port
+    permissions: '0755'
+    content: |
+      #!/bin/sh
+      set -eu
+      if ! iptables -C INPUT -s 10.0.1.0/24 -p tcp -m state --state NEW --dport 8080 -j ACCEPT 2>/dev/null; then
+        reject=$(iptables -L INPUT --line-numbers -n | awk '$2 == "REJECT" { print $1; exit }')
+        iptables -I INPUT "${reject:-1}" -s 10.0.1.0/24 -p tcp -m state --state NEW --dport 8080 -j ACCEPT
+      fi
+      netfilter-persistent save || true
+
+runcmd:
+  - /usr/local/sbin/ctdt-open-api-port
+  - systemctl reload ssh || systemctl reload sshd
+  - apt-get update -qq
+  - DEBIAN_FRONTEND=noninteractive apt-get install -y -qq nfs-common curl ca-certificates
+  - curl -fsSL https://get.docker.com -o /tmp/get-docker.sh
+  - sh /tmp/get-docker.sh
+  - usermod -aG docker ubuntu
+  - systemctl enable --now docker
+  - install -d -o ubuntu -g ubuntu -m 0755 /srv/ctdt /srv/ctdt/releases /mnt/ctdt-release
+  - install -d -o 1000 -g 1000 -m 0777 /srv/ctdt/files
+  - touch /srv/ctdt/.cloud-init-done

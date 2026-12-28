@@ -1,0 +1,13 @@
+# VM1 additions when scale-out toggle is ON.
+# PostgreSQL, Redis, and Caddy :8080 bind to VM1's private IP only (protected by NSG + iptables).
+services:
+  postgres:
+    ports: ['${VM1_PRIVATE_IP:?}:5432:5432']
+  redis:
+    ports: ['${VM1_PRIVATE_IP:?}:6379:6379']
+  caddy:
+    ports: ['80:80', '443:443', '${VM1_PRIVATE_IP:?}:8080:8080']
+    volumes:
+      - /srv/ctdt/scale-out/Caddyfile.vm1:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
