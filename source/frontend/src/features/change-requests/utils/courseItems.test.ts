@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { additionFor, itemsFromState, stateFromItems } from './courseItems';
+import {
+  additionFor,
+  itemsFromState,
+  relationReading,
+  stateFromItems,
+} from './courseItems';
 
 describe('course items state', () => {
   it('turns state into items in the order the server numbers them, each with a key', () => {
@@ -91,5 +96,30 @@ describe('course items state', () => {
     expect(state.fields).toEqual({ credits: '5' });
     expect(state.relationEdits).toEqual({ r9: { kind: 'remove' } });
     expect(state.additions).toEqual([]);
+  });
+
+  it('formats COREQUISITE in Vietnamese regardless of whether current course is source or target', () => {
+    const row = {
+      id: 'r-coreq',
+      relationType: 'COREQUISITE' as const,
+      sourceCourse: {
+        id: 'c1',
+        courseCode: '1020252',
+        courseName: 'CNPM',
+        credits: '3',
+        status: 'ACTIVE' as const,
+      },
+      targetCourse: {
+        id: 'c2',
+        courseCode: '1230017',
+        courseName: 'Môn B',
+        credits: '3',
+        status: 'ACTIVE' as const,
+      },
+      minScore: null,
+      editPath: 'VIA_REQUEST' as const,
+    };
+    expect(relationReading(row, 'c1')).toBe('Học song hành với 1230017');
+    expect(relationReading(row, 'c2')).toBe('Học song hành với 1020252');
   });
 });

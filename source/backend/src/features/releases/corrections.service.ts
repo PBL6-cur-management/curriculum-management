@@ -27,7 +27,6 @@ import {
   syncRequestSchedule,
 } from '../../shared/releases/reschedule.js';
 import { moveAssignments } from '../../shared/releases/assignment-move.js';
-import { assertNoSyllabusIssues } from '../../shared/releases/syllabus-release-issues.js';
 import { requireSemesterStart } from '../../shared/releases/semester-start.js';
 import {
   syncActiveProgramMajor,
@@ -171,7 +170,6 @@ export class CorrectionsService {
         dto.effectiveSemesterId ?? original.effectiveSemesterId!,
       );
       await this.consistency.assertPasses(draft.id, tx);
-      await assertNoSyllabusIssues(tx, draft.id, semester.startDate);
       const numbers = await tx.programVersion.findMany({
         where: { programId, versionNumber: { not: null } },
         select: { versionNumber: true },

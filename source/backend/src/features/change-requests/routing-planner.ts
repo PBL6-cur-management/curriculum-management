@@ -180,13 +180,20 @@ export class RoutingPlanner {
     const relationRouting =
       request.requestType === ChangeRequestType.COURSE_RELATION;
     const relationCourses = relationRouting
-      ? await this.affectedHomeCourses(db, request, items)
+      ? await this.affectedHomeCourses(db, request, items, today)
       : null;
-    if (
-      request.course &&
+    const foreignRequestCourse =
+      request.course !== null &&
       request.course.ownerFacultyCode !== HOME_FACULTY_CODE &&
-      (relationCourses?.courses.length ?? 0) === 0
-    ) {
+      !(
+        request.course.ownerFacultyId &&
+        (await hasFacultyLeadershipHolder(
+          db,
+          request.course.ownerFacultyId,
+          today,
+        ))
+      );
+    if (foreignRequestCourse && (relationCourses?.courses.length ?? 0) === 0) {
       return {
         steps: [
           skipped(APPROVAL_LEVEL.COORDINATOR, SKIP_REASONS.FOREIGN_COURSE),
@@ -201,7 +208,8 @@ export class RoutingPlanner {
       };
     }
     const { courses, touchesCourses } =
-      relationCourses ?? (await this.affectedHomeCourses(db, request, items));
+      relationCourses ??
+      (await this.affectedHomeCourses(db, request, items, today));
     const programs = request.programId
       ? await this.programById(db, request.programId)
       : relationRouting
@@ -342,22 +350,41 @@ export class RoutingPlanner {
   }
 
   // A course target is that course; a program copy touches the courses named by its curriculum, requisite and matrix
-  // changes. Courses of other faculties have no coordinator here and drop out (EC-24).
+  // changes. Only courses belonging to faculties without active leadership in the system drop out as foreign (EC-24).
   private async affectedHomeCourses(
     db: Db,
     request: RoutingSubject,
     items: readonly ChangeItemDraft[],
+    today: Date,
   ): Promise<{ courses: RoutedCourse[]; touchesCourses: boolean }> {
     if (request.requestType === ChangeRequestType.COURSE_RELATION) {
       const ids = new Set(request.courseId ? [request.courseId] : []);
       for (const id of await this.relationEndIds(db, items)) ids.add(id);
-      const courses = await db.course.findMany({
-        where: {
-          id: { in: [...ids] },
-          ownerFaculty: { unitCode: HOME_FACULTY_CODE },
+      const candidates = await db.course.findMany({
+        where: { id: { in: [...ids] } },
+        select: {
+          id: true,
+          ownerGroupId: true,
+          ownerFacultyId: true,
+          ownerFaculty: { select: { unitCode: true } },
         },
-        select: { id: true, ownerGroupId: true, ownerFacultyId: true },
       });
+      const courses: RoutedCourse[] = [];
+      for (const row of candidates) {
+        const isHome =
+          !row.ownerFaculty || row.ownerFaculty.unitCode === HOME_FACULTY_CODE;
+        if (
+          isHome ||
+          (row.ownerFacultyId &&
+            (await hasFacultyLeadershipHolder(db, row.ownerFacultyId, today)))
+        ) {
+          courses.push({
+            id: row.id,
+            ownerGroupId: row.ownerGroupId,
+            ownerFacultyId: row.ownerFacultyId,
+          });
+        }
+      }
       return { courses, touchesCourses: true };
     }
     if (request.course) {
@@ -380,13 +407,31 @@ export class RoutingPlanner {
       ),
     ];
     if (codes.length === 0) return { courses: [], touchesCourses: false };
-    const courses = await db.course.findMany({
-      where: {
-        courseCode: { in: codes },
-        ownerFaculty: { unitCode: HOME_FACULTY_CODE },
+    const candidates = await db.course.findMany({
+      where: { courseCode: { in: codes } },
+      select: {
+        id: true,
+        ownerGroupId: true,
+        ownerFacultyId: true,
+        ownerFaculty: { select: { unitCode: true } },
       },
-      select: { id: true, ownerGroupId: true },
     });
+    const courses: RoutedCourse[] = [];
+    for (const row of candidates) {
+      const isHome =
+        !row.ownerFaculty || row.ownerFaculty.unitCode === HOME_FACULTY_CODE;
+      if (
+        isHome ||
+        (row.ownerFacultyId &&
+          (await hasFacultyLeadershipHolder(db, row.ownerFacultyId, today)))
+      ) {
+        courses.push({
+          id: row.id,
+          ownerGroupId: row.ownerGroupId,
+          ownerFacultyId: row.ownerFacultyId,
+        });
+      }
+    }
     return { courses, touchesCourses: true };
   }
 

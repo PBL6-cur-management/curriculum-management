@@ -37,7 +37,12 @@ interface World {
   holders?: string[];
   facultyLeaders?: string[];
   faculties?: { id: string; unitCode: string }[];
-  courses?: { id: string; ownerGroupId: string | null }[];
+  courses?: {
+    id: string;
+    ownerGroupId: string | null;
+    ownerFacultyId?: string;
+    ownerFaculty?: { unitCode: string };
+  }[];
   groups?: string[];
   members?: ReturnType<typeof coordinator>[];
   programs?: ReturnType<typeof program>[];
@@ -298,7 +303,7 @@ describe('RoutingPlanner', () => {
     },
   );
 
-  it('skips levels 1, 2 and 3 for a course of another faculty (KB-043)', async () => {
+  it('skips levels 1, 2 and 3 for a course of an unmanaged external faculty without R2 (KB-043)', async () => {
     const db = world({});
     const plan = await planner.plan(
       db,
@@ -320,6 +325,42 @@ describe('RoutingPlanner', () => {
     expect(plan.steps[3].approvalLevel).toBe(4);
     expect(plan.steps[3].isSkipped).toBe(false);
     expect(plan.affectedPrograms).toEqual([]);
+  });
+
+  it('routes all 4 levels for a course of another managed faculty that has active R2 leadership', async () => {
+    const db = world({
+      courses: [{ id: 'cE', ownerGroupId: 'gE', ownerFacultyId: 'f-dut123' }],
+      groups: ['gE'],
+      members: [coordinator('gE', 'coordE')],
+      programs: [program('pE')],
+      directors: [director('pE', 'dirE')],
+    });
+    const plan = await planner.plan(
+      db,
+      courseRequest({
+        requestType: ChangeRequestType.COURSE_RELATION,
+        courseId: 'cE',
+        course: {
+          id: 'cE',
+          ownerGroupId: 'gE',
+          ownerFacultyId: 'f-dut123',
+          ownerFacultyCode: 'DUT-123',
+        },
+      }),
+      [],
+      TODAY,
+    );
+    expect(level(plan, 1)[0]).toMatchObject({
+      approverId: 'coordE',
+      isSkipped: false,
+    });
+    expect(level(plan, 2)[0]).toMatchObject({
+      approverId: 'dirE',
+      isSkipped: false,
+    });
+    expect(level(plan, 3)[0]).toMatchObject({ isSkipped: false });
+    expect(level(plan, 4)[0]).toMatchObject({ isSkipped: false });
+    expect(plan.affectedPrograms.map((p) => p.id)).toEqual(['pE']);
   });
 
   it('records why a level has nobody instead of dropping it', async () => {

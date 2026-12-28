@@ -44,12 +44,14 @@ interface CourseGraphCanvasProps {
   width: number;
   height: number;
   selected?: string | null;
+  highlighted?: string | null;
   chain?: {
     ancestors: Set<string>;
     descendants: Set<string>;
     corequisites: Set<string>;
   } | null;
   onSelect: (nodeId: string | null) => void;
+  onHover?: (nodeId: string | null) => void;
   focus?: string;
   vertical?: boolean;
   interactive?: boolean;
@@ -114,7 +116,7 @@ function edgeData(edge: CanvasEdge, focused: boolean): EdgeData {
       ...style,
       sourcePort: edge.port,
       targetPort: edge.port,
-      opacity: focused ? 1 : edge.relationType === 'PREREQUISITE' ? 0.95 : 0.7,
+      opacity: focused ? 1 : edge.relationType === 'PREREQUISITE' ? 0.25 : 0.16,
       endArrow: focused || edge.relationType !== 'COREQUISITE',
       endArrowFill: style.stroke,
       startArrow: edge.relationType === 'EQUIVALENT',
@@ -131,8 +133,10 @@ export function CourseGraphCanvas({
   width,
   height,
   selected,
+  highlighted,
   chain,
   onSelect,
+  onHover,
   focus,
   vertical = false,
   interactive = false,
@@ -150,6 +154,10 @@ export function CourseGraphCanvas({
   useEffect(() => {
     select.current = onSelect;
   }, [onSelect]);
+  const hover = useRef(onHover);
+  useEffect(() => {
+    hover.current = onHover;
+  }, [onHover]);
 
   useEffect(() => {
     const host = container.current;
@@ -203,7 +211,7 @@ export function CourseGraphCanvas({
               lineWidth: 2.5,
               opacity: 1,
             },
-            dimmed: { opacity: 0.12 },
+            dimmed: { opacity: 0.08 },
           },
         },
         // Fixed scale for semester columns; interactive focus graphs support panning and zoom controls.
@@ -218,8 +226,12 @@ export function CourseGraphCanvas({
     instance.on('node:pointerenter', (event: IElementEvent) => {
       const node = nodes.find((item) => item.id === event.target.id);
       if (node) host.title = `${node.courseCode} — ${node.courseName}`;
+      hover.current?.(event.target.id);
     });
-    instance.on('node:pointerleave', () => host.removeAttribute('title'));
+    instance.on('node:pointerleave', () => {
+      host.removeAttribute('title');
+      hover.current?.(null);
+    });
     instance.on('node:click', (event: IElementEvent) =>
       select.current(event.target.id),
     );
@@ -264,13 +276,15 @@ export function CourseGraphCanvas({
     }
   }, [drawn, interactive, fitToView, zoom, resetToken]);
 
+  const activeNode = highlighted ?? selected ?? null;
+
   useEffect(() => {
     const instance = graph.current;
     if (!instance || focus) return;
     const states: Record<string, string[]> = {};
     for (const node of nodes) {
-      if (!selected || !chain) states[node.id] = [];
-      else if (node.id === selected) states[node.id] = ['selected'];
+      if (!activeNode || !chain) states[node.id] = [];
+      else if (node.id === activeNode) states[node.id] = ['selected'];
       else if (chain.ancestors.has(node.id)) states[node.id] = ['ancestor'];
       else if (
         chain.descendants.has(node.id) ||
@@ -280,9 +294,9 @@ export function CourseGraphCanvas({
       else states[node.id] = ['dimmed'];
     }
     const lit =
-      selected && chain
+      activeNode && chain
         ? new Set([
-            selected,
+            activeNode,
             ...chain.ancestors,
             ...chain.descendants,
             ...chain.corequisites,
@@ -301,7 +315,7 @@ export function CourseGraphCanvas({
             ]
           : ['dimmed'];
     void instance.setElementState(states, false).catch(() => undefined);
-  }, [selected, chain, nodes, edges, drawn, focus]);
+  }, [activeNode, chain, nodes, edges, drawn, focus]);
 
   useEffect(() => {
     if (!selected) return;

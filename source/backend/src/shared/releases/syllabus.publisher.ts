@@ -2,7 +2,6 @@ import { toIsoDay } from '../time/today.js';
 import {
   pickIssuedSyllabusForEffectiveDate,
   PUBLISHABLE_SYLLABUS_SELECT,
-  syllabusPublishIssues,
 } from './syllabus-release-issues.js';
 import { Injectable } from '@nestjs/common';
 import {
@@ -28,13 +27,13 @@ export interface PublishSyllabusMetadata {
 @Injectable()
 export class SyllabusPublisher {
   // A program's first release pins each row. The newest applicable PUBLISHED or PENDING revision
-  // at effectiveStart is reused; else the course's plain Draft is published now.
+  // at effectiveStart is reused; else the course's plain Draft is published now (or left unpinned if none exists).
   async publishDraftForFirstPin(
     tx: Prisma.TransactionClient,
     courseId: string,
     now: Date,
     effectiveStart?: Date | null,
-  ): Promise<string> {
+  ): Promise<string | null> {
     const issued = await tx.syllabus.findMany({
       where: {
         courseId,
@@ -52,14 +51,14 @@ export class SyllabusPublisher {
     if (chosen) {
       return chosen.id;
     }
-    // Plain draft writers lock the syllabus row. Validate the committed contents after they finish.
+    // Plain draft writers lock the syllabus row. Publish the draft if present without blocking on completeness.
     await tx.$queryRaw`SELECT "id" FROM "Syllabus" WHERE "courseId" = ${courseId} AND "status" = 'DRAFT' AND "sourceRequestId" IS NULL FOR UPDATE`;
     const draft = await tx.syllabus.findFirst({
       where: { courseId, status: SyllabusStatus.DRAFT, sourceRequestId: null },
-      select: PUBLISHABLE_SYLLABUS_SELECT,
+      select: { id: true },
     });
-    if (!draft || syllabusPublishIssues(draft).length) {
-      throw new AppException(RELEASE_ERRORS.SYLLABUS_INCOMPLETE);
+    if (!draft) {
+      return null;
     }
     await tx.syllabus.update({
       where: { id: draft.id },
@@ -88,8 +87,6 @@ export class SyllabusPublisher {
     if (copy.sourceRequestId !== requestId || !copy.baseRevisionId) {
       throw new AppException(RELEASE_ERRORS.ITEM_APPLY_FAILED);
     }
-    if (syllabusPublishIssues(copy).length)
-      throw new AppException(RELEASE_ERRORS.SYLLABUS_INCOMPLETE);
     const previous = await tx.syllabus.findUniqueOrThrow({
       where: { id: copy.baseRevisionId },
       include: { effectiveSemester: { select: { startDate: true } } },

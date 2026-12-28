@@ -36,7 +36,6 @@ import {
   assertCohortsExist,
   type StartedSemester,
 } from '../../shared/releases/semester-start.js';
-import { assertNoSyllabusIssues } from '../../shared/releases/syllabus-release-issues.js';
 import { SyllabusPublisher } from '../../shared/releases/syllabus.publisher.js';
 import {
   repointCourseLinks,
@@ -299,7 +298,6 @@ export class FinalApprovalApplier {
       workspaceKindFor(request.requestType, request.targetType) ===
       WORKSPACE_KIND.SYLLABUS;
     await this.consistency.assertPasses(versionId, tx);
-    await assertNoSyllabusIssues(tx, versionId, context.semester.startDate);
     const promoted = await this.publisher.promote(tx, {
       versionId,
       programId: base.programId,

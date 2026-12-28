@@ -83,6 +83,10 @@ describe('CourseItemsEditor', () => {
     fireEvent.change(await screen.findByLabelText('Số tín chỉ'), {
       target: { value: '4' },
     });
+    expect(
+      screen.getByText(/Thay đổi số tín chỉ \(3 → 4, tăng \+1 TC\)/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/tăng thêm 1 TC/)).toBeInTheDocument();
     expect(screen.queryByLabelText('Tên tiếng Anh')).not.toBeInTheDocument();
     expect(screen.queryByText('Tên tiếng Anh')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Lưu thay đổi/ }));

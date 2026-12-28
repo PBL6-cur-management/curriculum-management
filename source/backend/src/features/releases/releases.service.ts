@@ -22,10 +22,7 @@ import {
   assertCohortsExist,
   requireSemesterStart,
 } from '../../shared/releases/semester-start.js';
-import {
-  collectSyllabusIssues,
-  assertNoSyllabusIssues,
-} from '../../shared/releases/syllabus-release-issues.js';
+import { collectSyllabusIssues } from '../../shared/releases/syllabus-release-issues.js';
 import { VersionPublisher } from '../../shared/releases/version.publisher.js';
 import { FIRST_VERSION_NUMBER } from '../../shared/releases/version-number.js';
 import { fromIsoDay, todayDate } from '../../shared/time/today.js';
@@ -63,9 +60,7 @@ export class ReleasesService {
     const syllabusIssues = await collectSyllabusIssues(this.prisma, versionId);
     return {
       versionId,
-      canRelease:
-        !issues.some((issue) => issue.severity === 'ERROR') &&
-        syllabusIssues.length === 0,
+      canRelease: !issues.some((issue) => issue.severity === 'ERROR'),
       consistencyIssues: issues,
       syllabusIssues,
     };
@@ -120,7 +115,6 @@ export class ReleasesService {
       await plainFirstDraft(tx, programId, versionId);
       const semester = await requireSemesterStart(tx, dto.effectiveSemesterId);
       await this.consistency.assertPasses(versionId, tx);
-      await assertNoSyllabusIssues(tx, versionId, semester.startDate);
       await assertCohortsExist(tx, dto.cohortIds);
       return this.publisher.promote(tx, {
         versionId,

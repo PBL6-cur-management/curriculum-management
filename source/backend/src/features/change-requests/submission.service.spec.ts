@@ -314,7 +314,7 @@ describe('SubmissionService', () => {
       );
     });
 
-    it('blocks submit inside the claimed transaction, locks the copy and stores nothing', async () => {
+    it('does not block submit when a syllabus copy lacks a grade formula', async () => {
       tx.syllabus.findUnique.mockImplementation(
         (args: { select: Record<string, unknown> }) =>
           Promise.resolve(
@@ -324,15 +324,11 @@ describe('SubmissionService', () => {
           ),
       );
 
-      await expect(service.submit('cr1', ACCESS)).rejects.toMatchObject({
-        code: 'ASSESSMENT_NOT_READY',
-      });
-      expect(tx.$queryRaw).toHaveBeenCalled();
-      expect(tx.changeItem.createMany).not.toHaveBeenCalled();
-      expect(tx.approvalStep.createMany).not.toHaveBeenCalled();
+      await service.submit('cr1', ACCESS);
+      expect(tx.approvalStep.createMany).toHaveBeenCalled();
     });
 
-    it('blocks a program workspace whose pinned revision has no grade formula', async () => {
+    it('does not block a program workspace whose pinned revision has no grade formula', async () => {
       requests.findOwnDraft.mockResolvedValue(base);
       tx.curriculumItem.findMany.mockResolvedValue([
         { courseId: 'c1', syllabusId: 'p1', course: { courseCode: 'IT001' } },
@@ -349,10 +345,8 @@ describe('SubmissionService', () => {
         },
       ]);
 
-      await expect(service.submit('cr1', ACCESS)).rejects.toMatchObject({
-        code: 'ASSESSMENT_NOT_READY',
-      });
-      expect(tx.approvalStep.createMany).not.toHaveBeenCalled();
+      await service.submit('cr1', ACCESS);
+      expect(tx.approvalStep.createMany).toHaveBeenCalled();
     });
 
     it('submits a complete formula', async () => {
@@ -361,7 +355,7 @@ describe('SubmissionService', () => {
       expect(tx.approvalStep.createMany).toHaveBeenCalled();
     });
 
-    it('reports each uncovered CLO as its own blocker in the preview', async () => {
+    it('does not report uncovered CLOs as blocking issues in preview', async () => {
       prisma.syllabus.findUnique.mockImplementation(
         (args: { select: Record<string, unknown> }) =>
           Promise.resolve(
@@ -383,7 +377,7 @@ describe('SubmissionService', () => {
         result.blockingIssues.filter(
           (found) => found.code === 'ASSESSMENT_CLO_UNCOVERED',
         ),
-      ).toHaveLength(1);
+      ).toHaveLength(0);
     });
   });
 

@@ -152,21 +152,25 @@ describe('SyllabusPublisher', () => {
       });
     });
 
-    it('refuses an incomplete draft without changing its status', async () => {
+    it('publishes an incomplete draft without blocking on syllabus completeness', async () => {
       syllabus.findMany.mockResolvedValueOnce([]);
       syllabus.findFirst.mockResolvedValueOnce({
+        id: 'draft-partial',
+        courseId: 'c1',
         ...COMPLETE,
         objectives: null,
+        assessmentComponents: [],
       });
-      await expect(
-        publisher.publishDraftForFirstPin(tx, 'c1', NOW),
-      ).rejects.toMatchObject({ code: 'SYLLABUS_INCOMPLETE' });
-      expect(syllabus.update).not.toHaveBeenCalled();
+      expect(await publisher.publishDraftForFirstPin(tx, 'c1', NOW)).toBe(
+        'draft-partial',
+      );
+      expect(syllabus.update).toHaveBeenCalledWith({
+        where: { id: 'draft-partial' },
+        data: { status: 'PUBLISHED', publishedAt: NOW },
+      });
     });
-    it('blocks first release without a syllabus', async () => {
-      await expect(
-        publisher.publishDraftForFirstPin(tx, 'c1', NOW),
-      ).rejects.toMatchObject({ code: 'SYLLABUS_INCOMPLETE' });
+    it('returns null without throwing when a course has no syllabus yet', async () => {
+      expect(await publisher.publishDraftForFirstPin(tx, 'c1', NOW)).toBeNull();
       expect(syllabus.update).not.toHaveBeenCalled();
     });
   });

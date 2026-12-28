@@ -5,7 +5,10 @@ import type {
   CourseRequestField,
   RelationType,
 } from '../api/changeRequests';
-import { RELATION_CHOICES } from '../constants/courseItemLabels';
+import {
+  RELATION_CHOICES,
+  RELATION_TYPE_LABELS,
+} from '../constants/courseItemLabels';
 import { payloadOf } from '../types';
 
 type Op<T extends AuthoredItemInput['operation']> = Extract<
@@ -94,6 +97,19 @@ export function itemsFromState(state: CourseItemsState): {
   return { items, keys };
 }
 
+// A corequisite reads the same from both ends.
+export function relationChoiceLabel(
+  type: RelationType,
+  currentIs: 'source' | 'target',
+): string {
+  const choice =
+    RELATION_CHOICES.find(
+      (candidate) =>
+        candidate.type === type && candidate.currentIs === currentIs,
+    ) ?? RELATION_CHOICES.find((candidate) => candidate.type === type);
+  return choice?.label ?? RELATION_TYPE_LABELS[type];
+}
+
 // Reads a relation from the current course's side, e.g. "Cần học trước học phần IT1".
 export function relationReading(
   relation: CourseRelationRow,
@@ -103,12 +119,7 @@ export function relationReading(
     relation.targetCourse.id === currentId ? 'target' : 'source';
   const other =
     currentIs === 'target' ? relation.sourceCourse : relation.targetCourse;
-  const choice = RELATION_CHOICES.find(
-    (candidate) =>
-      candidate.type === relation.relationType &&
-      candidate.currentIs === currentIs,
-  );
-  return `${choice?.label ?? relation.relationType} ${other.courseCode}`;
+  return `${relationChoiceLabel(relation.relationType, currentIs)} ${other.courseCode}`;
 }
 
 export function additionFor(

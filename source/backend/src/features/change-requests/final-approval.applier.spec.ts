@@ -490,7 +490,7 @@ describe('FinalApprovalApplier', () => {
       });
     });
 
-    it('blocks syllabus fan-out when another frozen course in an affected program lacks a pinned syllabus (P1-1)', async () => {
+    it('allows syllabus fan-out even when another frozen course in an affected program lacks a pinned syllabus', async () => {
       db.programVersion.findMany.mockImplementation(
         (args: { where: { sourceRequestId?: null } }) =>
           Promise.resolve(
@@ -514,11 +514,8 @@ describe('FinalApprovalApplier', () => {
       ]);
       db.syllabus.findMany = vi.fn().mockResolvedValue([]);
 
-      await expect(run(syllabusRequest)).rejects.toMatchObject({
-        code: 'SYLLABUS_INCOMPLETE',
-        message: expect.stringContaining('pa'),
-      });
-      expect(publisher.promote).not.toHaveBeenCalled();
+      await expect(run(syllabusRequest)).resolves.toHaveLength(1);
+      expect(publisher.promote).toHaveBeenCalledTimes(1);
     });
 
     it('rolls everything back when the third program fails its consistency check', async () => {

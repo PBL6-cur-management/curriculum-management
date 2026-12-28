@@ -50,6 +50,7 @@ import {
 import {
   additionFor,
   itemsFromState,
+  relationChoiceLabel,
   relationReading,
   stateFromItems,
   type CourseItemsState,
@@ -157,6 +158,10 @@ function ItemsForm({ request, course, relations }: ItemsFormProps) {
   const creditsInvalid = Boolean(
     state.fields.credits && !CREDITS_PATTERN.test(state.fields.credits),
   );
+  const creditDelta =
+    state.fields.credits && !creditsInvalid
+      ? Number((Number(state.fields.credits) - Number(course.credits)).toFixed(2))
+      : 0;
 
   const onSave = () => {
     if (creditsInvalid) {
@@ -224,6 +229,15 @@ function ItemsForm({ request, course, relations }: ItemsFormProps) {
         <Typography.Text type="secondary">
           {BLANK_MEANS_UNCHANGED}
         </Typography.Text>
+        {creditDelta !== 0 && state.fields.credits && (
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginTop: 12 }}
+            title={`Thay đổi số tín chỉ (${course.credits} → ${state.fields.credits}, ${creditDelta > 0 ? `tăng +${creditDelta}` : `giảm ${Math.abs(creditDelta)}`} TC)`}
+            description={`Tổng số tín chỉ của các CTĐT sử dụng học phần này sẽ ${creditDelta > 0 ? `tăng thêm ${creditDelta}` : `giảm ${Math.abs(creditDelta)}`} TC khi cập nhật khung chương trình mới (cần điều chỉnh định mức tín chỉ tương ứng để tránh lệch tín chỉ). Các phiên bản CTĐT đã ban hành trước đó vẫn giữ nguyên ${course.credits} TC.`}
+          />
+        )}
       </Card>
       <Card
         title="Quan hệ học phần"
@@ -386,11 +400,7 @@ function AdditionRelationText({
   const otherId =
     currentIs === 'source' ? addition.targetCourseId : addition.sourceCourseId;
   const { data: fetched } = useCourseInfo(knownLabel ? '' : otherId);
-  const choice = RELATION_CHOICES.find(
-    (candidate) =>
-      candidate.type === addition.relationType &&
-      candidate.currentIs === currentIs,
-  );
+  const label = relationChoiceLabel(addition.relationType, currentIs);
   const otherLabel =
     knownLabel ??
     (fetched ? `${fetched.courseCode} — ${fetched.courseName}` : 'Đang tải…');
@@ -405,7 +415,7 @@ function AdditionRelationText({
         lineHeight: 1.4,
       }}
     >
-      {choice?.label ?? addition.relationType} {otherLabel}
+      {label} {otherLabel}
       {addition.minScore ? ` (ngưỡng ${addition.minScore})` : ''}
     </Tag>
   );
