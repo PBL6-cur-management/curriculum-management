@@ -54,9 +54,13 @@ export function FinalApprovalPreview({ preview }: FinalApprovalPreviewProps) {
       !program.consistencyIssues.some((issue) => issue.severity === 'ERROR') &&
       program.syllabusIssues.length === 0,
   ).length;
+  const kindLabel =
+    preview.kind === 'AUTHORED' && totalPrograms === 0
+      ? FINAL_KIND_LABELS.AUTHORED_NO_PROGRAMS
+      : FINAL_KIND_LABELS[preview.kind];
   return (
     <Flex vertical gap="middle">
-      <Alert type="info" showIcon title={FINAL_KIND_LABELS[preview.kind]} />
+      <Alert type="info" showIcon title={kindLabel} />
       {preview.stale && <Alert type="error" showIcon title={STALE_NOTE} />}
       {preview.copyIssues.length > 0 && (
         <Alert

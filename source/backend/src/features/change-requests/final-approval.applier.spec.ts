@@ -617,6 +617,10 @@ describe('FinalApprovalApplier', () => {
   });
 
   describe('a course request', () => {
+    beforeEach(() => {
+      db.programVersion.findMany.mockResolvedValue([]);
+    });
+
     const courseRequest = requestOf({
       requestType: ChangeRequestType.COURSE_RELATION,
       targetType: 'COURSE',
@@ -706,12 +710,64 @@ describe('FinalApprovalApplier', () => {
       });
     });
 
-    it('takes no cohorts', async () => {
+    it('takes no cohorts when no program uses the course', async () => {
       db.cohort.count.mockResolvedValue(1);
 
       await expect(
         run(courseRequest, { dto: { ...context.dto, cohortIds: ['k1'] } }),
       ).rejects.toMatchObject({ code: 'COHORTS_NOT_ALLOWED' });
+    });
+
+    it('fans out a new minor version with updated courseNameSnapshot and creditsSnapshot to every affected program', async () => {
+      db.changeItem.findMany.mockResolvedValue([
+        item('Tên học phần', {
+          operation: 'SET_COURSE_FIELD',
+          field: 'courseName',
+          value: 'Mạch Mạch Điện',
+        }),
+      ]);
+      db.programVersion.findMany.mockImplementation(
+        (args: { where: { sourceRequestId?: null } }) =>
+          Promise.resolve(
+            args.where.sourceRequestId === null
+              ? [
+                  {
+                    id: 'pv-15',
+                    programId: 'p-dtvt',
+                    versionNumber: '15.0',
+                    createdAt: new Date('2026-01-01T00:00:00.000Z'),
+                    program: { programCode: 'DTVT-CTTT-KS' },
+                    effectiveSemester: {
+                      startDate: new Date('2026-01-01T00:00:00.000Z'),
+                    },
+                    _count: { curriculumItems: 1 },
+                  },
+                ]
+              : [{ versionNumber: '15.0' }],
+          ),
+      );
+      (tx as Record<string, unknown>).course = {
+        findUnique: vi.fn().mockResolvedValue({
+          courseName: 'Mạch Mạch Điện',
+          credits: '3',
+        }),
+      };
+
+      const released = await run(courseRequest);
+
+      expect(released).toHaveLength(1);
+      expect(db.curriculumItem.updateMany).toHaveBeenCalledWith({
+        where: { versionId: 'shell', courseId: 'c1' },
+        data: { courseNameSnapshot: 'Mạch Mạch Điện' },
+      });
+      expect(publisher.promote).toHaveBeenCalledWith(
+        tx,
+        expect.objectContaining({
+          programId: 'p-dtvt',
+          versionNumber: '15.1',
+          preserveSnapshots: true,
+        }),
+      );
     });
   });
 });

@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
+  ChangeRequestType,
+  CourseRelationType,
   ProgramVersionStatus,
   type ChangeRequest,
   type Prisma,
@@ -25,7 +27,10 @@ import { ConsistencyChecker } from '../../shared/curriculum/consistency-checker.
 import { AppException } from '../../shared/exception/app.exception.js';
 import { VersionContentCopier } from '../../shared/programs/version-content.copier.js';
 import { versionCopyFields } from '../../shared/programs/version-fields.js';
-import { newestVersionsContainingCourse } from '../../shared/releases/fan-out-targets.js';
+import {
+  newestVersionsContainingCourse,
+  type TargetVersion,
+} from '../../shared/releases/fan-out-targets.js';
 import {
   lockCourses,
   lockPrograms,
@@ -87,6 +92,12 @@ export class FinalApprovalApplier {
     }
     if (kind === WORKSPACE_KIND.SYLLABUS) {
       return this.publishSyllabus(tx, request, context);
+    }
+    if (
+      request.requestType === ChangeRequestType.COURSE_RELATION &&
+      request.courseId
+    ) {
+      return this.applyCourseRelation(tx, request, context);
     }
     if (context.dto.cohortIds?.length) {
       throw new AppException(RELEASE_ERRORS.COHORTS_NOT_ALLOWED);
@@ -294,9 +305,10 @@ export class FinalApprovalApplier {
       where: { programId: base.programId, versionNumber: { not: null } },
       select: { versionNumber: true },
     });
-    const isSyllabusFanOut =
+    const isFanOut =
       workspaceKindFor(request.requestType, request.targetType) ===
-      WORKSPACE_KIND.SYLLABUS;
+        WORKSPACE_KIND.SYLLABUS ||
+      request.requestType === ChangeRequestType.COURSE_RELATION;
     await this.consistency.assertPasses(versionId, tx);
     const promoted = await this.publisher.promote(tx, {
       versionId,
@@ -316,7 +328,7 @@ export class FinalApprovalApplier {
       today: context.today,
       previousVersionId: base.id,
       originRequestId: request.id,
-      preserveSnapshots: isSyllabusFanOut,
+      preserveSnapshots: isFanOut,
       cohortIds: cohortIdsOverride ?? context.dto.cohortIds ?? [],
       replaceSameSemesterAssignments: Boolean(
         context.dto.replaceSameSemesterAssignments,
@@ -324,6 +336,282 @@ export class FinalApprovalApplier {
     });
     await syncActiveProgramMajor(tx, promoted, request.requestType);
     return promoted;
+  }
+
+  // COURSE_RELATION: applies catalog changes AND fans out a new minor version to every active program using the
+  // affected course(s), syncing updated course name, credits, and requisites onto each new version's curriculum items.
+  private async applyCourseRelation(
+    tx: Prisma.TransactionClient,
+    request: ChangeRequest,
+    context: ApplyContext,
+  ): Promise<ProgramVersion[]> {
+    const courseId = request.courseId!;
+    const items = await tx.changeItem.findMany({
+      where: { changeRequestId: request.id },
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+    });
+    const payloads = items.map(
+      (item) => item.newValue as unknown as AuthoredPayload,
+    );
+    const changedName = payloads.some(
+      (p) =>
+        p.operation === AUTHORED_OPERATION.SET_COURSE_FIELD &&
+        p.field === 'courseName',
+    );
+    const changedCredits = payloads.some(
+      (p) =>
+        p.operation === AUTHORED_OPERATION.SET_COURSE_FIELD &&
+        p.field === 'credits',
+    );
+    const existingRelationIds = payloads.flatMap((p) =>
+      p.operation === AUTHORED_OPERATION.UPDATE_RELATION ||
+      p.operation === AUTHORED_OPERATION.REMOVE_RELATION
+        ? [p.relationId]
+        : [],
+    );
+    const existingRelations =
+      existingRelationIds.length > 0 && tx.courseRelation?.findMany
+        ? await tx.courseRelation.findMany({
+            where: { id: { in: existingRelationIds } },
+            select: {
+              id: true,
+              sourceCourseId: true,
+              targetCourseId: true,
+              relationType: true,
+            },
+          })
+        : [];
+    const relationById = new Map(existingRelations.map((r) => [r.id, r]));
+    const courseIds = new Set<string>([courseId]);
+    for (const p of payloads) {
+      if (p.operation === AUTHORED_OPERATION.ADD_RELATION) {
+        courseIds.add(p.targetCourseId);
+      } else if (
+        p.operation === AUTHORED_OPERATION.UPDATE_RELATION ||
+        p.operation === AUTHORED_OPERATION.REMOVE_RELATION
+      ) {
+        const rel = relationById.get(p.relationId);
+        if (rel) courseIds.add(rel.targetCourseId);
+      }
+    }
+    const readTargets = async (): Promise<TargetVersion[]> => {
+      const byProgram = new Map<string, TargetVersion>();
+      for (const id of courseIds) {
+        for (const row of await newestVersionsContainingCourse(tx, id)) {
+          if (!byProgram.has(row.programId)) byProgram.set(row.programId, row);
+        }
+      }
+      return [...byProgram.values()].sort((a, b) =>
+        a.programId < b.programId ? -1 : 1,
+      );
+    };
+    const known = await readTargets();
+    await lockPrograms(
+      tx,
+      known.map((target) => target.programId),
+    );
+    await lockCourses(tx, [...courseIds]);
+    const targets = await readTargets();
+    if (targets.length === 0 && context.dto.cohortIds?.length) {
+      throw new AppException(RELEASE_ERRORS.COHORTS_NOT_ALLOWED);
+    }
+    if (targets.length > 0) {
+      const scope = await approvalScope(tx, request, targets);
+      if (scope.unreviewedProgramCodes.length) {
+        throw new AppException(
+          RELEASE_ERRORS.APPROVAL_SCOPE_CHANGED,
+          scope.unreviewedProgramCodes.map((code) => ({
+            field: code,
+            constraints: ['APPROVAL_REQUIRED'],
+          })),
+        );
+      }
+      if (
+        impactRevision(request, targets) !== impactRevision(request, known) ||
+        (context.dto.expectedImpactRevision !== undefined &&
+          context.dto.expectedImpactRevision !== scope.impactRevision)
+      ) {
+        throw new AppException(RELEASE_ERRORS.APPROVAL_PREVIEW_CHANGED);
+      }
+      await verifyReplacements(
+        tx,
+        context,
+        targets.map((target) => target.programId),
+      );
+    }
+    await this.applyAuthoredItems(tx, request);
+    if (targets.length === 0) return [];
+
+    const updatedCourse =
+      (changedName || changedCredits) && tx.course?.findUnique
+        ? await tx.course.findUnique({
+            where: { id: courseId },
+            select: { courseName: true, credits: true },
+          })
+        : null;
+    const requestedCohortIds = context.dto.cohortIds ?? [];
+    const activeProgramsByCohort = new Map<string, Set<string>>();
+    if (requestedCohortIds.length > 0 && tx.cohortVersion?.findMany) {
+      const existingLinks = await tx.cohortVersion.findMany({
+        where: {
+          cohortId: { in: [...requestedCohortIds] },
+          fromSemester: { startDate: { lte: context.semester.startDate } },
+          programVersion: {
+            programId: { in: targets.map((target) => target.programId) },
+          },
+          disabledAt: null,
+        },
+        select: {
+          cohortId: true,
+          programVersion: { select: { programId: true } },
+        },
+      });
+      for (const link of existingLinks) {
+        const set =
+          activeProgramsByCohort.get(link.cohortId) ?? new Set<string>();
+        set.add(link.programVersion.programId);
+        activeProgramsByCohort.set(link.cohortId, set);
+      }
+    }
+    const CURRICULUM_REQ_TYPES = new Set<string>([
+      CourseRelationType.PRIOR,
+      CourseRelationType.PREREQUISITE,
+      CourseRelationType.COREQUISITE,
+    ]);
+    const released: ProgramVersion[] = [];
+    for (const target of targets) {
+      try {
+        await assertNotBeforeBase(tx, target, context.semester);
+        const shell = await tx.programVersion.create({
+          data: {
+            programId: target.programId,
+            status: ProgramVersionStatus.DRAFT,
+            sourceRequestId: request.id,
+            baseVersionId: target.id,
+            ...versionCopyFields(target),
+          },
+          select: { id: true },
+        });
+        await this.copier.copy(tx, target.id, shell.id);
+        if (updatedCourse && (changedName || changedCredits)) {
+          await tx.curriculumItem.updateMany({
+            where: { versionId: shell.id, courseId },
+            data: {
+              ...(changedName
+                ? { courseNameSnapshot: updatedCourse.courseName }
+                : {}),
+              ...(changedCredits
+                ? { creditsSnapshot: updatedCourse.credits }
+                : {}),
+            },
+          });
+        }
+        if (tx.curriculumRequisite) {
+          for (const p of payloads) {
+            if (
+              p.operation === AUTHORED_OPERATION.REMOVE_RELATION &&
+              relationById.has(p.relationId)
+            ) {
+              const rel = relationById.get(p.relationId)!;
+              if (!CURRICULUM_REQ_TYPES.has(rel.relationType)) continue;
+              const targetItems = await tx.curriculumItem.findMany({
+                where: { versionId: shell.id, courseId: rel.targetCourseId },
+                select: { id: true },
+              });
+              if (targetItems.length > 0) {
+                await tx.curriculumRequisite.deleteMany({
+                  where: {
+                    itemId: { in: targetItems.map((row) => row.id) },
+                    sourceCourseId: rel.sourceCourseId,
+                    relationType: rel.relationType,
+                  },
+                });
+              }
+            } else if (
+              p.operation === AUTHORED_OPERATION.UPDATE_RELATION &&
+              relationById.has(p.relationId)
+            ) {
+              const rel = relationById.get(p.relationId)!;
+              if (!CURRICULUM_REQ_TYPES.has(rel.relationType)) continue;
+              const targetItems = await tx.curriculumItem.findMany({
+                where: { versionId: shell.id, courseId: rel.targetCourseId },
+                select: { id: true },
+              });
+              if (targetItems.length > 0) {
+                await tx.curriculumRequisite.updateMany({
+                  where: {
+                    itemId: { in: targetItems.map((row) => row.id) },
+                    sourceCourseId: rel.sourceCourseId,
+                    relationType: rel.relationType,
+                  },
+                  data: { minScore: p.minScore ?? null },
+                });
+              }
+            } else if (
+              p.operation === AUTHORED_OPERATION.ADD_RELATION &&
+              CURRICULUM_REQ_TYPES.has(p.relationType)
+            ) {
+              const targetItems = await tx.curriculumItem.findMany({
+                where: { versionId: shell.id, courseId: p.targetCourseId },
+                select: { id: true },
+              });
+              for (const targetItem of targetItems) {
+                await tx.curriculumRequisite.upsert({
+                  where: {
+                    itemId_sourceCourseId_relationType: {
+                      itemId: targetItem.id,
+                      sourceCourseId: p.sourceCourseId,
+                      relationType: p.relationType as CourseRelationType,
+                    },
+                  },
+                  create: {
+                    itemId: targetItem.id,
+                    sourceCourseId: p.sourceCourseId,
+                    relationType: p.relationType as CourseRelationType,
+                    minScore: p.minScore ?? null,
+                  },
+                  update: { minScore: p.minScore ?? null },
+                });
+              }
+            }
+          }
+        }
+        const targetCohortIds = requestedCohortIds.filter((cohortId) =>
+          activeProgramsByCohort.get(cohortId)?.has(target.programId),
+        );
+        released.push(
+          await this.promote(
+            tx,
+            request,
+            shell.id,
+            target,
+            VERSION_BUMP.MINOR,
+            context,
+            targetCohortIds,
+          ),
+        );
+      } catch (error) {
+        if (!(error instanceof AppException)) {
+          throw error;
+        }
+        const programCode = target.program?.programCode ?? target.programId;
+        const details = error.details?.length
+          ? error.details.map((detail) => ({
+              field: `${programCode}:${detail.field}`,
+              constraints: detail.constraints,
+            }))
+          : [{ field: 'programCode', constraints: [programCode] }];
+        throw new AppException(
+          {
+            status: error.getStatus(),
+            code: error.code,
+            message: `CTĐT ${programCode}: ${error.message}`,
+          },
+          details,
+        );
+      }
+    }
+    return released;
   }
 
   // COURSE_RELATION: each authored item runs through the writer that owns the rule, in authored order.

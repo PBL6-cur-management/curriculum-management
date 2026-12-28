@@ -46,7 +46,9 @@ export const STALE_NOTE =
 export const FINAL_KIND_LABELS = {
   PROGRAM_VERSION: 'Ban hành phiên bản mới cho chương trình đào tạo',
   SYLLABUS:
-    'Ban hành đề cương mới và tự động nâng phiên bản cho các CTĐT đang sử dụng học phần này',
+    'Ban hành đề cương mới và tự động nâng phiên bản phụ cho các CTĐT đang sử dụng học phần này',
   AUTHORED:
-    'Cập nhật trực tiếp thông tin / quan hệ học phần (không tạo phiên bản CTĐT mới)',
+    'Cập nhật thông tin / quan hệ học phần và tự động nâng phiên bản phụ cho các CTĐT đang sử dụng học phần này',
+  AUTHORED_NO_PROGRAMS:
+    'Cập nhật trực tiếp thông tin / quan hệ học phần (hiện chưa có CTĐT nào sử dụng)',
 } as const;

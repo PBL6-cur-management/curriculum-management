@@ -141,24 +141,45 @@ describe('FinalApprovalPreviewReader', () => {
     });
   });
 
-  it('omits legacy cohort choices from a course relation preview', async () => {
+  it('includes affected programs and cohort assignment options on a course relation preview when programs use the course', async () => {
+    const dtvt = {
+      id: 'v-dtvt',
+      programId: 'p-dtvt',
+      versionNumber: '15.0',
+      createdAt: new Date(),
+      program: { programCode: 'DTVT-CTTT-KS' },
+      _count: { curriculumItems: 1 },
+      effectiveSemester: { startDate: new Date('2026-01-01T00:00:00.000Z') },
+    };
     prisma.changeRequestCohort.findMany.mockResolvedValue([
-      { cohort: { id: 'old-cohort', cohortCode: 'K26', intakeYear: 2026 } },
+      { cohort: { id: 'k26', cohortCode: 'K26', intakeYear: 2026 } },
     ]);
-    await expect(
-      reader.read({
-        id: 'r1',
-        requestCode: 'DX-2026-0001',
-        requestType: ChangeRequestType.COURSE_RELATION,
-        targetType: 'COURSE',
-        effectiveSemesterId: null,
-      } as ChangeRequest),
-    ).resolves.toMatchObject({
+    prisma.programVersion.findMany.mockImplementation(
+      (args: { where: { sourceRequestId?: null; programId?: string } }) =>
+        args.where.sourceRequestId === null
+          ? Promise.resolve([dtvt])
+          : Promise.resolve([{ versionNumber: '15.0' }]),
+    );
+    const result = await reader.read({
+      id: 'r1',
+      requestCode: 'DX-2026-0001',
+      requestType: ChangeRequestType.COURSE_RELATION,
+      targetType: 'COURSE',
+      courseId: 'c1',
+      effectiveSemesterId: null,
+    } as ChangeRequest);
+    expect(result).toMatchObject({
       kind: 'AUTHORED',
-      canAssignCohorts: false,
-      targetCohorts: [],
+      canAssignCohorts: true,
+      affectedPrograms: [
+        expect.objectContaining({
+          programId: 'p-dtvt',
+          baseVersionNumber: '15.0',
+          nextVersionNumber: '15.1',
+        }),
+      ],
     });
-    expect(prisma.changeRequestCohort.findMany).not.toHaveBeenCalled();
+    expect(result.targetCohorts).toHaveLength(1);
   });
 
   it('runs consistency checks for every target program on a syllabus change request preview', async () => {

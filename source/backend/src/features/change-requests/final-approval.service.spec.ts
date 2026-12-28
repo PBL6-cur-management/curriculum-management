@@ -269,38 +269,34 @@ describe('FinalApprovalService', () => {
       );
     });
 
-    it.each([{ cohortIds: undefined }, { cohortIds: ['old-cohort'] }])(
-      'finalizes a queued course relation even with legacy cohort choices (%j)',
-      async ({ cohortIds }) => {
-        const queued = {
-          ...request,
-          requestType: ChangeRequestType.COURSE_RELATION,
-          targetType: 'COURSE',
-        };
-        db.changeRequest.findFirst.mockResolvedValue(queued);
-        db.changeRequest.findUniqueOrThrow.mockResolvedValue(queued);
-        db.changeRequestCohort.findMany.mockResolvedValue([
-          { cohortId: 'old-cohort' },
-        ]);
-        applier.apply.mockResolvedValue([]);
+    it('passes cohort choices through to the applier on a course relation request', async () => {
+      const queued = {
+        ...request,
+        requestType: ChangeRequestType.COURSE_RELATION,
+        targetType: 'COURSE',
+      };
+      db.changeRequest.findFirst.mockResolvedValue(queued);
+      db.changeRequest.findUniqueOrThrow.mockResolvedValue(queued);
+      db.changeRequestCohort.findMany.mockResolvedValue([
+        { cohortId: 'k26' },
+      ]);
+      applier.apply.mockResolvedValue([]);
 
-        await service.approve('r1', { ...dto, cohortIds }, OFFICE);
+      await service.approve('r1', { ...dto, cohortIds: ['k26'] }, OFFICE);
 
-        expect(db.changeRequestCohort.findMany).not.toHaveBeenCalled();
-        expect(applier.apply).toHaveBeenCalledWith(
-          db,
-          queued,
-          expect.objectContaining({
-            dto: { ...dto, cohortIds: [] },
-          }),
-        );
-        expect(recorder.close).toHaveBeenCalledWith(
-          db,
-          'r1',
-          ChangeRequestStatus.EFFECTIVE,
-        );
-      },
-    );
+      expect(applier.apply).toHaveBeenCalledWith(
+        db,
+        queued,
+        expect.objectContaining({
+          dto: { ...dto, cohortIds: ['k26'] },
+        }),
+      );
+      expect(recorder.close).toHaveBeenCalledWith(
+        db,
+        'r1',
+        ChangeRequestStatus.EFFECTIVE,
+      );
+    });
 
     it('leaves the request pending when applying it fails: nothing recorded, closed or sent', async () => {
       applier.apply.mockRejectedValue(

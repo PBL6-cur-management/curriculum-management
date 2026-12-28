@@ -407,7 +407,7 @@ async function missingSyllabusIssues(
     .filter((item) => !revisions.get(item.id))
     .map((item) => ({
       code: CURRICULUM_WARNING.MISSING_SYLLABUS,
-      severity: WARNING_SEVERITY.ERROR,
+      severity: WARNING_SEVERITY.HIGH,
       message:
         status === 'DRAFT'
           ? `Học phần ${item.courseCode} chưa có đề cương.`

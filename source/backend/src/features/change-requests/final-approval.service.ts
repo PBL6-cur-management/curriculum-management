@@ -153,10 +153,7 @@ export class FinalApprovalService {
         semester.startDate,
         today,
       );
-      let cohortIds =
-        request.requestType === ChangeRequestType.COURSE_RELATION
-          ? []
-          : dto.cohortIds;
+      let cohortIds = dto.cohortIds;
       if (cohortIds == null && tx.changeRequestCohort) {
         const proposed = await tx.changeRequestCohort.findMany({
           where: { changeRequestId: id },
@@ -176,6 +173,7 @@ export class FinalApprovalService {
       if (
         workspaceKind !== WORKSPACE_KIND.PROGRAM_VERSION &&
         workspaceKind !== WORKSPACE_KIND.SYLLABUS &&
+        request.requestType !== ChangeRequestType.COURSE_RELATION &&
         request.courseId
       ) {
         await lockCourses(tx, [request.courseId]);

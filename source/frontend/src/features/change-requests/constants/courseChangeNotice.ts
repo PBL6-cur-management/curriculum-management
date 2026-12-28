@@ -1,7 +1,7 @@
 import type { ChangeRequestType } from '../api/changeRequests';
 
 export const COURSE_CHANGE_NOTICE =
-  'Các phiên bản CTĐT đã ban hành giữ nguyên tên học phần, số tín chỉ và điều kiện tiên quyết. Thay đổi sẽ được cập nhật trong phiên bản sau. Quan hệ thay thế được cập nhật trực tiếp trong danh mục học phần.';
+  'Khi phê duyệt cuối, thay đổi sẽ được cập nhật vào danh mục học phần và tự động tạo phiên bản phụ mới cho các CTĐT đang sử dụng học phần này. Các phiên bản lịch sử trước đó vẫn được giữ nguyên.';
 
 // Course fields and relations travel in COURSE_RELATION requests; no separate course-field type exists.
 export const COURSE_CHANGE_TYPES: readonly ChangeRequestType[] = [

@@ -44,14 +44,12 @@ interface CourseGraphCanvasProps {
   width: number;
   height: number;
   selected?: string | null;
-  highlighted?: string | null;
   chain?: {
     ancestors: Set<string>;
     descendants: Set<string>;
     corequisites: Set<string>;
   } | null;
   onSelect: (nodeId: string | null) => void;
-  onHover?: (nodeId: string | null) => void;
   focus?: string;
   vertical?: boolean;
   interactive?: boolean;
@@ -133,10 +131,8 @@ export function CourseGraphCanvas({
   width,
   height,
   selected,
-  highlighted,
   chain,
   onSelect,
-  onHover,
   focus,
   vertical = false,
   interactive = false,
@@ -154,10 +150,6 @@ export function CourseGraphCanvas({
   useEffect(() => {
     select.current = onSelect;
   }, [onSelect]);
-  const hover = useRef(onHover);
-  useEffect(() => {
-    hover.current = onHover;
-  }, [onHover]);
 
   useEffect(() => {
     const host = container.current;
@@ -226,12 +218,8 @@ export function CourseGraphCanvas({
     instance.on('node:pointerenter', (event: IElementEvent) => {
       const node = nodes.find((item) => item.id === event.target.id);
       if (node) host.title = `${node.courseCode} — ${node.courseName}`;
-      hover.current?.(event.target.id);
     });
-    instance.on('node:pointerleave', () => {
-      host.removeAttribute('title');
-      hover.current?.(null);
-    });
+    instance.on('node:pointerleave', () => host.removeAttribute('title'));
     instance.on('node:click', (event: IElementEvent) =>
       select.current(event.target.id),
     );
@@ -276,15 +264,13 @@ export function CourseGraphCanvas({
     }
   }, [drawn, interactive, fitToView, zoom, resetToken]);
 
-  const activeNode = highlighted ?? selected ?? null;
-
   useEffect(() => {
     const instance = graph.current;
     if (!instance || focus) return;
     const states: Record<string, string[]> = {};
     for (const node of nodes) {
-      if (!activeNode || !chain) states[node.id] = [];
-      else if (node.id === activeNode) states[node.id] = ['selected'];
+      if (!selected || !chain) states[node.id] = [];
+      else if (node.id === selected) states[node.id] = ['selected'];
       else if (chain.ancestors.has(node.id)) states[node.id] = ['ancestor'];
       else if (
         chain.descendants.has(node.id) ||
@@ -294,9 +280,9 @@ export function CourseGraphCanvas({
       else states[node.id] = ['dimmed'];
     }
     const lit =
-      activeNode && chain
+      selected && chain
         ? new Set([
-            activeNode,
+            selected,
             ...chain.ancestors,
             ...chain.descendants,
             ...chain.corequisites,
@@ -315,7 +301,7 @@ export function CourseGraphCanvas({
             ]
           : ['dimmed'];
     void instance.setElementState(states, false).catch(() => undefined);
-  }, [activeNode, chain, nodes, edges, drawn, focus]);
+  }, [selected, chain, nodes, edges, drawn, focus]);
 
   useEffect(() => {
     if (!selected) return;

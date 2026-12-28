@@ -183,7 +183,8 @@ function resolveGuide(
           'Nội dung đề cương chi tiết, CLO, công thức điểm → chọn loại đề xuất đề cương tương ứng',
         ],
         approvalFlow: COURSE_APPROVAL_FLOW,
-        versionImpact: 'Áp dụng trực tiếp lên danh mục học phần khi phê duyệt',
+        versionImpact:
+          'Cập nhật danh mục học phần & tăng phiên bản phụ của các CTĐT đang sử dụng học phần',
       };
     case 'ORGANIZATION':
       return {

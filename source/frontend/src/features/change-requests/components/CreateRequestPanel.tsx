@@ -43,10 +43,7 @@ export function CreateRequestPanel({
         origin: values.origin,
         basisDocumentNumber: values.basisDocumentNumber?.trim() || null,
         effectiveSemesterId: isOrg ? null : (values.effectiveSemesterId ?? null),
-        cohortIds:
-          isOrg || values.requestType === 'COURSE_RELATION'
-            ? []
-            : (values.cohortIds ?? []),
+        cohortIds: isOrg ? [] : (values.cohortIds ?? []),
       },
       {
         onSuccess: (detail) =>

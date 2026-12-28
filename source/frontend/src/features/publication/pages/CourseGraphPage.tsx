@@ -61,20 +61,11 @@ export default function CourseGraphPage() {
   const { programId = '', versionId = '' } = useParams();
   const graph = useCourseGraph(programId, versionId);
   const [selected, setSelected] = useState<string | null>(null);
-  const [hovered, setHovered] = useState<string | null>(null);
   const [canvasUnavailable, setCanvasUnavailable] = useState(false);
   const handleUnavailable = useCallback(() => setCanvasUnavailable(true), []);
   const layout = useMemo(
     () => (graph.data ? layoutCourseGraph(graph.data) : null),
     [graph.data],
-  );
-  const activeNode = hovered ?? selected;
-  const graphChain = useMemo(
-    () =>
-      graph.data && activeNode
-        ? dependencyChain(graph.data.edges, activeNode)
-        : null,
-    [graph.data, activeNode],
   );
   const chain = useMemo(
     () =>
@@ -141,10 +132,8 @@ export default function CourseGraphPage() {
                 width={layout.width}
                 height={layout.height}
                 selected={selected}
-                highlighted={activeNode}
-                chain={graphChain}
+                chain={chain}
                 onSelect={setSelected}
-                onHover={setHovered}
                 onUnavailable={handleUnavailable}
               />
             )

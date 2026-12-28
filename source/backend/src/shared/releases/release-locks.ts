@@ -47,8 +47,8 @@ export async function lockRequest(tx: Prisma.TransactionClient, id: string) {
   await tx.$queryRaw`SELECT "id" FROM "ChangeRequest" WHERE "id" = ${id} FOR UPDATE`;
 }
 
-// A release rewrites every row of a version; the default 5 s interactive-transaction limit is too tight for a large frame.
+// A release (or large course fan-out across 35+ programs) rewrites many rows; allow enough time for atomic fan-outs.
 export const RELEASE_TRANSACTION = {
-  timeout: 30_000,
+  timeout: 90_000,
   maxWait: 10_000,
 } as const;

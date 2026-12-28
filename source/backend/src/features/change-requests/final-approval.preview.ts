@@ -5,7 +5,14 @@ import {
 } from './final-approval-scope.js';
 import { toIsoDay } from '../../shared/time/today.js';
 import { Injectable } from '@nestjs/common';
-import type { ChangeRequest } from '../../generated/prisma/client.js';
+import {
+  ChangeRequestType,
+  type ChangeRequest,
+} from '../../generated/prisma/client.js';
+import {
+  AUTHORED_OPERATION,
+  type AuthoredPayload,
+} from '../../shared/change-requests/authored-item.types.js';
 import { gradingRequest } from './grading-changes.js';
 import { newestReleasedVersion } from '../../shared/change-requests/released-base.js';
 import {
@@ -48,13 +55,16 @@ export class FinalApprovalPreviewReader {
 
   async read(request: ChangeRequest): Promise<FinalApprovalPreviewDto> {
     const workspace = workspaceKindFor(request.requestType, request.targetType);
+    const supportsCohorts =
+      Boolean(workspace) ||
+      request.requestType === ChangeRequestType.COURSE_RELATION;
     const [proposedSemester, proposedCohorts] = await Promise.all([
       request.effectiveSemesterId
         ? this.prisma.semester.findUnique({
             where: { id: request.effectiveSemesterId },
           })
         : Promise.resolve(null),
-      workspace && this.prisma.changeRequestCohort
+      supportsCohorts && this.prisma.changeRequestCohort
         ? this.prisma.changeRequestCohort.findMany({
             where: { changeRequestId: request.id },
             include: { cohort: true },
@@ -118,9 +128,28 @@ export class FinalApprovalPreviewReader {
     }
     const items = await this.prisma.changeItem.findMany({
       where: { changeRequestId: request.id },
-      select: { label: true },
+      select: { label: true, newValue: true },
       orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
     });
+    if (
+      request.requestType === ChangeRequestType.COURSE_RELATION &&
+      request.courseId
+    ) {
+      const { affected, scope } = await this.courseRelationTargets(
+        request,
+        items.map((item) => item.newValue as unknown as AuthoredPayload),
+      );
+      return {
+        ...base,
+        kind: 'AUTHORED',
+        ...(await this.calendar(affected, true, proposedSemester?.startDate)),
+        ...scope,
+        affectedPrograms: affected,
+        copyIssues: [],
+        authoredLabels: items.map((item) => item.label),
+        canAssignCohorts: affected.length >= 1,
+      };
+    }
     return {
       ...base,
       kind: 'AUTHORED',
@@ -253,6 +282,66 @@ export class FinalApprovalPreviewReader {
         droppedCloLinks: 0,
       },
     ];
+  }
+
+  private async courseRelationTargets(
+    request: ChangeRequest,
+    payloads: readonly AuthoredPayload[],
+  ) {
+    const courseIds = new Set<string>([request.courseId!]);
+    const existingRelationIds = payloads.flatMap((p) =>
+      p &&
+      (p.operation === AUTHORED_OPERATION.UPDATE_RELATION ||
+        p.operation === AUTHORED_OPERATION.REMOVE_RELATION)
+        ? [p.relationId]
+        : [],
+    );
+    if (existingRelationIds.length > 0 && this.prisma.courseRelation?.findMany) {
+      const existing = await this.prisma.courseRelation.findMany({
+        where: { id: { in: existingRelationIds } },
+        select: { targetCourseId: true },
+      });
+      for (const rel of existing) courseIds.add(rel.targetCourseId);
+    }
+    for (const p of payloads) {
+      if (p?.operation === AUTHORED_OPERATION.ADD_RELATION) {
+        courseIds.add(p.targetCourseId);
+      }
+    }
+    const byProgram = new Map<
+      string,
+      Awaited<ReturnType<typeof newestVersionsContainingCourse>>[number]
+    >();
+    for (const id of courseIds) {
+      for (const row of await newestVersionsContainingCourse(this.prisma, id)) {
+        if (!byProgram.has(row.programId)) byProgram.set(row.programId, row);
+      }
+    }
+    const targets = [...byProgram.values()].sort((a, b) =>
+      a.programId < b.programId ? -1 : 1,
+    );
+    const affected: FinalApprovalProgramDto[] = [];
+    for (const target of targets) {
+      const { issues } = await this.consistency.check(target.id);
+      affected.push({
+        programId: target.programId,
+        programCode: target.program.programCode,
+        baseVersionId: target.id,
+        baseVersionNumber: target.versionNumber,
+        nextVersionNumber: await this.nextNumber(
+          target.programId,
+          target.versionNumber,
+          VERSION_BUMP.MINOR,
+        ),
+        consistencyIssues: issues,
+        syllabusIssues: [],
+        droppedCloLinks: 0,
+      });
+    }
+    return {
+      affected,
+      scope: await approvalScope(this.prisma, request, targets),
+    };
   }
 
   private async syllabusCopy(request: ChangeRequest) {

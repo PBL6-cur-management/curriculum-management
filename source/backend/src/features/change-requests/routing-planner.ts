@@ -207,13 +207,13 @@ export class RoutingPlanner {
         affectedPrograms: [],
       };
     }
-    const { courses, touchesCourses } =
+    const { courses, touchesCourses, allCourseIds } =
       relationCourses ??
       (await this.affectedHomeCourses(db, request, items, today));
     const programs = request.programId
       ? await this.programById(db, request.programId)
       : relationRouting
-        ? await this.programsUsingAny(db, courses)
+        ? await this.programsUsingCourseIds(db, allCourseIds)
         : await this.syllabusPrograms(db, request.courseId!);
     const facultyIds = [
       ...new Set([
@@ -356,7 +356,11 @@ export class RoutingPlanner {
     request: RoutingSubject,
     items: readonly ChangeItemDraft[],
     today: Date,
-  ): Promise<{ courses: RoutedCourse[]; touchesCourses: boolean }> {
+  ): Promise<{
+    courses: RoutedCourse[];
+    touchesCourses: boolean;
+    allCourseIds: string[];
+  }> {
     if (request.requestType === ChangeRequestType.COURSE_RELATION) {
       const ids = new Set(request.courseId ? [request.courseId] : []);
       for (const id of await this.relationEndIds(db, items)) ids.add(id);
@@ -385,7 +389,7 @@ export class RoutingPlanner {
           });
         }
       }
-      return { courses, touchesCourses: true };
+      return { courses, touchesCourses: true, allCourseIds: [...ids] };
     }
     if (request.course) {
       return {
@@ -397,6 +401,7 @@ export class RoutingPlanner {
           },
         ],
         touchesCourses: true,
+        allCourseIds: [request.course.id],
       };
     }
     const codes = [
@@ -406,7 +411,8 @@ export class RoutingPlanner {
           .map((item) => item.itemKey.split(KEY_SEPARATOR)[0]!.split('@')[0]!),
       ),
     ];
-    if (codes.length === 0) return { courses: [], touchesCourses: false };
+    if (codes.length === 0)
+      return { courses: [], touchesCourses: false, allCourseIds: [] };
     const candidates = await db.course.findMany({
       where: { courseCode: { in: codes } },
       select: {
@@ -432,7 +438,11 @@ export class RoutingPlanner {
         });
       }
     }
-    return { courses, touchesCourses: true };
+    return {
+      courses,
+      touchesCourses: true,
+      allCourseIds: courses.map((c) => c.id),
+    };
   }
 
   // An added relation names both ends in its payload; an update or removal names only the relation row.
@@ -638,13 +648,13 @@ export class RoutingPlanner {
     }));
   }
 
-  private async programsUsingAny(
+  private async programsUsingCourseIds(
     db: Db,
-    courses: readonly RoutedCourse[],
+    courseIds: readonly string[],
   ): Promise<AffectedProgram[]> {
     const byId = new Map<string, AffectedProgram>();
-    for (const course of courses) {
-      for (const program of await this.programsUsing(db, course.id)) {
+    for (const courseId of courseIds) {
+      for (const program of await this.programsUsing(db, courseId)) {
         byId.set(program.id, program);
       }
     }

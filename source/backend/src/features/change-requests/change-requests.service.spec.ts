@@ -70,6 +70,7 @@ const MEMBER = access(
     { code: PERMISSIONS.CHANGE_REQUEST_VIEW, mode: 'DIRECT' },
     { code: PERMISSIONS.CHANGE_REQUEST_CREATE, mode: 'DIRECT', all: true },
     { code: PERMISSIONS.SYLLABUS_EDIT, mode: 'VIA_REQUEST' },
+    { code: PERMISSIONS.COURSE_EDIT, mode: 'VIA_REQUEST' },
   ],
   ['g1'],
 );
@@ -130,6 +131,7 @@ describe('ChangeRequestsService', () => {
     roleAssignment: { findFirst: vi.fn().mockResolvedValue(null) },
     courseLecturer: { findUnique: vi.fn() },
     semester: { findUnique: vi.fn() },
+    cohort: { count: vi.fn().mockResolvedValue(1) },
     changeRequest: {
       findUnique: vi.fn().mockResolvedValue(OWN_DRAFT),
       create: vi.fn(),
@@ -208,7 +210,7 @@ describe('ChangeRequestsService', () => {
       expect(tx.changeRequest.create).toHaveBeenCalledOnce();
     });
 
-    it('refuses cohort choices on a course relation request', async () => {
+    it('allows cohort choices on a course relation request', async () => {
       await expect(
         service.create(
           {
@@ -218,8 +220,11 @@ describe('ChangeRequestsService', () => {
           },
           MEMBER,
         ),
-      ).rejects.toMatchObject({ code: 'COHORTS_NOT_ALLOWED' });
-      expect(tx.changeRequest.create).not.toHaveBeenCalled();
+      ).resolves.toMatchObject({ id: 'cr1' });
+      expect(tx.changeRequest.create).toHaveBeenCalledOnce();
+      expect(tx.changeRequestCohort.createMany).toHaveBeenCalledWith({
+        data: [{ changeRequestId: 'cr1', cohortId: 'cohort-1' }],
+      });
     });
 
     it('refuses a target kind the type does not take', async () => {
@@ -439,19 +444,18 @@ describe('ChangeRequestsService', () => {
   });
 
   describe('update', () => {
-    it('refuses new cohort choices and clears old choices when a course relation draft is edited', async () => {
+    it('allows updating cohort choices on a course relation draft', async () => {
       prisma.changeRequest.findFirst.mockResolvedValue({
         ...OWN_DRAFT,
         requestType: ChangeRequestType.COURSE_RELATION,
       });
-      await expect(
-        service.update('cr1', { cohortIds: ['cohort-1'] }, MEMBER),
-      ).rejects.toMatchObject({ code: 'COHORTS_NOT_ALLOWED' });
-      await service.update('cr1', { title: 'Mới' }, MEMBER);
+      await service.update('cr1', { cohortIds: ['cohort-1'] }, MEMBER);
       expect(tx.changeRequestCohort.deleteMany).toHaveBeenCalledWith({
         where: { changeRequestId: 'cr1' },
       });
-      expect(tx.changeRequestCohort.createMany).not.toHaveBeenCalled();
+      expect(tx.changeRequestCohort.createMany).toHaveBeenCalledWith({
+        data: [{ changeRequestId: 'cr1', cohortId: 'cohort-1' }],
+      });
     });
 
     it('re-checks the basis rule on the merged row', async () => {

@@ -216,7 +216,7 @@ describe('ConsistencyChecker', () => {
     });
   });
 
-  it('names a course without any syllabus revision as an error (MISSING_SYLLABUS, D7)', async () => {
+  it('names a course without any syllabus revision as an advisory warning (MISSING_SYLLABUS)', async () => {
     db.syllabus.findMany.mockImplementation(
       ({ where }: { where: { courseId?: { in: string[] } } }) =>
         Promise.resolve(
@@ -236,7 +236,7 @@ describe('ConsistencyChecker', () => {
     expect(issues.filter((issue) => issue.code === 'MISSING_SYLLABUS')).toEqual(
       [
         expect.objectContaining({
-          severity: 'ERROR',
+          severity: 'HIGH',
           itemId: 'item-B',
           message: expect.stringContaining('B'),
         }),
@@ -244,7 +244,7 @@ describe('ConsistencyChecker', () => {
     );
     await expect(
       checker.assertPasses('v1', db as unknown as PrismaService),
-    ).rejects.toMatchObject({ code: 'CONSISTENCY_FAILED' });
+    ).resolves.toBeUndefined();
   });
 
   it('counts a pinned row by its pin and a released row by its frozen credits', async () => {

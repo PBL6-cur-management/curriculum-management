@@ -212,12 +212,13 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
     if (!existing || row.startDate > existing.startDate)
       activeByPair.set(key, row);
   }
+  const isFanOut =
+    data.kind === 'SYLLABUS' ||
+    (data.kind === 'AUTHORED' && data.affectedPrograms.length > 0);
   const plannedPairs = data.affectedPrograms.flatMap((program) =>
     selectedIds
       .filter(
-        (id) =>
-          data.kind !== 'SYLLABUS' ||
-          activeByPair.has(`${program.programId}:${id}`),
+        (id) => !isFanOut || activeByPair.has(`${program.programId}:${id}`),
       )
       .map((cohortId) => ({
         programId: program.programId,
@@ -535,7 +536,7 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
             name="cohortIds"
             label="Khóa áp dụng"
             extra={
-              data.kind === 'SYLLABUS'
+              isFanOut
                 ? 'Hệ thống tự áp dụng cho các CTĐT mà khóa đã chọn đang theo học. Có thể bỏ trống nếu chỉ muốn ban hành phiên bản mới rồi gán khóa sau.'
                 : 'Có thể bỏ trống nếu chỉ muốn ban hành phiên bản mới rồi gán khóa sau.'
             }
@@ -601,13 +602,17 @@ function FinalApprovalForm({ requestId }: FinalApprovalFormProps) {
             )}
           </>
         )}
-        {data.kind === 'SYLLABUS' &&
+        {(data.kind === 'SYLLABUS' || data.kind === 'AUTHORED') &&
           !programCount &&
           data.targetCohorts.length > 0 && (
             <Alert
               type="info"
               showIcon
-              title="Hiện không có CTĐT nào đang dùng học phần này. Hệ thống sẽ chỉ ban hành đề cương mới, không gán khóa."
+              title={
+                data.kind === 'SYLLABUS'
+                  ? 'Hiện không có CTĐT nào đang dùng học phần này. Hệ thống sẽ chỉ ban hành đề cương mới, không gán khóa.'
+                  : 'Hiện không có CTĐT nào đang dùng học phần này. Hệ thống sẽ chỉ cập nhật danh mục học phần, không gán khóa.'
+              }
               style={{ marginBottom: 16 }}
             />
           )}

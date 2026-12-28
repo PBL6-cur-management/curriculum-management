@@ -130,7 +130,7 @@ export function RequestHeaderForm({
   const editing = mode === 'edit';
   const isOrg = requestType === 'ORGANIZATION';
   const showEffectiveSemester = !isOrg;
-  const showCohorts = !isOrg && requestType !== 'COURSE_RELATION';
+  const showCohorts = !isOrg;
   const readonlyTargetId = useId();
   const currentLabel = useTargetLabel(
     editing ? undefined : targetType,
@@ -259,10 +259,8 @@ export function RequestHeaderForm({
     }
     const next = choice as ChangeRequestType;
     form.setFieldValue('requestType', next);
-    if (next === 'COURSE_RELATION' || next === 'ORGANIZATION') {
-      form.setFieldValue('cohortIds', []);
-    }
     if (next === 'ORGANIZATION') {
+      form.setFieldValue('cohortIds', []);
       form.setFieldValue('effectiveSemesterId', undefined);
     }
     const supportedKinds = TYPE_TARGETS[next].filter((kind) =>

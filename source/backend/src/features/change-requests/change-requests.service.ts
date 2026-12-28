@@ -121,7 +121,7 @@ export class ChangeRequestsService {
     if (!access.has(creationPermission(dto.requestType)))
       throw new AppException(COMMON_ERRORS.PERMISSION_DENIED);
     if (
-      dto.requestType === ChangeRequestType.COURSE_RELATION &&
+      dto.requestType === ChangeRequestType.ORGANIZATION &&
       dto.cohortIds?.length
     ) {
       throw new AppException(RELEASE_ERRORS.COHORTS_NOT_ALLOWED);
@@ -189,13 +189,11 @@ export class ChangeRequestsService {
     access: AccessContext,
   ): Promise<ChangeRequestDetailDto> {
     const row = await this.findOwnDraft(id, access);
-    const isCourseRelation =
-      row.requestType === ChangeRequestType.COURSE_RELATION;
-    if (isCourseRelation && dto.cohortIds?.length) {
+    const isOrg = row.requestType === ChangeRequestType.ORGANIZATION;
+    if (isOrg && dto.cohortIds?.length) {
       throw new AppException(RELEASE_ERRORS.COHORTS_NOT_ALLOWED);
     }
-    // Clear cohort choices left on older drafts when they are edited.
-    const cohortIds = isCourseRelation ? [] : (dto.cohortIds ?? undefined);
+    const cohortIds = isOrg ? [] : (dto.cohortIds ?? undefined);
     const origin = dto.origin ?? row.origin;
     const basis =
       dto.basisDocumentNumber !== undefined
