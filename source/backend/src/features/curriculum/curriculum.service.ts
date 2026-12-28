@@ -23,6 +23,7 @@ import {
   CURRICULUM_ERRORS,
 } from './curriculum.errors.js';
 import { assertTrackInVersion } from './program-track-access.js';
+import { syncDraftVersionCredits } from './sync-version-credits.js';
 import {
   CreateCurriculumItemDto,
   UpdateCurriculumItemDto,
@@ -90,6 +91,7 @@ export class CurriculumService {
           select: { id: true },
         });
         await this.requisites.seedFromCatalog(tx, created.id, course.id);
+        await syncDraftVersionCredits(tx, versionId);
         return created;
       })
       .catch((error: unknown) => {
@@ -177,6 +179,7 @@ export class CurriculumService {
                 : await nextSortOrder(tx, item.versionId, moveTo),
           },
         });
+        await syncDraftVersionCredits(tx, item.versionId);
       })
       .catch((error: unknown) => {
         throw mapUniqueViolation(
@@ -200,6 +203,7 @@ export class CurriculumService {
     await this.prisma.$transaction(async (tx) => {
       await lockDraftVersion(tx, item.versionId);
       await tx.curriculumItem.delete({ where: { id: itemId } });
+      await syncDraftVersionCredits(tx, item.versionId);
     });
     this.logger.log(
       `Curriculum item ${itemId} (${item.course.courseCode}) removed by ${access.userId}`,

@@ -16,6 +16,7 @@ import { programTarget } from '../../shared/programs/program-target.js';
 import { assertCurriculumWrite, VERSION_SELECT } from './curriculum-access.js';
 import { CurriculumReadService } from './curriculum-read.service.js';
 import { TRACK_ERRORS } from './program-track-access.js';
+import { syncDraftVersionCredits } from './sync-version-credits.js';
 import {
   BulkAssignTrackMode,
   TRACK_INCLUDE,
@@ -224,6 +225,7 @@ export class ProgramTracksService {
         data: { trackId: null },
       });
       await tx.programTrack.delete({ where: { id: trackId } });
+      await syncDraftVersionCredits(tx, existing.versionId);
     });
     this.logger.log(
       `Track ${existing.trackCode} removed from version ${existing.versionId} by ${access.userId}`,
@@ -521,6 +523,7 @@ export class ProgramTracksService {
           await clone(source, targetTrackId);
         }
       }
+      await syncDraftVersionCredits(tx, versionId);
       return counts;
     });
     this.logger.log(

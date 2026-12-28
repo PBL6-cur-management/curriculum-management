@@ -17,6 +17,7 @@ import {
 } from './curriculum-access.js';
 import { CurriculumReadService } from './curriculum-read.service.js';
 import { assertTrackInVersion } from './program-track-access.js';
+import { syncDraftVersionCredits } from './sync-version-credits.js';
 import {
   CURRICULUM_CONSTRAINT,
   CURRICULUM_ERRORS,
@@ -69,7 +70,7 @@ export class ElectiveGroupsService {
       try {
         const group = await this.prisma.$transaction(async (tx) => {
           await assertTrackInVersion(tx, dto.trackId ?? null, versionId);
-          return tx.electiveGroup.create({
+          const created = await tx.electiveGroup.create({
             data: {
               versionId,
               trackId: dto.trackId ?? null,
@@ -80,6 +81,8 @@ export class ElectiveGroupsService {
             },
             include: GROUP_INCLUDE,
           });
+          await syncDraftVersionCredits(tx, versionId);
+          return created;
         });
         this.logger.log(
           `Elective group ${group.groupCode} created in version ${versionId} by ${access.userId}`,
@@ -139,7 +142,7 @@ export class ElectiveGroupsService {
             );
           }
         }
-        return tx.electiveGroup.update({
+        const saved = await tx.electiveGroup.update({
           where: { id: groupId },
           data: {
             groupCode: dto.groupCode || undefined,
@@ -150,6 +153,8 @@ export class ElectiveGroupsService {
           },
           include: GROUP_INCLUDE,
         });
+        await syncDraftVersionCredits(tx, group.versionId);
+        return saved;
       })
       .catch((error: unknown) => {
         throw mapUniqueViolation(
@@ -167,6 +172,7 @@ export class ElectiveGroupsService {
     const group = await this.findGroup(groupId);
     await this.assertCanWrite(group, access);
     await this.prisma.electiveGroup.delete({ where: { id: groupId } });
+    await syncDraftVersionCredits(this.prisma, group.versionId);
     this.logger.log(
       `Elective group ${group.groupCode} removed from version ${group.versionId} by ${access.userId}`,
     );
@@ -201,6 +207,7 @@ export class ElectiveGroupsService {
         data: { electiveGroupId: groupId },
       }),
     ]);
+    await syncDraftVersionCredits(this.prisma, group.versionId);
     this.logger.log(
       `Elective group ${group.groupCode} now holds ${dto.itemIds.length} rows (by ${access.userId})`,
     );
