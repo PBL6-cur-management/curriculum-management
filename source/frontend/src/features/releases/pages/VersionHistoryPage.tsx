@@ -1,13 +1,7 @@
-import { Button, Flex, Result, Table, Tag, Typography } from 'antd';
-import { useState } from 'react';
-import { generatePath, Link, useNavigate, useParams } from 'react-router';
+import { Flex, Result, Table, Tag, Typography } from 'antd';
+import { generatePath, Link, useParams } from 'react-router';
 import { PERMISSIONS } from '../../../shared/auth/permissions';
 import { useCan } from '../../../shared/auth/useCan';
-import {
-  comparisonPath,
-  isIssuedVersion,
-  VERSION_COMPARISON_SELECTION_SIZE,
-} from '../utils/versionComparison';
 import { ROUTES } from '../../../routes';
 import { ApiError } from '../../../shared/api/client';
 import { versionLabel } from '../../../shared/constants/versionLabels';
@@ -26,11 +20,8 @@ import { formatDecisionNumber } from '../../../shared/releases/decisionNumber';
 // MH-46: every version of a program, newest first, scoped like the program itself.
 export function VersionHistoryPage() {
   const { programId = '' } = useParams();
-  const canCompare = useCan(PERMISSIONS.versionCompare);
   const canPublish = useCan(PERMISSIONS.versionPublish);
   const canViewChangeRequests = useCan(PERMISSIONS.changeRequestView);
-  const navigate = useNavigate();
-  const [selected, setSelected] = useState<string[]>([]);
   const { data, isPending, error } = useVersionHistory(programId);
   if (isPending) return <PageSkeleton />;
   if (!data) {
@@ -45,25 +36,7 @@ export function VersionHistoryPage() {
   }
   return (
     <Flex vertical gap="middle">
-      <PageHeader
-        compact
-        title="Lịch sử phiên bản"
-        actions={
-          canCompare ? (
-            <Button
-              type="primary"
-              disabled={selected.length !== VERSION_COMPARISON_SELECTION_SIZE}
-              onClick={() =>
-                void navigate(
-                  comparisonPath(programId, selected[0]!, selected[1]!),
-                )
-              }
-            >
-              So sánh hai phiên bản
-            </Button>
-          ) : undefined
-        }
-      />
+      <PageHeader compact title="Lịch sử phiên bản" />
       <Typography.Text type="secondary">
         Các khóa có dòng gán cho phiên bản này; xem màn hình gán khóa để xác
         định theo học kỳ.
@@ -74,25 +47,6 @@ export function VersionHistoryPage() {
         pagination={false}
         scroll={{ x: 1080 }}
         dataSource={data.versions}
-        rowSelection={
-          canCompare
-            ? {
-                hideSelectAll: true,
-                selectedRowKeys: selected,
-                onChange: (keys) => {
-                  if (keys.length <= VERSION_COMPARISON_SELECTION_SIZE)
-                    setSelected(keys.map(String));
-                },
-                getCheckboxProps: (version) => ({
-                  disabled:
-                    !isIssuedVersion(version) ||
-                    (selected.length === VERSION_COMPARISON_SELECTION_SIZE &&
-                      !selected.includes(version.id)),
-                  'aria-label': `Chọn phiên bản ${versionLabel(version)}`,
-                }),
-              }
-            : undefined
-        }
         locale={{ emptyText: NO_VERSIONS }}
         columns={[
           {

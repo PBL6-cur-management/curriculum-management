@@ -302,11 +302,7 @@ describe('VersionTimelinePage (MH-46)', () => {
     expect(await screen.findByText('K24 từ 2024-1')).toBeTruthy();
     expect(screen.getByText(/Văn bản phê duyệt 12\/QĐ/)).toBeTruthy();
     expect(
-      screen
-        .getByRole('link', { name: 'So sánh với phiên bản 1.0' })
-        .getAttribute('href'),
-    ).toBe(
-      '/programs/p1/version-comparison?beforeVersionId=v1&afterVersionId=v2',
-    );
+      screen.queryByRole('link', { name: 'So sánh với phiên bản 1.0' }),
+    ).toBeNull();
   });
 });

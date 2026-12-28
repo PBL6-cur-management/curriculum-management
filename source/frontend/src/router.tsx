@@ -98,11 +98,6 @@ const ElectiveGroupsPage = lazy(() =>
     default: module.ElectiveGroupsPage,
   })),
 );
-const ConsistencyPage = lazy(() =>
-  import('./features/consistency/pages/ConsistencyPage').then((module) => ({
-    default: module.ConsistencyPage,
-  })),
-);
 const PloListPage = lazy(() =>
   import('./features/outcomes/pages/PloListPage').then((module) => ({
     default: module.PloListPage,
@@ -121,11 +116,6 @@ const ProgramCloPloPage = lazy(() =>
 const ItemCloPloPage = lazy(() =>
   import('./features/outcomes/pages/ItemCloPloPage').then((module) => ({
     default: module.ItemCloPloPage,
-  })),
-);
-const OutcomeCoveragePage = lazy(() =>
-  import('./features/outcomes/pages/OutcomeCoveragePage').then((module) => ({
-    default: module.OutcomeCoveragePage,
   })),
 );
 const SyllabusPage = lazy(() =>
@@ -210,16 +200,6 @@ const CohortDetailPage = lazy(() =>
     default: module.CohortDetailPage,
   })),
 );
-const VersionComparisonPage = lazy(() =>
-  import('./features/releases/pages/VersionComparisonPage').then((module) => ({
-    default: module.VersionComparisonPage,
-  })),
-);
-const PinnedSyllabusComparisonPage = lazy(() =>
-  import('./features/releases/pages/PinnedSyllabusComparisonPage').then(
-    (module) => ({ default: module.PinnedSyllabusComparisonPage }),
-  ),
-);
 const CohortVersionAssignmentsPage = lazy(() =>
   import('./features/releases/pages/CohortVersionAssignmentsPage').then(
     (module) => ({ default: module.CohortVersionAssignmentsPage }),
@@ -269,9 +249,6 @@ const HealthPage = lazy(() =>
 
 const CourseGraphPage = lazy(
   () => import('./features/publication/pages/CourseGraphPage'),
-);
-const ProgramHealthPage = lazy(
-  () => import('./features/publication/pages/ProgramHealthPage'),
 );
 const VersionTimelinePage = lazy(
   () => import('./features/publication/pages/VersionTimelinePage'),
@@ -633,14 +610,6 @@ export const router = createBrowserRouter([
                 ),
               },
               {
-                path: ROUTES.consistency,
-                element: (
-                  <RequirePermission code={PERMISSIONS.programView}>
-                    <ConsistencyPage />
-                  </RequirePermission>
-                ),
-              },
-              {
                 path: ROUTES.plos,
                 element: (
                   <RequirePermission code={PERMISSIONS.outcomeView}>
@@ -673,26 +642,10 @@ export const router = createBrowserRouter([
                 ),
               },
               {
-                path: ROUTES.outcomeCoverage,
-                element: (
-                  <RequirePermission code={PERMISSIONS.outcomeView}>
-                    <OutcomeCoveragePage />
-                  </RequirePermission>
-                ),
-              },
-              {
                 path: ROUTES.courseGraph,
                 element: (
                   <RequirePermission code={PERMISSIONS.programView}>
                     <CourseGraphPage />
-                  </RequirePermission>
-                ),
-              },
-              {
-                path: ROUTES.programHealth,
-                element: (
-                  <RequirePermission code={PERMISSIONS.programView}>
-                    <ProgramHealthPage />
                   </RequirePermission>
                 ),
               },
@@ -717,22 +670,6 @@ export const router = createBrowserRouter([
                 element: (
                   <RequirePermission code={PERMISSIONS.programView}>
                     <VersionDetailPage />
-                  </RequirePermission>
-                ),
-              },
-              {
-                path: ROUTES.versionCompare,
-                element: (
-                  <RequirePermission code={PERMISSIONS.versionCompare}>
-                    <VersionComparisonPage />
-                  </RequirePermission>
-                ),
-              },
-              {
-                path: ROUTES.pinnedSyllabusCompare,
-                element: (
-                  <RequirePermission code={PERMISSIONS.versionCompare}>
-                    <PinnedSyllabusComparisonPage />
                   </RequirePermission>
                 ),
               },

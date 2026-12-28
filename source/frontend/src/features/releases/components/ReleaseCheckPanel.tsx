@@ -71,12 +71,12 @@ export function ReleaseCheckPanel({
               actions={[
                 <Link
                   key="fix"
-                  to={generatePath(ROUTES.consistency, {
+                  to={generatePath(ROUTES.curriculum, {
                     programId,
                     versionId,
                   })}
                 >
-                  Kiểm tra nhất quán
+                  Tới khung chương trình
                 </Link>,
               ]}
             >

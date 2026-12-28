@@ -158,9 +158,6 @@ export function VersionDetailPage() {
         <Link to={generatePath(ROUTES.curriculum, params)}>
           Khung chương trình
         </Link>
-        <Link to={generatePath(ROUTES.consistency, params)}>
-          Kiểm tra nhất quán
-        </Link>
         <Link to={generatePath(ROUTES.electiveGroups, params)}>
           Nhóm tự chọn
         </Link>
@@ -175,9 +172,6 @@ export function VersionDetailPage() {
             </Link>
             <Link to={generatePath(ROUTES.courseGraph, params)}>
               Cây chương trình đào tạo
-            </Link>
-            <Link to={generatePath(ROUTES.programHealth, params)}>
-              Rà soát chất lượng CTĐT
             </Link>
           </>
         )}

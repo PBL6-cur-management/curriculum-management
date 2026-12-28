@@ -5,7 +5,6 @@ import {
   EyeOutlined,
   FileTextOutlined,
   HistoryOutlined,
-  SafetyCertificateOutlined,
   TableOutlined,
 } from '@ant-design/icons';
 import {
@@ -167,15 +166,6 @@ export function MajorDetailTabs({ overview }: MajorDetailTabsProps) {
           label: (
             <Link to={generatePath(ROUTES.courseGraph, versionParams)}>
               Cây chương trình đào tạo
-            </Link>
-          ),
-        },
-        {
-          key: 'health',
-          icon: <SafetyCertificateOutlined />,
-          label: (
-            <Link to={generatePath(ROUTES.programHealth, versionParams)}>
-              Rà soát chất lượng CTĐT
             </Link>
           ),
         },

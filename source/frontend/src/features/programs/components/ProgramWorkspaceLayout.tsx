@@ -57,7 +57,6 @@ function useWorkspaceGroups(): WorkspaceGroup[] {
   const canViewOutcomes = useCan('outcome.view');
   const seesMatrices = useSeesMatrices();
   const canViewHistory = useCan('version.viewHistory');
-  const canCompare = useCan('version.compare');
   const canAssignCohort = useCan('version.assignCohort');
   const groups: WorkspaceGroup[] = [
     {
@@ -82,11 +81,6 @@ function useWorkspaceGroups(): WorkspaceGroup[] {
           scope: 'version',
         },
         { key: ROUTES.electiveGroups, label: 'Nhóm tự chọn', scope: 'version' },
-        {
-          key: ROUTES.consistency,
-          label: 'Kiểm tra nhất quán',
-          scope: 'version',
-        },
       ],
     },
     {
@@ -112,12 +106,6 @@ function useWorkspaceGroups(): WorkspaceGroup[] {
           also: [ROUTES.itemCloPlo],
           visible: seesMatrices,
         },
-        {
-          key: ROUTES.outcomeCoverage,
-          label: 'Kiểm tra phủ',
-          scope: 'version',
-          visible: seesMatrices,
-        },
       ],
     },
     {
@@ -127,12 +115,6 @@ function useWorkspaceGroups(): WorkspaceGroup[] {
         {
           key: ROUTES.courseGraph,
           label: 'Cây chương trình đào tạo',
-          scope: 'version',
-          visible: seesMatrices,
-        },
-        {
-          key: ROUTES.programHealth,
-          label: 'Rà soát chất lượng CTĐT',
           scope: 'version',
           visible: seesMatrices,
         },
@@ -153,13 +135,6 @@ function useWorkspaceGroups(): WorkspaceGroup[] {
           label: 'Gán cho từng khóa',
           scope: 'program',
           visible: canAssignCohort,
-        },
-        {
-          key: ROUTES.versionCompare,
-          label: 'So sánh',
-          scope: 'program',
-          also: [ROUTES.pinnedSyllabusCompare],
-          visible: canCompare,
         },
         {
           key: ROUTES.versionTimeline,

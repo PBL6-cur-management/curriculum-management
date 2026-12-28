@@ -1,8 +1,6 @@
 import { Alert, Card, Flex, Space, Tag, Timeline, Typography } from 'antd';
 import { generatePath, Link, useParams } from 'react-router';
 import { ROUTES } from '../../../routes';
-import { PERMISSIONS } from '../../../shared/auth/permissions';
-import { useCan } from '../../../shared/auth/useCan';
 import {
   VERSION_STATUS_COLORS,
   VERSION_STATUS_LABELS,
@@ -24,11 +22,9 @@ const date = (value: string | null) =>
 function EventBody({
   event,
   programId,
-  canCompare,
 }: {
   event: TimelineEvent;
   programId: string;
-  canCompare: boolean;
 }) {
   return (
     <Flex vertical gap={4}>
@@ -72,13 +68,6 @@ function EventBody({
           Chưa gán cho khóa tuyển sinh nào.
         </Typography.Text>
       )}
-      {canCompare && event.previousVersion ? (
-        <Link
-          to={`${generatePath(ROUTES.versionCompare, { programId })}?beforeVersionId=${encodeURIComponent(event.previousVersion.id)}&afterVersionId=${encodeURIComponent(event.versionId)}`}
-        >
-          So sánh với phiên bản {versionLabel(event.previousVersion)}
-        </Link>
-      ) : null}
     </Flex>
   );
 }
@@ -87,7 +76,6 @@ function EventBody({
 export default function VersionTimelinePage() {
   const { programId = '' } = useParams();
   const timeline = useVersionTimeline(programId);
-  const canCompare = useCan(PERMISSIONS.versionCompare);
   if (timeline.isPending) return <PageSkeleton />;
   if (!timeline.data)
     return (
@@ -121,13 +109,7 @@ export default function VersionTimelinePage() {
                   : event.status === 'PENDING'
                     ? 'gold'
                     : 'gray',
-              content: (
-                <EventBody
-                  event={event}
-                  programId={programId}
-                  canCompare={canCompare}
-                />
-              ),
+              content: <EventBody event={event} programId={programId} />,
             }))}
           />
         ) : (

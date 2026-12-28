@@ -233,8 +233,9 @@ describe('ProgramOverviewPage', () => {
     expect(await here()).toBe('/programs/p1/versions/v1/curriculum');
     await openTab('Nhóm tự chọn');
     expect(await here()).toBe('/programs/p1/versions/v1/elective-groups');
-    await openTab('Kiểm tra nhất quán');
-    expect(await here()).toBe('/programs/p1/versions/v1/consistency');
+    expect(
+      screen.queryByRole('tab', { name: 'Kiểm tra nhất quán' }),
+    ).not.toBeInTheDocument();
   });
 
   it('opens the outcome views of the working version to staff (F-11)', async () => {
@@ -244,19 +245,22 @@ describe('ProgramOverviewPage', () => {
     for (const [name, path] of [
       ['Ma trận học phần–PLO', 'course-plo-matrix'],
       ['Ma trận CLO–PLO', 'clo-plo-matrix'],
-      ['Kiểm tra phủ', 'outcome-coverage'],
     ]) {
       await openTab(name);
       expect(await here()).toBe(`/programs/p1/versions/v1/${path}`);
     }
+    expect(
+      screen.queryByRole('tab', { name: 'Kiểm tra phủ' }),
+    ).not.toBeInTheDocument();
   });
 
-  it('opens the course graph and the program health from one analysis tab', async () => {
+  it('opens the course graph from the analysis tab and hides program health', async () => {
     renderPage(PROGRAM, [], ME);
     await openTab('Phân tích');
     expect(await here()).toBe('/programs/p1/versions/v1/course-graph');
-    await openTab('Rà soát chất lượng CTĐT');
-    expect(await here()).toBe('/programs/p1/versions/v1/health');
+    expect(
+      screen.queryByRole('tab', { name: 'Rà soát chất lượng CTĐT' }),
+    ).not.toBeInTheDocument();
   });
 
   it('clears version-specific selection on returning to a cached graph', async () => {

@@ -87,9 +87,6 @@ export function CorrectionPage() {
           Khung chương trình
         </Link>
         <Link to={generatePath(ROUTES.plos, params)}>PLO</Link>
-        <Link to={generatePath(ROUTES.consistency, params)}>
-          Kiểm tra nhất quán
-        </Link>
       </Flex>
       <CorrectionIssueForm
         key={correctionId}
