@@ -35,7 +35,6 @@ interface Neighbour {
   id: string;
   course: RelatedCourse;
   type: CanvasRelation;
-  caption: string;
 }
 
 interface RelationNode extends CanvasNode {
@@ -99,15 +98,12 @@ export function relationBranches(
   }
   for (const row of rows) {
     if (!rowMatchesQuery(row, query)) continue;
-    const { relation, other, incoming: isIncoming, label } = row;
+    const { relation, other, incoming: isIncoming } = row;
     const type = relation.relationType;
-    const score = scoreLabel(relation);
     add(isIncoming ? incoming : outgoing, {
       id: `relation:${relation.id}`,
       course: other,
       type,
-      caption:
-        type === 'REPLACEMENT' ? label : RELATION_TYPE_LABELS[type] + score,
     });
   }
   for (const member of course.equivalenceGroup?.members ?? []) {
@@ -123,7 +119,6 @@ export function relationBranches(
       id: `equivalent:${member.id}`,
       course: member,
       type: 'EQUIVALENT',
-      caption: `Tương đương · ${member.credits} TC`,
     });
   }
   return { incoming, outgoing, counts };
@@ -217,7 +212,6 @@ export function layoutCourseRelations(
           ? `${other.courseCode} · ${status}`
           : other.courseCode,
         courseName: other.courseName,
-        caption: item.caption,
         ports: port
           ? [{ key: port, placement: [incoming ? 1 : 0, 0.5] }]
           : undefined,

@@ -69,11 +69,11 @@ describe('catalog course graph', () => {
     }
     expect(nodes.map((item) => item.caption)).toEqual([
       'Đang xem',
-      'Tiên quyết ≥ 0/10',
-      'Học trước',
-      'Thay thế cho',
-      'Song hành',
-      'Được thay thế bởi',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
     ]);
     expect(nodes.find((item) => item.courseId === 'old')?.courseCode).toContain(
       'Ngừng mở lớp',
@@ -98,10 +98,8 @@ describe('catalog course graph', () => {
     );
     expect(edges).toHaveLength(1);
     expect(edges[0].relationType).toBe('EQUIVALENT');
-    expect(nodes[1]).toMatchObject({
-      courseId: 'b',
-      caption: 'Tương đương · 2.5 TC',
-    });
+    expect(nodes[1].courseId).toBe('b');
+    expect(nodes[1].caption).toBeUndefined();
   });
 
   it.each([390, 960])(
