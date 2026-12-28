@@ -31,13 +31,27 @@ window.addEventListener('vite:preloadError', (event) => {
   reloadOnChunkError();
 });
 
+const isChunkLoadMessage = (msg: string) =>
+  msg.includes('Failed to fetch dynamically imported module') ||
+  msg.includes('Importing a module script failed') ||
+  msg.includes('error loading dynamically imported module');
+
 window.addEventListener('error', (event) => {
-  const msg = event?.message || '';
-  if (
-    msg.includes('Failed to fetch dynamically imported module') ||
-    msg.includes('Importing a module script failed') ||
-    msg.includes('error loading dynamically imported module')
-  ) {
+  if (isChunkLoadMessage(event?.message || '')) {
+    reloadOnChunkError();
+  }
+});
+
+window.addEventListener('unhandledrejection', (event) => {
+  const reason = event?.reason;
+  const msg =
+    typeof reason === 'string'
+      ? reason
+      : typeof reason?.message === 'string'
+        ? reason.message
+        : '';
+  if (isChunkLoadMessage(msg)) {
+    event.preventDefault();
     reloadOnChunkError();
   }
 });

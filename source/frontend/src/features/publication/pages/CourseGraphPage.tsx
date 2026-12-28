@@ -8,7 +8,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useParams } from 'react-router';
 import {
   EmptyState,
@@ -17,6 +17,7 @@ import {
 } from '../../../shared/design-system';
 import { errorMessage } from '../../../shared/forms/applyFieldErrors';
 import type { GraphNode } from '../api/publication';
+import { CourseGraphCanvas } from '../components/CourseGraphCanvas';
 import { PdfExportButton } from '../components/PdfExportButton';
 import {
   dependencyChain,
@@ -24,12 +25,6 @@ import {
   RELATION_LABELS,
 } from '../graph/courseGraphLayout';
 import { useCourseGraph } from '../hooks/usePublication';
-
-const CourseGraphCanvas = lazy(() =>
-  import('../components/CourseGraphCanvas').then((module) => ({
-    default: module.CourseGraphCanvas,
-  })),
-);
 
 const nodeLabel = (node: GraphNode) =>
   `${node.courseCode} — ${node.courseName}${node.external ? ' (ngoài khung)' : ''}`;
@@ -66,6 +61,8 @@ export default function CourseGraphPage() {
   const { programId = '', versionId = '' } = useParams();
   const graph = useCourseGraph(programId, versionId);
   const [selected, setSelected] = useState<string | null>(null);
+  const [canvasUnavailable, setCanvasUnavailable] = useState(false);
+  const handleUnavailable = useCallback(() => setCanvasUnavailable(true), []);
   const layout = useMemo(
     () => (graph.data ? layoutCourseGraph(graph.data) : null),
     [graph.data],
@@ -120,7 +117,14 @@ export default function CourseGraphPage() {
             <Tag color="orange">Phụ thuộc vào học phần đã chọn</Tag>
           </Space>
           {graph.data.nodes.length ? (
-            <Suspense fallback={<div style={{ height: layout.height }} />}>
+            canvasUnavailable ? (
+              <Alert
+                type="info"
+                showIcon
+                title="Không thể vẽ sơ đồ trên trình duyệt hiện tại."
+                description="Bạn vẫn có thể chọn học phần ở mục Phụ thuộc bên dưới hoặc xuất PDF để xem đầy đủ."
+              />
+            ) : (
               <CourseGraphCanvas
                 nodes={layout.nodes}
                 edges={graph.data.edges}
@@ -130,8 +134,9 @@ export default function CourseGraphPage() {
                 selected={selected}
                 chain={chain}
                 onSelect={setSelected}
+                onUnavailable={handleUnavailable}
               />
-            </Suspense>
+            )
           ) : (
             <EmptyState description="Khung chương trình chưa có học phần" />
           )}
