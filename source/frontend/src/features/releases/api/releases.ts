@@ -47,8 +47,20 @@ export type CohortDetailCounts = Schemas['CohortDetailCountsDto'];
 export type CohortProgramVersion = Schemas['CohortProgramVersionDto'];
 export type CohortSemesterItem = Schemas['CohortSemesterItemDto'];
 export type CohortDetail = Schemas['CohortDetailDto'];
+export interface CohortBulkAssignVersionOption {
+  versionId: string;
+  versionNumber: string | null;
+  status: 'ACTIVE' | 'PENDING' | 'DRAFT' | 'HISTORICAL';
+  decisionNumber: string | null;
+  effectiveSemesterCode: string | null;
+  effectiveSemesterStartDate: string | null;
+  assignmentDisabled: boolean;
+}
 export type CohortBulkAssignPreviewItem =
-  Schemas['CohortBulkAssignPreviewItemDto'];
+  Schemas['CohortBulkAssignPreviewItemDto'] & {
+    versionStatus?: 'ACTIVE' | 'PENDING' | 'DRAFT' | 'HISTORICAL';
+    candidateVersions?: CohortBulkAssignVersionOption[];
+  };
 export type BulkAssignCohortProgramsInput =
   Schemas['BulkAssignCohortProgramsDto'];
 export type BulkAssignCohortProgramsResult =

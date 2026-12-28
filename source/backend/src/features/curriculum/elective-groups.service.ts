@@ -81,7 +81,7 @@ export class ElectiveGroupsService {
             },
             include: GROUP_INCLUDE,
           });
-          await syncDraftVersionCredits(tx, versionId);
+          await syncDraftVersionCredits(tx, versionId, [dto.trackId ?? null]);
           return created;
         });
         this.logger.log(
@@ -153,7 +153,10 @@ export class ElectiveGroupsService {
           },
           include: GROUP_INCLUDE,
         });
-        await syncDraftVersionCredits(tx, group.versionId);
+        await syncDraftVersionCredits(tx, group.versionId, [
+          group.trackId,
+          dto.trackId ?? group.trackId,
+        ]);
         return saved;
       })
       .catch((error: unknown) => {
@@ -172,7 +175,9 @@ export class ElectiveGroupsService {
     const group = await this.findGroup(groupId);
     await this.assertCanWrite(group, access);
     await this.prisma.electiveGroup.delete({ where: { id: groupId } });
-    await syncDraftVersionCredits(this.prisma, group.versionId);
+    await syncDraftVersionCredits(this.prisma, group.versionId, [
+      group.trackId,
+    ]);
     this.logger.log(
       `Elective group ${group.groupCode} removed from version ${group.versionId} by ${access.userId}`,
     );
@@ -207,7 +212,9 @@ export class ElectiveGroupsService {
         data: { electiveGroupId: groupId },
       }),
     ]);
-    await syncDraftVersionCredits(this.prisma, group.versionId);
+    await syncDraftVersionCredits(this.prisma, group.versionId, [
+      group.trackId,
+    ]);
     this.logger.log(
       `Elective group ${group.groupCode} now holds ${dto.itemIds.length} rows (by ${access.userId})`,
     );

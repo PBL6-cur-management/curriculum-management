@@ -5,8 +5,14 @@ import { useLocation, useParams, useSearchParams } from 'react-router';
 import { FOCUS_PARAM } from '../../../routes';
 import { ApiError } from '../../../shared/api/client';
 import { RequestDraftBanner } from '../../../shared/change-requests/RequestDraftBanner';
+import { compareDecimals } from '../../../shared/decimal/decimal';
 import { palette, radius } from '../../../shared/design-system/tokens';
-import type { CurriculumItem, ProgramTrack } from '../api/curriculum';
+import type {
+  CreditBreakdown,
+  Curriculum,
+  CurriculumItem,
+  ProgramTrack,
+} from '../api/curriculum';
 import { BulkAssignTrackModal } from '../components/BulkAssignTrackModal';
 import { CurriculumAddButton } from '../components/CurriculumAddButton';
 import { CurriculumFiltersBar } from '../components/CurriculumFiltersBar';
@@ -16,6 +22,7 @@ import { CurriculumTable } from '../components/CurriculumTable';
 import {
   CurriculumTotals,
   ProgramCreditsLine,
+  type AllTracksSummary,
 } from '../components/CurriculumTotals';
 import {
   CurriculumWarningsPanel,
@@ -39,6 +46,52 @@ import {
 const VIEW_OPTIONS = (
   Object.keys(CURRICULUM_VIEW_LABELS) as CurriculumView[]
 ).map((value) => ({ value, label: CURRICULUM_VIEW_LABELS[value] }));
+
+function toCents(value: string): number {
+  const num = Number(value);
+  return Number.isFinite(num) ? Math.round(num * 100) : 0;
+}
+
+function formatCents(cents: number): string {
+  const whole = Math.trunc(cents / 100);
+  const frac = Math.abs(cents % 100);
+  if (frac === 0) return String(whole);
+  const padded = String(frac).padStart(2, '0').replace(/0+$/, '');
+  return `${whole}.${padded}`;
+}
+
+function fallbackBreakdown(
+  curriculum: Curriculum,
+  trackId: string | null,
+): CreditBreakdown {
+  const items = curriculum.items.filter(
+    (item) => (item.track?.id ?? null) === trackId,
+  );
+  const groups = curriculum.electiveGroups.filter(
+    (group) => (group.trackId ?? null) === trackId,
+  );
+  let compulsory = 0;
+  for (const item of items) {
+    if (!item.isElective) compulsory += toCents(item.course.credits);
+  }
+  let elective = 0;
+  for (const group of groups) {
+    const memberCents = items
+      .filter((item) => item.electiveGroup?.id === group.id)
+      .map((item) => toCents(item.course.credits))
+      .sort((a, b) => a - b);
+    const byCourses = group.minCourses
+      ? memberCents.slice(0, group.minCourses).reduce((a, b) => a + b, 0)
+      : 0;
+    const byCredits = group.minCredits ? toCents(group.minCredits) : 0;
+    elective += Math.max(byCredits, byCourses);
+  }
+  return {
+    compulsory: formatCents(compulsory),
+    elective: formatCents(elective),
+    total: formatCents(compulsory + elective),
+  };
+}
 
 export function CurriculumPage() {
   const { versionId = '' } = useParams();
@@ -95,20 +148,99 @@ export function CurriculumPage() {
   }
 
   const { version } = curriculum;
-  const creditTrack =
-    curriculum.tracks.find((track) => track.id === filters.trackFilter) ??
-    curriculum.tracks[0];
-  const credits = curriculum.trackCredits?.find(
-    (entry) => entry.trackId === creditTrack?.id,
+  const hasTracks = curriculum.tracks.length > 0;
+  const activeTrackFilter = filters.trackFilter ?? 'ALL';
+  const includeCommon = filters.trackIncludeCommon ?? true;
+  const selectedTrack = curriculum.tracks.find(
+    (track) => track.id === activeTrackFilter,
   );
+  const selectedTrackCredits = selectedTrack
+    ? curriculum.trackCredits?.find(
+        (entry) => entry.trackId === selectedTrack.id,
+      )
+    : undefined;
+  const commonCredits =
+    curriculum.commonCredits ?? fallbackBreakdown(curriculum, null);
+
+  let creditsLineCredits = curriculum.programCredits;
+  let creditsLineLabel: string | undefined;
+  let creditsLineShowDeclared = true;
+  let allTracksSummary: AllTracksSummary | undefined;
+
+  if (hasTracks) {
+    if (activeTrackFilter === 'COMMON') {
+      creditsLineLabel = 'Khung chung';
+      creditsLineCredits = {
+        computed: commonCredits,
+        declared: commonCredits,
+        mismatch: false,
+      };
+      creditsLineShowDeclared = false;
+    } else if (selectedTrack) {
+      if (includeCommon) {
+        creditsLineLabel = `Khung chung + ${selectedTrack.trackCode}`;
+        creditsLineCredits = selectedTrackCredits ?? curriculum.programCredits;
+        creditsLineShowDeclared = true;
+      } else {
+        const trackComputed =
+          selectedTrackCredits?.trackComputed ??
+          fallbackBreakdown(curriculum, selectedTrack.id);
+        const trackDeclared = selectedTrackCredits?.trackDeclared ?? null;
+        creditsLineLabel = `Riêng ${selectedTrack.trackCode}`;
+        creditsLineCredits = {
+          computed: trackComputed,
+          declared: trackDeclared ?? trackComputed,
+          mismatch: Boolean(
+            trackDeclared &&
+              (compareDecimals(
+                trackComputed.compulsory,
+                trackDeclared.compulsory,
+              ) !== 0 ||
+                compareDecimals(
+                  trackComputed.elective,
+                  trackDeclared.elective,
+                ) !== 0),
+          ),
+        };
+        creditsLineShowDeclared = trackDeclared !== null;
+      }
+    } else {
+      const entries =
+        curriculum.trackCredits && curriculum.trackCredits.length > 0
+          ? curriculum.trackCredits
+          : [curriculum.programCredits];
+      const sortedTotals = entries
+        .map((e) => e.computed.total)
+        .sort(compareDecimals);
+      allTracksSummary = {
+        trackCount: curriculum.tracks.length,
+        common: commonCredits,
+        minTotal: sortedTotals[0] ?? commonCredits.total,
+        maxTotal: sortedTotals[sortedTotals.length - 1] ?? commonCredits.total,
+        mismatchCount: entries.filter((e) => e.mismatch).length,
+      };
+    }
+  }
+
+  const scopedTotalsItems =
+    hasTracks && activeTrackFilter !== 'ALL'
+      ? curriculum.items.filter((item) => {
+          if (activeTrackFilter === 'COMMON') return item.track === null;
+          if (includeCommon) {
+            return item.track === null || item.track.id === activeTrackFilter;
+          }
+          return item.track?.id === activeTrackFilter;
+        })
+      : undefined;
+  const scopedTotalsLabel =
+    hasTracks && activeTrackFilter !== 'ALL' ? creditsLineLabel : undefined;
+
   const canSelect = curriculum.canEditStructure;
   const itemIdSet = new Set(curriculum.items.map((item) => item.id));
   const validSelectedItemIds = selectedItemIds.filter((id) =>
     itemIdSet.has(id),
   );
-  const includeCommon = filters.trackIncludeCommon ?? true;
-  const showTrackSection =
-    curriculum.tracks.length > 0 || curriculum.canEditStructure;
+  const showTrackSection = hasTracks || curriculum.canEditStructure;
 
   return (
     <Flex vertical gap={10}>
@@ -128,10 +260,10 @@ export function CurriculumPage() {
         }}
       >
         <ProgramCreditsLine
-          credits={credits ?? curriculum.programCredits}
-          trackCode={
-            credits ? creditTrack?.trackCode : curriculum.tracks[0]?.trackCode
-          }
+          credits={creditsLineCredits}
+          label={creditsLineLabel}
+          showDeclared={creditsLineShowDeclared}
+          allTracksSummary={allTracksSummary}
           semesterCount={version.semesterCount}
           action={
             curriculum.canEditStructure ? (
@@ -251,11 +383,14 @@ export function CurriculumPage() {
       <CurriculumTotals
         curriculum={curriculum}
         highlightedBlock={filters.blockSymbol}
+        scopedItems={scopedTotalsItems}
+        scopeLabel={scopedTotalsLabel}
       />
       {editing && (
         <CurriculumItemModal
           curriculum={curriculum}
           item={editing === 'new' ? null : editing}
+          defaultTrackId={selectedTrack?.id}
           onClose={() => setEditing(null)}
         />
       )}

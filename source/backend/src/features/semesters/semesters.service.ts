@@ -729,12 +729,15 @@ export class SemestersService {
       throw new AppException(SEMESTER_ERRORS.COHORT_NOT_FOUND);
     }
 
-    const [activeVersions, existingAssignments, allCohortAssignments] =
+    const [releasedVersions, existingAssignments, allCohortAssignments] =
       await Promise.all([
         this.prisma.programVersion.findMany({
           where: {
             sourceRequestId: null,
-            status: ProgramVersionStatus.ACTIVE,
+            status: {
+              in: [ProgramVersionStatus.ACTIVE, ProgramVersionStatus.PENDING],
+            },
+            correctedBy: null,
             program: { status: ProgramStatus.ACTIVE },
           },
           orderBy: [
@@ -747,8 +750,13 @@ export class SemestersService {
             programId: true,
             programName: true,
             versionNumber: true,
+            status: true,
             decisionNumber: true,
-            effectiveSemester: { select: { startDate: true } },
+            publishedAt: true,
+            createdAt: true,
+            effectiveSemester: {
+              select: { semesterCode: true, startDate: true },
+            },
             program: {
               select: {
                 id: true,
@@ -807,10 +815,8 @@ export class SemestersService {
       }
     }
 
-    const seenPrograms = new Set<string>();
-    const items: CohortBulkAssignPreviewItemDto[] = [];
-    for (const version of activeVersions) {
-      if (seenPrograms.has(version.programId)) continue;
+    const versionsByProgram = new Map<string, typeof releasedVersions>();
+    for (const version of releasedVersions) {
       if (
         access.modeFor(
           PERMISSIONS.PROGRAM_VIEW,
@@ -822,26 +828,55 @@ export class SemestersService {
       ) {
         continue;
       }
-      seenPrograms.add(version.programId);
-      const alreadyAssigned = assignedByProgram.has(version.programId);
-      const years = [...(yearsByProgram.get(version.programId) ?? [])].sort(
+      const list = versionsByProgram.get(version.programId) ?? [];
+      list.push(version);
+      versionsByProgram.set(version.programId, list);
+    }
+
+    const items: CohortBulkAssignPreviewItemDto[] = [];
+    for (const [programId, versions] of versionsByProgram.entries()) {
+      const sorted = [...versions].sort((a, b) => {
+        const effDiff =
+          (b.effectiveSemester?.startDate?.getTime() ?? -1) -
+          (a.effectiveSemester?.startDate?.getTime() ?? -1);
+        if (effDiff !== 0) return effDiff;
+        const pubDiff =
+          (b.publishedAt?.getTime() ?? 0) - (a.publishedAt?.getTime() ?? 0);
+        if (pubDiff !== 0) return pubDiff;
+        return (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0);
+      });
+      const latest = sorted[0]!;
+      const alreadyAssigned = assignedByProgram.has(programId);
+      const years = [...(yearsByProgram.get(programId) ?? [])].sort(
         (a, b) => b - a,
       );
       items.push({
-        programId: version.programId,
-        programCode: version.program.programCode,
-        programName: version.programName,
-        facultyName: version.program.faculty.unitName,
-        activeVersionId: version.id,
-        versionNumber: version.versionNumber,
-        decisionNumber: version.decisionNumber,
+        programId,
+        programCode: latest.program.programCode,
+        programName: latest.programName,
+        facultyName: latest.program.faculty.unitName,
+        activeVersionId: latest.id,
+        versionNumber: latest.versionNumber,
+        versionStatus: latest.status ?? ProgramVersionStatus.ACTIVE,
+        decisionNumber: latest.decisionNumber,
         effectiveSemesterStartDate: dayOrNull(
-          version.effectiveSemester?.startDate ?? null,
+          latest.effectiveSemester?.startDate ?? null,
         ),
         alreadyAssigned,
-        assignmentDisabled: disabledVersionIds.has(version.id),
-        assignedVersionNumber: assignedByProgram.get(version.programId) ?? null,
+        assignmentDisabled: disabledVersionIds.has(latest.id),
+        assignedVersionNumber: assignedByProgram.get(programId) ?? null,
         appliedIntakeYears: years,
+        candidateVersions: sorted.map((v) => ({
+          versionId: v.id,
+          versionNumber: v.versionNumber,
+          status: v.status ?? ProgramVersionStatus.ACTIVE,
+          decisionNumber: v.decisionNumber,
+          effectiveSemesterCode: v.effectiveSemester?.semesterCode ?? null,
+          effectiveSemesterStartDate: dayOrNull(
+            v.effectiveSemester?.startDate ?? null,
+          ),
+          assignmentDisabled: disabledVersionIds.has(v.id),
+        })),
       });
     }
     return items;
@@ -884,15 +919,28 @@ export class SemestersService {
         where: {
           id: { in: dto.versionIds },
           sourceRequestId: null,
-          status: ProgramVersionStatus.ACTIVE,
+          status: {
+            in: [ProgramVersionStatus.ACTIVE, ProgramVersionStatus.PENDING],
+          },
+          correctedBy: null,
           program: { status: ProgramStatus.ACTIVE },
         },
         select: {
           id: true,
           programId: true,
+          publishedAt: true,
           effectiveSemester: { select: { startDate: true } },
           program: { select: { id: true, facultyId: true } },
         },
+      });
+      versions.sort((a, b) => {
+        const effDiff =
+          (b.effectiveSemester?.startDate?.getTime() ?? -1) -
+          (a.effectiveSemester?.startDate?.getTime() ?? -1);
+        if (effDiff !== 0) return effDiff;
+        return (
+          (b.publishedAt?.getTime() ?? 0) - (a.publishedAt?.getTime() ?? 0)
+        );
       });
       for (const version of versions) {
         access.assertCan(

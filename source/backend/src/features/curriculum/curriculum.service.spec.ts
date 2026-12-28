@@ -376,6 +376,23 @@ describe('CurriculumService', () => {
       ).rejects.toMatchObject({ code: 'ITEM_IN_ELECTIVE_GROUP' });
     });
 
+    it('allows switching a grouped row to compulsory when clearing electiveGroupId explicitly', async () => {
+      reader.findItem.mockResolvedValue({
+        ...ITEM,
+        isElective: true,
+        electiveGroupId: 'g1',
+      });
+      await service.updateItem(
+        'i1',
+        { isElective: false, electiveGroupId: null },
+        R1,
+      );
+      expect(curriculumItem.update.mock.calls[0][0].data).toMatchObject({
+        isElective: false,
+        electiveGroupId: null,
+      });
+    });
+
     it('puts a row moved to another semester last there', async () => {
       curriculumItem.aggregate.mockResolvedValue({ _max: { sortOrder: 6 } });
       await service.updateItem('i1', { plannedSemester: 5 }, R1);

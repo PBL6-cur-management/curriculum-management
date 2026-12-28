@@ -124,6 +124,22 @@ export class CohortDetailDto {
   changeRequests!: CohortChangeRequestDto[];
 }
 
+export class CohortBulkAssignVersionOptionDto {
+  @ApiProperty() versionId!: string;
+  @ApiProperty({ type: String, nullable: true }) versionNumber!: string | null;
+  @ApiProperty({
+    enum: ProgramVersionStatus,
+    enumName: 'ProgramVersionStatus',
+  })
+  status!: ProgramVersionStatus;
+  @ApiProperty({ type: String, nullable: true }) decisionNumber!: string | null;
+  @ApiProperty({ type: String, nullable: true })
+  effectiveSemesterCode!: string | null;
+  @ApiProperty({ type: String, nullable: true })
+  effectiveSemesterStartDate!: string | null;
+  @ApiProperty() assignmentDisabled!: boolean;
+}
+
 export class CohortBulkAssignPreviewItemDto {
   @ApiProperty() programId!: string;
   @ApiProperty() programCode!: string;
@@ -131,6 +147,11 @@ export class CohortBulkAssignPreviewItemDto {
   @ApiProperty() facultyName!: string;
   @ApiProperty() activeVersionId!: string;
   @ApiProperty({ type: String, nullable: true }) versionNumber!: string | null;
+  @ApiPropertyOptional({
+    enum: ProgramVersionStatus,
+    enumName: 'ProgramVersionStatus',
+  })
+  versionStatus?: ProgramVersionStatus;
   @ApiProperty({ type: String, nullable: true }) decisionNumber!: string | null;
   @ApiProperty({ type: String, nullable: true })
   effectiveSemesterStartDate!: string | null;
@@ -149,6 +170,12 @@ export class CohortBulkAssignPreviewItemDto {
       'Các năm/khóa trước đã áp dụng chương trình đào tạo này (dùng để lọc đơn theo 1 năm khi clone sang khóa mới).',
   })
   appliedIntakeYears!: number[];
+  @ApiPropertyOptional({
+    type: [CohortBulkAssignVersionOptionDto],
+    description:
+      'Danh sách phiên bản đã ban hành (ACTIVE và PENDING chờ hiệu lực) có thể chọn cho CTĐT này theo học kỳ áp dụng.',
+  })
+  candidateVersions?: CohortBulkAssignVersionOptionDto[];
 }
 
 export class BulkAssignCohortProgramsDto {

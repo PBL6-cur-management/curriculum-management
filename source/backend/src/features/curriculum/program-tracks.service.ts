@@ -523,7 +523,10 @@ export class ProgramTracksService {
           await clone(source, targetTrackId);
         }
       }
-      await syncDraftVersionCredits(tx, versionId);
+      await syncDraftVersionCredits(tx, versionId, [
+        ...sources.map((source) => source.trackId),
+        ...targets,
+      ]);
       return counts;
     });
     this.logger.log(

@@ -535,6 +535,48 @@ describe('CurriculumPage', () => {
     expect(screen.getByText('11.5 / 150')).toBeInTheDocument();
   });
 
+  it('shows common-only totals when clicking Khung chung instead of falling back to the first track', async () => {
+    const first = trackFixture();
+    const second = trackFixture({
+      id: 't2',
+      trackCode: 'HTTT',
+      trackName: 'Hệ thống thông tin',
+    });
+    renderPage(
+      fixture({
+        tracks: [first, second],
+        commonCredits: { compulsory: '149', elective: '21', total: '170' },
+        trackCredits: [
+          {
+            trackId: first.id,
+            computed: { compulsory: '151', elective: '31', total: '182' },
+            declared: { compulsory: '151', elective: '31', total: '182' },
+            mismatch: false,
+            trackComputed: { compulsory: '2', elective: '10', total: '12' },
+            trackDeclared: { compulsory: '2', elective: '10', total: '12' },
+          },
+          {
+            trackId: second.id,
+            computed: { compulsory: '149', elective: '31', total: '180' },
+            declared: { compulsory: '149', elective: '31', total: '180' },
+            mismatch: false,
+            trackComputed: { compulsory: '0', elective: '10', total: '10' },
+            trackDeclared: { compulsory: '0', elective: '10', total: '10' },
+          },
+        ],
+      }),
+      200,
+      '?track=t-cnpm',
+    );
+    expect(await screen.findByText('Khung chung + CNPM')).toBeInTheDocument();
+    expect(screen.getByText('182 / 182')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Khung chung/ }));
+    expect(screen.queryByText('Khung chung + CNPM')).not.toBeInTheDocument();
+    expect(screen.queryByText('182 / 182')).not.toBeInTheDocument();
+    expect(screen.getByText('170')).toBeInTheDocument();
+    expect(screen.getByText('149')).toBeInTheDocument();
+  });
+
   it('pre-filters the table by the ?track= URL param', async () => {
     const cnpm = trackFixture();
     const httt = trackFixture({

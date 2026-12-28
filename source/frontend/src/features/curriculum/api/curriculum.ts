@@ -1,10 +1,18 @@
 import { getJson, sendJson } from '../../../shared/api/client';
 import type { components } from '../../../shared/api/schema';
 
-export type Curriculum = components['schemas']['CurriculumDto'] & {
-  trackCredits?: (components['schemas']['ProgramCreditsDto'] & {
-    trackId: string;
-  })[];
+export type CreditBreakdown = components['schemas']['CreditBreakdownDto'];
+export type TrackCredits = components['schemas']['ProgramCreditsDto'] & {
+  trackId: string;
+  trackComputed?: CreditBreakdown;
+  trackDeclared?: CreditBreakdown | null;
+};
+export type Curriculum = Omit<
+  components['schemas']['CurriculumDto'],
+  'trackCredits'
+> & {
+  commonCredits?: CreditBreakdown;
+  trackCredits?: TrackCredits[];
 };
 export type CurriculumItem = components['schemas']['CurriculumItemDto'];
 export type CurriculumRequisite =
@@ -33,9 +41,13 @@ export type KnowledgeBlock = components['schemas']['KnowledgeBlockDto'];
 export type CurriculumRequisiteType =
   components['schemas']['CurriculumRequisiteType'];
 export type CreateCurriculumItemRequest =
-  components['schemas']['CreateCurriculumItemDto'];
+  components['schemas']['CreateCurriculumItemDto'] & {
+    electiveGroupId?: string | null;
+  };
 export type UpdateCurriculumItemRequest =
-  components['schemas']['UpdateCurriculumItemDto'];
+  components['schemas']['UpdateCurriculumItemDto'] & {
+    electiveGroupId?: string | null;
+  };
 export type ReorderCurriculumRequest =
   components['schemas']['ReorderCurriculumDto'];
 export type ReplaceRequisitesRequest =

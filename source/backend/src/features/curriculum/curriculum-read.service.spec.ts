@@ -464,18 +464,30 @@ describe('CurriculumReadService.read', () => {
     ]);
 
     const result = await service.read('v1', R1);
+    expect(result.commonCredits).toEqual({
+      compulsory: '3',
+      elective: '3',
+      total: '6',
+    });
     expect(result.programCredits).toEqual({
       computed: { compulsory: '6', elective: '9', total: '15' },
       declared: { compulsory: '6', elective: '9', total: '15' },
       mismatch: false,
     });
     expect(result.trackCredits).toEqual([
-      { trackId: 't1', ...result.programCredits },
+      {
+        trackId: 't1',
+        ...result.programCredits,
+        trackComputed: { compulsory: '3', elective: '6', total: '9' },
+        trackDeclared: { compulsory: '3', elective: '6', total: '9' },
+      },
       {
         trackId: 't2',
         computed: { compulsory: '9', elective: '9', total: '18' },
         declared: result.programCredits.declared,
         mismatch: true,
+        trackComputed: { compulsory: '6', elective: '6', total: '12' },
+        trackDeclared: { compulsory: '3', elective: '6', total: '9' },
       },
     ]);
   });

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   ChangeRequestStatus,
+  Prisma,
   ProgramVersionStatus,
 } from '../../generated/prisma/client.js';
 import type {
@@ -55,6 +56,8 @@ export interface WritableItem {
   versionId: string;
   courseId: string;
   plannedSemester: number;
+  trackId?: string | null;
+  isElective?: boolean;
   electiveGroupId: string | null;
   version: VersionRow;
   course: { courseCode: string; ownerGroupId: string | null };
@@ -162,30 +165,82 @@ export class CurriculumReadService {
       minCredits: group.minCredits,
       minCourses: group.minCourses,
     }));
-    const declared = toCreditBreakdownDto({
+    const zero = new Prisma.Decimal(0);
+    const versionDeclared = toCreditBreakdownDto({
       compulsory: version.compulsoryCredits,
       elective: version.electiveCredits,
       total: version.totalCredits,
     });
-    // Compare each complete path independently, including common elective groups.
-    const creditsFor = (trackId?: string) => {
-      const belongs = (entry: { trackId: string | null }) =>
-        trackId === undefined ||
-        entry.trackId == null ||
-        entry.trackId === trackId;
-      const computed = programCredits(
-        rows.filter(belongs).map(toWarningItem),
-        groups.filter(belongs),
+    const commonComputed = programCredits(
+      rows.filter((row) => row.trackId == null).map(toWarningItem),
+      groups.filter((group) => group.trackId == null),
+    );
+    const commonCreditsDto = toCreditBreakdownDto(commonComputed);
+    // Evaluate each track independently using its own declared credits (when present)
+    // so adding/editing courses in one specialization never distorts other tracks.
+    const trackCredits = tracks.map((track) => {
+      const trackOnlyComputed = programCredits(
+        rows.filter((row) => row.trackId === track.id).map(toWarningItem),
+        groups.filter((group) => group.trackId === track.id),
       );
-      return {
-        computed: toCreditBreakdownDto(computed),
-        declared,
-        mismatch:
-          !computed.compulsory.equals(version.compulsoryCredits) ||
-          !computed.elective.equals(version.electiveCredits),
+      const fullComputed = {
+        compulsory: commonComputed.compulsory.plus(
+          trackOnlyComputed.compulsory,
+        ),
+        elective: commonComputed.elective.plus(trackOnlyComputed.elective),
+        total: commonComputed.total.plus(trackOnlyComputed.total),
       };
-    };
-    const firstCredits = creditsFor(tracks[0]?.id);
+      const hasOwnDeclared =
+        track.compulsoryCredits !== null || track.electiveCredits !== null;
+      const trackDeclCompulsory = track.compulsoryCredits ?? zero;
+      const trackDeclElective = track.electiveCredits ?? zero;
+      const trackOnlyDeclared = hasOwnDeclared
+        ? {
+            compulsory: trackDeclCompulsory,
+            elective: trackDeclElective,
+            total: trackDeclCompulsory.plus(trackDeclElective),
+          }
+        : null;
+      const fullDeclared = trackOnlyDeclared
+        ? {
+            compulsory: commonComputed.compulsory.plus(
+              trackOnlyDeclared.compulsory,
+            ),
+            elective: commonComputed.elective.plus(trackOnlyDeclared.elective),
+            total: commonComputed.total.plus(trackOnlyDeclared.total),
+          }
+        : {
+            compulsory: version.compulsoryCredits,
+            elective: version.electiveCredits,
+            total: version.totalCredits,
+          };
+      return {
+        trackId: track.id,
+        computed: toCreditBreakdownDto(fullComputed),
+        declared: toCreditBreakdownDto(fullDeclared),
+        mismatch:
+          !fullComputed.compulsory.equals(fullDeclared.compulsory) ||
+          !fullComputed.elective.equals(fullDeclared.elective),
+        trackComputed: toCreditBreakdownDto(trackOnlyComputed),
+        trackDeclared: trackOnlyDeclared
+          ? toCreditBreakdownDto(trackOnlyDeclared)
+          : null,
+      };
+    });
+    const programCreditsDto =
+      trackCredits.length > 0
+        ? {
+            computed: trackCredits[0]!.computed,
+            declared: trackCredits[0]!.declared,
+            mismatch: trackCredits[0]!.mismatch,
+          }
+        : {
+            computed: commonCreditsDto,
+            declared: versionDeclared,
+            mismatch:
+              !commonComputed.compulsory.equals(version.compulsoryCredits) ||
+              !commonComputed.elective.equals(version.electiveCredits),
+          };
     return {
       version: toCurriculumVersionDto(version),
       editPath,
@@ -206,11 +261,9 @@ export class CurriculumReadService {
       knowledgeBlocks: blocks.map(toKnowledgeBlockDto),
       electiveGroups: groups.map(toElectiveGroupDto),
       tracks: tracks.map(toProgramTrackDto),
-      programCredits: firstCredits,
-      trackCredits: tracks.map(({ id }, index) => ({
-        trackId: id,
-        ...(index === 0 ? firstCredits : creditsFor(id)),
-      })),
+      commonCredits: commonCreditsDto,
+      programCredits: programCreditsDto,
+      trackCredits,
       warnings: curriculumWarnings({
         semesterCount: version.semesterCount,
         items: warningItems,
@@ -284,6 +337,8 @@ export class CurriculumReadService {
         versionId: true,
         courseId: true,
         plannedSemester: true,
+        trackId: true,
+        isElective: true,
         electiveGroupId: true,
         version: { select: VERSION_SELECT },
         course: { select: { courseCode: true, ownerGroupId: true } },

@@ -68,11 +68,19 @@ export class CurriculumService {
     }
     assertSemesterInRange(version, dto.plannedSemester);
     const trackId = dto.trackId ?? null;
+    const electiveGroupId = dto.electiveGroupId ?? null;
     await this.assertCourseNotListed(versionId, course, trackId);
     const item = await this.prisma
       .$transaction(async (tx) => {
         await lockDraftVersion(tx, versionId);
         await assertTrackInVersion(tx, trackId, versionId);
+        await assertElectiveGroupInScope(
+          tx,
+          versionId,
+          electiveGroupId,
+          trackId,
+          dto.isElective,
+        );
         const created = await tx.curriculumItem.create({
           data: {
             versionId,
@@ -82,6 +90,7 @@ export class CurriculumService {
             sortOrder: await nextSortOrder(tx, versionId, dto.plannedSemester),
             blockSymbol: dto.blockSymbol ?? null,
             isElective: dto.isElective,
+            ...(electiveGroupId !== null && { electiveGroupId }),
             htDa: dto.htDa ?? false,
             tqDa: dto.tqDa ?? false,
             minStudiedScore: dto.minStudiedScore ?? null,
@@ -91,7 +100,7 @@ export class CurriculumService {
           select: { id: true },
         });
         await this.requisites.seedFromCatalog(tx, created.id, course.id);
-        await syncDraftVersionCredits(tx, versionId);
+        await syncDraftVersionCredits(tx, versionId, [trackId]);
         return created;
       })
       .catch((error: unknown) => {
@@ -119,7 +128,11 @@ export class CurriculumService {
       item.version,
       itemTarget(item.version, item.course),
     );
-    if (dto.isElective === false && item.electiveGroupId) {
+    if (
+      dto.isElective === false &&
+      item.electiveGroupId &&
+      dto.electiveGroupId !== null
+    ) {
       throw new AppException(CURRICULUM_ERRORS.ITEM_IN_ELECTIVE_GROUP);
     }
     const moveTo =
@@ -134,15 +147,22 @@ export class CurriculumService {
       .$transaction(async (tx) => {
         await lockDraftVersion(tx, item.versionId);
         await assertTrackInVersion(tx, dto.trackId ?? null, item.versionId);
-        const current =
-          dto.trackId === undefined
-            ? null
-            : await tx.curriculumItem.findUniqueOrThrow({
-                where: { id: itemId },
-                select: { trackId: true },
-              });
+        const needCurrent =
+          dto.trackId !== undefined ||
+          (dto.electiveGroupId !== undefined && dto.electiveGroupId !== null);
+        const current = needCurrent
+          ? await tx.curriculumItem.findUniqueOrThrow({
+              where: { id: itemId },
+              select: { trackId: true, isElective: true },
+            })
+          : null;
+        const previousTrackId = current?.trackId ?? item.trackId ?? null;
+        const effectiveTrackId =
+          dto.trackId !== undefined ? dto.trackId : previousTrackId;
+        const effectiveIsElective =
+          dto.isElective ?? current?.isElective ?? item.isElective ?? false;
         const trackChanged =
-          current !== null && dto.trackId !== current.trackId;
+          dto.trackId !== undefined && dto.trackId !== previousTrackId;
         if (
           trackChanged &&
           (await tx.curriculumItem.findFirst({
@@ -159,12 +179,27 @@ export class CurriculumService {
             CURRICULUM_ERRORS.COURSE_ALREADY_IN_CURRICULUM,
           );
         }
+        if (dto.electiveGroupId !== undefined) {
+          await assertElectiveGroupInScope(
+            tx,
+            item.versionId,
+            dto.electiveGroupId,
+            effectiveTrackId,
+            effectiveIsElective,
+          );
+        }
+        const electiveGroupPatch =
+          dto.electiveGroupId !== undefined
+            ? { electiveGroupId: dto.electiveGroupId }
+            : trackChanged
+              ? { electiveGroupId: null }
+              : {};
         await tx.curriculumItem.update({
           where: { id: itemId },
           data: {
             plannedSemester: dto.plannedSemester,
             trackId: dto.trackId,
-            ...(trackChanged && { electiveGroupId: null }),
+            ...electiveGroupPatch,
             blockSymbol: dto.blockSymbol,
             isElective: dto.isElective,
             htDa: dto.htDa,
@@ -179,7 +214,10 @@ export class CurriculumService {
                 : await nextSortOrder(tx, item.versionId, moveTo),
           },
         });
-        await syncDraftVersionCredits(tx, item.versionId);
+        await syncDraftVersionCredits(tx, item.versionId, [
+          previousTrackId,
+          effectiveTrackId,
+        ]);
       })
       .catch((error: unknown) => {
         throw mapUniqueViolation(
@@ -203,7 +241,7 @@ export class CurriculumService {
     await this.prisma.$transaction(async (tx) => {
       await lockDraftVersion(tx, item.versionId);
       await tx.curriculumItem.delete({ where: { id: itemId } });
-      await syncDraftVersionCredits(tx, item.versionId);
+      await syncDraftVersionCredits(tx, item.versionId, [item.trackId]);
     });
     this.logger.log(
       `Curriculum item ${itemId} (${item.course.courseCode}) removed by ${access.userId}`,
@@ -290,6 +328,29 @@ async function lockDraftVersion(
   }
   if (current.status !== ProgramVersionStatus.DRAFT) {
     throw new AppException(CURRICULUM_ERRORS.VERSION_NOT_EDITABLE);
+  }
+}
+
+async function assertElectiveGroupInScope(
+  tx: Prisma.TransactionClient,
+  versionId: string,
+  electiveGroupId: string | null,
+  trackId: string | null,
+  isElective: boolean,
+): Promise<void> {
+  if (!electiveGroupId) return;
+  if (!isElective) {
+    throw new AppException(CURRICULUM_ERRORS.GROUP_REQUIRES_ELECTIVE);
+  }
+  const group = await tx.electiveGroup.findUnique({
+    where: { id: electiveGroupId },
+    select: { id: true, versionId: true, trackId: true },
+  });
+  if (!group || group.versionId !== versionId) {
+    throw new AppException(CURRICULUM_ERRORS.ELECTIVE_GROUP_NOT_FOUND);
+  }
+  if ((group.trackId ?? null) !== (trackId ?? null)) {
+    throw new AppException(CURRICULUM_ERRORS.ITEM_TRACK_MISMATCH);
   }
 }
 

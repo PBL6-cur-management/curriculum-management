@@ -190,7 +190,13 @@ export class ConsistencyChecker {
         ? db.programTrack.findMany({
             where: { versionId },
             orderBy: [{ sortOrder: 'asc' }, { trackCode: 'asc' }],
-            select: { id: true, trackCode: true, trackName: true },
+            select: {
+              id: true,
+              trackCode: true,
+              trackName: true,
+              compulsoryCredits: true,
+              electiveCredits: true,
+            },
           })
         : Promise.resolve([]),
       db.courseRelation.findMany({
@@ -205,55 +211,86 @@ export class ConsistencyChecker {
       minCredits: group.minCredits,
       minCourses: group.minCourses,
     }));
-    // Track-aware credit calculation: when tracks exist, evaluate common-core + each track separately
-    // rather than summing all tracks together into one inflated credit count.
-    const primaryCreditRows =
-      tracks.length > 0
-        ? rows.filter((r) => r.trackId === null || r.trackId === tracks[0]!.id)
-        : rows;
-    const primaryCreditGroups =
-      tracks.length > 0
-        ? groupRows.filter(
-            (g) => g.trackId === null || g.trackId === tracks[0]!.id,
-          )
-        : groupRows;
-    const credits = this.creditCheck(
-      version,
-      programCredits(
-        primaryCreditRows.map(toWarningItem),
-        primaryCreditGroups.map((g) => ({
-          id: g.id,
-          groupCode: g.groupCode,
-          minCredits: g.minCredits,
-          minCourses: g.minCourses,
-        })),
-      ),
-    );
-    const extraTrackCreditIssues: CurriculumWarning[] = [];
-    for (const track of tracks.slice(1)) {
-      const trackItems = rows
-        .filter((r) => r.trackId === null || r.trackId === track.id)
-        .map(toWarningItem);
-      const trackGroups = groupRows
-        .filter((g) => g.trackId === null || g.trackId === track.id)
+    // Track-aware credit calculation: when tracks exist, evaluate each track independently
+    // against its own declared credits (when configured) so editing one track never causes
+    // false mismatch warnings on other independent tracks.
+    const zero = new Prisma.Decimal(0);
+    const commonComputed = programCredits(
+      rows.filter((r) => r.trackId === null).map(toWarningItem),
+      groupRows
+        .filter((g) => g.trackId === null)
         .map((g) => ({
           id: g.id,
           groupCode: g.groupCode,
           minCredits: g.minCredits,
           minCourses: g.minCourses,
-        }));
-      const trackCheck = this.creditCheck(
-        version,
-        programCredits(trackItems, trackGroups),
-      );
-      if (trackCheck.mismatch && !trackCheck.acceptanceCurrent) {
-        extraTrackCreditIssues.push({
+        })),
+    );
+    const trackCreditWarnings: CurriculumWarning[] = [];
+    let credits: CreditCheck;
+    if (tracks.length === 0) {
+      credits = this.creditCheck(version, programCredits(items, groups));
+      trackCreditWarnings.push(...creditIssues(credits));
+    } else {
+      const evaluated = tracks.map((track) => {
+        const trackOnly = programCredits(
+          rows.filter((r) => r.trackId === track.id).map(toWarningItem),
+          groupRows
+            .filter((g) => g.trackId === track.id)
+            .map((g) => ({
+              id: g.id,
+              groupCode: g.groupCode,
+              minCredits: g.minCredits,
+              minCourses: g.minCourses,
+            })),
+        );
+        const fullComputed: ProgramCredits = {
+          compulsory: commonComputed.compulsory.plus(trackOnly.compulsory),
+          elective: commonComputed.elective.plus(trackOnly.elective),
+          total: commonComputed.total.plus(trackOnly.total),
+        };
+        const hasOwnDeclared =
+          (track.compulsoryCredits !== null &&
+            track.compulsoryCredits !== undefined) ||
+          (track.electiveCredits !== null &&
+            track.electiveCredits !== undefined);
+        const declaredOverride: ProgramCredits | undefined = hasOwnDeclared
+          ? (() => {
+              const declBB = track.compulsoryCredits ?? zero;
+              const declTC = track.electiveCredits ?? zero;
+              return {
+                compulsory: commonComputed.compulsory.plus(declBB),
+                elective: commonComputed.elective.plus(declTC),
+                total: commonComputed.total.plus(declBB).plus(declTC),
+              };
+            })()
+          : undefined;
+        return {
+          track,
+          check: this.creditCheck(version, fullComputed, declaredOverride),
+        };
+      });
+      credits = evaluated[0]!.check;
+      for (const { track, check } of evaluated) {
+        if (!check.mismatch) continue;
+        if (check.acceptanceCurrent && check.acceptance) {
+          trackCreditWarnings.push({
+            semester: null,
+            itemId: null,
+            groupId: null,
+            code: CURRICULUM_WARNING.CREDIT_MISMATCH_ACCEPTED,
+            severity: WARNING_SEVERITY.INFO,
+            message: `Định hướng ${track.trackCode} (${track.trackName}): đã chấp nhận chênh lệch ${abs(check.gap.total)} tín chỉ (${check.acceptance.acceptedBy.fullName}, ${check.acceptance.acceptedAt.toISOString().slice(0, 10)}): ${check.acceptance.reason}`,
+          });
+          continue;
+        }
+        trackCreditWarnings.push({
           semester: null,
           itemId: null,
           groupId: null,
           code: CURRICULUM_WARNING.CREDIT_MISMATCH,
           severity: WARNING_SEVERITY.HIGH,
-          message: `Định hướng ${track.trackCode} (${track.trackName}): tín chỉ khai báo ${breakdown(trackCheck.declared)}; tính từ khung ${breakdown(trackCheck.computed)}; chênh lệch ${abs(trackCheck.gap.total)}.`,
+          message: `Định hướng ${track.trackCode} (${track.trackName}): tín chỉ khai báo ${breakdown(check.declared)}; tính từ khung ${breakdown(check.computed)}; chênh lệch ${abs(check.gap.total)}.`,
         });
       }
     }
@@ -276,8 +313,7 @@ export class ConsistencyChecker {
         }),
         ...cycles,
         ...missing,
-        ...creditIssues(credits),
-        ...extraTrackCreditIssues,
+        ...trackCreditWarnings,
       ]),
     };
   }
@@ -302,8 +338,9 @@ export class ConsistencyChecker {
   private creditCheck(
     version: CheckedVersion,
     computed: ProgramCredits,
+    declaredOverride?: ProgramCredits,
   ): CreditCheck {
-    const declared = {
+    const declared = declaredOverride ?? {
       compulsory: version.compulsoryCredits,
       elective: version.electiveCredits,
       total: version.totalCredits,

@@ -292,4 +292,42 @@ describe('CurriculumItemModal', () => {
     expect(await screen.findByText('CSN — Cơ sở ngành')).toBeInTheDocument();
     expect(screen.queryByText('DC — Đại cương')).not.toBeInTheDocument();
   });
+
+  it('auto-selects the sole elective group of the chosen track when marking a course elective', async () => {
+    const cnpm = trackFixture();
+    const { writes, onClose } = renderModal(
+      null,
+      () => json({}),
+      fixture({
+        tracks: [cnpm],
+        electiveGroups: [
+          {
+            id: 'g-cnpm',
+            groupCode: 'TC-CNPM',
+            groupName: 'Tự chọn CNPM',
+            trackId: cnpm.id,
+            minCredits: '10',
+            minCourses: null,
+            listedCredits: '10',
+            itemCount: 3,
+            itemIds: [],
+          },
+        ],
+      }),
+    );
+    fireEvent.mouseDown(screen.getByLabelText('Học phần'));
+    fireEvent.click(await screen.findByText(/NEW01 — Học phần mới/));
+    fireEvent.mouseDown(screen.getByLabelText('Học kỳ'));
+    fireEvent.click(await screen.findByText('Học kỳ 3'));
+    fireEvent.mouseDown(screen.getByLabelText('Định hướng chuyên sâu'));
+    fireEvent.click(await screen.findByText('CNPM — Công nghệ phần mềm'));
+    fireEvent.click(screen.getByLabelText('Tự chọn'));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(writes[0].body).toMatchObject({
+      isElective: true,
+      trackId: cnpm.id,
+      electiveGroupId: 'g-cnpm',
+    });
+  });
 });

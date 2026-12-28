@@ -26,7 +26,10 @@ import {
   useCohorts,
   useSemesters,
 } from '../../../shared/releases/useReleaseOptions';
-import type { CohortBulkAssignPreviewItem } from '../api/releases';
+import type {
+  CohortBulkAssignPreviewItem,
+  CohortBulkAssignVersionOption,
+} from '../api/releases';
 import {
   ASSIGNMENT_STATUS_COLORS,
   ASSIGNMENT_STATUS_LABELS,
@@ -56,6 +59,62 @@ interface ConfirmSnapshot {
   versionIds: string[];
   hiddenVersionIds: Set<string>;
   eligibleSignature: string;
+}
+
+interface ResolvedRow extends CohortBulkAssignPreviewItem {
+  eligibleVersionOptions: CohortBulkAssignVersionOption[];
+  chosenVersionStatus: 'ACTIVE' | 'PENDING' | 'DRAFT' | 'HISTORICAL';
+  programKey: string;
+}
+
+function resolveBulkAssignItems(
+  raw: readonly CohortBulkAssignPreviewItem[],
+  semStart: string | null | undefined,
+  versionOverrides: Readonly<Record<string, string>>,
+): ResolvedRow[] {
+  return raw.map((item) => {
+    const programKey = item.programId ?? item.programCode;
+    const candidates: CohortBulkAssignVersionOption[] =
+      item.candidateVersions && item.candidateVersions.length > 0
+        ? item.candidateVersions
+        : [
+            {
+              versionId: item.activeVersionId,
+              versionNumber: item.versionNumber ?? null,
+              status: item.versionStatus ?? 'ACTIVE',
+              decisionNumber: item.decisionNumber ?? null,
+              effectiveSemesterCode: null,
+              effectiveSemesterStartDate:
+                item.effectiveSemesterStartDate ?? null,
+              assignmentDisabled: Boolean(item.assignmentDisabled),
+            },
+          ];
+    const eligibleVersionOptions = semStart
+      ? candidates.filter(
+          (v) =>
+            !v.assignmentDisabled &&
+            Boolean(v.effectiveSemesterStartDate) &&
+            semStart >= v.effectiveSemesterStartDate!,
+        )
+      : [];
+    const overrideId = versionOverrides[programKey];
+    const chosen =
+      eligibleVersionOptions.find((v) => v.versionId === overrideId) ??
+      eligibleVersionOptions[0] ??
+      candidates[0]!;
+    return {
+      ...item,
+      programKey,
+      activeVersionId: chosen.versionId,
+      versionNumber: chosen.versionNumber,
+      versionStatus: chosen.status,
+      chosenVersionStatus: chosen.status,
+      decisionNumber: chosen.decisionNumber,
+      effectiveSemesterStartDate: chosen.effectiveSemesterStartDate,
+      assignmentDisabled: chosen.assignmentDisabled,
+      eligibleVersionOptions,
+    };
+  });
 }
 
 function isIntakeSemester(semester: Semester, year: number) {
@@ -89,6 +148,9 @@ export function BulkAssignCohortProgramsModal({
     cohortId: string;
     keys: string[];
   } | null>(null);
+  const [versionOverrides, setVersionOverrides] = useState<
+    Record<string, string>
+  >({});
 
   const startedSemesters = useMemo(
     () => (semesters.data ?? []).filter((s) => Boolean(s.startDate)),
@@ -130,9 +192,10 @@ export function BulkAssignCohortProgramsModal({
   const loading = cohorts.isPending || semesters.isPending || preview.isLoading;
   const optionsFailed = cohorts.isError || semesters.isError;
 
-  const items = useMemo<CohortBulkAssignPreviewItem[]>(
-    () => preview.data ?? [],
-    [preview.data],
+  const items = useMemo(
+    () =>
+      resolveBulkAssignItems(preview.data ?? [], semStart, versionOverrides),
+    [preview.data, semStart, versionOverrides],
   );
 
   // Reference year and faculty filters both scope which programs are eligible for selection.
@@ -227,9 +290,26 @@ export function BulkAssignCohortProgramsModal({
     setSelectedSemesterId('');
     setSelectedFaculty(undefined);
     setUserSelection(null);
+    setVersionOverrides({});
     setAttemptedSubmit(false);
     setConfirmSnapshot(null);
     setStep('select');
+  };
+
+  const handleVersionOverride = (
+    row: ResolvedRow,
+    nextVersionId: string,
+  ) => {
+    const prevVersionId = row.activeVersionId;
+    setVersionOverrides((prev) => ({ ...prev, [row.programKey]: nextVersionId }));
+    setUserSelection((prev) => {
+      if (!prev || prev.cohortId !== effectiveCohortId) return prev;
+      if (!prev.keys.includes(prevVersionId)) return prev;
+      return {
+        ...prev,
+        keys: prev.keys.map((k) => (k === prevVersionId ? nextVersionId : k)),
+      };
+    });
   };
 
   const resetLocalState = () => {
@@ -239,6 +319,7 @@ export function BulkAssignCohortProgramsModal({
     setSelectedFaculty(undefined);
     setSearchText('');
     setUserSelection(null);
+    setVersionOverrides({});
     setAttemptedSubmit(false);
     setConfirmSnapshot(null);
     setStep('select');
@@ -341,7 +422,7 @@ export function BulkAssignCohortProgramsModal({
     }
   };
 
-  const columns: TableColumnsType<CohortBulkAssignPreviewItem> = [
+  const columns: TableColumnsType<ResolvedRow> = [
     {
       title: 'Mã CTĐT',
       dataIndex: 'programCode',
@@ -358,18 +439,50 @@ export function BulkAssignCohortProgramsModal({
     {
       title: 'Khoa',
       dataIndex: 'facultyName',
-      width: 170,
+      width: 165,
       ellipsis: true,
     },
     {
-      title: 'Phiên bản hiện hành',
+      title: 'Phiên bản áp dụng',
       key: 'version',
-      width: 135,
-      render: (_, row) => (
-        <Tag color="blue" style={{ marginInlineEnd: 0 }}>
-          {row.versionNumber ? `v${row.versionNumber}` : 'Chưa có số'}
-        </Tag>
-      ),
+      width: 195,
+      render: (_, row) => {
+        if (
+          !row.alreadyAssigned &&
+          row.eligibleVersionOptions.length > 1
+        ) {
+          return (
+            <Select<string>
+              size="small"
+              aria-label={`Chọn phiên bản cho ${row.programCode}`}
+              style={{ width: '100%' }}
+              value={row.activeVersionId}
+              onChange={(nextId) => handleVersionOverride(row, nextId)}
+              options={row.eligibleVersionOptions.map((opt) => ({
+                value: opt.versionId,
+                label: `${opt.versionNumber ? `v${opt.versionNumber}` : 'Chưa có số'} · ${
+                  opt.status === 'PENDING' ? 'Chờ hiệu lực' : 'Hiện hành'
+                }`,
+              }))}
+            />
+          );
+        }
+        return (
+          <Flex wrap align="center" gap={4}>
+            <Tag
+              color={row.chosenVersionStatus === 'PENDING' ? 'cyan' : 'blue'}
+              style={{ marginInlineEnd: 0 }}
+            >
+              {row.versionNumber ? `v${row.versionNumber}` : 'Chưa có số'}
+            </Tag>
+            {row.chosenVersionStatus === 'PENDING' && (
+              <Tag color="gold" style={{ marginInlineEnd: 0 }}>
+                Chờ hiệu lực
+              </Tag>
+            )}
+          </Flex>
+        );
+      },
     },
     {
       title: 'Trạng thái khóa',
@@ -613,7 +726,7 @@ export function BulkAssignCohortProgramsModal({
             <Alert
               type="info"
               showIcon
-              title="Lọc theo năm hoặc khoa để chọn các CTĐT cần áp dụng. Mỗi CTĐT được gán theo phiên bản hiện hành."
+              title="Lọc theo năm hoặc khoa để chọn các CTĐT cần áp dụng. Mỗi CTĐT tự động lấy phiên bản mới nhất có hiệu lực tại học kỳ đã chọn (gồm bản chờ hiệu lực); chỉ chọn tối đa 1 phiên bản cho mỗi CTĐT."
             />
           )}
           {attemptedSubmit && missingFields.length > 0 && (
@@ -783,7 +896,7 @@ export function BulkAssignCohortProgramsModal({
                 gán.
               </Typography.Text>
             )}
-          <Table<CohortBulkAssignPreviewItem>
+          <Table<ResolvedRow>
             rowKey="activeVersionId"
             size="small"
             loading={loading}

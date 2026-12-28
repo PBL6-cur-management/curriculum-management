@@ -205,6 +205,36 @@ describe('ElectiveGroupsPage', () => {
     );
   });
 
+  it('auto-includes left-checked rows on Save even without clicking the transfer arrow', async () => {
+    const { writes } = renderPage(
+      fixture({
+        items: [item('IT302', 'Hệ điều hành', { isElective: true })],
+        electiveGroups: [group()],
+      }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Thao tác nhóm TC1' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: /Chọn học phần/ }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByText(/IT302 — Hệ điều hành/));
+    expect(
+      within(dialog).getByText(/Đã tích 1 học phần bên trái/),
+    ).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+    await waitFor(() =>
+      expect(writes).toEqual([
+        {
+          method: 'PUT',
+          url: '/api/elective-groups/g1/items',
+          body: { itemIds: ['i-IT302'] },
+        },
+      ]),
+    );
+  });
+
   it.each([
     { trackId: 't-cnpm', available: 'IT301', excluded: 'IT302' },
     { trackId: null, available: 'IT302', excluded: 'IT301' },

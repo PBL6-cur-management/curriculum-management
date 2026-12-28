@@ -34,6 +34,7 @@ interface CurriculumItemModalProps {
   curriculum: Curriculum;
   // null = a new row.
   item: CurriculumItem | null;
+  defaultTrackId?: string;
   onClose: () => void;
 }
 
@@ -43,6 +44,7 @@ interface CurriculumItemFormValues {
   blockSymbol?: string | null;
   isElective: boolean;
   trackId?: string | null;
+  electiveGroupId?: string | null;
   htDa: boolean;
   tqDa: boolean;
   minStudiedScore?: string | null;
@@ -57,12 +59,14 @@ const blankToNull = (text: string | null | undefined) => {
 
 function toItemFormValues(
   item: CurriculumItem | null,
+  defaultTrackId?: string,
 ): CurriculumItemFormValues {
   return {
     plannedSemester: item?.plannedSemester,
     blockSymbol: item?.blockSymbol,
     isElective: item?.isElective ?? false,
-    trackId: item?.track?.id ?? undefined,
+    trackId: item ? (item.track?.id ?? undefined) : defaultTrackId,
+    electiveGroupId: item?.electiveGroup?.id ?? undefined,
     htDa: item?.htDa ?? false,
     tqDa: item?.tqDa ?? false,
     minStudiedScore: item?.minStudiedScore,
@@ -73,11 +77,20 @@ function toItemFormValues(
 
 // '' means "no value" for the optional text columns, so it travels as null and clears the column.
 export function toItemBody(values: CurriculumItemFormValues) {
+  const includeGroup =
+    values.electiveGroupId !== undefined || values.isElective;
   return {
     plannedSemester: values.plannedSemester as number,
     blockSymbol: blankToNull(values.blockSymbol),
     isElective: values.isElective,
     trackId: values.trackId ?? null,
+    ...(includeGroup
+      ? {
+          electiveGroupId: values.isElective
+            ? (values.electiveGroupId ?? null)
+            : null,
+        }
+      : {}),
     htDa: values.htDa,
     tqDa: values.tqDa,
     minStudiedScore: blankToNull(values.minStudiedScore),
@@ -107,11 +120,28 @@ function excludedCourseIds(
 export function CurriculumItemModal({
   curriculum,
   item,
+  defaultTrackId,
   onClose,
 }: CurriculumItemModalProps) {
   const { message } = App.useApp();
   const [form] = Form.useForm<CurriculumItemFormValues>();
-  const trackId = Form.useWatch('trackId', form) ?? null;
+  const watchedTrackId = Form.useWatch('trackId', form);
+  const watchedIsElective = Form.useWatch('isElective', form);
+  const watchedGroupId = Form.useWatch('electiveGroupId', form);
+  const trackId =
+    watchedTrackId === undefined
+      ? item
+        ? (item.track?.id ?? null)
+        : (defaultTrackId ?? null)
+      : (watchedTrackId ?? null);
+  const isElective =
+    watchedIsElective === undefined
+      ? (item?.isElective ?? false)
+      : Boolean(watchedIsElective);
+  const effectiveGroupId =
+    watchedGroupId === undefined
+      ? (item?.electiveGroup?.id ?? null)
+      : (watchedGroupId ?? null);
   const create = useCreateItem(curriculum.version.id);
   const update = useUpdateItem(curriculum.version.id);
   const pending = create.isPending || update.isPending;
@@ -119,6 +149,26 @@ export function CurriculumItemModal({
     value: track.id,
     label: `${track.trackCode} — ${track.trackName}`,
   }));
+  const groupsForTrack = (targetTrackId: string | null) =>
+    curriculum.electiveGroups.filter(
+      (group) => (group.trackId ?? null) === targetTrackId,
+    );
+  const matchingGroups = groupsForTrack(trackId);
+  const electiveGroupOptions = matchingGroups.map((group) => {
+    const req = [
+      group.minCredits ? `${group.minCredits} TC` : null,
+      group.minCourses ? `${group.minCourses} HP` : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    return {
+      value: group.id,
+      label: req
+        ? `${group.groupCode} — ${group.groupName} (${req})`
+        : `${group.groupCode} — ${group.groupName}`,
+    };
+  });
+  const lockKindToElective = Boolean(item?.electiveGroup && effectiveGroupId);
 
   const submit = (values: CurriculumItemFormValues) => {
     const body = toItemBody(values);
@@ -169,7 +219,7 @@ export function CurriculumItemModal({
       <Form<CurriculumItemFormValues>
         form={form}
         layout="vertical"
-        initialValues={toItemFormValues(item)}
+        initialValues={toItemFormValues(item, defaultTrackId)}
         onFinish={submit}
       >
         {item ? (
@@ -209,15 +259,33 @@ export function CurriculumItemModal({
                 placeholder="Khung chung (tất cả định hướng)"
                 options={trackOptions}
                 onChange={(nextTrackId: string | undefined) => {
+                  const normalized = nextTrackId ?? null;
                   const courseId = form.getFieldValue('courseId');
                   if (
                     courseId &&
-                    excludedCourseIds(
-                      curriculum.items,
-                      nextTrackId ?? null,
-                    ).includes(courseId)
+                    excludedCourseIds(curriculum.items, normalized).includes(
+                      courseId,
+                    )
                   ) {
                     form.setFieldValue('courseId', undefined);
+                  }
+                  const currentElective = Boolean(
+                    form.getFieldValue('isElective'),
+                  );
+                  const currentGroupId = form.getFieldValue(
+                    'electiveGroupId',
+                  ) as string | null | undefined;
+                  const nextGroups = groupsForTrack(normalized);
+                  const stillValid = nextGroups.some(
+                    (g) => g.id === currentGroupId,
+                  );
+                  if (currentElective && !stillValid) {
+                    form.setFieldValue(
+                      'electiveGroupId',
+                      nextGroups.length === 1 ? nextGroups[0]!.id : null,
+                    );
+                  } else if (!currentElective && currentGroupId) {
+                    form.setFieldValue('electiveGroupId', null);
                   }
                 }}
               />
@@ -255,12 +323,35 @@ export function CurriculumItemModal({
               name="isElective"
               label="Loại"
               extra={
-                item?.electiveGroup &&
+                lockKindToElective &&
                 'Gỡ khỏi nhóm tự chọn trước khi đổi thành bắt buộc.'
               }
             >
               <Radio.Group
-                disabled={Boolean(item?.electiveGroup)}
+                disabled={lockKindToElective}
+                onChange={(event) => {
+                  const nextIsElective = Boolean(event.target.value);
+                  if (nextIsElective) {
+                    const currentGroupId = form.getFieldValue(
+                      'electiveGroupId',
+                    ) as string | null | undefined;
+                    const candidates = groupsForTrack(
+                      (form.getFieldValue('trackId') as
+                        | string
+                        | null
+                        | undefined) ?? null,
+                    );
+                    if (
+                      (!currentGroupId ||
+                        !candidates.some((g) => g.id === currentGroupId)) &&
+                      candidates.length === 1
+                    ) {
+                      form.setFieldValue('electiveGroupId', candidates[0]!.id);
+                    }
+                  } else {
+                    form.setFieldValue('electiveGroupId', null);
+                  }
+                }}
                 options={[
                   { value: false, label: ELECTIVE_KIND_LABELS.compulsory },
                   { value: true, label: ELECTIVE_KIND_LABELS.elective },
@@ -269,6 +360,30 @@ export function CurriculumItemModal({
             </Form.Item>
           </Col>
         </Row>
+        <Form.Item
+          name="electiveGroupId"
+          label="Nhóm tự chọn"
+          hidden={!isElective}
+          extra={
+            matchingGroups.length === 0
+              ? 'Chưa có nhóm tự chọn nào cho phạm vi này. Có thể lưu trước rồi tạo nhóm ở tab Nhóm tự chọn.'
+              : matchingGroups.length === 1
+                ? 'Hệ thống tự gợi ý nhóm duy nhất thuộc phạm vi đang chọn; có thể xóa nếu chưa muốn gán.'
+                : 'Chọn nhóm tự chọn cùng phạm vi (Khung chung hoặc cùng định hướng).'
+          }
+        >
+          <Select
+            allowClear
+            placeholder={
+              matchingGroups.length > 0
+                ? 'Chọn nhóm tự chọn'
+                : 'Chưa có nhóm tự chọn phù hợp'
+            }
+            disabled={matchingGroups.length === 0}
+            options={electiveGroupOptions}
+            onClear={() => form.setFieldValue('electiveGroupId', null)}
+          />
+        </Form.Item>
         <Flex wrap gap={16} style={{ minWidth: 0 }}>
           <Form.Item
             name="htDa"

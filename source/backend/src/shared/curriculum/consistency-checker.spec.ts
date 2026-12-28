@@ -286,4 +286,46 @@ describe('ConsistencyChecker', () => {
     );
     expect(credits.computed.total.toString()).toBe('7');
   });
+
+  it('evaluates each track independently against its own declared credits', async () => {
+    db.programVersion.findUnique.mockResolvedValue(
+      version({
+        totalCredits: dec('15'),
+        compulsoryCredits: dec('9'),
+        electiveCredits: dec('6'),
+      }),
+    );
+    (db as unknown as Record<string, unknown>).programTrack = {
+      findMany: vi.fn().mockResolvedValue([
+        {
+          id: 't-cnpm',
+          trackCode: 'CNPM',
+          trackName: 'Công nghệ phần mềm',
+          compulsoryCredits: dec('5'),
+          electiveCredits: dec('0'),
+        },
+        {
+          id: 't-httt',
+          trackCode: 'HTTT',
+          trackName: 'Hệ thống thông tin',
+          compulsoryCredits: dec('3'),
+          electiveCredits: dec('0'),
+        },
+      ]),
+    };
+    db.curriculumItem.findMany.mockResolvedValue([
+      row('COMMON1', { course: { courseCode: 'COMMON1', credits: dec('6') } }),
+      {
+        ...row('CNPM1', { course: { courseCode: 'CNPM1', credits: dec('5') } }),
+        trackId: 't-cnpm',
+      },
+      {
+        ...row('HTTT1', { course: { courseCode: 'HTTT1', credits: dec('3') } }),
+        trackId: 't-httt',
+      },
+    ]);
+
+    const { issues } = await run();
+    expect(issues.filter((i) => i.code === 'CREDIT_MISMATCH')).toEqual([]);
+  });
 });

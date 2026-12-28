@@ -119,6 +119,10 @@ export class ProgramCreditsDto {
 
 export class TrackCreditsDto extends ProgramCreditsDto {
   @ApiProperty() trackId!: string;
+  @ApiProperty({ type: CreditBreakdownDto })
+  trackComputed!: CreditBreakdownDto;
+  @ApiProperty({ type: CreditBreakdownDto, nullable: true })
+  trackDeclared!: CreditBreakdownDto | null;
 }
 
 export class CurriculumDto {
@@ -136,6 +140,8 @@ export class CurriculumDto {
   electiveGroups!: ElectiveGroupDto[];
   @ApiProperty({ type: [ProgramTrackDto] })
   tracks!: ProgramTrackDto[];
+  @ApiProperty({ type: CreditBreakdownDto })
+  commonCredits!: CreditBreakdownDto;
   @ApiProperty({ type: ProgramCreditsDto }) programCredits!: ProgramCreditsDto;
   @ApiProperty({ type: [TrackCreditsDto] }) trackCredits!: TrackCreditsDto[];
   @ApiProperty({ type: [CurriculumWarningDto] })

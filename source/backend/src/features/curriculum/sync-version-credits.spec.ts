@@ -54,7 +54,7 @@ describe('syncDraftVersionCredits', () => {
     });
   });
 
-  it('uses common core + primary track when tracks exist', async () => {
+  it('syncs each track independently without mutating unrelated tracks or version baseline', async () => {
     const db = {
       curriculumItem: {
         findMany: vi.fn().mockResolvedValue([
@@ -73,7 +73,7 @@ describe('syncDraftVersionCredits', () => {
             course: { credits: dec('4') },
           },
           {
-            trackId: 't-ai',
+            trackId: 't-httt',
             isElective: false,
             electiveGroupId: null,
             creditsSnapshot: null,
@@ -83,15 +83,104 @@ describe('syncDraftVersionCredits', () => {
       },
       electiveGroup: { findMany: vi.fn().mockResolvedValue([]) },
       programTrack: {
-        findMany: vi
-          .fn()
-          .mockResolvedValue([{ id: 't-cnpm' }, { id: 't-ai' }]),
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: 't-cnpm',
+            compulsoryCredits: dec('2'),
+            electiveCredits: dec('0'),
+          },
+          {
+            id: 't-httt',
+            compulsoryCredits: dec('2'),
+            electiveCredits: dec('0'),
+          },
+        ]),
+        update: vi.fn().mockResolvedValue({}),
       },
-      programVersion: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+      programVersion: {
+        findUnique: vi.fn().mockResolvedValue({
+          status: ProgramVersionStatus.DRAFT,
+          totalCredits: dec('12'),
+          compulsoryCredits: dec('12'),
+          electiveCredits: dec('0'),
+        }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
     };
 
-    await syncDraftVersionCredits(db as unknown as PrismaService, 'v1');
+    await syncDraftVersionCredits(db as unknown as PrismaService, 'v1', [
+      't-cnpm',
+    ]);
 
+    expect(db.programTrack.update).toHaveBeenCalledTimes(1);
+    expect(db.programTrack.update).toHaveBeenCalledWith({
+      where: { id: 't-cnpm' },
+      data: {
+        compulsoryCredits: dec('4'),
+        electiveCredits: dec('0'),
+      },
+    });
+    // Version baseline still matches t-httt (12), so editing t-cnpm alone does not overwrite it.
+    expect(db.programVersion.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('updates version baseline when common core changes and all tracks shift together', async () => {
+    const db = {
+      curriculumItem: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            trackId: null,
+            isElective: false,
+            electiveGroupId: null,
+            creditsSnapshot: null,
+            course: { credits: dec('12') },
+          },
+          {
+            trackId: 't-cnpm',
+            isElective: false,
+            electiveGroupId: null,
+            creditsSnapshot: null,
+            course: { credits: dec('2') },
+          },
+          {
+            trackId: 't-httt',
+            isElective: false,
+            electiveGroupId: null,
+            creditsSnapshot: null,
+            course: { credits: dec('2') },
+          },
+        ]),
+      },
+      electiveGroup: { findMany: vi.fn().mockResolvedValue([]) },
+      programTrack: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: 't-cnpm',
+            compulsoryCredits: dec('2'),
+            electiveCredits: dec('0'),
+          },
+          {
+            id: 't-httt',
+            compulsoryCredits: dec('2'),
+            electiveCredits: dec('0'),
+          },
+        ]),
+        update: vi.fn().mockResolvedValue({}),
+      },
+      programVersion: {
+        findUnique: vi.fn().mockResolvedValue({
+          status: ProgramVersionStatus.DRAFT,
+          totalCredits: dec('12'),
+          compulsoryCredits: dec('12'),
+          electiveCredits: dec('0'),
+        }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+    };
+
+    await syncDraftVersionCredits(db as unknown as PrismaService, 'v1', [null]);
+
+    expect(db.programTrack.update).not.toHaveBeenCalled();
     expect(db.programVersion.updateMany).toHaveBeenCalledWith({
       where: { id: 'v1', status: ProgramVersionStatus.DRAFT },
       data: {

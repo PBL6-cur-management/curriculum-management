@@ -1399,7 +1399,7 @@ describe('SemestersService', () => {
       expect(cohortVersionEvent.createMany).not.toHaveBeenCalled();
     });
 
-    it('selects only ACTIVE versions of ACTIVE programs, excluding request working copies', async () => {
+    it('selects ACTIVE and PENDING uncorrected versions of ACTIVE programs, excluding request working copies', async () => {
       programVersion.findMany.mockResolvedValue([version]);
       await expect(
         service.bulkAssignCohortPrograms('k27', dto, COHORT_ASSIGNER),
@@ -1407,9 +1407,75 @@ describe('SemestersService', () => {
       expect(programVersion.findMany.mock.calls.at(-1)?.[0].where).toEqual({
         id: { in: ['v1'] },
         sourceRequestId: null,
-        status: ProgramVersionStatus.ACTIVE,
+        status: {
+          in: [ProgramVersionStatus.ACTIVE, ProgramVersionStatus.PENDING],
+        },
+        correctedBy: null,
         program: { status: ProgramStatus.ACTIVE },
       });
+    });
+
+    it('includes PENDING versions in preview candidateVersions sorted newest-effective first', async () => {
+      cohort.findUnique.mockResolvedValue({ id: 'k27', cohortCode: 'K2027' });
+      programVersion.findMany.mockResolvedValue([
+        {
+          id: 'v5',
+          programId: 'p1',
+          programName: 'CNTT-KS-DT',
+          versionNumber: '5.0',
+          status: ProgramVersionStatus.ACTIVE,
+          decisionNumber: 'QD-5',
+          publishedAt: new Date('2026-08-01T00:00:00.000Z'),
+          createdAt: new Date('2026-08-01T00:00:00.000Z'),
+          effectiveSemester: {
+            semesterCode: '2710',
+            startDate: new Date('2027-08-02T00:00:00.000Z'),
+          },
+          program: {
+            id: 'p1',
+            facultyId: 'f1',
+            programCode: 'CNTT-KS-DT',
+            faculty: { unitName: 'Khoa CNTT' },
+          },
+        },
+        {
+          id: 'v6',
+          programId: 'p1',
+          programName: 'CNTT-KS-DT',
+          versionNumber: '6.0',
+          status: ProgramVersionStatus.PENDING,
+          decisionNumber: 'QD-6',
+          publishedAt: new Date('2026-12-28T00:00:00.000Z'),
+          createdAt: new Date('2026-12-28T00:00:00.000Z'),
+          effectiveSemester: {
+            semesterCode: '2720',
+            startDate: new Date('2028-01-10T00:00:00.000Z'),
+          },
+          program: {
+            id: 'p1',
+            facultyId: 'f1',
+            programCode: 'CNTT-KS-DT',
+            faculty: { unitName: 'Khoa CNTT' },
+          },
+        },
+      ]);
+      cohortVersion.findMany.mockResolvedValue([]);
+
+      const preview = await service.listCohortActivePrograms(
+        'k27',
+        COHORT_ASSIGNER,
+      );
+      expect(preview).toHaveLength(1);
+      expect(preview[0]).toMatchObject({
+        programCode: 'CNTT-KS-DT',
+        activeVersionId: 'v6',
+        versionNumber: '6.0',
+        versionStatus: ProgramVersionStatus.PENDING,
+      });
+      expect(preview[0]!.candidateVersions?.map((c) => c.versionId)).toEqual([
+        'v6',
+        'v5',
+      ]);
     });
 
     it.each([

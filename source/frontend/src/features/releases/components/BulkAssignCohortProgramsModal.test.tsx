@@ -729,3 +729,81 @@ it('freezes confirmed versionIds snapshot and blocks confirmation when eligible 
   expect(screen.queryByText('P-C')).not.toBeInTheDocument();
   expect(writes).toEqual([]);
 });
+
+it('auto-selects the latest eligible PENDING version for the chosen term and allows switching to ACTIVE without assigning both', async () => {
+  const spring2720 = {
+    ...nextSemester,
+    id: 's2720',
+    semesterCode: '2720',
+    termInYear: 2,
+    startDate: '2028-01-10',
+    startDateEstimated: false,
+  };
+  const { writes } = renderReleasePage({
+    path: '/',
+    entry: '/',
+    element: <BulkAssignCohortProgramsModal open onClose={vi.fn()} />,
+    reads: {
+      '/api/cohorts': [nextCohort],
+      '/api/semesters': [nextSemester, spring2720],
+      '/api/cohorts/k2/active-programs': [
+        {
+          ...sampleProgram,
+          programId: 'p-cntt',
+          programCode: 'CNTT-KS-DT',
+          programName: 'CNTT Kỹ sư Đặc thù',
+          activeVersionId: 'v6',
+          versionNumber: '6.0',
+          versionStatus: 'PENDING',
+          effectiveSemesterStartDate: '2028-01-10',
+          candidateVersions: [
+            {
+              versionId: 'v6',
+              versionNumber: '6.0',
+              status: 'PENDING',
+              decisionNumber: '1806/QD',
+              effectiveSemesterCode: '2720',
+              effectiveSemesterStartDate: '2028-01-10',
+              assignmentDisabled: false,
+            },
+            {
+              versionId: 'v5',
+              versionNumber: '5.0',
+              status: 'ACTIVE',
+              decisionNumber: '100/QD',
+              effectiveSemesterCode: '2710',
+              effectiveSemesterStartDate: '2027-08-02',
+              assignmentDisabled: false,
+            },
+          ],
+        },
+      ],
+    },
+    writeResponse: () => json({ assigned: 1, skipped: 0 }),
+  });
+
+  // At default 2710 (2027-08-02), v6.0 (2028-01-10) is not effective yet → falls back to v5.0.
+  await screen.findByText('CNTT-KS-DT');
+  expect(screen.getByText('v5.0')).toBeInTheDocument();
+
+  // Switch term to 2720 (2028-01-10) → auto-selects latest eligible v6.0 (Chờ hiệu lực).
+  await selectReleaseOption(
+    'Áp dụng từ học kỳ',
+    '2720 · 2027-2028 (bắt đầu 2028-01-10)',
+  );
+  expect(await screen.findByText(/v6\.0 · Chờ hiệu lực/)).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Áp dụng (1 CTĐT)' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Xác nhận áp dụng' }),
+  );
+  await waitFor(() =>
+    expect(writes).toEqual([
+      {
+        method: 'POST',
+        url: '/api/cohorts/k2/bulk-assign',
+        body: { fromSemesterId: 's2720', versionIds: ['v6'] },
+      },
+    ]),
+  );
+});

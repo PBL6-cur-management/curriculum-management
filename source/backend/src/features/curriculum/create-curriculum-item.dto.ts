@@ -56,6 +56,17 @@ export class CreateCurriculumItemDto {
   @IsString()
   trackId?: string | null;
 
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description:
+      'Nhóm tự chọn (chỉ áp dụng khi là học phần tự chọn và cùng định hướng).',
+  })
+  @Transform(emptyToNull)
+  @IsOptional()
+  @IsString()
+  electiveGroupId?: string | null;
+
   @ApiPropertyOptional() @IsOptional() @IsBoolean() htDa?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() tqDa?: boolean;
 

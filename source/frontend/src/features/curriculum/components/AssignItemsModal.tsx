@@ -19,6 +19,7 @@ export function AssignItemsModal({
   const { message } = App.useApp();
   const assign = useAssignGroupItems(curriculum.version.id);
   const [selected, setSelected] = useState<string[]>(group.itemIds);
+  const [checkedKeys, setCheckedKeys] = useState<string[]>([]);
   const eligible = curriculum.items.filter(
     (item) =>
       item.isElective &&
@@ -29,12 +30,17 @@ export function AssignItemsModal({
   );
   const offeredIds = new Set(offered.map((item) => item.id));
   const targetKeys = selected.filter((id) => offeredIds.has(id));
+  const targetKeySet = new Set(targetKeys);
+  const pendingLeftKeys = checkedKeys.filter(
+    (id) => offeredIds.has(id) && !targetKeySet.has(id),
+  );
   const hasOutOfTrackMembers = eligible.some(
     (item) => item.electiveGroup?.id === group.id && !offeredIds.has(item.id),
   );
-  const submit = () =>
+  const submit = () => {
+    const finalIds = Array.from(new Set([...targetKeys, ...pendingLeftKeys]));
     assign.mutate(
-      { groupId: group.id, itemIds: targetKeys },
+      { groupId: group.id, itemIds: finalIds },
       {
         onSuccess: () => {
           void message.success('Đã lưu danh sách học phần của nhóm.');
@@ -46,6 +52,7 @@ export function AssignItemsModal({
           ),
       },
     );
+  };
   return (
     <Modal
       open
@@ -82,6 +89,13 @@ export function AssignItemsModal({
             }
           />
         )}
+        {pendingLeftKeys.length > 0 && (
+          <Alert
+            type="info"
+            showIcon
+            title={`Đã tích ${pendingLeftKeys.length} học phần bên trái — bấm Lưu sẽ tự động thêm vào nhóm ${group.groupCode}.`}
+          />
+        )}
         <Transfer
           showSearch
           dataSource={offered.map((item) => ({
@@ -90,7 +104,16 @@ export function AssignItemsModal({
           }))}
           titles={['Tự chọn chưa thuộc nhóm', `Trong nhóm ${group.groupCode}`]}
           targetKeys={targetKeys}
-          onChange={(keys) => setSelected(keys as string[])}
+          selectedKeys={checkedKeys}
+          onSelectChange={(sourceSelected, targetSelected) =>
+            setCheckedKeys(
+              [...sourceSelected, ...targetSelected].map((key) => String(key)),
+            )
+          }
+          onChange={(keys) => {
+            setSelected(keys as string[]);
+            setCheckedKeys([]);
+          }}
           render={(entry) => (
             <Tooltip title={entry.title}>
               <span>{entry.title}</span>
