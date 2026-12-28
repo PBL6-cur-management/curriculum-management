@@ -83,6 +83,7 @@ services:
       REDIS_PORT: '6379'
       FILES_ROOT: /var/lib/ctdt/files
       LOG_LEVEL: '${LOG_LEVEL:-info}'
+      DEMO_FULL_ACCESS: '${DEMO_FULL_ACCESS:-false}'
     volumes:
       - type: bind
         source: '${FILES_PATH:?Set absolute files path}'

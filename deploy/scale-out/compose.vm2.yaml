@@ -26,6 +26,7 @@ services:
       FILES_ROOT: /var/lib/ctdt/files
       LOG_LEVEL: '${LOG_LEVEL:-info}'
       QUEUE_WORKERS_ENABLED: 'false'
+      DEMO_FULL_ACCESS: '${DEMO_FULL_ACCESS:-false}'
     volumes:
       - type: bind
         source: /srv/ctdt/files

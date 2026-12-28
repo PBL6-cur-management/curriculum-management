@@ -127,6 +127,43 @@ describe('ScopeService', () => {
     },
   );
 
+  it('unlocks all permissions on demo account when DEMO_FULL_ACCESS=true', async () => {
+    const prev = process.env.DEMO_FULL_ACCESS;
+    process.env.DEMO_FULL_ACCESS = 'true';
+    try {
+      const demoGrants = Object.values(PERMISSIONS).map((permissionCode) => ({
+        ...permissionRows[0],
+        permission: { permissionCode },
+      }));
+      userFindUnique.mockResolvedValue({ canSelfApprove: true });
+      roleAssignmentFindMany.mockResolvedValue([
+        {
+          id: 'r1',
+          scopeType: ScopeType.SYSTEM,
+          scopeUnit: null,
+          role: {
+            id: 'office',
+            roleCode: 'R1',
+            roleName: 'R1',
+            scopeSource: ScopeSource.NONE,
+            rolePermissions: demoGrants,
+          },
+        },
+      ]);
+
+      const access = await service.loadAccess('demo-user', 'R1');
+
+      expect(access.isPublicDemo).toBe(false);
+      expect(access.has(PERMISSIONS.PERMISSION_MANAGE)).toBe(true);
+      expect(access.has(PERMISSIONS.USER_MANAGE)).toBe(true);
+      expect(access.has(PERMISSIONS.DELEGATION_MANAGE)).toBe(true);
+      expect(access.has(PERMISSIONS.ORG_UNIT_MANAGE)).toBe(true);
+    } finally {
+      if (prev === undefined) delete process.env.DEMO_FULL_ACCESS;
+      else process.env.DEMO_FULL_ACCESS = prev;
+    }
+  });
+
   it('uses only the first remaining role when the active role was revoked', async () => {
     roleAssignmentFindMany.mockResolvedValue(
       [

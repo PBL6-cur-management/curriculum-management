@@ -89,12 +89,16 @@ export class ScopeService {
     activeRoleCode?: string | null,
   ): Promise<AccessContext> {
     const today = todayDate();
-    const [manual, derived, isPublicDemo] = await Promise.all([
+    const [manual, derived, canSelfApprove] = await Promise.all([
       this.loadManualAssignments(userId, today),
       this.loadDerivedAssignments(userId, today),
       // Only prisma/demo-account.ts sets this flag, even for a custom username.
       maySelfApprove(this.prisma, userId),
     ]);
+    // Set DEMO_FULL_ACCESS=true during live capstone demos to unlock admin screens
+    // (roles, permissions, org units, subject groups) on the demo account while keeping canSelfApprove.
+    const isPublicDemo =
+      canSelfApprove && process.env.DEMO_FULL_ACCESS !== 'true';
     const assignments = [...manual, ...derived];
     const allAssignments = isPublicDemo
       ? assignments.map(publicDemoAssignment)
